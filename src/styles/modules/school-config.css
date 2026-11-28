@@ -493,31 +493,6 @@
   margin: var(--space-1) 0 0;
   padding-left: var(--space-5);
 }
-.sc-seg {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--color-secondary);
-}
-.sc-seg__item {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-sm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sc-seg__item:focus-within {
-  box-shadow: inset var(--focus-ring);
-}
-.sc-seg__item.is-on {
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font-weight: var(--fw-semibold);
-  box-shadow: var(--shadow-xs);
-}
 /* Ô chọn lớp năm mới đủ rộng để đọc hết "Lớp · điểm trường · sĩ số" */
 .sc-placement__select {
   min-width: calc(var(--space-16) * 4);
@@ -531,15 +506,7 @@
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
   margin-bottom: var(--space-4);
-}
-.sc-plc__sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-.sc-plc__sub > p {
-  margin: 0;
+  row-gap: var(--space-1);
 }
 .sc-plc__totals {
   display: flex;
@@ -547,8 +514,33 @@
   align-items: center;
   gap: var(--space-2);
 }
-.sc-plc__auto {
+.sc-plc__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
+}
+.sc-plc__controls .select {
+  width: auto;
+}
+.sc-plc__progress {
+  width: calc(var(--space-16) * 1.5);
+  height: var(--space-2);
+  accent-color: var(--color-primary);
+}
+.sc-plc__break {
+  flex-basis: 100%;
+}
+.sc-plc__filters .sc-plc__tabs {
+  margin: 0;
+}
+.sc-plc__hint {
+  margin: 0;
+}
+.sc-plc__action.is-changed {
+  border-color: var(--color-warning-fg);
+  background-color: var(--color-warning-bg);
 }
 .sc-plc {
   display: grid;
@@ -594,19 +586,20 @@
 .sc-plc__class-name {
   font-weight: var(--fw-semibold);
 }
-/* Thẻ lớp gọn: dòng 1 tên + trạng thái xếp, dòng 2 nhóm tuổi · điểm trường */
+/* Thẻ lớp một dòng: tên, điểm trường, cảnh báo, số đã xếp */
 .sc-plc__class {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
   column-gap: var(--space-2);
   row-gap: 0;
   padding: var(--space-2) var(--space-3);
 }
 .sc-plc__class-chip {
-  grid-column: 2;
+  grid-column: 4;
   grid-row: 1;
 }
 .sc-plc__class-meta {
-  grid-column: 1;
+  grid-column: 2;
 }
 .sc-plc__warn {
   grid-column: 1 / -1;
@@ -631,9 +624,8 @@
   color: var(--color-warning-fg);
 }
 .sc-plc__warn-icon {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
+  grid-column: 3;
+  grid-row: 1;
   display: inline-flex;
   color: var(--color-warning-fg);
 }
@@ -737,16 +729,6 @@
   padding-bottom: var(--space-2);
   align-items: center;
 }
-/* Nhãn bộ lọc nằm cạnh ô chọn để hàng lọc chỉ một dòng */
-.sc-plc-page .sc-plc__filters .sc-inline-field {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.sc-plc-page .sc-plc__filters .field__label {
-  white-space: nowrap;
-}
 .sc-plc-page .sc-plc__head {
   margin-bottom: var(--space-2);
 }
@@ -757,16 +739,11 @@
   padding: var(--space-2) 0;
 }
 /* Gọn cho màn 14 inch: ô chọn, nút trong bảng thấp hơn */
-.sc-plc-page .page__head > div,
-.sc-plc-page .sc-plc__sub {
+.sc-plc-page .page__head > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-}
-.sc-plc-page .sc-plc__totals .chip {
-  padding-top: 0;
-  padding-bottom: 0;
 }
 /* "Cả lớp lên" đủ hẹp để tên lớp, ô chọn, nút Áp dụng và sĩ số vừa một hàng */
 .sc-plc-page .sc-plc__toolbar .sc-placement__select {
@@ -790,13 +767,8 @@
   padding-top: var(--space-1);
   padding-bottom: var(--space-1);
 }
-.sc-plc-page .sc-seg__item {
-  padding-top: 0;
-  padding-bottom: 0;
-  line-height: var(--btn-height-sm);
-}
-.sc-plc-page .sc-plc__table .sc-seg {
-  padding: 0;
+.sc-plc-page .sc-plc__table .select {
+  height: var(--btn-height-sm);
 }
 /* Màn rộng và đủ cao: bàn làm việc vừa khung, mỗi cột cuộn bên trong */
 @media (min-width: 1024px) and (min-height: 560px) {
@@ -860,9 +832,6 @@
     min-height: 0;
     overflow: auto;
   }
-}
-.sc-plc-page .sc-plc__tabs {
-  margin-bottom: var(--space-3);
 }
 .sc-plc-new__group + .sc-plc-new__group {
   margin-top: var(--space-4);
