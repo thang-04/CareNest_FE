@@ -15,6 +15,7 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 - Ai thấy hồ sơ nào do BE quyết định; HT, PHT xem mọi bản đã ban hành cũ và mới (EDU-112 (5)).
 - Nút "Tạo phiên bản điều chỉnh": kế hoạch năm học và kế hoạch tổ ở trang chi tiết theo cờ `canCreateVersion`; gói
   học kỳ, hồ sơ chủ đề theo cờ `canRevise` (trước hạn EDU-76).
+- EDU-116 (Tiền 29/11/2026): trang chi tiết kế hoạch tổ chỉ hiện nút Xóa phiên bản điều chỉnh khi BE trả `permissions.canDelete`. Bản do hệ thống tự mở hoặc bản tự tạo đã nhận nguồn kế hoạch năm học mới không có quyền xóa.
 
 ## API
 
