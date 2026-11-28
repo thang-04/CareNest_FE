@@ -114,7 +114,7 @@ test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi g�
 });
 
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
-const { SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/SemesterThemePicker.jsx');
+const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 
 test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {
   const theme = (id, name, start) => ({ id, name, start, end: start });
@@ -154,38 +154,41 @@ test('semester theme picker shows the active subject and limits choices to the o
   }));
   assert.match(readOnly, /Ngày của cô giáo/);
   assert.doesNotMatch(readOnly, /Bé đến trường/);
+});
 
-  const dayProps = {
-    ...pickerProps,
-    plans: [{ classId: 'class', yearPlanId: 'plan', weekStart: '2026-11-09' }],
-    dayWeeks: [
-      { theme: { id: 'current' }, start: '2026-09-07' },
-      { theme: { id: 'next' }, start: '2026-10-05' },
-      { theme: { id: 'saved' }, start: '2026-11-02' },
-      { theme: { id: 'saved' }, start: '2026-11-09' },
-    ],
-  };
-  const day = renderToStaticMarkup(React.createElement(SemesterThemePicker, dayProps));
-  assert.match(day, /Bé đến trường · Chưa soạn/);
-  assert.match(day, /Ngày của cô giáo · Đã có kế hoạch/);
-  const dayReadOnly = renderToStaticMarkup(React.createElement(SemesterThemePicker, {
-    ...dayProps, ctx: { ...ctx, canComposeClassDocs: false },
-  }));
-  assert.match(dayReadOnly, /Ngày của cô giáo · Đã có kế hoạch/);
-  assert.doesNotMatch(dayReadOnly, /Bé đến trường/);
-
+test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
+  const week = (themeId, start, end) => ({ theme: { id: themeId }, start, end });
+  const current = week('current', '2026-09-07', '2026-09-11');
   const destinations = [];
-  const onGo = (to) => destinations.push(to);
-  const chooseSavedOnMobile = (props) => {
-    const picker = SemesterThemePicker({ ...props, onGo });
-    const select = picker.props.children.find((child) => child.props.className === 'ga-semester-theme-picker__select').props.children;
-    select.props.onChange({ target: { value: 'saved' } });
+  const dayProps = {
+    ctx: { yearPlan: { id: 'plan' }, canComposeClassDocs: true },
+    classId: 'class',
+    week: current,
+    weeks: [
+      current,
+      week('current', '2026-09-14', '2026-09-18'),
+      week('current', '2026-09-21', '2026-09-25'),
+      week('other', '2026-10-05', '2026-10-09'),
+    ],
+    plans: [{ classId: 'class', yearPlanId: 'plan', weekStart: '2026-09-21' }],
+    onGo: (to) => destinations.push(to),
   };
-  chooseSavedOnMobile(dayProps);
-  chooseSavedOnMobile({ ...dayProps, ctx: { ...ctx, superseded: true } });
+  const day = renderToStaticMarkup(React.createElement(DayWeekPicker, dayProps));
+  assert.match(day, /Chuyển tuần/);
+  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1 · 07\/09 → 11\/09/);
+  assert.match(day, /Tuần 2 · 14\/09 → 18\/09 · Chưa soạn/);
+  assert.match(day, /Tuần 3 · 21\/09 → 25\/09 · Đã có kế hoạch/);
+  assert.doesNotMatch(day, /Chuyển chủ đề|05\/10/);
+
+  const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
+  const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
+  assert.match(readOnly, /Tuần 3 · 21\/09 → 25\/09/);
+  assert.doesNotMatch(readOnly, /Tuần 2/);
+  DayWeekPicker(dayProps).props.onSelect('2026-09-14');
+  DayWeekPicker(historical).props.onSelect('2026-09-21');
   assert.deepEqual(destinations, [
-    '/education/day-plans/class?week=2026-11-02',
-    '/education/day-plans/class?week=2026-11-09&plan=plan',
+    '/education/day-plans/class?week=2026-09-14',
+    '/education/day-plans/class?week=2026-09-21&plan=plan',
   ]);
 });
 

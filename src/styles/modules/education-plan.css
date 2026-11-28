@@ -3066,18 +3066,18 @@ h2.ga-cur-domain__head {
   }
 }
 
-.ga-semester-theme-picker {
+.ga-class-plan-picker {
   padding: var(--space-3) var(--space-4);
 }
-.ga-semester-theme-picker__title {
+.ga-class-plan-picker__title {
   margin-bottom: var(--space-2);
 }
-.ga-semester-theme-picker__choices {
+.ga-class-plan-picker__choices {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.ga-semester-theme-picker .ga-semester-theme-picker__choice {
+.ga-class-plan-picker .ga-class-plan-picker__choice {
   flex: 1 1 calc(var(--space-16) * 2);
   min-width: 0;
   height: auto;
@@ -3090,23 +3090,23 @@ h2.ga-cur-domain__head {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.ga-semester-theme-picker__choice[aria-current='true'] {
+.ga-class-plan-picker__choice[aria-current='true'] {
   background: var(--color-primary-soft);
 }
-.ga-semester-theme-picker__choice:not([aria-current]) .ga-semester-theme-picker__status {
+.ga-class-plan-picker__choice:not([aria-current]) .ga-class-plan-picker__status {
   color: var(--color-text-muted);
 }
-.ga-semester-theme-picker__select {
+.ga-class-plan-picker__select {
   display: none;
 }
 @media (max-width: 767px) {
-  .ga-semester-theme-picker__choices {
+  .ga-class-plan-picker__choices {
     display: none;
   }
-  .ga-semester-theme-picker__select {
+  .ga-class-plan-picker__select {
     display: block;
   }
-  .ga-semester-theme-picker__select .select {
+  .ga-class-plan-picker__select .select {
     width: 100%;
   }
 }

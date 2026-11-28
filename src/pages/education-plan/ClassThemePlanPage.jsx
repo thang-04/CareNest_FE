@@ -38,7 +38,7 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { Button } from '@/components';
 import { SemesterProgress } from '@/components/education-plan/SemesterProgress';
-import { SemesterThemePicker } from '@/components/education-plan/SemesterThemePicker';
+import { SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
 
 /**
  * Kế hoạch giáo dục chủ đề của lớp theo mẫu MN Thái Dương: TT | Mục tiêu (giữ số MT năm) | Nội dung | Hoạt động giáo dục,
