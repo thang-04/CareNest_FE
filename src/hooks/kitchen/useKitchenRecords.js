@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
+import { isDemoModule } from '@/services/demoSource';
 import { kitchenRecordsApi } from '@/services/kitchenRecordsApi';
 import { nutritionCatalogApi } from '@/services/nutritionCatalogApi';
 import { isIsoDate } from '@/utils/format';
 
-// Gắn user vào deps để đổi tài khoản thì nạp lại; `enabled` chờ đủ tham số bắt buộc
+// Gắn user vào deps để đổi tài khoản thì nạp lại; `enabled` chờ đủ tham số bắt buộc.
+// API này không có bản mock: module còn demo (vd. build mock) thì không gọi, tránh 401 làm văng phiên đăng nhập mock
+const RECORDS_API = !isDemoModule('kitchen-records');
 const useRecordsQuery = (loader, deps, enabled = true) => {
   const { user } = useAuth();
-  return useAsync(loader, [user?.id, ...deps], { enabled: enabled && !!user });
+  return useAsync(loader, [user?.id, ...deps], { enabled: RECORDS_API && enabled && !!user });
 };
 
 export const useKitchenDay = (campusId, date) =>

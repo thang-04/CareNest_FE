@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-
-// Phóng tối đa để chữ không quá to trên màn rất rộng; thu nhỏ thoải mái cho màn hẹp.
-const MAX_SCALE = 2;
+import { createPaperMeasure, reserveScrollbarGutter, scrollParentOf } from '@/components/print/paperFit';
 
 /**
  * Khung xem trước giấy in: tờ `.print-sheet` giữ nguyên khổ thật (để In/PDF ngắt trang đúng),
@@ -13,24 +11,15 @@ export function PrintPaperFit({ children }) {
   const stageRef = useRef(null);
   const boxRef = useRef(null);
 
+  useLayoutEffect(() => reserveScrollbarGutter(scrollParentOf(frameRef.current)), []);
+
   // Ghi thẳng vào DOM (không qua state) để mỗi lần đổi cỡ khung không render lại cả tờ giấy
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const stage = stageRef.current;
     const box = boxRef.current;
     if (!frame || !stage || !box) return undefined;
-    const measure = () => {
-      const sheet = box.firstElementChild;
-      if (!sheet) return;
-      const style = getComputedStyle(frame);
-      const avail = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const naturalW = sheet.offsetWidth;
-      if (!naturalW || avail <= 0) return;
-      const scale = Math.min(MAX_SCALE, avail / naturalW);
-      box.style.transform = `scale(${scale})`;
-      stage.style.width = `${naturalW * scale}px`;
-      stage.style.height = `${sheet.offsetHeight * scale}px`;
-    };
+    const measure = createPaperMeasure(frame, stage, box);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(frame);

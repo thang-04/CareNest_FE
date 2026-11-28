@@ -52,7 +52,7 @@ const QUICK_ACTIONS = [
   {
     label: 'Phiếu nhập kho',
     to: '/kitchen/stock-receipts/new',
-    group: 'Kho thực phẩm',
+    group: 'Kho khô',
     icon: Truck,
     roles: VP_ONLY,
   },
