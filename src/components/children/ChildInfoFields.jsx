@@ -64,6 +64,7 @@ export function ChildInfoFields({
   split = false,
   sheet = false,
   photosEnabled = false,
+  photosReadOnly = false,
   photoChangeLabel,
   disabled = false,
 }) {
@@ -87,6 +88,7 @@ export function ChildInfoFields({
               file={value.photoFile}
               photoUrl={value.photoUrl}
               changeLabel={photoChangeLabel}
+              readOnly={photosReadOnly}
               onChange={(file) => set('photoFile', file)}
               error={errors.photo}
               disabled={disabled}
@@ -101,6 +103,7 @@ export function ChildInfoFields({
               file={value.photoFile}
               photoUrl={value.photoUrl}
               changeLabel={photoChangeLabel}
+              readOnly={photosReadOnly}
               onChange={(file) => set('photoFile', file)}
               error={errors.photo}
               disabled={disabled}
@@ -255,6 +258,7 @@ export function ChildInfoFields({
                       file={g.photoFile}
                       photoUrl={g.photoUrl}
                       changeLabel={photoChangeLabel}
+                      readOnly={photosReadOnly}
                       onChange={(file) => setGuardian(i, 'photoFile', file)}
                       error={errors[`guardians.${i}.photo`]}
                       disabled={disabled}
@@ -270,6 +274,7 @@ export function ChildInfoFields({
                       file={g.photoFile}
                       photoUrl={g.photoUrl}
                       changeLabel={photoChangeLabel}
+                      readOnly={photosReadOnly}
                       onChange={(file) => setGuardian(i, 'photoFile', file)}
                       error={errors[`guardians.${i}.photo`]}
                       disabled={disabled}

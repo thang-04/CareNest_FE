@@ -17,6 +17,7 @@ import { PARENT_ACCOUNT_STATUS, PROFILE_CHANGE_KIND } from '@/models/children/ch
 import { emptyChildProfile } from '@/models/children/childProfile';
 import { portraitFileError } from '@/utils/children/enrollmentPhotos';
 import { saveProfilePhotos } from '@/utils/children/profilePhotos';
+import { isDemoModule } from '@/services/demoSource';
 import { hasErrors, validateChildInfo } from '@/utils/children/childrenValidation';
 import { canEditChild, canProposeChildEdit } from '@/utils/children/childrenPermissions';
 import { useChildYearLock } from '@/hooks/children/useChildYearLock';
@@ -68,6 +69,8 @@ export default function EditChildPage() {
   const child = detail?.child;
   // BE:CHD-11 — GV được cấp quyền: lưu là gửi yêu cầu, hồ sơ đổi khi HT/PHT duyệt
   const proposing = !!child && !canEditChild(child, user) && canProposeChildEdit(child, user);
+  // Bật lại trên BE sau khi hai API đổi ảnh trong PR 154 của BE được triển khai.
+  const photoEditingEnabled = !proposing && isDemoModule('children');
   const { changes } = useLatestProfileChanges(id, { enabled: proposing });
   const crumbs = childrenCrumbs(childCrumb(child), 'Sửa hồ sơ');
 
@@ -116,7 +119,7 @@ export default function EditChildPage() {
 
   const save = async () => {
     const errs = validateChildInfo(effective, { requireRecipient: false });
-    if (!proposing) {
+    if (photoEditingEnabled) {
       if (form.photoFile && portraitFileError(form.photoFile)) errs.photo = portraitFileError(form.photoFile);
       form.guardians.forEach((g, i) => {
         if (g.photoFile && portraitFileError(g.photoFile)) errs[`guardians.${i}.photo`] = portraitFileError(g.photoFile);
@@ -140,7 +143,7 @@ export default function EditChildPage() {
         return;
       }
       const saved = await updateChild(id, { child, reason }, user);
-      await saveProfilePhotos(id, form, saved, reason, user, { replaceChildPhoto, replaceGuardianPhoto });
+      if (photoEditingEnabled) await saveProfilePhotos(id, form, saved, reason, user, { replaceChildPhoto, replaceGuardianPhoto });
       // Đổi SĐT phụ huynh đã có tài khoản ⇒ BE đổi tên đăng nhập, gửi mật khẩu mới qua SMS (user chốt 2026-10-28).
       (saved.accountChanges || [])
         .filter((c) => c.phoneChanged)
@@ -205,6 +208,7 @@ export default function EditChildPage() {
         <ChildInfoFields
           sheet
           photosEnabled={!proposing}
+          photosReadOnly={!photoEditingEnabled}
           photoChangeLabel="Đổi ảnh"
           disabled={busy}
           value={form}
