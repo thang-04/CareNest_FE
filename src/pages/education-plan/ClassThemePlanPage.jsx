@@ -37,7 +37,7 @@ import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { Button } from '@/components';
-import { SemesterProgress } from '@/components/education-plan/SemesterProgress';
+import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
 
 /**
@@ -112,6 +112,7 @@ function ThemePlanInner() {
     },
   });
 
+  const semesterProgress = useSemesterProgress({ ctx, pkg: semester, classId, themeId, saver });
   const guard = useLeaveGuard({
     when: canWrite && saver.unsaved,
     onSave: saver.save,
@@ -298,6 +299,7 @@ function ThemePlanInner() {
                 </Button>
               </>
             )}
+            {semesterProgress.actions}
             {saved?.permissions?.canExport === true && (
               <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
                 Xuất file
@@ -345,7 +347,7 @@ function ThemePlanInner() {
         />
         {/* Thanh thao tác như màn Kế hoạch năm học: nút cỡ nhỏ viền xanh, nhóm lưu/gửi/xuất bên phải (Tiền 05/11) */}
       </div>
-      <SemesterProgress classId={classId} themeId={themeId} />
+      {semesterProgress.progress}
       {canComposeClassDocs && (
         <SupersededNote doc={saved || (ctx.superseded ? { superseded: true, yearPlanVersion: versionOf(yearPlan) } : null)} />
       )}
