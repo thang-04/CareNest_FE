@@ -876,3 +876,117 @@
   gap: var(--space-1-5);
   color: var(--color-text-secondary);
 }
+
+/* ---------- Điểm danh & sức khỏe: nút Lưu luôn trong màn hình ---------- */
+.dd-reception__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.dd-reception__top > * {
+  margin: 0;
+}
+.dd-reception__top > :last-child {
+  flex: 1 1 calc(var(--space-16) * 6);
+}
+.dd-health .dd-health__identity {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.dd-health__vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.dd-health__vitals > :first-child {
+  flex: 0 0 calc(var(--space-16) * 2.25);
+  margin: 0;
+}
+.dd-health__vitals > .dd-health__fields {
+  flex: 1 1 calc(var(--space-16) * 4);
+}
+.dd-health__vitals .dd-health__observations {
+  display: flex;
+  flex-wrap: wrap;
+}
+.dd-health__option {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.dd-health__footer {
+  justify-content: flex-end;
+  padding: var(--space-3) 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+/* Hẹp: hai khung xếp dọc, nút Lưu dính đáy màn hình khi khung còn trong màn */
+@media (max-width: 1100px) {
+  .dd-reception__footer,
+  .dd-health__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-base);
+  }
+}
+/* Rộng và đủ cao: hai khung vừa màn hình, mỗi khung cuộn bên trong, nút Lưu đứng yên */
+@media (min-width: 1101px) and (min-height: 560px) {
+  .dd-reception-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--header-height) - var(--space-16) * 0.95);
+    padding-bottom: var(--space-2);
+  }
+  .dd-reception-page > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page > .dd-reception {
+    flex: 1 1 auto;
+    min-height: calc(var(--space-16) * 6);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .dd-reception-page .dd-reception > section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .dd-reception-page .dd-reception > section > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page .dd-reception > section > :first-child {
+    padding: var(--space-3) 0;
+  }
+  .dd-reception-page .dd-reception > section > .dd-reception__table {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .dd-reception-page .dd-reception > section > .dd-health__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+/* Hàng thân nhiệt: nhãn và ô quan sát cao bằng, thẳng hàng với ô nhập bên cạnh */
+.dd-health__vitals legend,
+.dd-health__vitals > :first-child > label {
+  display: block;
+  margin: 0 0 var(--space-1);
+  line-height: var(--lh-tight);
+}
+.dd-health__vitals > :first-child {
+  display: block;
+}
+.dd-health__vitals > :first-child input,
+.dd-health .dd-health__vitals .dd-health__option {
+  height: var(--input-height);
+}
+.dd-health .dd-health__vitals .dd-health__option {
+  padding-top: 0;
+  padding-bottom: 0;
+}

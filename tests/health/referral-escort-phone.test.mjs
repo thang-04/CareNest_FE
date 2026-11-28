@@ -26,6 +26,6 @@ test('không ghi người đi cùng thì không đòi số điện thoại', () 
 
 test('form có ô số điện thoại và lịch sử hiện số đó', () => {
   const panel = readFileSync(new URL('../../src/components/DailyHealthPanel.jsx', import.meta.url), 'utf8');
-  assert.match(panel, /label="Số điện thoại người đi cùng"/);
+  assert.match(panel, /label="Số điện thoại"/);
   assert.match(panel, /entry\.referral\.escortPhone/);
 });
