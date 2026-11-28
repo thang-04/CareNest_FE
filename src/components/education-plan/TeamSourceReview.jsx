@@ -17,21 +17,20 @@ export function sourceItemLabel(plan, item) {
   return target?.text || target?.name || `${item.itemKind} #${item.itemId}`;
 }
 
-export default function TeamSourceReview({ plan, editing = false }) {
+export default function TeamSourceReview({ plan }) {
   const items = plan.reviewItems || [];
   const newItems = plan.newItems || [];
   if (!items.length && !newItems.length) return null;
-  const unresolved = items.filter((item) => !item.resolved);
+  const needsReview = items.some((item) => !item.resolved);
   return (
     <div className="stack mt-16">
       {items.length > 0 && (
-        <Notice tone={unresolved.length ? 'err' : 'ok'}>
+        <Notice tone={needsReview ? 'err' : 'ok'}>
           <strong>
-            {unresolved.length ? `Còn ${unresolved.length} mục cần rà soát trước khi gửi duyệt` : 'Đã rà soát các thay đổi của nguồn'}
+            {needsReview
+              ? 'Có bản kế hoạch năm học mới đã ban hành. Vui lòng đối chiếu mục tiêu, nội dung và dấu tích chủ đề trong kế hoạch tổ trước khi gửi duyệt.'
+              : 'Đã rà soát các thay đổi của nguồn'}
           </strong>
-          {editing && unresolved.length > 0 && (
-            <p>Nếu dấu tích ở dòng đỏ đã đúng, bấm ✓ Giữ dấu tích hiện tại. Đổi dấu tích ở dòng đỏ hoặc cột có nhãn rà soát sẽ lưu ngay ô vừa đổi.</p>
-          )}
         </Notice>
       )}
       {newItems.length > 0 && (

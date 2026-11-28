@@ -119,14 +119,13 @@ test('team plan review highlights the content and theme cells and uses the norma
     reviewItems: [{ reviewItemId: 'review-901', itemKind: 'CONTENT', itemId: 'c1', sourcePlanId: 'annual-2', reason: 'SOURCE_CHANGED', resolved: false },
       { reviewItemId: 'review-902', itemKind: 'GOAL', itemId: 'g', reason: 'SOURCE_REMOVED', resolved: true }],
     newItems: [{ itemKind: 'CONTENT', itemId: 'c2' }] };
-  const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan, editing: true }));
-  assert.match(html, /Còn 1 mục cần rà soát/);
-  assert.match(html, /lưu ngay ô vừa đổi/);
-  assert.match(html, /✓ Giữ dấu tích hiện tại/);
+  const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan }));
+  assert.match(html, /Có bản kế hoạch năm học mới đã ban hành\. Vui lòng đối chiếu mục tiêu, nội dung và dấu tích chủ đề trong kế hoạch tổ trước khi gửi duyệt\./);
+  assert.doesNotMatch(html, /Còn 1 mục cần rà soát|Giữ dấu tích hiện tại|lưu ngay ô vừa đổi/);
   assert.doesNotMatch(html, /SOURCE_CHANGED|SOURCE_REMOVED/);
   assert.match(html, /Mới: Nội dung không chọn/);
   assert.doesNotMatch(html, /<button|Đã sửa liên kết/);
-  assert.match(html, /class="field__error" role="alert"><strong>Còn 1 mục/);
+  assert.match(html, /class="field__error" role="alert"><strong>Có bản kế hoạch năm học mới/);
   assert.match(html, /class="text-success text-sm" role="status"><strong>Mục mới/);
   const tableProps = {
     domains, themes: props.themes, numbers: { g: 1 }, readOnly: true, fixedCells: true,
@@ -146,7 +145,7 @@ test('team plan review highlights the content and theme cells and uses the norma
   }
   const resolved = plan.reviewItems.map((item) => ({ ...item, resolved: true }));
   const refreshed = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan: { ...plan, reviewItems: resolved } }));
-  assert.doesNotMatch(refreshed, /Còn 1 mục|<button/);
+  assert.doesNotMatch(refreshed, /Có bản kế hoạch năm học mới|<button/);
   assert.match(refreshed, /class="text-success text-sm" role="status"><strong>Đã rà soát các thay đổi/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, { ...tableProps, reviewItems: resolved })), /ga-source-review-cell/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, {

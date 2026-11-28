@@ -1187,7 +1187,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             )}
           </YearPlanSourceCard>
         )}
-        {!annual && <TeamSourceReview plan={form} editing />}
+        {!annual && <TeamSourceReview plan={form} />}
         <Card
           title="2. Mục tiêu nội dung giáo dục cuối độ tuổi"
           className="ga-plan-section--goals"
