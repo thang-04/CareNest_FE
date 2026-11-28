@@ -37,6 +37,14 @@ Actor: Hiệu trưởng/Phó hiệu trưởng có quyền tiếp nhận hiện c
 - Nhóm tuổi chỉ gợi ý (BE:G94-180/CHD-13, user 23/11): Tiếp nhận (năm nay, năm sau), Xếp lớp và Chuyển lớp không khóa ô "Nhóm tuổi" nữa; mặc định nhóm phù hợp độ tuổi, chọn nhóm khác thì danh sách lớp theo nhóm đó và hiện cảnh báo "Theo tháng tuổi … trẻ thuộc nhóm X. Vẫn xếp được lớp khác nhóm tuổi."; nút "Xem lớp mọi nhóm tuổi" luôn có khi nhóm chưa có lớp.
 - Mock (BE giả) theo BE; lời gọi cũ không gửi ngày (test) giữ như trước: tiếp nhận năm đang học = hôm nay, xếp lớp = mốc sớm nhất, không kiểm ngày học.
 
+## Thử tiếp nhận bằng file Excel
+
+1. Ở **Danh sách trẻ → Nhập từ Excel**, bấm **Tải file mẫu**. [File XLSX](../../public/templates/tiep-nhan-tre-mau.xlsx) có hồ sơ giả lập **Bé Mẫu An** ở dòng 2 của trang **Danh sách trẻ**. Bản mẫu cũ chỉ có tiêu đề nên API xem trước báo `File không có dữ liệu` nếu tải lên ngay.
+2. Trên môi trường dev, chọn năm **2026–2027**, **Cơ sở 1** và ngày đi học hợp lệ trong năm. Với dữ liệu như ảnh test ngày 28/11/2026, chọn **30/11/2026** nếu ngày này xuất hiện hợp lệ trong form.
+3. Tải file lên và bấm **Tải lên và kiểm tra**. Màn xem trước hiển thị một dòng hợp lệ. Khi xác nhận nhập trên dev, trẻ xuất hiện với trạng thái **Chờ xếp lớp**.
+
+Xóa hoặc thay thế dòng giả lập trước khi nhập hồ sơ thật. Nếu đã lưu hồ sơ mẫu, lần nhập lại cùng hồ sơ sẽ bị báo trùng.
+
 ## Kiểm chứng
 Kết quả lệnh và browser sau source cuối ghi tại docs/quality/VERIFICATION.md. Browser dùng dữ liệu tổng hợp, chạy UI thật ở 1440/375; không tuyên bố kiểm FE nối BE thật.
 
