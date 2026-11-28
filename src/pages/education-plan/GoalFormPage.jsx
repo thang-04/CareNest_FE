@@ -1254,6 +1254,14 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             showRequired={requireDates}
             onChange={(domains) => set({ domains })}
             onThemeTick={(contentId, themeId, goalId) => setForm((current) => trackSourceReviewTick(current, contentId, themeId, goalId))}
+            onKeepSourceTicks={
+              !annual && canEdit && contentReady && !finishing
+                ? (contentId, goalId) => {
+                    setForm((current) => trackSourceReviewTick(current, contentId, undefined, goalId));
+                    toast('Đã ghi nhận giữ dấu tích hiện tại. Bấm Lưu để hoàn tất.');
+                  }
+                : undefined
+            }
             aiPending={annual ? aiPending : undefined}
             onAiKeep={settleAiContent}
             onAiDrop={dropAiContent}

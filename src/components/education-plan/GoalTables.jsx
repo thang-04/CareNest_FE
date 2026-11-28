@@ -3,7 +3,7 @@ import { branchDateIssues } from '@/models/education-plan/branchTemplateSchedule
 import { removeThemeReferences } from '@/models/education-plan/planLevel.mjs';
 import { fillGoalLabels, goalDisplayLabel, isLabelGoal } from '@/models/education-plan/goalLabels.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Sparkles, Trash2, X } from '@/components/ui/icons';
+import { Check, Sparkles, Trash2, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { AI_CONTENT_SOURCE_LABELS } from '@/models/education-plan/aiGoalContent.mjs';
@@ -149,6 +149,7 @@ export function GoalTable({
   readOnly: viewOnly = false,
   canAssignContents = false,
   onThemeTick,
+  onKeepSourceTicks,
   canEditContents = false,
   fixedCells = false,
   editLabels = false,
@@ -644,6 +645,18 @@ export function GoalTable({
                   </div>
                 )}
                 {!edit && <SourceItemMark itemKind="CONTENT" itemId={c.id} reviewItems={reviewItems} newItems={newItems} />}
+                {needsReview && onKeepSourceTicks && (
+                  <div className="text-right">
+                    <Button
+                      variant="icon"
+                      className="ga-ai-keep"
+                      icon={Check}
+                      title="Giữ dấu tích hiện tại"
+                      aria-label={`Giữ dấu tích hiện tại – ${c.text}`}
+                      onClick={() => onKeepSourceTicks(c.id, r.id)}
+                    />
+                  </div>
+                )}
                 {dupHint(c.id, 'Nội dung đã có')}
                 {c.id in aiPending && (
                   <div className="ga-goal-table__pad">

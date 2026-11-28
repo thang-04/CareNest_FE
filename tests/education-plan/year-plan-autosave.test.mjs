@@ -25,6 +25,22 @@ test('reselecting the same theme makes only the reviewed row and theme pending',
   assert.deepEqual(reconcileYearPlanIds(snapshot, snapshot, saved).sourceReviewTouches, {});
 });
 
+test('keeping source ticks queues the reviewed row without changing its themes', () => {
+  const initial = {
+    reviewItems: [
+      { reviewItemId: '90', itemKind: 'CONTENT', itemId: 'c' },
+      { reviewItemId: '91', itemKind: 'THEME', itemId: 't' },
+      { reviewItemId: '92', itemKind: 'CONTENT', itemId: 'other' },
+    ],
+    domains: [{ rows: [{ id: 'g', contents: [{ id: 'c', themes: ['t'] }] }] }],
+  };
+  const confirmed = trackSourceReviewTick(initial, 'c', undefined, 'g');
+  assert.strictEqual(confirmed.domains, initial.domains);
+  assert.deepEqual(confirmed.sourceReviewTouches, { 90: 1 });
+  assert.notEqual(yearPlanContentKey(confirmed), yearPlanContentKey(initial));
+  assert.deepEqual(reconcileYearPlanIds(confirmed, confirmed, initial).reviewItems, initial.reviewItems);
+});
+
 test('saving assigns branch and parent theme IDs without losing edits made while waiting', () => {
   const snapshot = {
     themes: [{ id: 'theme-local', name: 'Trường mầm non' }],

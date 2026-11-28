@@ -122,6 +122,7 @@ test('team plan review highlights the content and theme cells and uses the norma
   const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan, editing: true }));
   assert.match(html, /Còn 1 mục cần rà soát/);
   assert.match(html, /bấm Lưu/);
+  assert.match(html, /✓ Giữ dấu tích hiện tại/);
   assert.doesNotMatch(html, /SOURCE_CHANGED|SOURCE_REMOVED/);
   assert.match(html, /Mới: Nội dung không chọn/);
   assert.doesNotMatch(html, /<button|Đã sửa liên kết/);
@@ -134,10 +135,13 @@ test('team plan review highlights the content and theme cells and uses the norma
   for (const editing of [false, true]) {
     const table = renderToStaticMarkup(React.createElement(GoalTable, {
       ...tableProps, canEditContents: editing, canAssignContents: editing, onChange() {},
+      onKeepSourceTicks: editing ? () => {} : undefined,
     }));
     const row = table.match(/<tr>(?:(?!<\/tr>).)*Cần kiểm tra dấu tích chủ đề.*?<\/tr>/s)?.[0] || '';
     assert.equal((row.match(/ga-source-review-cell/g) || []).length, 2);
     assert.equal((table.match(/ga-source-review-cell/g) || []).length, 2);
+    assert.equal((table.match(/title="Giữ dấu tích hiện tại"/g) || []).length, editing ? 1 : 0);
+    if (editing) assert.match(row, /<button[^>]*ga-ai-keep[^>]*aria-label="Giữ dấu tích hiện tại – Nội dung đã chọn"/);
     assert.match(table, /text-success text-xs[^>]*role="note">Mới từ nguồn năm học/);
   }
   const resolved = plan.reviewItems.map((item) => ({ ...item, resolved: true }));
@@ -145,4 +149,7 @@ test('team plan review highlights the content and theme cells and uses the norma
   assert.doesNotMatch(refreshed, /Còn 1 mục|<button/);
   assert.match(refreshed, /class="text-success text-sm" role="status"><strong>Đã rà soát các thay đổi/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, { ...tableProps, reviewItems: resolved })), /ga-source-review-cell/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, {
+    ...tableProps, reviewItems: resolved, canEditContents: true, canAssignContents: true, onKeepSourceTicks() {},
+  })), /Giữ dấu tích hiện tại/);
 });
