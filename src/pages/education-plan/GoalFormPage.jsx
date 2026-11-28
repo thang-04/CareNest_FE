@@ -494,13 +494,15 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     if (review === baseline) return false;
     const updateTick = (doc) => (themeId == null ? doc : setPlanContentTick(doc, contentId, themeId, checked));
     const reviewIds = new Set(Object.keys(review.sourceReviewTouches));
-    saver.savePatch(() => updateTick(review), updateTick).then((saved) => {
-      if (!saved) {
-        toast('Chưa lưu được thao tác rà soát. Vui lòng thử lại.', 'err');
-      } else if (saver.current().reviewItems?.some((item) => reviewIds.has(String(item.reviewItemId)) && !item.resolved)) {
-        toast('Mục này vẫn cần rà soát. Kiểm tra lại dấu tích chủ đề.', 'warn');
-      }
-    });
+    saver
+      .savePatch(() => updateTick(review), updateTick)
+      .then((saved) => {
+        if (!saved) {
+          toast('Chưa lưu được thao tác rà soát. Vui lòng thử lại.', 'err');
+        } else if (saver.current().reviewItems?.some((item) => reviewIds.has(String(item.reviewItemId)) && !item.resolved)) {
+          toast('Mục này vẫn cần rà soát. Kiểm tra lại dấu tích chủ đề.', 'warn');
+        }
+      });
     return true;
   };
   const reviewTicksNow = !annual && canEdit && contentReady && !finishing;
@@ -664,7 +666,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const finish = async (action, note) => {
     if (finishing) return null;
     setFinishing(true);
-    setReviewError('');
     const item =
       action === 'submit'
         ? build('REVIEW', { sentAt: today(), sentBy: me, history: log('Gửi duyệt', note) })
@@ -677,8 +678,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         const msg = saver.error
           ? 'Không thể lưu bản nháp. Vui lòng kiểm tra lại thông tin.'
           : 'Không thể lưu bản nháp trước khi gửi duyệt.';
-        setReviewError(msg);
-        toast(msg, 'err');
         throw new Error(msg);
       }
       finished.current = true;
@@ -706,7 +705,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       guard.leaveNow(exitTo(`${basePath}/${saved.id}`));
       return saved;
     } catch (error) {
-      setReviewError(error.message);
       toast(error.message, 'err');
       if (error.status === 409 || error.status === 403) {
         setContentError(error.message);
@@ -973,7 +971,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             </div>
           </ResponsiveToolbar>
         </div>
-
 
         {!existing && dupGoal && (
           <Notice>

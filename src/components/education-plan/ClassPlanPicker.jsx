@@ -17,10 +17,7 @@ export function SemesterThemePicker({ ctx, semester, classId, themeId, plans, on
   const themes = yearPlan.themes
     .filter((theme) => {
       const id = String(theme.id);
-      return (
-        theme.start && theme.end && semesterThemeIds.has(id) &&
-        (id === currentId || savedThemeIds.has(id) || canOpenUnstarted)
-      );
+      return theme.start && theme.end && semesterThemeIds.has(id) && (id === currentId || savedThemeIds.has(id) || canOpenUnstarted);
     })
     .sort((a, b) => a.start.localeCompare(b.start));
   return (

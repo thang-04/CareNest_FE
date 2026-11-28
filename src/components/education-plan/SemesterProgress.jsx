@@ -42,7 +42,11 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
       version,
       onError: (error) => {
         const details = error.details?.details;
-        if ((action === 'submit' || action === 'principal_publish') && Array.isArray(details) && details.some((item) => item?.themeId && MISSING_LABEL[item.kind])) {
+        if (
+          (action === 'submit' || action === 'principal_publish') &&
+          Array.isArray(details) &&
+          details.some((item) => item?.themeId && MISSING_LABEL[item.kind])
+        ) {
           setReported({ id: pkg.id, snapshot: pkg, items: details });
         }
       },

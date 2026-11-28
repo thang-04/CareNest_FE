@@ -2754,8 +2754,8 @@ h2.ga-cur-domain__head {
   font-weight: var(--fw-semibold);
   box-shadow: inset 0 0 0 1px var(--color-primary-border);
 }
-.ga-team-plan .table.ga-goal-table tbody tr:nth-child(n) > td.ga-source-review-cell,
-.ga-team-plan .table.ga-goal-table thead tr > th.ga-source-review-cell {
+.ga-team-plan .ga-plan-table.ga-goal-table tbody tr:nth-child(n) > td.ga-source-review-cell,
+.ga-team-plan .ga-plan-table.ga-goal-table thead tr > th.ga-source-review-cell {
   background: var(--color-danger-bg);
 }
 .ga-team-plan .ga-goal-table .ga-source-review-cell .text-danger {
@@ -3170,7 +3170,7 @@ html:has(.ga-page) {
   .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) {
     overflow: visible;
   }
-  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) > .table > thead th {
+  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) > .ga-plan-table > thead th {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
     z-index: calc(var(--z-base) + 1);

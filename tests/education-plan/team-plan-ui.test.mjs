@@ -18,6 +18,8 @@ after(async () => {
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
 const { BranchCalendarEditor } = await server.ssrLoadModule('/src/components/education-plan/BranchCalendarEditor.jsx');
+const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
+const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
 const domains = [
   {
@@ -112,9 +114,6 @@ test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi g�
   assert.match(classHtml, /Chủ đề cần từ 2 đến 4 tuần học/);
   assert.match(classHtml, /Nhánh cần từ 1 đến 2 tuần học/);
 });
-
-const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
-const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 
 test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {
   const theme = (id, name, start) => ({ id, name, start, end: start });
