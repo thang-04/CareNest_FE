@@ -201,7 +201,6 @@ function ThemePlanInner() {
             ...w,
             doc: weekContent(w.week.start) ? { ...w.doc, ...weekContent(w.week.start) } : undefined,
           })),
-          leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan?.schoolYear),
         }),
       );
     } catch (err) {
@@ -232,6 +231,7 @@ function ThemePlanInner() {
     theme,
     themeNo: themeNumber(yearPlan, themeId),
     cls,
+    leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan.schoolYear),
     weeks,
     blocks,
     rowOf,
@@ -262,7 +262,6 @@ function ThemePlanInner() {
               </>
             )}
             <FoldAllButton />
-            {/* Lấy / gợi ý hoạt động ở nút "Thao tác" trong card I (Tiền 18/11/2026); Xuất file chủ đề chỉ ở thẻ chủ đề trang danh sách */}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
             {canWrite && !editMode && (
@@ -297,6 +296,11 @@ function ThemePlanInner() {
                   <Save size={16} aria-hidden /> Lưu
                 </Button>
               </>
+            )}
+            {saved?.permissions?.canExport === true && (
+              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
+                Xuất file
+              </Button>
             )}
             {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
           </div>
