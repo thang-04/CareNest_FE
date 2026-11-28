@@ -1,6 +1,5 @@
 import { SelectField } from '@/components/form/Field';
 import { Button } from '@/components/ui/Button';
-import { ddmm } from '@/models/education-plan/classPlan';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 
 const savedKeys = (plans, classId, yearPlanId, key) =>
@@ -43,7 +42,7 @@ export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo }) {
     .filter((item) => String(item.theme.id) === String(week.theme.id))
     .map((item, index) => ({
       id: item.start,
-      label: `Tuần ${index + 1} · ${ddmm(item.start)} → ${ddmm(item.end)}`,
+      label: `Tuần ${index + 1}`,
       status: statusOf(savedWeeks.has(item.start)),
     }))
     .filter(({ id }) => id === week.start || savedWeeks.has(id) || canOpenUnstarted);
@@ -77,9 +76,10 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
               variant={active ? 'outline-primary' : undefined}
               className="ga-class-plan-picker__choice"
               aria-current={active ? 'true' : undefined}
+              title={item.label}
               onClick={() => go(item.id)}
             >
-              <span className="fw-600">{item.label}</span>
+              <span className="fw-600 ga-class-plan-picker__label">{item.label}</span>
               <span className="text-xs ga-class-plan-picker__status">{active ? 'Đang mở' : item.status}</span>
             </Button>
           );

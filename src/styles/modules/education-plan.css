@@ -3067,7 +3067,7 @@ h2.ga-cur-domain__head {
 }
 
 .ga-class-plan-picker {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
 }
 .ga-class-plan-picker__title {
   margin-bottom: var(--space-2);
@@ -3078,17 +3078,22 @@ h2.ga-cur-domain__head {
   gap: var(--space-2);
 }
 .ga-class-plan-picker .ga-class-plan-picker__choice {
-  flex: 1 1 calc(var(--space-16) * 2);
+  flex: 0 1 auto;
   min-width: 0;
-  height: auto;
-  min-height: var(--space-12);
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  max-width: 100%;
+  height: var(--btn-height-sm);
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.ga-class-plan-picker__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ga-class-plan-picker__status {
+  flex-shrink: 0;
 }
 .ga-class-plan-picker__choice[aria-current='true'] {
   background: var(--color-primary-soft);

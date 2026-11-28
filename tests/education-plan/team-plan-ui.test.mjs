@@ -175,14 +175,14 @@ test('day plan picker switches among weeks of the current theme and retains the 
   };
   const day = renderToStaticMarkup(React.createElement(DayWeekPicker, dayProps));
   assert.match(day, /Chuyển tuần/);
-  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1 · 07\/09 → 11\/09/);
-  assert.match(day, /Tuần 2 · 14\/09 → 18\/09 · Chưa soạn/);
-  assert.match(day, /Tuần 3 · 21\/09 → 25\/09 · Đã có kế hoạch/);
-  assert.doesNotMatch(day, /Chuyển chủ đề|05\/10/);
+  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><span[^>]*>Đang mở/);
+  assert.match(day, /Tuần 2 · Chưa soạn/);
+  assert.match(day, /Tuần 3 · Đã có kế hoạch/);
+  assert.doesNotMatch(day, /Chuyển chủ đề|\d{2}\/\d{2}|→/);
 
   const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
   const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
-  assert.match(readOnly, /Tuần 3 · 21\/09 → 25\/09/);
+  assert.match(readOnly, /Tuần 3 · Đã có kế hoạch/);
   assert.doesNotMatch(readOnly, /Tuần 2/);
   DayWeekPicker(dayProps).props.onSelect('2026-09-14');
   DayWeekPicker(historical).props.onSelect('2026-09-21');
