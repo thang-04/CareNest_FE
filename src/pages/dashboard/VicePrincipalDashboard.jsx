@@ -35,7 +35,7 @@ export default function VicePrincipalDashboard() {
   const dayQ = useDayProgress(todayQ);
   const childrenQ = useWidget((u) => getChildren({ schoolYear }, u), [schoolYear]);
   const parentsQ = useWidget((u) => getParentAccounts({ status: 'NOT_ACTIVATED' }, u));
-  // Kho khô nối API thì báo thiếu lấy từ "Phần thiếu chờ bổ sung"; màn báo thiếu cũ chỉ còn ở bản demo
+  // Kho khô nối API thì báo thiếu lấy từ "Kho khô còn thiếu"; màn báo thiếu cũ chỉ còn ở bản demo
   const missingQ = useWidget(
     (u) =>
       isDemoModule('dry-stock')

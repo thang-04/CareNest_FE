@@ -211,7 +211,7 @@ export default function WeeklyPlanPage() {
 
   const head = (
     <>
-      <PageHeader crumbs={weeklyCrumbs()} title="Kế hoạch tuần" readOnly={!!plan && !plan.canEdit} />
+      <PageHeader crumbs={weeklyCrumbs()} title="Thực đơn tuần" readOnly={!!plan && !plan.canEdit} />
       <div className="td-week-toolbar">
         {blocks.length > 0 && (
           <Tabs

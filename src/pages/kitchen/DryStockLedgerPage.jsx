@@ -37,7 +37,7 @@ const TABS = {
     View: StockMovementsTab,
   },
   shortfalls: {
-    label: 'Phần thiếu chờ bổ sung',
+    label: 'Kho khô còn thiếu',
     to: '/kitchen/stock-shortfalls',
     crumb: KITCHEN_PAGES.stockShortfalls,
     desc: 'Thực phẩm kho chưa đủ để trừ theo số suất. Nhập kho bổ sung để xử lý.',
