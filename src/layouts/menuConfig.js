@@ -81,7 +81,7 @@ const GROUPS = {
   },
   // Nhóm bán trú theo việc của PHT dinh dưỡng (BE docs/business/flows/meal-management-permissions.md mục 1)
   nutrition: {
-    label: 'Thực đơn & dinh dưỡng',
+    label: 'Thực đơn & đặt hàng',
     icon: ForkKnife,
   },
   kitchenOps: {
@@ -89,7 +89,7 @@ const GROUPS = {
     icon: ChefHat,
   },
   stock: {
-    label: 'Kho thực phẩm',
+    label: 'Kho khô',
     icon: Boxes,
   },
   foodSafety: {
@@ -335,7 +335,7 @@ const ITEMS = {
     to: MENU_TEMPLATE_API ? '/menu/templates' : '/menu/menus',
   },
   weeklyMenus: {
-    label: 'Kế hoạch tuần & công bố',
+    label: 'Thực đơn tuần',
     to: '/menu/weekly',
   },
   nutrition: {
@@ -343,7 +343,7 @@ const ITEMS = {
     to: '/menu/nutrition',
   },
   publishedMenu: {
-    label: 'Thực đơn bếp nhận',
+    label: 'Bếp hôm nay',
     to: '/kitchen/published-menu',
   },
   mealPhotos: {
@@ -359,7 +359,7 @@ const ITEMS = {
     to: '/kitchen/stock-history',
   },
   stockShortfalls: {
-    label: 'Phần thiếu chờ bổ sung',
+    label: 'Kho khô còn thiếu',
     to: '/kitchen/stock-shortfalls',
   },
   suppliers: {
@@ -371,7 +371,7 @@ const ITEMS = {
     to: '/kitchen/dry-stock',
   },
   freshReceipts: {
-    label: 'Kiểm nhận hàng hôm nay',
+    label: 'Kiểm nhận hàng tươi',
     to: '/kitchen/fresh-receipts',
   },
   inspections: {
@@ -420,15 +420,16 @@ const account = group('system', ['profile', 'signatures', 'password']);
 const adminAccount = group('system', ['profile', 'password']);
 // Nhãn khu trên sidebar: các mục liền nhau cùng `section` được Sidebar gom dưới một nhãn
 const BOARDING_SECTION = 'Bán trú';
-// Khu bán trú: "Bán trú hôm nay" đứng đầu, rồi năm nhóm theo thứ tự cố định; nhóm không có mục nào thì bỏ
+// Khu bán trú: "Bán trú hôm nay" đứng đầu, rồi năm nhóm theo nhịp làm việc (tuần → trong ngày → hồ sơ ATTP → kho → thiết lập);
+// nhóm không có mục nào thì bỏ
 const boardingSection = ({ nutrition = [], kitchenOps = [], stock = [], foodSafety = [], catalog = [] }) =>
   [
     link('boardingToday'),
     ...[
       ['nutrition', nutrition],
       ['kitchenOps', kitchenOps],
-      ['stock', stock],
       ['foodSafety', foodSafety],
+      ['stock', stock],
       ['catalog', catalog],
     ]
       .filter(([, keys]) => keys.length)
@@ -478,11 +479,11 @@ const MENUS = {
       'assessDayUnlocks',
     ]),
     ...boardingSection({
-      nutrition: ['weeklyMenus', 'nutrition', 'menus'],
-      kitchenOps: ['mealCount', 'publishedMenu', 'forecast', 'dayMarket', 'freshReceipts'],
-      stock: ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls'],
+      nutrition: ['weeklyMenus', 'nutrition', 'forecast', 'menus'],
+      kitchenOps: ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu'],
       foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
-      catalog: ['foods', 'dishes', 'nutritionSetup', 'suppliers'],
+      stock: ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory'],
+      catalog: ['nutritionSetup', 'foods', 'dishes', 'suppliers'],
     }),
     account,
   ],
@@ -516,11 +517,11 @@ const MENUS = {
       'assessDayUnlocks',
     ]),
     ...boardingSection({
-      nutrition: ['weeklyMenus', 'nutrition', 'menus'],
-      kitchenOps: ['mealCount', 'publishedMenu', 'forecast', 'dayMarket', 'freshReceipts'],
-      stock: ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls'],
+      nutrition: ['weeklyMenus', 'nutrition', 'forecast', 'menus'],
+      kitchenOps: ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu'],
       foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
-      catalog: ['foods', 'dishes', 'nutritionSetup', 'suppliers'],
+      stock: ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory'],
+      catalog: ['nutritionSetup', 'foods', 'dishes', 'suppliers'],
     }),
     account,
   ],
@@ -621,12 +622,11 @@ const withTeacherAssignment = (menu, user) => {
 
 /** Mảng chưa được thêm cho Phó hiệu trưởng (Không có): ẩn nhóm / mục menu tương ứng. */
 const AREA_GROUPS = {
-  menu: ['nutrition'],
   children: ['children'],
 };
 const AREA_ITEMS = {
-  // NCC vẫn hiện để PHT lập phiếu nhập kho khi chưa được giao mảng thực đơn
-  menu: ['foods', 'dishes', 'nutritionSetup'],
+  // Ẩn từng mục thực đơn, không ẩn cả nhóm: Bản dự trù cùng nhóm vẫn hiện như trước; NCC vẫn hiện để PHT lập phiếu nhập kho
+  menu: ['weeklyMenus', 'nutrition', 'menus', 'foods', 'dishes', 'nutritionSetup'],
   rooms: ['schoolRooms'],
   staff: ['schoolStaffView'],
   yearPlacement: ['schoolPlacement'],

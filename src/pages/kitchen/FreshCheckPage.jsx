@@ -13,7 +13,7 @@ import { isIsoDate, todayInput } from '@/utils/format';
 import '@/styles/modules/kitchen.css';
 
 /**
- * Kiểm nhận hàng hôm nay trên BE (`/kitchen/fresh-receipts`): hàng tươi hai lần trong ngày — lần 1 so bản dự trù, lần 2 so
+ * Kiểm nhận hàng tươi trên BE (`/kitchen/fresh-receipts`): hàng tươi hai lần trong ngày — lần 1 so bản dự trù, lần 2 so
  * bản cân đối lần 2 (xử lý chênh lệch) hoặc suất đã xác nhận — và các đợt hàng khô giao trong ngày (so lượng đặt của bản dự trù). Chọn ngày và điểm trường (?date=&campusId=); lần nào mở được, số cần nhận, quyền ghi đều do BE trả.
  */
 export default function FreshCheckPage() {
@@ -111,7 +111,7 @@ export default function FreshCheckPage() {
     <div className="page">
       <PageHeader
         crumbs={kitchenCrumbs(KITCHEN_PAGES.freshReceipts)}
-        title="Kiểm nhận hàng hôm nay"
+        title="Kiểm nhận hàng tươi"
         readOnly={!!check.data && !check.data.canManage}
       />
       <div className="kb-toolbar">

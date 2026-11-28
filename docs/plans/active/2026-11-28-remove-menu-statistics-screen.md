@@ -137,10 +137,16 @@ Hiện trạng:
 - Khác plan: không cần sửa `src/utils/kitchen/breadcrumbs.js`; thêm test `tests/menu/legacy-statistics-redirect.test.mjs`; hàm `legacyStatisticsTarget` đặt ở `src/utils/menu-planning/menuStatistics.js`.
 - Tiếp: Phase 2 dọn code; cân nhắc tiêu đề bản demo `WeeklyForecastPage` "Dự trù & đi chợ".
 
-### 2026-11-28 — Phase 2 (chờ review)
-- Commit: chưa commit
+### 2026-11-28 — Phase 2 (done)
+- Commit: `6b3ca974`
 - Xóa: `MenuStatisticsPage.jsx`, `MenuStatisticsPrint.jsx`, `tests/menu/menu-statistics-export.test.mjs`; `MenuStatistics.jsx` chỉ còn `StatisticsNutrition`; `menuStatistics.js` còn `ageGroupOptions`, `dishNutrition`, `legacyStatisticsTarget`, `catalogIngredientLines`; bỏ CSS `td-stat-filters*`, `td-stat-group`, `td-stat-subtotal`, `td-stat-table__session`; `integrationModules` bỏ `/menu/statistics`.
 - Verify: `npm run verify` → 10 bộ test, 1981 pass, 0 fail; lint, prettier, check-design, check-api, build đạt
 - Trình duyệt (mock, PHT): sidebar mở Đi chợ theo ngày, mục được tô sáng sau Bản dự trù; màn báo lỗi tải dữ liệu vì mock không có BE (có từ trước).
 - Khác plan: `docs/architecture/ROUTE_MAP.md`, `docs/features/nutrition-inventory.md` không nhắc màn cũ nên không sửa. `src/styles/components.css:3059-3066` còn `.td-stat-filters` trong `:is(...)` — vùng dùng chung, để nguyên (vô hại).
 - Tiếp: user review; commit Phase 2; tiêu đề bản demo `WeeklyForecastPage` "Dự trù & đi chợ" chưa đổi.
+
+### 2026-11-28 — Bổ sung: sắp lại sidebar bán trú (user duyệt 28/11)
+- Nhóm theo nhịp làm việc: Thực đơn & đặt hàng (Thực đơn tuần, Cân đối khẩu phần, Bản dự trù, Mẫu thực đơn) → Vận hành bếp (Kiểm nhận hàng tươi, Sổ suất ăn, Đi chợ theo ngày, Bếp hôm nay) → An toàn thực phẩm → Kho khô (Tồn kho khô, Kho khô còn thiếu, Phiếu nhập, Lịch sử nhập/trừ) → Danh mục & thiết lập (Định mức, Thực phẩm, Món ăn, NCC).
+- Đổi tên: Kế hoạch tuần & công bố → Thực đơn tuần; Thực đơn bếp nhận → Bếp hôm nay; Kiểm nhận hàng hôm nay → Kiểm nhận hàng tươi; Phần thiếu chờ bổ sung → Kho khô còn thiếu; nhóm Thực đơn & dinh dưỡng → Thực đơn & đặt hàng; Kho thực phẩm → Kho khô. Tiêu đề trang, breadcrumb, tab kho, quick action đổi theo.
+- PHT chưa được giao mảng thực đơn: ẩn từng mục thực đơn thay vì cả nhóm, để Bản dự trù (chuyển vào nhóm này) vẫn hiện như trước.
+- Verify: `npm run verify` → 10 bộ test, 1981 pass, 0 fail; lint, prettier, check-design, check-api, build đạt. Trình duyệt (mock, PHT): sidebar đúng thứ tự và tên mới.
