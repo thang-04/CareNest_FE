@@ -24,6 +24,15 @@ export function useActivationCode() {
       setConfirmId(null);
     }
   };
-  const dialog = confirmId != null && <ConfirmationModal open title="Gửi lại mã kích hoạt?" message="Hệ thống tạo mã kích hoạt mới và gửi qua SMS. Mã kích hoạt trước đó sẽ hết hiệu lực." confirmLabel="Gửi lại mã" onConfirm={() => send(confirmId)} onClose={() => !pending.current && setConfirmId(null)} />;
+  const dialog = confirmId != null && (
+    <ConfirmationModal
+      open
+      title="Gửi lại mã kích hoạt?"
+      message="Hệ thống tạo mã kích hoạt mới và gửi qua SMS. Mã kích hoạt trước đó sẽ hết hiệu lực."
+      confirmLabel="Gửi lại mã"
+      onConfirm={() => send(confirmId)}
+      onClose={() => !pending.current && setConfirmId(null)}
+    />
+  );
   return { resend, dialog };
 }

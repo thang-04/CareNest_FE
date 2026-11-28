@@ -46,7 +46,9 @@ export default function VicePrincipalDashboard() {
           : Promise.resolve([]),
     [campusId],
   );
-  const pendingPlacement = (childrenQ.data || []).filter((c) => c.status === CHILD_STATUS.PENDING_PLACEMENT && canPlaceChild(c, user)).length;
+  const pendingPlacement = (childrenQ.data || []).filter(
+    (c) => c.status === CHILD_STATUS.PENDING_PLACEMENT && canPlaceChild(c, user),
+  ).length;
   const campus = md.campusById(campusId);
   const campusLabel = campus?.shortName || campus?.name;
   const shortcuts = [

@@ -31,7 +31,11 @@ const childCan = (user, task, campusId) => {
   if (!isBeUser(user)) return areaAllows(user, 'children', campusId, task === 'create' ? 'create' : 'update');
   if (!isPrincipal(user) && !isVicePrincipal(user)) return false;
   if (!BE_CHILD_CODES[task].some((code) => user.bePermissions.includes(code))) return false;
-  return isPrincipal(user) || !campusId || BE_CHILD_CODES[task].some((code) => user.bePermissions.includes(code) && inBePermissionScope(user, code, campusId));
+  return (
+    isPrincipal(user) ||
+    !campusId ||
+    BE_CHILD_CODES[task].some((code) => user.bePermissions.includes(code) && inBePermissionScope(user, code, campusId))
+  );
 };
 
 export const teachesClass = (cls, user) => !!cls && isTeacherRole(user) && (cls.teacherIds || []).includes(user.id);
@@ -111,7 +115,10 @@ export const canEditMeasurement = canRecordMeasurement;
 export const canReviewHealthTrend = canRecordMeasurement;
 
 export const canAnalyzeHealthTrend = (child, user, cls) =>
-  !!child && (isPrincipal(user) || (isVicePrincipal(user) && (isBeUser(user) ? ownsCampus(user, child.campusId) : String(user.campusId) === String(child.campusId))) || teachesClass(cls, user));
+  !!child &&
+  (isPrincipal(user) ||
+    (isVicePrincipal(user) && (isBeUser(user) ? ownsCampus(user, child.campusId) : String(user.campusId) === String(child.campusId))) ||
+    teachesClass(cls, user));
 
 /*
  * Đợt khám, kỳ cân đo (user chốt 2026-10-31, PROPOSED): Hiệu trưởng mọi điểm trường, PHT điểm trường của mình; giáo viên xem.

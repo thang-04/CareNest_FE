@@ -405,7 +405,9 @@ export default function EnrollChildPage() {
               </div>
               {saved.plannedAdmission && <div>{plannedAdmissionNotice(saved.plannedAdmission)}</div>}
               {codeSent.length > 0 && <div>Đã tạo tài khoản phụ huynh, mã kích hoạt gửi qua SMS tới {phones(codeSent)}.</div>}
-              {codeFailed.length > 0 && <div>Chưa gửi được SMS mã kích hoạt tới {phones(codeFailed)}: gửi lại mã kích hoạt ở màn Tài khoản phụ huynh.</div>}
+              {codeFailed.length > 0 && (
+                <div>Chưa gửi được SMS mã kích hoạt tới {phones(codeFailed)}: gửi lại mã kích hoạt ở màn Tài khoản phụ huynh.</div>
+              )}
               {smsSent.length > 0 && <div>Đã tạo tài khoản phụ huynh, mật khẩu tạm gửi qua SMS tới {phones(smsSent)}.</div>}
               {renamedSent.length > 0 && (
                 <div>Tài khoản có sẵn đổi tên đăng nhập sang {phones(renamedSent)}; mật khẩu tạm mới đã gửi qua SMS tới số mới.</div>

@@ -109,7 +109,14 @@ export default function ChildHealthRecordPage() {
     canRecord && open?.kind === CAMPAIGN_KIND.EXAM && open.resultStatus !== EXAM_STATUS.CONCLUDED && open.resultStatus !== 'LEGACY';
   const entryLink = (to, label, icon, primary = false, continuing = false) => {
     const className = primary ? 'btn btn--primary' : 'btn';
-    const disabledReason = continuing && absentToday ? (rosterError ? 'Không tải được danh sách trẻ.' : rosterLoading ? 'Đang tải danh sách trẻ.' : '') : entryDisabledReason;
+    const disabledReason =
+      continuing && absentToday
+        ? rosterError
+          ? 'Không tải được danh sách trẻ.'
+          : rosterLoading
+            ? 'Đang tải danh sách trẻ.'
+            : ''
+        : entryDisabledReason;
     return disabledReason ? (
       <Button className={className} disabledReason={disabledReason}>
         {icon} {label}

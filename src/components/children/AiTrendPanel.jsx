@@ -106,15 +106,17 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
               </Button>
             </>
           )}
-          {canAnalyze && <Button
-            size="sm"
-            variant={hasAnalysis ? undefined : 'primary'}
-            icon={RefreshCw}
-            onClick={analyze}
-            disabled={loading || analyzing || editing}
-          >
-            {analyzeLabel}
-          </Button>}
+          {canAnalyze && (
+            <Button
+              size="sm"
+              variant={hasAnalysis ? undefined : 'primary'}
+              icon={RefreshCw}
+              onClick={analyze}
+              disabled={loading || analyzing || editing}
+            >
+              {analyzeLabel}
+            </Button>
+          )}
         </div>
       </div>
       <div className="card__body">

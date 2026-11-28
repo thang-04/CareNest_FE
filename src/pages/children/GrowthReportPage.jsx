@@ -124,9 +124,7 @@ export default function GrowthReportPage() {
   const campusOptions = md.campuses;
   // id /campuses là số khi nối BE, tham số URL là chuỗi
   const campusId = campusOptions.some((c) => sameId(c.id, filters.campusId)) ? filters.campusId : '';
-  const scopeLabel = campusId
-    ? campusOptions.find((c) => sameId(c.id, campusId))?.name || ''
-    : 'Tất cả điểm trường';
+  const scopeLabel = campusId ? campusOptions.find((c) => sameId(c.id, campusId))?.name || '' : 'Tất cả điểm trường';
 
   const { report, loading, error, reload } = useGrowthReport({ month, campusId });
   const shown = report && report.month === month ? report : null;
@@ -193,13 +191,13 @@ export default function GrowthReportPage() {
               </option>
             ))}
           </select>
-            <CampusFilter
-              campuses={campusOptions}
-              value={campusId}
-              onChange={(v) => setFilters({ campusId: v })}
-              allLabel="Tất cả điểm trường"
-              hideLabel
-            />
+          <CampusFilter
+            campuses={campusOptions}
+            value={campusId}
+            onChange={(v) => setFilters({ campusId: v })}
+            allLabel="Tất cả điểm trường"
+            hideLabel
+          />
           {/* Cùng hàng bộ lọc, dồn phải; hẹp thì tự xuống hàng (G94-426) */}
           <div className="filter-bar__end">
             <button className="btn" onClick={exportExcel} disabled={!shown || busy}>

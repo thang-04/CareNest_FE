@@ -23,7 +23,8 @@ export function PhoneChangeReview({ onChanged }) {
       setRejecting(null);
       setApproving(null);
       if (rejectingRequest) toast.success('Đã từ chối yêu cầu đổi số.');
-      else if (result.smsStatus === 'FAILED') toast.warning('Đã duyệt đổi số nhưng chưa gửi được SMS tới số mới. Cấp lại mật khẩu tạm ở màn Tài khoản phụ huynh.', 'Gửi SMS lỗi');
+      else if (result.smsStatus === 'FAILED')
+        toast.warning('Đã duyệt đổi số nhưng chưa gửi được SMS tới số mới. Cấp lại mật khẩu tạm ở màn Tài khoản phụ huynh.', 'Gửi SMS lỗi');
       else if (result.smsStatus === 'SENT') toast.success('Đã duyệt yêu cầu đổi số. Đã gửi SMS tới số mới.');
       else toast.success('Đã duyệt yêu cầu đổi số.');
       reload();

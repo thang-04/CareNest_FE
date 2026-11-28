@@ -64,8 +64,7 @@ const scopedClasses = (db, user, campusId) => {
   return ofCampus.filter((c) => teachesClass(c, user));
 };
 
-const canSeeCampaign = (db, user, c) =>
-  isPrincipal(user) || isVicePrincipal(user) || scopedClasses(db, user, c.campusId).length > 0;
+const canSeeCampaign = (db, user, c) => isPrincipal(user) || isVicePrincipal(user) || scopedClasses(db, user, c.campusId).length > 0;
 
 const findCampaign = (db, id, user) => {
   const c = db.healthCheckCampaigns.find((x) => x.id === id);

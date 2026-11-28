@@ -233,7 +233,9 @@ export const guardianMockRepository = {
     if (account.status !== 'PENDING_ACTIVATION') throw new ApiError(409, 'Tài khoản không chờ kích hoạt.');
     const failed = account.phone.endsWith('99');
     return {
-      userId: id, username: account.username, smsStatus: failed ? 'FAILED' : 'SENT',
+      userId: id,
+      username: account.username,
+      smsStatus: failed ? 'FAILED' : 'SENT',
       expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     };
   },

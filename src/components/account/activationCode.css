@@ -7,5 +7,7 @@
     position: static;
     background: transparent;
   }
-  .activation-slip .no-print { display: none !important; }
+  .activation-slip .no-print {
+    display: none !important;
+  }
 }

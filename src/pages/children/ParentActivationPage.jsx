@@ -244,11 +244,7 @@ export default function ParentActivationPage() {
       ) : !campuses.length ? (
         <section className="card pa-state-panel">
           <PeopleTabs embedded />
-          <EmptyState
-            icon={Users}
-            title="Chưa có điểm trường"
-            description="Năm học này chưa có điểm trường."
-          />
+          <EmptyState icon={Users} title="Chưa có điểm trường" description="Năm học này chưa có điểm trường." />
         </section>
       ) : !groups.length ? (
         <section className="card pa-state-panel">
