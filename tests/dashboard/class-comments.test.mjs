@@ -189,3 +189,13 @@ test('nhận xét chung của lớp quá 500 ký tự: báo lỗi dưới ô nh�
   await repo.saveDailyGeneral({ classId: CLASS, date: TODAY, entries: [], classComment: 'a'.repeat(CLASS_COMMENT_MAX) }, TEACHER);
   assert.equal(readDb().classDailyComments.length, 1);
 });
+
+test('ngày nghỉ: mock trả mã BE 7302 như ASSESSMENT_NOT_SCHOOL_DAY để màn báo "không phải ngày học", không hiện lỗi tải', async () => {
+  // 24/10/2026 là thứ Bảy, đã qua so với hôm nay của test
+  await assert.rejects(repo.getDailyAssessment({ classId: CLASS, date: '2026-10-24' }, TEACHER), (err) => {
+    assert.equal(err.status, 400);
+    assert.equal(err.errorCode, 7302);
+    assert.equal(err.details.date, 'Ngày đã chọn không phải ngày học.');
+    return true;
+  });
+});
