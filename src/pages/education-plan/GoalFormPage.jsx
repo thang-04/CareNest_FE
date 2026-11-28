@@ -17,7 +17,7 @@ import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEduc
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { useYearPlanAutosave } from '@/hooks/education-plan/useYearPlanAutosave';
-import { recoveryText, trackSourceReviewTick } from '@/models/education-plan/yearPlanAutosave.mjs';
+import { recoveryText, setPlanContentTick, trackSourceReviewTick } from '@/models/education-plan/yearPlanAutosave.mjs';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { ROLES } from '@/models/User';
@@ -486,6 +486,23 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       return formOf(saved);
     },
   });
+  const saveSourceReview = (contentId, goalId, themeId, checked) => {
+    const baseline = saver.saved();
+    if (!baseline) return false;
+    const review = trackSourceReviewTick(baseline, contentId, themeId, goalId);
+    if (review === baseline) return false;
+    const updateTick = (doc) => (themeId == null ? doc : setPlanContentTick(doc, contentId, themeId, checked));
+    const reviewIds = new Set(Object.keys(review.sourceReviewTouches));
+    saver.savePatch(() => updateTick(review), updateTick).then((saved) => {
+      if (!saved) {
+        toast('Chưa lưu được thao tác rà soát. Vui lòng thử lại.', 'err');
+      } else if (saver.current().reviewItems?.some((item) => reviewIds.has(String(item.reviewItemId)) && !item.resolved)) {
+        toast('Mục này vẫn cần rà soát. Kiểm tra lại dấu tích chủ đề.', 'warn');
+      }
+    });
+    return true;
+  };
+  const reviewTicksNow = !annual && canEdit && contentReady && !finishing;
   const aiGoalAllowed = annual && saveReady && !finishing && form.canEditCurriculum !== false;
   const aiGoalState = useRef(null);
   aiGoalState.current = { allowed: aiGoalAllowed, form };
@@ -1253,15 +1270,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             numbers={numbers}
             showRequired={requireDates}
             onChange={(domains) => set({ domains })}
-            onThemeTick={(contentId, themeId, goalId) => setForm((current) => trackSourceReviewTick(current, contentId, themeId, goalId))}
-            onKeepSourceTicks={
-              !annual && canEdit && contentReady && !finishing
-                ? (contentId, goalId) => {
-                    setForm((current) => trackSourceReviewTick(current, contentId, undefined, goalId));
-                    toast('Đã ghi nhận giữ dấu tích hiện tại. Bấm Lưu để hoàn tất.');
-                  }
-                : undefined
-            }
+            onReviewThemeTick={reviewTicksNow ? saveSourceReview : undefined}
+            onKeepSourceTicks={reviewTicksNow ? saveSourceReview : undefined}
+            ticksBusy={reviewTicksNow && saver.saving}
             aiPending={annual ? aiPending : undefined}
             onAiKeep={settleAiContent}
             onAiDrop={dropAiContent}

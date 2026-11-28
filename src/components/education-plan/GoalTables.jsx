@@ -148,8 +148,9 @@ export function GoalTable({
   onChange,
   readOnly: viewOnly = false,
   canAssignContents = false,
-  onThemeTick,
+  onReviewThemeTick,
   onKeepSourceTicks,
+  ticksBusy = false,
   canEditContents = false,
   fixedCells = false,
   editLabels = false,
@@ -291,8 +292,8 @@ export function GoalTable({
   };
   const flip = (list, id) => (list.includes(id) ? list.filter((t) => t !== id) : [...list, id]);
   const toggleTick = (di, r, c, themeId) => {
+    if (ticksBusy || onReviewThemeTick?.(c.id, r.id, themeId, !c.themes.includes(themeId))) return;
     mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, themes: flip(x.themes, themeId) } : x)));
-    onThemeTick?.(c.id, themeId, r.id);
   };
   /** Các ô "Chủ đề thực hiện" của một nội dung (c = null: mục tiêu chưa có nội dung, ô trống). */
   const themeCells = (di, r, c, label, needsReview = false) =>
@@ -310,7 +311,7 @@ export function GoalTable({
           onClick={
             c && (edit || canAssignContents)
               ? (e) => {
-                  if (e.target !== e.currentTarget || blocked) return;
+                  if (e.target !== e.currentTarget || blocked || ticksBusy) return;
                   e.currentTarget.querySelector('button')?.focus();
                   toggleTick(di, r, c, t.id);
                 }
@@ -324,7 +325,7 @@ export function GoalTable({
               aria-pressed={on}
               aria-label={`Chủ đề ${t.name || abbr} – ${label}`}
               title={blocked ? 'Nhập nội dung trước khi tích chủ đề' : t.name}
-              disabled={blocked}
+              disabled={blocked || ticksBusy}
               onClick={() => toggleTick(di, r, c, t.id)}
             >
               {on ? tickLabel : ''}
@@ -653,6 +654,7 @@ export function GoalTable({
                       icon={Check}
                       title="Giữ dấu tích hiện tại"
                       aria-label={`Giữ dấu tích hiện tại – ${c.text}`}
+                      disabled={ticksBusy}
                       onClick={() => onKeepSourceTicks(c.id, r.id)}
                     />
                   </div>

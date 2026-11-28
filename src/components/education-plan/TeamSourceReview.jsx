@@ -30,7 +30,7 @@ export default function TeamSourceReview({ plan, editing = false }) {
             {unresolved.length ? `Còn ${unresolved.length} mục cần rà soát trước khi gửi duyệt` : 'Đã rà soát các thay đổi của nguồn'}
           </strong>
           {editing && unresolved.length > 0 && (
-            <p>Kiểm tra dấu tích ở dòng đỏ hoặc cột chủ đề có nhãn rà soát, rồi bấm Lưu. Nếu dấu tích ở dòng đỏ đã đúng, bấm ✓ Giữ dấu tích hiện tại.</p>
+            <p>Nếu dấu tích ở dòng đỏ đã đúng, bấm ✓ Giữ dấu tích hiện tại. Đổi dấu tích ở dòng đỏ hoặc cột có nhãn rà soát sẽ lưu ngay ô vừa đổi.</p>
           )}
         </Notice>
       )}

@@ -121,7 +121,7 @@ test('team plan review highlights the content and theme cells and uses the norma
     newItems: [{ itemKind: 'CONTENT', itemId: 'c2' }] };
   const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan, editing: true }));
   assert.match(html, /Còn 1 mục cần rà soát/);
-  assert.match(html, /bấm Lưu/);
+  assert.match(html, /lưu ngay ô vừa đổi/);
   assert.match(html, /✓ Giữ dấu tích hiện tại/);
   assert.doesNotMatch(html, /SOURCE_CHANGED|SOURCE_REMOVED/);
   assert.match(html, /Mới: Nội dung không chọn/);

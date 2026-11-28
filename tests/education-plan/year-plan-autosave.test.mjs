@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileYearPlanIds, createSaveQueue, trackSourceReviewTick, yearPlanContentKey } from '../../src/models/education-plan/yearPlanAutosave.mjs';
+import { reconcileYearPlanIds, createSaveQueue, setPlanContentTick, trackSourceReviewTick, yearPlanContentKey } from '../../src/models/education-plan/yearPlanAutosave.mjs';
 
 test('reselecting the same theme makes only the reviewed row and theme pending', () => {
   const reviewItems = [
@@ -39,6 +39,50 @@ test('keeping source ticks queues the reviewed row without changing its themes',
   assert.deepEqual(confirmed.sourceReviewTouches, { 90: 1 });
   assert.notEqual(yearPlanContentKey(confirmed), yearPlanContentKey(initial));
   assert.deepEqual(reconcileYearPlanIds(confirmed, confirmed, initial).reviewItems, initial.reviewItems);
+});
+
+test('saving a red tick writes only that action and leaves other edits pending', async () => {
+  const baseline = {
+    title: 'Đã lưu',
+    domains: [{ rows: [{ id: 'g', contents: [{ id: 'c', themes: ['old'] }, { id: 'other', themes: [] }] }] }],
+    reviewItems: [{ reviewItemId: '90', itemKind: 'THEME', itemId: 't' }],
+  };
+  let draft = baseline;
+  let release;
+  const requests = [];
+  const queue = createSaveQueue({
+    uuid: () => 'request-id',
+    read: () => draft,
+    write: async (snapshot) => {
+      requests.push(snapshot);
+      if (requests.length === 1) await new Promise((resolve) => { release = resolve; });
+      return { ...snapshot, reviewItems: [{ ...baseline.reviewItems[0], resolved: true }] };
+    },
+    accept: (saved, snapshot, merge) => {
+      draft = reconcileYearPlanIds(merge ? merge(draft) : draft, snapshot, saved);
+      return reconcileYearPlanIds(snapshot, snapshot, saved);
+    },
+    onState() {},
+  });
+
+  draft = { ...setPlanContentTick(draft, 'other', 'manual', true), title: 'Đang sửa' };
+  const update = (doc) => setPlanContentTick(doc, 'c', 't', true);
+  const reviewed = trackSourceReviewTick(update(baseline), 'c', 't', 'g');
+  const immediate = queue.savePatch(reviewed, update);
+  assert.deepEqual(requests[0].domains[0].rows[0].contents.map((c) => c.themes), [['old', 't'], []]);
+  assert.equal(requests[0].title, 'Đã lưu');
+  assert.deepEqual(requests[0].sourceReviewTouches, { 90: 1 });
+  assert.equal(await queue.savePatch(reviewed, update), false);
+  release();
+  assert.equal(await immediate, true);
+  assert.equal(requests.length, 1);
+  assert.equal(draft.reviewItems[0].resolved, true);
+  assert.equal(queue.dirty(), true);
+
+  assert.equal(await queue.flush(), true);
+  assert.equal(requests[1].title, 'Đang sửa');
+  assert.deepEqual(requests[1].domains[0].rows[0].contents.map((c) => c.themes), [['old', 't'], ['manual']]);
+  assert.equal(queue.dirty(), false);
 });
 
 test('saving assigns branch and parent theme IDs without losing edits made while waiting', () => {
