@@ -171,7 +171,8 @@ export default function WeeklyForecastPage() {
       {(ready || (canEdit && weekStart <= thisWeek)) && (
         <div className="kb-toolbar__end">
           {ready && (
-            <Link className="btn" to={`/kitchen/market-day?campusId=${campusId}&date=${dayInWeek}`}>
+            // Màn này chỉ chạy khi hàng tươi còn demo; "Đi chợ theo ngày" nối BE ⇒ sang bản demo tương ứng
+            <Link className="btn" to={`/kitchen/required-quantity?campusId=${campusId}&date=${dayInWeek}`}>
               <ShoppingBasket size={16} /> Đi chợ theo ngày
             </Link>
           )}
