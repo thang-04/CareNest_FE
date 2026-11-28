@@ -159,7 +159,7 @@ export default function AttendancePage() {
     else apply();
   };
   return (
-    <div className="page">
+    <div className="page dd-reception-page">
       <Breadcrumb items={attendanceCrumbs()} />
       <div className="page__head">
         <h1 className="page__title">Điểm danh & sức khỏe</h1>
@@ -587,28 +587,31 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
       ) : (
         (!sheet.schoolDay || day.locked || day.unlock) && <DayLockAlert sheet={{ ...sheet, ...day }} />
       )}
-      <div className="dd-reception__summary" aria-live="polite">
-        <span className="chip chip--blue">Sĩ số: {sheet.receptionStats?.total ?? rows.length}</span>
-        <span className="chip chip--green">Có mặt đã lưu: {sheet.receptionStats?.present ?? '—'}</span>
-        <span className="chip chip--gray">Vắng đã lưu: {sheet.receptionStats?.absent ?? '—'}</span>
-        {sheet.receptionStats?.missing ? (
-          // Bấm để lọc nhanh trẻ chưa điểm danh (lớp đông)
-          <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('MISSING')}>
-            <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats.missing}</span>
-          </button>
-        ) : (
-          <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats?.missing ?? '—'}</span>
-        )}
-        {!!sheet.receptionStats?.noted && (
-          <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('NOTED')}>
-            <span className="chip chip--red">
-              <HeartPulse size={14} /> Có dấu hiệu cần lưu ý: {sheet.receptionStats.noted}
-            </span>
-          </button>
-        )}
-        {!!dirtyRows.length && <span className="chip chip--orange">{dirtyRows.length} trẻ có thay đổi chưa lưu</span>}
+      {/* Sĩ số và số suất chung một hàng để hai khung bên dưới đủ cao */}
+      <div className="dd-reception__top">
+        <div className="dd-reception__summary" aria-live="polite">
+          <span className="chip chip--blue">Sĩ số: {sheet.receptionStats?.total ?? rows.length}</span>
+          <span className="chip chip--green">Có mặt đã lưu: {sheet.receptionStats?.present ?? '—'}</span>
+          <span className="chip chip--gray">Vắng đã lưu: {sheet.receptionStats?.absent ?? '—'}</span>
+          {sheet.receptionStats?.missing ? (
+            // Bấm để lọc nhanh trẻ chưa điểm danh (lớp đông)
+            <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('MISSING')}>
+              <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats.missing}</span>
+            </button>
+          ) : (
+            <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats?.missing ?? '—'}</span>
+          )}
+          {!!sheet.receptionStats?.noted && (
+            <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('NOTED')}>
+              <span className="chip chip--red">
+                <HeartPulse size={14} /> Có dấu hiệu cần lưu ý: {sheet.receptionStats.noted}
+              </span>
+            </button>
+          )}
+          {!!dirtyRows.length && <span className="chip chip--orange">{dirtyRows.length} trẻ có thay đổi chưa lưu</span>}
+        </div>
+        <ClassMealCard data={meal.data} loading={meal.loading} error={meal.error} onRetry={meal.reload} />
       </div>
-      <ClassMealCard data={meal.data} loading={meal.loading} error={meal.error} onRetry={meal.reload} />
       <div className="dd-reception">
         <section className="card dd-reception__list" aria-labelledby="attendance-list-heading">
           <div className="card__header">
@@ -949,7 +952,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
               <div className="dd-health__actions dd-reception__save">
                 {!!sheet.receptionStats?.missing && <span className="muted">Còn {sheet.receptionStats.missing} trẻ chưa điểm danh</span>}
                 <button className="btn btn--primary" disabled={busy || !dirtyRows.length} onClick={() => save()}>
-                  <Save size={16} /> Lưu điểm danh
+                  <Save size={16} /> Lưu điểm danh{dirtyRows.length ? ` (${dirtyRows.length})` : ''}
                 </button>
               </div>
             )}
