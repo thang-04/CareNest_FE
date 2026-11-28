@@ -26,7 +26,7 @@ import { chainOf, currentPlanInYear } from '@/models/education-plan/planVersions
 import { sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { canPrincipalPublish, isEduVicePrincipal } from '@/utils/education-plan/eduPermissions';
-import { devNow } from '@/utils/devClock';
+import { todayInput } from '@/utils/format';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const ISSUE_NOTE =
@@ -123,7 +123,8 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
   const numbers = numberGoals(domains);
   const plan = { ...g, domains, themes };
   const history = g.history || [];
-  const now = () => devNow().toISOString().slice(0, 10);
+  // Ngày theo giờ VN: toISOString() là UTC nên 0h–7h sáng ra ngày hôm qua
+  const now = todayInput;
   const log = (action, extra, tone) => [...history, { at: now(), by: user.name, action, note: extra || undefined, tone }];
   const me = { userId: user.id, name: user.name, role: user.role, title: user.title, at: now() };
   // Phó HT và tổ trưởng cùng soạn, mỗi lúc một người (BE:EDU-03, EDU-10); Phó HT duyệt, trả lại hoặc tự sửa khi đang chờ
