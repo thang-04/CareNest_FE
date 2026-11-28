@@ -14,7 +14,7 @@ import { formatDate, formatDateTime } from '@/utils/format';
 const qtyText = (qty, food) => (qty == null ? '—' : `${fmtQty(qty)} ${food?.purchaseUnit || ''}`.trim());
 
 /**
- * Hàng khô giao hôm nay trong màn Kiểm nhận hàng hôm nay: lượng đã đặt theo bản dự trù và đã nhận cộng dồn của kỳ (BE tính),
+ * Hàng khô giao hôm nay trong màn Kiểm nhận hàng tươi: lượng đã đặt theo bản dự trù và đã nhận cộng dồn của kỳ (BE tính),
  * các đợt đã nhận trong ngày, form thêm đợt. Xác nhận một đợt ⇒ BE lập phiếu nhập đã xác nhận từ dòng Đạt; dòng Không đạt
  * giữ trên phiếu kèm biện pháp xử lý. Sửa sai: hủy phiếu ở màn Phiếu nhập rồi ghi lại.
  */

@@ -6,7 +6,7 @@ import { ROLES } from '@/models/User';
 import { USE_MOCK } from '@/config/env';
 import { INTEGRATION_MODULES } from '@/config/integrationModules';
 
-const BOARDING_GROUPS = ['boardingToday', 'nutrition', 'kitchenOps', 'stock', 'foodSafety', 'catalog'];
+const BOARDING_GROUPS = ['boardingToday', 'nutrition', 'kitchenOps', 'foodSafety', 'stock', 'catalog'];
 const routes = readFileSync('src/routes/AppRoutes.jsx', 'utf8');
 
 test('AUTH-21: bếp không có mục bán trú nào trên Web', () => {
@@ -60,16 +60,16 @@ test('Bán trú hôm nay: HT, PHT có link thẳng tới /boarding/today, không
   );
 });
 
-test('Kho thực phẩm: HT, PHT có bốn mục tồn kho, phiếu nhập, lịch sử, phần thiếu', () => {
+test('Kho khô: HT, PHT có bốn mục tồn kho, phần thiếu, phiếu nhập, lịch sử', () => {
   for (const role of [ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL]) {
     const group = getMenuForRole(role).find((entry) => entry.key === 'stock');
     assert.deepEqual(
       group.children.map((child) => [child.label, child.to]),
       [
         ['Tồn kho khô', '/kitchen/dry-stock'],
+        ['Kho khô còn thiếu', '/kitchen/stock-shortfalls'],
         ['Phiếu nhập', '/kitchen/stock-receipts'],
         ['Lịch sử nhập/trừ', '/kitchen/stock-history'],
-        ['Phần thiếu chờ bổ sung', '/kitchen/stock-shortfalls'],
       ],
       role,
     );

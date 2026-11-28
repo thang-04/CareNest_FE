@@ -224,12 +224,13 @@ export default function InspectionDayPage() {
     if (err.errorCode === INSPECTION_APPROVAL_REQUIRED) await refreshQuietly();
   };
 
-  // `quiet` = tự lưu: không báo toast thành công, lỗi nhập thì để người dùng thấy ô được đánh dấu khi mở lại
-  const saveTab = async (key, { quiet = false } = {}) => {
+  // `quiet` = lưu ngầm, không báo thành công. `explainInvalid`: lưu ngầm trước thao tác người dùng bấm (In, Ký, Lưu và rời)
+  // vẫn phải báo khi ô nhập sai, nếu không nút như không chạy; chỉ tự lưu theo giờ mới im lặng hẳn
+  const saveTab = async (key, { quiet = false, explainInvalid = !quiet } = {}) => {
     const found = validateForm(key, forms[key]);
     setErrors(found);
     if (Object.keys(found).length) {
-      if (!quiet) toast.error('Kiểm tra lại các ô được đánh dấu.', 'Chưa lưu được');
+      if (explainInvalid) toast.error('Kiểm tra lại các ô được đánh dấu.', 'Chưa lưu được');
       return false;
     }
     setBusy(true);
@@ -273,7 +274,7 @@ export default function InspectionDayPage() {
   }, [open, forms, day.data]);
 
   const signTab = async (key, signature) => {
-    if (dirtyOf(key) && !(await saveTab(key, { quiet: true }))) return false;
+    if (dirtyOf(key) && !(await saveTab(key, { quiet: true, explainInvalid: true }))) return false;
     setBusy(true);
     try {
       await day.sign(key, signature);
@@ -339,7 +340,7 @@ export default function InspectionDayPage() {
 
   const saveAll = async () => {
     for (const key of INSPECTION_TAB_ORDER) {
-      if (dirtyOf(key) && !(await saveTab(key, { quiet: true }))) return false;
+      if (dirtyOf(key) && !(await saveTab(key, { quiet: true, explainInvalid: true }))) return false;
     }
     return true;
   };
@@ -480,7 +481,7 @@ export default function InspectionDayPage() {
           pendingSamples={pendingSampleCount(samples.data)}
           onClose={requestClose}
           onSave={() => saveTab(open)}
-          onSaveQuiet={() => saveTab(open, { quiet: true })}
+          onSaveQuiet={() => saveTab(open, { quiet: true, explainInvalid: true })}
           onSign={(signature) => signTab(open, signature)}
           onReopen={(reason) => reopenTab(open, reason)}
           {...handlers}
