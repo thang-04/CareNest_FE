@@ -387,7 +387,7 @@ export function ThemePlanBody({
               onResetDefault={resetToDefault}
             />
           )}
-          <div className="table-wrap">
+          <div className="table-wrap ga-theme-goals-table">
             <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
               <colgroup>
                 <col className="ga-goal-table__del" />

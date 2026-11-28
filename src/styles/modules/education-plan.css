@@ -3105,7 +3105,8 @@ html:has(.ga-page) {
   .ga-page .table-wrap {
     overflow-x: visible;
   }
-  .ga-page .table-wrap > .table > thead {
+  .ga-page .table-wrap:where(:not(.ga-theme-goals-table)) > .table > thead,
+  .ga-page .ga-theme-goals-table > .table > thead th {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
     z-index: calc(var(--z-base) + 1);
