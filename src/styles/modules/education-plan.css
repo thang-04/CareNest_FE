@@ -3066,6 +3066,51 @@ h2.ga-cur-domain__head {
   }
 }
 
+.ga-semester-theme-picker {
+  padding: var(--space-3) var(--space-4);
+}
+.ga-semester-theme-picker__title {
+  margin-bottom: var(--space-2);
+}
+.ga-semester-theme-picker__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ga-semester-theme-picker .ga-semester-theme-picker__choice {
+  flex: 1 1 calc(var(--space-16) * 2);
+  min-width: 0;
+  height: auto;
+  min-height: var(--space-12);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ga-semester-theme-picker__choice[aria-current='true'] {
+  background: var(--color-primary-soft);
+}
+.ga-semester-theme-picker__choice:not([aria-current]) .ga-semester-theme-picker__status {
+  color: var(--color-text-muted);
+}
+.ga-semester-theme-picker__select {
+  display: none;
+}
+@media (max-width: 767px) {
+  .ga-semester-theme-picker__choices {
+    display: none;
+  }
+  .ga-semester-theme-picker__select {
+    display: block;
+  }
+  .ga-semester-theme-picker__select .select {
+    width: 100%;
+  }
+}
+
 /* ===== Đầu trang kế hoạch giáo dục (Tiền điều chỉnh tiếp 17/11/2026) =====
    Hàng nút sát header chung, trước bộ lọc/tab; chỉ hàng nút (.ga-year-toolbar) dính khi cuộn.
    display: contents để hàng nút dính theo cả trang, không bị giới hạn trong khung .ga-sticky-head. */

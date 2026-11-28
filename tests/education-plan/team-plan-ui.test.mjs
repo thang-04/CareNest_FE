@@ -114,6 +114,48 @@ test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi g�
 });
 
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
+const { SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/SemesterThemePicker.jsx');
+
+test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {
+  const theme = (id, name, start) => ({ id, name, start, end: start });
+  const ctx = {
+    canComposeClassDocs: true,
+    yearPlan: {
+      id: 'plan',
+      themes: [
+        theme('next', 'Bé đến trường', '2026-10-05'),
+        theme('outside', 'Chủ đề học kỳ 2', '2027-01-04'),
+        theme('current', 'Bác Hồ', '2026-09-07'),
+        theme('saved', 'Ngày của cô giáo', '2026-11-02'),
+      ],
+    },
+  };
+  const pickerProps = {
+    ctx,
+    semester: { semesterNo: 1, themeIds: ['next', 'current', 'saved'] },
+    classId: 'class',
+    themeId: 'current',
+    classThemePlans: [
+      { classId: 'class', yearPlanId: 'plan', themeId: 'saved' },
+      { classId: 'class', yearPlanId: 'older', themeId: 'next' },
+    ],
+    onGo() {},
+  };
+  const html = renderToStaticMarkup(React.createElement(SemesterThemePicker, pickerProps));
+  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><span[^>]*>Đang mở/);
+  assert.match(html, /<option value="current" selected="">Bác Hồ/);
+  assert.match(html, /<option value="next">Bé đến trường · Chưa soạn/);
+  assert.match(html, /<option value="saved">Ngày của cô giáo · Đã có kế hoạch/);
+  assert.ok(html.indexOf('Bác Hồ') < html.indexOf('Bé đến trường'));
+  assert.doesNotMatch(html, /Chủ đề học kỳ 2/);
+
+  const readOnly = renderToStaticMarkup(React.createElement(SemesterThemePicker, {
+    ...pickerProps, ctx: { ...ctx, canComposeClassDocs: false },
+  }));
+  assert.match(readOnly, /Ngày của cô giáo/);
+  assert.doesNotMatch(readOnly, /Bé đến trường/);
+});
+
 test('team plan review highlights the content and theme cells and uses the normal save action', () => {
   const plan = { domains, themes: props.themes,
     reviewItems: [{ reviewItemId: 'review-901', itemKind: 'CONTENT', itemId: 'c1', sourcePlanId: 'annual-2', reason: 'SOURCE_CHANGED', resolved: false },

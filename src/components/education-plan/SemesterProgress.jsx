@@ -117,7 +117,7 @@ export function SemesterProgress({ classId, themeId, weekStart = null }) {
   return (
     <>
       <Card
-        title={`Học kỳ ${pkg.semesterNo}: ${themes.length} chủ đề`}
+        title={`Tiến độ học kỳ ${pkg.semesterNo} · ${themes.length} chủ đề`}
         bodyClass={null}
         className="mb-16"
         collapsed={folded}

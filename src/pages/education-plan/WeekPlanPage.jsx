@@ -5,6 +5,7 @@ import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs } from '@/components/education-plan/planUi';
 import { SemesterProgress } from '@/components/education-plan/SemesterProgress';
+import { SemesterThemePicker } from '@/components/education-plan/SemesterThemePicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -680,6 +681,16 @@ export function WeekPlanInner({ mode, classId: classIdProp, weekStart: weekStart
             {dayPage && dossier && <ReviewAssistPanel open={assistOpen} onClose={() => setAssistOpen(false)} dossierKey={dossier.id} />}
           </div>
         </ResponsiveToolbar>
+        {!dayPage && (
+          <SemesterThemePicker
+            ctx={ctx}
+            semester={headDoc}
+            classId={classId}
+            themeId={week.theme.id}
+            classThemePlans={classThemePlans}
+            onGo={guard.leave}
+          />
+        )}
         {dayPage && dayFilter(weekHead)}
         {/* Trang Kế hoạch tuần (Kế hoạch giáo dục chủ đề): thẻ tên chủ đề nhánh ở đầu trang như trang ngày, tab sang các tuần
             khác của cùng chủ đề (Tiền 12/11/2026) */}

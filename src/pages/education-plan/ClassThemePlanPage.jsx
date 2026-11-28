@@ -38,6 +38,7 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { Button } from '@/components';
 import { SemesterProgress } from '@/components/education-plan/SemesterProgress';
+import { SemesterThemePicker } from '@/components/education-plan/SemesterThemePicker';
 
 /**
  * Kế hoạch giáo dục chủ đề của lớp theo mẫu MN Thái Dương: TT | Mục tiêu (giữ số MT năm) | Nội dung | Hoạt động giáo dục,
@@ -305,6 +306,14 @@ function ThemePlanInner() {
             {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
           </div>
         </ResponsiveToolbar>
+        <SemesterThemePicker
+          ctx={ctx}
+          semester={semester}
+          classId={classId}
+          themeId={themeId}
+          classThemePlans={classThemePlans}
+          onGo={guard.leave}
+        />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}
         <ClassFilterBar
           filters={false}
