@@ -3150,7 +3150,18 @@ html:has(.ga-page) {
   .ga-page .table-wrap {
     overflow-x: visible;
   }
-  .ga-page .table-wrap:where(:not(.ga-theme-goals-table)) > .table > thead,
+  .ga-page .table-wrap:where(:not(.ga-theme-goals-table)) > .table > thead {
+    position: sticky;
+    top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
+    z-index: calc(var(--z-base) + 1);
+    box-shadow: 0 1px 0 var(--color-text-disabled);
+  }
+}
+/* Bảng bốn cột của chủ đề vừa khung từ 768px; cho tiêu đề bám theo cuộn trang ngay khi hết cuộn ngang. */
+@media (min-width: 768px) {
+  .ga-page .ga-theme-goals-table {
+    overflow: visible;
+  }
   .ga-page .ga-theme-goals-table > .table > thead th {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));

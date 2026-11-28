@@ -311,7 +311,7 @@ function ThemePlanInner() {
           semester={semester}
           classId={classId}
           themeId={themeId}
-          classThemePlans={classThemePlans}
+          plans={classThemePlans}
           onGo={guard.leave}
         />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}

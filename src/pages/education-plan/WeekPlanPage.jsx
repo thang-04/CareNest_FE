@@ -331,11 +331,21 @@ export function WeekPlanInner({ mode, classId: classIdProp, weekStart: weekStart
   weekEditableRef.editable =
     dayPage && editable && !!dossier && dossier.blockedReason !== 'SEMESTER_NOT_RELEASED' && todayIso() < firstWeek.start;
   const weekApproved = savedWeek?.status === EDU_STATUS.APPROVED;
-  const headDoc = dayPage
-    ? dossier
-    : semesterPackages.find(
-        (p) => p.classId === classId && p.yearPlanId === yearPlan.id && (p.themeIds || []).map(String).includes(String(week.theme.id)),
-      ) || null;
+  const semester = semesterPackages.find(
+    (p) => p.classId === classId && p.yearPlanId === yearPlan.id && (p.themeIds || []).map(String).includes(String(week.theme.id)),
+  );
+  const headDoc = dayPage ? dossier : semester;
+  const themePicker = (
+    <SemesterThemePicker
+      ctx={ctx}
+      semester={semester}
+      classId={classId}
+      themeId={week.theme.id}
+      plans={dayPage ? (split ? dayPlans : weekPlans) : classThemePlans}
+      dayWeeks={dayPage ? weeks : undefined}
+      onGo={guard.leave}
+    />
+  );
   const dossierAct = async (action, note, _saved, extra) => {
     const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
       version: dossier.version,
@@ -381,6 +391,7 @@ export function WeekPlanInner({ mode, classId: classIdProp, weekStart: weekStart
       <div className="page ga-page">
         <div className="ga-sticky-head">
           <PageHead crumbs={crumbs} title={pageTitle} />
+          {themePicker}
           {dayPicker}
         </div>
         <EmptyCard
@@ -681,16 +692,7 @@ export function WeekPlanInner({ mode, classId: classIdProp, weekStart: weekStart
             {dayPage && dossier && <ReviewAssistPanel open={assistOpen} onClose={() => setAssistOpen(false)} dossierKey={dossier.id} />}
           </div>
         </ResponsiveToolbar>
-        {!dayPage && (
-          <SemesterThemePicker
-            ctx={ctx}
-            semester={headDoc}
-            classId={classId}
-            themeId={week.theme.id}
-            classThemePlans={classThemePlans}
-            onGo={guard.leave}
-          />
-        )}
+        {themePicker}
         {dayPage && dayFilter(weekHead)}
         {/* Trang Kế hoạch tuần (Kế hoạch giáo dục chủ đề): thẻ tên chủ đề nhánh ở đầu trang như trang ngày, tab sang các tuần
             khác của cùng chủ đề (Tiền 12/11/2026) */}

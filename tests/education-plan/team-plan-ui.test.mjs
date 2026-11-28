@@ -135,7 +135,7 @@ test('semester theme picker shows the active subject and limits choices to the o
     semester: { semesterNo: 1, themeIds: ['next', 'current', 'saved'] },
     classId: 'class',
     themeId: 'current',
-    classThemePlans: [
+    plans: [
       { classId: 'class', yearPlanId: 'plan', themeId: 'saved' },
       { classId: 'class', yearPlanId: 'older', themeId: 'next' },
     ],
@@ -154,6 +154,39 @@ test('semester theme picker shows the active subject and limits choices to the o
   }));
   assert.match(readOnly, /Ngày của cô giáo/);
   assert.doesNotMatch(readOnly, /Bé đến trường/);
+
+  const dayProps = {
+    ...pickerProps,
+    plans: [{ classId: 'class', yearPlanId: 'plan', weekStart: '2026-11-09' }],
+    dayWeeks: [
+      { theme: { id: 'current' }, start: '2026-09-07' },
+      { theme: { id: 'next' }, start: '2026-10-05' },
+      { theme: { id: 'saved' }, start: '2026-11-02' },
+      { theme: { id: 'saved' }, start: '2026-11-09' },
+    ],
+  };
+  const day = renderToStaticMarkup(React.createElement(SemesterThemePicker, dayProps));
+  assert.match(day, /Bé đến trường · Chưa soạn/);
+  assert.match(day, /Ngày của cô giáo · Đã có kế hoạch/);
+  const dayReadOnly = renderToStaticMarkup(React.createElement(SemesterThemePicker, {
+    ...dayProps, ctx: { ...ctx, canComposeClassDocs: false },
+  }));
+  assert.match(dayReadOnly, /Ngày của cô giáo · Đã có kế hoạch/);
+  assert.doesNotMatch(dayReadOnly, /Bé đến trường/);
+
+  const destinations = [];
+  const onGo = (to) => destinations.push(to);
+  const chooseSavedOnMobile = (props) => {
+    const picker = SemesterThemePicker({ ...props, onGo });
+    const select = picker.props.children.find((child) => child.props.className === 'ga-semester-theme-picker__select').props.children;
+    select.props.onChange({ target: { value: 'saved' } });
+  };
+  chooseSavedOnMobile(dayProps);
+  chooseSavedOnMobile({ ...dayProps, ctx: { ...ctx, superseded: true } });
+  assert.deepEqual(destinations, [
+    '/education/day-plans/class?week=2026-11-02',
+    '/education/day-plans/class?week=2026-11-09&plan=plan',
+  ]);
 });
 
 test('team plan review highlights the content and theme cells and uses the normal save action', () => {
