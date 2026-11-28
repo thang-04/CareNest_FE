@@ -5,7 +5,7 @@ import { useCanManageStock, useShortfalls } from '@/hooks/kitchen/useDryStock';
 import { formatPurchaseQty } from '@/utils/kitchen/stockUnits';
 import { formatDate } from '@/utils/format';
 
-/** Phần thiếu chờ bổ sung của một điểm trường: thực phẩm kho chưa đủ để trừ theo số suất. */
+/** Kho khô còn thiếu của một điểm trường: thực phẩm kho chưa đủ để trừ theo số suất. */
 export function StockShortfallsTab({ campusId }) {
   const canManage = useCanManageStock(campusId);
   const shortfalls = useShortfalls(campusId);

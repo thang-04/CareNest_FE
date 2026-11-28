@@ -15,26 +15,28 @@ const menuGroupOf = (entries, key) => entries.find((m) => m.key === key);
 
 test('PHT: khu bán trú gồm Bán trú hôm nay và năm nhóm theo việc', () => {
   assert.equal(menuGroup(ROLES.VICE_PRINCIPAL, 'boardingToday').to, '/boarding/today');
-  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'nutrition'), ['weeklyMenus', 'nutrition', 'menus']);
+  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'nutrition'), ['weeklyMenus', 'nutrition', 'forecast', 'menus']);
   // PHT xem Bếp hôm nay như HT (GET /nutrition/kitchen/day cho HT, PHT)
-  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'kitchenOps'), ['mealCount', 'publishedMenu', 'forecast', 'freshReceipts']);
-  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'stock'), ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls']);
+  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'kitchenOps'), ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu']);
+  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'stock'), ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory']);
   assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'foodSafety'), ['inspections', 'foodSamples']);
-  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'catalog'), ['foods', 'dishes', 'nutritionSetup', 'suppliers']);
+  assert.deepEqual(keysOf(ROLES.VICE_PRINCIPAL, 'catalog'), ['nutritionSetup', 'foods', 'dishes', 'suppliers']);
   assert.deepEqual(
     menuGroup(ROLES.VICE_PRINCIPAL).children.map((entry) => entry.to),
-    ['/menu/weekly', '/menu/nutrition', '/menu/menus'],
+    ['/menu/weekly', '/menu/nutrition', '/kitchen/forecast', '/menu/menus'],
   );
 });
 
 test('HT: thực đơn tuần, bộ thực đơn mẫu, sổ suất, kho; bếp không có mục bán trú trên Web', () => {
-  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'nutrition'), ['weeklyMenus', 'menus']);
-  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'kitchenOps'), ['mealCount', 'publishedMenu', 'forecast', 'freshReceipts']);
-  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'stock'), ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls']);
-  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'catalog'), ['foods', 'dishes', 'nutritionSetup', 'suppliers']);
+  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'nutrition'), ['weeklyMenus', 'nutrition', 'forecast', 'menus']);
+  // Đi chợ theo ngày là mục riêng của Vận hành bếp (việc trong ngày); Bản dự trù ở nhóm Thực đơn & đặt hàng (việc tuần)
+  assert.equal(menuGroup(ROLES.PRINCIPAL, 'kitchenOps').children.find((c) => c.key === 'dayMarket').to, '/kitchen/market-day');
+  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'kitchenOps'), ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu']);
+  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'stock'), ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory']);
+  assert.deepEqual(keysOf(ROLES.PRINCIPAL, 'catalog'), ['nutritionSetup', 'foods', 'dishes', 'suppliers']);
   assert.deepEqual(
     menuGroup(ROLES.PRINCIPAL, 'catalog').children.map((c) => c.to),
-    ['/menu/foods', '/menu/dishes', '/menu/setup', '/menu/suppliers'],
+    ['/menu/setup', '/menu/foods', '/menu/dishes', '/menu/suppliers'],
   );
   assert.equal(menuGroup(ROLES.KITCHEN_STAFF, 'kitchenOps'), undefined);
 });
@@ -52,10 +54,13 @@ test('không còn mục xuất kho, kiểm kê kho hay luồng chế biến/bàn
   }
 });
 
-test('PHT chưa được giao mảng thực đơn: ẩn nhóm thực đơn và các mục danh mục, giữ NCC và sổ suất', () => {
+test('PHT chưa được giao mảng thực đơn: ẩn các mục thực đơn và danh mục, giữ Bản dự trù, NCC và sổ suất', () => {
   const user = { role: ROLES.VICE_PRINCIPAL, campusId: 'c1', areas: { menu: 'NONE' } };
   const entries = getMenuForRole(user.role, user);
-  assert.ok(!entries.some((entry) => entry.key === 'nutrition'));
+  assert.deepEqual(
+    menuGroupOf(entries, 'nutrition').children.map((c) => c.key),
+    ['forecast'],
+  );
   assert.deepEqual(
     menuGroupOf(entries, 'catalog').children.map((c) => c.key),
     ['suppliers'],

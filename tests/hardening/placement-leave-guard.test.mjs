@@ -100,3 +100,31 @@ test('không có lớp đúng tuổi gợi ý thì không tự chọn bừa lớ
   const select = walk(tree).find((node) => node.props?.['aria-label'] === 'Lớp năm mới của TEST child');
   assert.equal(select.props.value, '');
 });
+
+test('lớp lẫn tuổi: trẻ đủ tuổi chọn ra trường, trẻ chưa đủ vẫn lên lớp', () => {
+  globalThis.placementStateIndex = 0;
+  globalThis.placementGuardRows = null;
+  const tree = PlacementClassPanel({
+    ...props,
+    from: {
+      ...props.from,
+      graduating: false,
+      children: [
+        { id: 'old', fullName: 'TEST old', graduationEligible: true, programCompleted: true },
+        { id: 'unrated', fullName: 'TEST unrated', graduationEligible: true },
+        { id: 'young', fullName: 'TEST young', graduationEligible: false },
+      ],
+    },
+    onDirty: () => {},
+  });
+  const select = (name) => walk(tree).find((node) => node.props?.['aria-label'] === `Kết quả của ${name}`);
+  const values = (name) =>
+    React.Children.toArray(select(name).props.children)
+      .map((option) => option.props.value)
+      .filter(Boolean);
+  assert.deepEqual(values('TEST old'), ['GRADUATE', 'STAY', 'LEAVE']);
+  assert.equal(select('TEST old').props.value, 'GRADUATE');
+  assert.equal(select('TEST unrated').props.value, '');
+  assert.deepEqual(values('TEST young'), ['PROMOTE', 'STAY', 'LEAVE']);
+  assert.equal(select('TEST young').props.value, 'PROMOTE');
+});

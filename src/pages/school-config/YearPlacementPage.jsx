@@ -13,10 +13,8 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { ScNoAccess } from '@/components/school-config/ScNoAccess';
 import { PlacementClassPanel } from '@/components/school-config/PlacementClassPanel';
 import { NewAdmissionPlacementPanel } from '@/components/school-config/NewAdmissionPlacementPanel';
-import { PlacementActionBadge } from '@/components/school-config/SchoolConfigBadges';
 import { usePlacements, useSchoolYears } from '@/hooks/school-config/useSchoolConfig';
 import { autoPlace } from '@/services/school-config/schoolConfigService';
-import { PLACEMENT_ACTION } from '@/models/school-config/schoolConfigConstants';
 import { canConfigureSchool, canViewYearPlacement, nextYearToActivate } from '@/utils/school-config/schoolConfigPermissions';
 import { placementCrumbs } from '@/utils/school-config/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
@@ -86,7 +84,6 @@ export default function YearPlacementPage() {
   const confirmLabel = autoGroup ? autoGroup.label : autoLabel;
   const selected = classes.find((c) => c.id === selectedId) || classes[0];
   const all = classes.flatMap((c) => c.children);
-  const count = (action) => all.filter((ch) => ch.placement?.action === action).length;
   const unplaced = all.filter((ch) => !ch.placement).length;
   // Một thông báo chung thay cho dòng cảnh báo lặp ở từng thẻ lớp
   const missingTargets = [
@@ -102,6 +99,7 @@ export default function YearPlacementPage() {
     [plan?.newAdmissions, campusId, groupId],
   );
   const admissionsLeft = admissions.filter((item) => !item.targetClassId).length;
+  const lockedUntil = plan?.placementOpenFrom && plan.placementOpenFrom > todayInput() ? plan.placementOpenFrom : '';
   const onClassDirty = useCallback((value) => setClassDirty(value), []);
   const onAdmissionDirty = useCallback((value) => setAdmissionDirty(value), []);
   // Rời màn / đổi bước wizard khi lớp đang chọn còn thay đổi chưa lưu: hỏi trước (lưu ở khung lớp)
@@ -176,33 +174,6 @@ export default function YearPlacementPage() {
       <div className="page__head">
         <div>
           <h1 className="page__title">Xếp lớp năm học mới</h1>
-          {plan?.sourceYear && tab === 'current' && (
-            <div className="sc-plc__sub">
-              <span className="muted">
-                {plan.sourceYear.name} → {plan.year.name}
-              </span>
-              {/* Tiến độ gọn: đã xếp / chưa xếp; từng kết quả chỉ hiện khi có trẻ */}
-              <div className="sc-plc__totals" aria-label="Kết quả xếp lớp theo bộ lọc">
-                <span className={`chip ${unplaced ? 'chip--blue' : 'chip--green'}`}>
-                  Đã xếp {all.length - unplaced}/{all.length}
-                </span>
-                {unplaced > 0 && <span className="chip chip--red">Chưa xếp {unplaced}</span>}
-                {Object.values(PLACEMENT_ACTION)
-                  .filter((a) => count(a) > 0)
-                  .map((a) => (
-                    <PlacementActionBadge key={a} action={a} count={count(a)} />
-                  ))}
-                <span
-                  className="sc-plc__note"
-                  tabIndex={0}
-                  title={`Bản xếp lớp chỉ là dự kiến: trẻ vẫn học lớp cũ tới khi kích hoạt năm học ${plan.year.name}. Lớp năm mới không vượt sĩ số tối đa (theo nhóm tuổi và sức chứa phòng). Dùng phím ↑ ↓ để chuyển lớp.`}
-                  aria-label="Ghi chú về bản xếp lớp dự kiến"
-                >
-                  <Info size={14} />
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -227,18 +198,52 @@ export default function YearPlacementPage() {
         </div>
       ) : (
         <>
+          {/* Một thanh: năm học, tiến độ, trạng thái khóa, tab, bộ lọc */}
           <div className="card sc-plc__filters">
-            <div className="sc-inline-field">
-              <span className="field__label">Năm học mới</span>
-              <strong>{nextYear.name}</strong>
-            </div>
-            {/* PHT được giao 1 điểm trường: không cần chọn điểm trường */}
-            {(plan?.campuses?.length || 0) > 1 && (
-              <div className="sc-inline-field">
-                <label className="field__label" htmlFor="plc-campus">
-                  Điểm trường
-                </label>
-                <select id="plc-campus" className="select" value={campusId} onChange={(e) => setParam('campus', e.target.value)}>
+            <strong className="nowrap">{plan?.sourceYear ? `${plan.sourceYear.name} → ${nextYear.name}` : nextYear.name}</strong>
+            {tab === 'current' && all.length > 0 && (
+              <span className="sc-plc__totals">
+                <progress className="sc-plc__progress" max={all.length} value={all.length - unplaced} aria-label="Tiến độ xếp lớp" />
+                <span className="text-sm nowrap">
+                  Đã xếp{' '}
+                  <b>
+                    {all.length - unplaced}/{all.length}
+                  </b>
+                </span>
+              </span>
+            )}
+            {/* CFG-YR-03: xếp lớp mở từ ngày kết thúc HK II của năm đang hoạt động; trước đó chỉ xem */}
+            {plan && !plan.editable && (
+              <span className="chip chip--orange" role="status">
+                <Clock size={14} /> {lockedUntil ? `Chỉ xem · mở từ ${formatDate(lockedUntil)}` : 'Chỉ xem'}
+              </span>
+            )}
+            {plan && (
+              <span
+                className="sc-plc__note"
+                tabIndex={0}
+                title={`Bản xếp lớp chỉ là dự kiến: trẻ vẫn học lớp cũ tới khi kích hoạt năm học ${plan.year.name}.${lockedUntil ? ' Xếp lớp mở từ ngày kết thúc học kỳ II của năm đang hoạt động.' : ''} Xếp tay được chọn lớp khác nhóm tuổi; xếp tự động theo tuổi; bữa ăn và mục tiêu theo lớp được chọn. Lớp năm mới không vượt sĩ số tối đa. Dùng phím ↑ ↓ để chuyển lớp.`}
+                aria-label="Ghi chú về bản xếp lớp dự kiến"
+              >
+                <Info size={14} />
+              </span>
+            )}
+            {/* Hàng 2 cố định: tab bên trái, bộ lọc bên phải (không lệch ở màn 14 inch) */}
+            <span className="sc-plc__break" />
+            <Tabs
+              className="sc-plc__tabs"
+              ariaLabel="Nhóm trẻ cần xếp lớp"
+              value={tab}
+              onChange={(key) => setParam('tab', key === 'new' ? 'new' : '')}
+              items={[
+                { key: 'current', label: 'Trẻ đang học' },
+                { key: 'new', label: 'Trẻ mới tiếp nhận', count: plan ? admissionsLeft : null },
+              ]}
+            />
+            <div className="sc-plc__controls">
+              {/* PHT được giao 1 điểm trường: không cần chọn điểm trường */}
+              {(plan?.campuses?.length || 0) > 1 && (
+                <select className="select" aria-label="Điểm trường" value={campusId} onChange={(e) => setParam('campus', e.target.value)}>
                   <option value="">Tất cả điểm trường</option>
                   {(plan?.campuses || []).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -246,13 +251,8 @@ export default function YearPlacementPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
-            <div className="sc-inline-field">
-              <label className="field__label" htmlFor="plc-group">
-                Nhóm tuổi
-              </label>
-              <select id="plc-group" className="select" value={groupId} onChange={(e) => setParam('group', e.target.value)}>
+              )}
+              <select className="select" aria-label="Nhóm tuổi" value={groupId} onChange={(e) => setParam('group', e.target.value)}>
                 <option value="">Tất cả nhóm tuổi</option>
                 {groupOptions.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -260,32 +260,14 @@ export default function YearPlacementPage() {
                   </option>
                 ))}
               </select>
+              {/* Nút xếp tự động áp dụng đúng phạm vi đang lọc */}
+              {plan?.editable && tab === 'current' && (
+                <button className="btn btn--primary" onClick={() => unlessDirty(() => setConfirmAuto(true))}>
+                  <Wand2 size={16} /> {autoLabel}
+                </button>
+              )}
             </div>
-            {/* Nút xếp tự động ở cuối hàng lọc: áp dụng đúng phạm vi đang lọc */}
-            {plan?.editable && tab === 'current' && (
-              <button className="btn btn--primary sc-plc__auto" onClick={() => unlessDirty(() => setConfirmAuto(true))}>
-                <Wand2 size={16} /> {autoLabel}
-              </button>
-            )}
           </div>
-
-          {/* CFG-YR-03: xếp lớp mở từ ngày kết thúc HK II của năm đang hoạt động; trước đó chỉ xem */}
-          {plan?.placementOpenFrom && plan.placementOpenFrom > todayInput() && (
-            <div className="alert alert--info" role="status">
-              <Clock size={16} /> Xếp lớp năm học mới mở từ {formatDate(plan.placementOpenFrom)} (kết thúc học kỳ II năm học{' '}
-              {plan.sourceYear?.name}). Trước ngày đó bảng xếp lớp chỉ xem.
-            </div>
-          )}
-          <Tabs
-            className="sc-plc__tabs"
-            ariaLabel="Nhóm trẻ cần xếp lớp"
-            value={tab}
-            onChange={(key) => setParam('tab', key === 'new' ? 'new' : '')}
-            items={[
-              { key: 'current', label: 'Trẻ đang học' },
-              { key: 'new', label: 'Trẻ mới tiếp nhận', count: plan ? admissionsLeft : null },
-            ]}
-          />
           {error ? (
             <div className="card card__body">
               <ErrorState error={error} onRetry={reload} />
@@ -374,11 +356,11 @@ export default function YearPlacementPage() {
                           >
                             <span className="sc-plc__class-name">{c.name}</span>
                             <span className="muted text-xs sc-plc__class-meta">{campusName(c.campusId)}</span>
-                            <span className="sc-plc__class-chip">
+                            <span className="sc-plc__class-chip" title={`Đã xếp ${done}/${c.children.length} trẻ`}>
                               <StatusBadge
                                 tone={complete ? 'green' : done ? 'orange' : 'red'}
                                 icon={complete ? CircleCheck : done ? Clock : AlertTriangle}
-                                label={complete ? `Đã xếp ${done}/${c.children.length}` : `Chưa xếp ${c.children.length - done}`}
+                                label={`${done}/${c.children.length}`}
                               />
                             </span>
                             {!c.graduating && !c.suggestedTargetId && (

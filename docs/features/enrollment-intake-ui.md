@@ -1,5 +1,17 @@
 # Giao diện tiếp nhận trẻ theo bố cục phiếu khám
 
+## Đối chiếu BR ngày 26/11/2026
+
+Triển khai theo kế hoạch G94-180 ngày 26/11/2026 trong worktree BE `../be-school-year-scope`. Quy tắc hồ sơ, phạm vi và quyền do BE quyết định.
+
+- Tiếp nhận năm học sắp diễn ra cho phép bỏ trống ngày bắt đầu đi học. Payload bỏ trường `startDate` khi trống để BE chọn ngày học đầu tiên. Nhập file cho năm sau dẫn tới `/school/placement`.
+- Trẻ trùng hồ sơ đã nghỉ chỉ có thao tác mở lại hồ sơ cũ. Mock và API từ chối tạo hoặc nhập mới hồ sơ trùng này.
+- Hộp cho nghỉ học chọn ngày học tiếp theo, hoặc ngày mai khi BE chưa trả ngày học tiếp theo. Khi giới hạn mùa hè chỉ cho hôm nay, hộp chọn hôm nay. Màn xếp lớp hiện ngày nghỉ đã hẹn và giới hạn ngày vào lớp tới trước ngày nghỉ.
+- Sửa hồ sơ cho HT/PHT đổi ảnh trẻ và từng phụ huynh. Ảnh được kiểm định dạng bằng `portraitFileError`, lưu sau hồ sơ với cùng lý do chỉnh sửa. Hủy chọn hoặc tải ảnh lỗi giữ ảnh đã lưu. Danh sách trẻ dùng cờ `photoMissing` của BE để hiện “Thiếu ảnh”.
+- Số điện thoại phụ huynh đã lưu có nút “Đổi số”. Hộp yêu cầu kiểm SĐT và lý do, gửi qua `POST /children/{childId}/guardians/{guardianId}/phone-change-requests`. Hồ sơ giữ số cũ trong thời gian chờ duyệt.
+- Ô họ tên phụ huynh nhận tối đa 150 ký tự. Từng chất dị ứng nhận tối đa 100 ký tự.
+- Kết quả tạo tài khoản đọc `credential` để ghi đúng mã kích hoạt hoặc mật khẩu tạm. Thao tác cấp lại mật khẩu dùng tên “Cấp lại mật khẩu tạm”.
+
 Nguồn: user ngày 05/11/2026 yêu cầu chỉnh UI Tiếp nhận trẻ, tham khảo Phiếu khám sức khỏe. Làn M, chỉ trình bày trong module children; không đổi BE, contract, trường dữ liệu, quyền hoặc luồng lưu.
 
 Actor: Hiệu trưởng/Phó hiệu trưởng có quyền tiếp nhận hiện có. Rule và luồng nguồn: BE docs/modules/child.md, CHD-01/05 và AUTH-20; lựa chọn một phụ huynh theo Spec013. Các hành động tiếp nhận/xếp lớp/khai báo/xác nhận giữ nguyên.
@@ -24,6 +36,14 @@ Actor: Hiệu trưởng/Phó hiệu trưởng có quyền tiếp nhận hiện c
 - Hồ sơ trẻ: thêm "Ngày bắt đầu đi học"; Lịch sử xếp lớp ghi "từ dd/mm/yyyy" (`effectiveFrom`) và "Đã hủy lịch" (`cancelledAt`).
 - Nhóm tuổi chỉ gợi ý (BE:G94-180/CHD-13, user 23/11): Tiếp nhận (năm nay, năm sau), Xếp lớp và Chuyển lớp không khóa ô "Nhóm tuổi" nữa; mặc định nhóm phù hợp độ tuổi, chọn nhóm khác thì danh sách lớp theo nhóm đó và hiện cảnh báo "Theo tháng tuổi … trẻ thuộc nhóm X. Vẫn xếp được lớp khác nhóm tuổi."; nút "Xem lớp mọi nhóm tuổi" luôn có khi nhóm chưa có lớp.
 - Mock (BE giả) theo BE; lời gọi cũ không gửi ngày (test) giữ như trước: tiếp nhận năm đang học = hôm nay, xếp lớp = mốc sớm nhất, không kiểm ngày học.
+
+## Thử tiếp nhận bằng file Excel
+
+1. Ở **Danh sách trẻ → Nhập từ Excel**, bấm **Tải file mẫu**. [File XLSX](../../public/templates/tiep-nhan-tre-mau.xlsx) có hồ sơ giả lập **Bé Mẫu An** ở dòng 2 của trang **Danh sách trẻ**. Bản mẫu cũ chỉ có tiêu đề nên API xem trước báo `File không có dữ liệu` nếu tải lên ngay.
+2. Trên môi trường dev, chọn năm **2026–2027**, **Cơ sở 1** và ngày đi học hợp lệ trong năm. Với dữ liệu như ảnh test ngày 28/11/2026, chọn **30/11/2026** nếu ngày này xuất hiện hợp lệ trong form.
+3. Tải file lên và bấm **Tải lên và kiểm tra**. Màn xem trước hiển thị một dòng hợp lệ. Khi xác nhận nhập trên dev, trẻ xuất hiện với trạng thái **Chờ xếp lớp**.
+
+Xóa hoặc thay thế dòng giả lập trước khi nhập hồ sơ thật. Nếu đã lưu hồ sơ mẫu, lần nhập lại cùng hồ sơ sẽ bị báo trùng.
 
 ## Kiểm chứng
 Kết quả lệnh và browser sau source cuối ghi tại docs/quality/VERIFICATION.md. Browser dùng dữ liệu tổng hợp, chạy UI thật ở 1440/375; không tuyên bố kiểm FE nối BE thật.

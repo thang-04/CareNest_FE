@@ -1,6 +1,6 @@
 {
   "source": "CareNest_BE docs/api/openapi.yaml",
-  "syncedAt": "2026-11-28",
+  "syncedAt": "2026-11-29",
   "routes": [
     "DELETE /accounts/me/photo",
     "DELETE /age-groups/{x}",
@@ -116,8 +116,10 @@
     "GET /classes/{x}/attendance/summary",
     "GET /classes/{x}/children/{x}/daily-health",
     "GET /classes/{x}/daily-assessment",
+    "GET /classes/{x}/menu",
     "GET /classes/{x}/pickups",
     "GET /classes/{x}/teacher-assignments/history",
+    "GET /classes/{x}/teaching-activities",
     "GET /classes/{x}/transferred-assessment-history",
     "GET /classrooms",
     "GET /daily-health/overview",

@@ -1,6 +1,7 @@
 import { buildSeedDatabase } from './seed';
 import { MOCK_LATENCY_MS } from '@/config/env';
 import { DB_CHANGED_EVENT } from './dbEvents';
+import { packDb, unpackDb } from './storageCodec';
 
 /**
  * localStorage-backed fake backend. Only mock repositories may import this file.
@@ -22,7 +23,7 @@ const load = () => {
   try {
     const raw = localStorage.getItem(DB_KEY);
     // Clone: writes must never mutate the seed objects, or "Khôi phục dữ liệu demo" would restore edited data.
-    cache = raw ? JSON.parse(raw) : clone(buildSeedDatabase());
+    cache = raw ? unpackDb(JSON.parse(raw)) : clone(buildSeedDatabase());
   } catch {
     cache = clone(buildSeedDatabase());
   }
@@ -31,7 +32,8 @@ const load = () => {
 
 const persist = () => {
   try {
-    localStorage.setItem(DB_KEY, JSON.stringify(cache));
+    // Cất bản nén (storageCodec); trong bộ nhớ vẫn đủ dạng
+    localStorage.setItem(DB_KEY, JSON.stringify(packDb(cache)));
   } catch (err) {
     throw new ApiError(507, 'Bộ nhớ trình duyệt đã đầy. Hãy dùng ảnh nhỏ hơn hoặc reset dữ liệu demo.');
   }

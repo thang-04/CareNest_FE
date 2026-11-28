@@ -62,7 +62,7 @@ import { yearPlanLines } from '@/models/education-plan/planHistory.mjs';
 import { previousSchoolYears, sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { Button } from '@/components';
-import { devNow } from '@/utils/devClock';
+import { todayInput } from '@/utils/format';
 
 const suggestTitle = (year, ageGroupId) => {
   const ag = AGE_GROUPS.find((a) => a.id === ageGroupId);
@@ -376,7 +376,8 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     return Object.keys(e).length === 0;
   };
 
-  const today = () => devNow().toISOString().slice(0, 10);
+  // Ngày theo giờ VN: toISOString() là UTC nên 0h–7h sáng ra ngày hôm qua
+  const today = todayInput;
   const me = { userId: user.id, name: user.name, role: user.role, title: user.title, at: today() };
   const log = (action, note) => [...(form.history || []), { at: today(), by: user.name, action, ...(note ? { note } : {}) }];
   const build = (status, extra = {}, source = form) => {
