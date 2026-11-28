@@ -41,10 +41,13 @@ export function AccountSideCard({ profile, children }) {
           <Mail size={16} />
           <span>{profile.email}</span>
         </li>
-        <li>
-          <Phone size={16} />
-          <span>{profile.phone || <span className="ac-empty">Chưa cập nhật</span>}</span>
-        </li>
+        {/* API không trả SĐT riêng: SĐT đăng nhập hiện ở dòng tên đăng nhập (BE AUTH-15) */}
+        {profile.phone && (
+          <li>
+            <Phone size={16} />
+            <span>{profile.phone}</span>
+          </li>
+        )}
         {profile.username && (
           <li>
             <AtSign size={16} />
