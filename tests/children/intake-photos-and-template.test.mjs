@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { validateChildInfo } from '@/utils/children/childrenValidation';
 import { emptyChildInfo, emptyGuardian } from '@/utils/children/childrenHelpers';
 import { IMPORT_COLUMNS } from '@/models/children/childrenConstants';
-import { CHILD_IMPORT_TEMPLATE_URL } from '@/utils/children/importTemplate';
+import { CHILD_IMPORT_TEMPLATE_URL, importTemplateRows } from '@/utils/children/importTemplate';
 
 const { readSheet } = await import('read-excel-file/node');
 const photo = { name: 'a.png' };
@@ -43,14 +43,17 @@ test('form Tiếp nhận truyền requirePhotos và đánh dấu ô ảnh bắt 
 });
 
 // File mẫu .xlsx (26/11/2026): CSV mở bằng Excel đảo ngày/tháng, bỏ số 0 đầu, máy vùng Việt Nam dồn vào một cột.
-test('file mẫu .xlsx: trang đầu đúng tiêu đề IMPORT_COLUMNS, chưa có dòng dữ liệu', async () => {
+test('file mẫu .xlsx: trang đầu đúng tiêu đề IMPORT_COLUMNS và có một dòng mẫu', async () => {
   assert.equal(CHILD_IMPORT_TEMPLATE_URL, '/templates/tiep-nhan-tre-mau.xlsx');
   const rows = await readSheet(readFileSync('public' + CHILD_IMPORT_TEMPLATE_URL));
   assert.deepEqual(
     rows[0],
     IMPORT_COLUMNS.map((c) => c.label),
   );
-  assert.equal(rows.length, 1);
+  assert.deepEqual(
+    rows.slice(1).map((row) => row.map((cell) => cell ?? '')),
+    importTemplateRows().slice(1),
+  );
 });
 
 test('file mẫu .xlsx: mọi ô dữ liệu để dạng chữ (giữ dd/mm/yyyy và số 0 đầu)', async () => {

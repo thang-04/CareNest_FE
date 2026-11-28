@@ -41,6 +41,7 @@ function ImportGuide() {
     <>
       <ul className="tr-import-points">
         <li>Dùng đúng file mẫu của trường, mỗi dòng một trẻ.</li>
+        <li>File có một dòng giả lập để thử. Xóa dòng này trước khi nhập hồ sơ thật.</li>
         <li>File .xlsx hoặc .csv, tối đa 10MB.</li>
         <li>
           Trẻ nhập xong ở trạng thái <b>Chờ xếp lớp</b>; xếp lớp tại màn Xếp lớp.
