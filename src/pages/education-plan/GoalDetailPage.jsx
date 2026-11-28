@@ -14,7 +14,7 @@ import { branchScheduleIssue } from '@/models/education-plan/branchTemplateSched
 import { GoalTable, ThemeEventTable } from '@/components/education-plan/GoalTables';
 import { yearPlanFile } from '@/utils/education-plan/yearPlanDoc';
 import { Card, fmtDate, FoldAllButton, Modal, Notice, PageHead } from '@/components/education-plan/eduUi';
-import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { DeadlineBadge, ExtendDeadlineAction } from '@/components/education-plan/DeadlineWidgets';
 import { RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LoadingState, Spinner } from '@/components/ui/States';
@@ -50,7 +50,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
   const basePath = planRoute({ planLevel });
   const pageLabel = annual ? 'Kế hoạch năm học' : 'Kế hoạch giáo dục tổ';
   const { id } = useParams();
-  // Mở từ Kế hoạch quá hạn của Hiệu trưởng: bản chưa ban hành, chỉ xem, không có thao tác nào
+  // Mở từ Kế hoạch quá hạn: nội dung chỉ đọc, Hiệu trưởng có thể mở hạn nếu BE cho phép
   const overdueView = useSearchParams()[0].get('overdue') === '1';
   const {
     goals: allGoals,
@@ -63,6 +63,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     toast,
     staff,
     refreshGoal,
+    unlockGoal,
     eduConfig,
   } = useEducationPlan();
   const goals = allGoals.filter((g) => levelOf(g) === planLevel);
@@ -149,7 +150,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     status: g.status,
     author: canEditNow || canSend,
   });
-  const canDelete = annual && (perm ? perm.canDelete : isVp && g.status === EDU_STATUS.DRAFT);
+  // BE:EDU-116 — phiên bản điều chỉnh (năm, tổ) chỉ người tạo xóa được; quyền do BE trả
+  const canDelete = perm ? perm.canDelete : annual && isVp && g.status === EDU_STATUS.DRAFT;
+  const isRevision = Number(g.versionNo) > 1;
   // BE:EDU-25, EDU-112 (2) — sửa bản đã ban hành = tạo phiên bản mới (năm học và tổ); bản đã ban hành giữ nguyên
   const canCreateVersion =
     perm?.canCreateVersion ??
@@ -256,12 +259,11 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label={`Thao tác ${pageLabel.toLowerCase()}`}>
           <div className="ga-year-toolbar__group">
             <VersionBadge plan={g} goals={goals} />
-            {/* Spec 005: mở hạn chỉ ở màn Kế hoạch quá hạn của Hiệu trưởng, không ở trang chi tiết */}
             <DeadlineBadge doc={g.timeLock} />
             <FoldAllButton />
             {canDelete && (
               <button className="btn btn--sm btn--outline-danger" onClick={() => setModal('delete')}>
-                <Trash2 size={16} aria-hidden /> Xóa
+                <Trash2 size={16} aria-hidden /> {isRevision ? 'Xóa phiên bản điều chỉnh' : 'Xóa'}
               </button>
             )}
             {canCreateVersion && (
@@ -271,6 +273,19 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
             )}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+            {overdueView && (
+              <ExtendDeadlineAction
+                key={JSON.stringify([user.id, schoolYearId, g.id])}
+                title={`Mở hạn: ${g.title}`}
+                canExtend={g.timeLock?.canUnlock}
+                onExtend={async (input) => {
+                  let failure;
+                  const saved = await unlockGoal(g.id, input, { onError: (err) => (failure = err) });
+                  if (!saved) throw failure || new Error('Không mở hạn được');
+                  await single.reload({ silent: true });
+                }}
+              />
+            )}
             {/* Chỉnh sửa cùng chỗ với Lưu ở mọi trang (Tiền 12/11/2026) */}
             {canEditNow && (
               <Link className="btn btn--sm btn--outline-primary" to={`${basePath}/${g.id}/edit`} replace state={{ backTo: basePath }}>
@@ -459,7 +474,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
 
       {modal === 'delete' && (
         <Modal
-          title={`Xóa “${g.title}”?`}
+          title={isRevision ? `Xóa phiên bản điều chỉnh “${g.title}”?` : `Xóa “${g.title}”?`}
           onClose={deleting ? undefined : closeDelete}
           footer={
             <>
@@ -467,7 +482,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
                 Giữ lại
               </button>
               <button className="btn btn--outline-danger" disabled={usedBy.length > 0 || deleting} onClick={removePlan}>
-                {deleting ? <Spinner small /> : <Trash2 size={16} aria-hidden />} Xóa kế hoạch
+                {deleting ? <Spinner small /> : <Trash2 size={16} aria-hidden />} {isRevision ? 'Xóa phiên bản' : 'Xóa kế hoạch'}
               </button>
             </>
           }
@@ -476,7 +491,11 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           {usedBy.length > 0 ? (
             <Notice>Không xóa được vì đã có kế hoạch chủ đề sử dụng kế hoạch này.</Notice>
           ) : (
-            <p>Bản nháp sẽ bị xóa khỏi hệ thống và không khôi phục lại được.</p>
+            <p>
+              {isRevision
+                ? 'Mọi thay đổi trong phiên bản điều chỉnh sẽ mất và không khôi phục lại được. Bản đã ban hành vẫn giữ hiệu lực.'
+                : 'Bản nháp sẽ bị xóa khỏi hệ thống và không khôi phục lại được.'}
+            </p>
           )}
         </Modal>
       )}

@@ -647,6 +647,13 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   display: flex;
   align-items: flex-start;
 }
+.ga-team-plan .ga-goal-content-cell:has(> [role='note']) .ga-cell-input {
+  min-height: 0;
+  padding-bottom: 0;
+}
+.ga-team-plan .ga-goal-content-cell > [role='note'] {
+  padding: 0 var(--space-3) var(--space-2);
+}
 .ga-goal-label-cell {
   position: relative;
 }
@@ -1115,6 +1122,16 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.ga-overdue-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--space-4);
+}
+
+.ga-overdue-detail-actions:empty {
+  display: none;
 }
 
 .ga-media-upload,
@@ -2737,6 +2754,13 @@ h2.ga-cur-domain__head {
   font-weight: var(--fw-semibold);
   box-shadow: inset 0 0 0 1px var(--color-primary-border);
 }
+.ga-team-plan .ga-plan-table.ga-goal-table tbody tr:nth-child(n) > td.ga-source-review-cell,
+.ga-team-plan .ga-plan-table.ga-goal-table thead tr > th.ga-source-review-cell {
+  background: var(--color-danger-bg);
+}
+.ga-team-plan .ga-goal-table .ga-source-review-cell .text-danger {
+  color: var(--color-danger-fg);
+}
 .ga-team-plan .table-wrap:has(> .ga-goal-table) {
   max-height: none;
   overflow: visible;
@@ -3042,6 +3066,56 @@ h2.ga-cur-domain__head {
   }
 }
 
+.ga-class-plan-picker {
+  padding: var(--space-2) var(--space-4);
+}
+.ga-class-plan-picker__title {
+  margin-bottom: var(--space-2);
+}
+.ga-class-plan-picker__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ga-class-plan-picker .ga-class-plan-picker__choice {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--btn-height-sm);
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  text-align: left;
+  white-space: nowrap;
+}
+.ga-class-plan-picker__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ga-class-plan-picker__status {
+  flex-shrink: 0;
+}
+.ga-class-plan-picker__choice[aria-current='true'] {
+  background: var(--color-primary-soft);
+}
+.ga-class-plan-picker__choice:not([aria-current]) .ga-class-plan-picker__status {
+  color: var(--color-text-muted);
+}
+.ga-class-plan-picker__select {
+  display: none;
+}
+@media (max-width: 767px) {
+  .ga-class-plan-picker__choices {
+    display: none;
+  }
+  .ga-class-plan-picker__select {
+    display: block;
+  }
+  .ga-class-plan-picker__select .select {
+    width: 100%;
+  }
+}
+
 /* ===== Đầu trang kế hoạch giáo dục (Tiền điều chỉnh tiếp 17/11/2026) =====
    Hàng nút sát header chung, trước bộ lọc/tab; chỉ hàng nút (.ga-year-toolbar) dính khi cuộn.
    display: contents để hàng nút dính theo cả trang, không bị giới hạn trong khung .ga-sticky-head. */
@@ -3081,7 +3155,22 @@ html:has(.ga-page) {
   .ga-page .table-wrap {
     overflow-x: visible;
   }
-  .ga-page .table-wrap > .table > thead {
+  .ga-page .table-wrap:where(:not(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table)) > .table > thead {
+    position: sticky;
+    top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
+    z-index: calc(var(--z-base) + 1);
+    box-shadow: 0 1px 0 var(--color-text-disabled);
+  }
+}
+.ga-day-activity-tables > .ga-plan-table + .ga-plan-table {
+  border-top: 0;
+}
+/* Bảng nội dung chủ đề, lịch tuần và từng hoạt động ngày dính tiêu đề theo cuộn trang khi hết cuộn ngang. */
+@media (min-width: 768px) {
+  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) {
+    overflow: visible;
+  }
+  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) > .ga-plan-table > thead th {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
     z-index: calc(var(--z-base) + 1);
@@ -3154,4 +3243,33 @@ html:has(.ga-page) {
   .ga-deadline-setting .field__label {
     flex-basis: 100%;
   }
+}
+
+/* Gợi ý AI đang chờ ✓/✗ (Tiền 28/11/2026): ô AI điền nền xanh lá nhạt, ✓ xanh, ✗ đỏ */
+.ga-goal-table.ga-goal-table tbody tr td.ga-cell--ai,
+.ga-sug.ga-ai-filled,
+.ga-sug.ga-ai-filled:hover {
+  background: var(--color-success-bg);
+}
+.ga-goal-table.ga-goal-table tbody tr td.ga-cell--ai textarea,
+.ga-goal-table.ga-goal-table tbody tr td.ga-cell--ai input {
+  background: transparent;
+}
+.icon-btn.ga-ai-keep {
+  color: var(--color-success-fg);
+}
+.icon-btn.ga-ai-keep:hover:not(:disabled) {
+  background: var(--color-success-bg);
+}
+.icon-btn.ga-ai-drop {
+  color: var(--color-danger-fg);
+}
+
+/* Lọc bảng tick kế hoạch tổ (Tiền 28/11/2026): ô tìm ngắn, ô "Chưa thuộc chủ đề nào" cùng dòng */
+.ga-goal-filter > .input {
+  flex: 0 1 22rem;
+}
+.ga-goal-filter__only {
+  min-height: var(--input-height);
+  cursor: pointer;
 }

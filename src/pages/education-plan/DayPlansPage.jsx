@@ -46,6 +46,7 @@ export default function DayPlansPage() {
 function DayPlansWeek({ classId, params }) {
   const navigate = useNavigate();
   const ctx = useClassPlanContext(classId);
+  const [issue, setIssue] = useState(null);
   if (ctx.loading) return <LoadingState />;
   const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
   if (!weeks.length)
@@ -67,7 +68,18 @@ function DayPlansWeek({ classId, params }) {
     weeks.find((w) => String(w.theme.id) === params.get('theme')) ||
     weeks.find((w) => w.start <= today && today <= w.end) ||
     weeks[0];
-  return <WeekPlanInner key={`${classId}/${ctx.yearPlan.id}/${week.start}`} mode="days" classId={classId} weekStart={week.start} dayPage />;
+  const dossierKey = `${classId}/${ctx.yearPlan.id}/${week.theme.id}`;
+  return (
+    <WeekPlanInner
+      key={`${classId}/${ctx.yearPlan.id}/${week.start}`}
+      mode="days"
+      classId={classId}
+      weekStart={week.start}
+      dayPage
+      submissionIssue={issue?.dossierKey === dossierKey ? issue.error : null}
+      onSubmissionIssue={(error) => setIssue(error ? { dossierKey, error } : null)}
+    />
+  );
 }
 
 /**

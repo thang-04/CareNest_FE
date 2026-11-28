@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Circle, Copy } from '@/components/ui/icons';
+import { AlertTriangle, CheckCircle2, Circle, Copy, Trash2 } from '@/components/ui/icons';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { DataTable } from '@/components/ui/DataTable';
-import { Card, EduStatusBadge, Notice } from '@/components/education-plan/eduUi';
-import { docReview, useClassPlanContext } from '@/components/education-plan/planUi';
+import { Card, Notice } from '@/components/education-plan/eduUi';
+import { docReview } from '@/components/education-plan/planUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
-import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { numberGoals } from '@/models/education-plan/goalTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
@@ -19,20 +18,13 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * Tiến độ học kỳ ở đầu trang kế hoạch giáo dục chủ đề: gửi/duyệt gói học kỳ một lần (cùng đơn vị với trang danh sách),
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
-export function SemesterProgress({ classId, themeId, weekStart = null }) {
-  const { user, classThemePlans, weekPlans, semesterPackages, actOnClassDoc, eduConfig } = useEducationPlan();
-  const ctx = useClassPlanContext(classId);
+export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver }) {
+  const { user, classThemePlans, weekPlans, actOnClassDoc, eduConfig } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
-  // Chỉ nêu phần còn thiếu chi tiết sau khi bấm Gửi duyệt (Tiền 11/11/2026); danh sách bên dưới luôn hiện trạng thái từng mục
-  const [showMissing, setShowMissing] = useState(false);
-  // Thu gọn mặc định để nội dung chủ đề/tuần hiện ngay, không phải kéo xuống; mở khi cần xem tiến độ hoặc khi gửi thiếu
-  const [folded, setFolded] = useState(true);
-  const pkg =
-    semesterPackages.find(
-      (p) => p.classId === classId && p.yearPlanId === yearPlan?.id && (p.themeIds || []).map(String).includes(String(themeId)),
-    ) || null;
-  if (!yearPlan || !pkg || pkg.unreleased) return null;
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [reported, setReported] = useState(null);
+  if (!yearPlan || !pkg || pkg.unreleased) return {};
 
   const path = (to) => classPlanVersionPath(to, ctx.superseded ? yearPlan.id : null);
   const themeIds = (pkg.themeIds || []).map(String);
@@ -44,8 +36,24 @@ export function SemesterProgress({ classId, themeId, weekStart = null }) {
   const rows = yearWeeks(yearPlan);
   const branch = branchPlan;
   const review = docReview('branch', pkg, ctx, user, eduConfig);
-  const act = (action, note, _saved, extra) =>
-    actOnClassDoc('semester', pkg.id, { action, note, ...extra }, user, { version: pkg.version });
+  const act = async (action, note, saved, extra) => {
+    const version = saved?.dossierVersion ?? pkg.version;
+    const out = await actOnClassDoc('semester', pkg.id, { action, note, ...extra }, user, {
+      version,
+      onError: (error) => {
+        const details = error.details?.details;
+        if (
+          (action === 'submit' || action === 'principal_publish') &&
+          Array.isArray(details) &&
+          details.some((item) => item?.themeId && MISSING_LABEL[item.kind])
+        ) {
+          setReported({ id: pkg.id, snapshot: pkg, items: details });
+        }
+      },
+    });
+    if (out) setReported(null);
+    return out;
+  };
   const docOfTheme = (id) => classThemePlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.themeId === id) || null;
   const docOfWeek = (start) =>
     weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan.id && w.weekStart === start) || null;
@@ -66,15 +74,11 @@ export function SemesterProgress({ classId, themeId, weekStart = null }) {
     ).missing.map((g) => `MT${g.no}`);
   });
 
-  const allMissing = pkg.status !== 'APPROVED' ? pkg.missing || [] : [];
+  const checked = reported?.id === pkg.id;
+  const allMissing = pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
   const themeNo = (id) => allThemes.findIndex((t) => String(t.id) === String(id)) + 1;
-  const themeName = (id) => allThemes.find((t) => String(t.id) === String(id))?.name || 'Chủ đề';
   const missingOf = (id, start) =>
     allMissing.filter((m) => String(m.themeId) === String(id) && (start ? m.weekStart === start : !m.weekStart));
-  const linkOfMissing = (m) =>
-    m.weekStart ? path(`/education/class/${classId}/weeks/${m.weekStart}`) : path(`/education/class/${classId}/themes/${m.themeId}`);
-  const labelOfMissing = (m) =>
-    `Chủ đề ${themeNo(m.themeId)}: ${themeName(m.themeId)} › ${MISSING_LABEL[m.kind] || m.kind}${m.weekStart ? ` (tuần ${ddmm(m.weekStart)})` : ''}`;
 
   const Status = ({ missing, done }) =>
     missing.length > 0 ? (
@@ -92,91 +96,85 @@ export function SemesterProgress({ classId, themeId, weekStart = null }) {
     );
 
   // Một dòng mỗi chủ đề (kế hoạch chủ đề) và mỗi nhánh/tuần của chủ đề, theo thứ tự làm
-  const items = themes.flatMap((t) => [
-    {
-      key: `t-${t.id}`,
-      head: true,
-      here: String(t.id) === String(themeId) && !weekStart,
-      to: path(`/education/class/${classId}/themes/${t.id}`),
-      label: `Chủ đề ${themeNo(t.id)}: ${t.name} · Kế hoạch chủ đề`,
-      time: `${ddmm(t.start)} → ${ddmm(t.end)}`,
-      missing: missingOf(t.id),
-      done: !!docOfTheme(t.id),
-    },
-    ...themeBranchGroups(yearPlan, branch, t.id).map((g) => {
-      const first = g.weeks[0];
-      const last = g.weeks[g.weeks.length - 1];
-      return {
-        key: `w-${t.id}-${first.start}`,
-        muted: !g.name,
-        here: g.weeks.some((w) => w.start === weekStart),
-        to: path(`/education/class/${classId}/weeks/${first.start}`),
-        label: `Kế hoạch tuần · nhánh ${g.no}: ${g.name || 'chưa đặt tên'}`,
-        time: `Tuần ${g.weeks.map((w) => w.no).join('+')}: ${ddmm(first.start)} → ${ddmm(last.end)}`,
-        missing: g.weeks.flatMap((w) => missingOf(t.id, w.start)),
-        done: g.weeks.every((w) => !!docOfWeek(w.start)),
-      };
-    }),
-  ]);
+  const items =
+    checked && allMissing.length > 0
+      ? themes.flatMap((t) => [
+          {
+            key: `t-${t.id}`,
+            head: true,
+            here: String(t.id) === String(themeId) && !weekStart,
+            to: path(`/education/class/${classId}/themes/${t.id}`),
+            label: `Chủ đề ${themeNo(t.id)}: ${t.name} · Kế hoạch chủ đề`,
+            time: `${ddmm(t.start)} → ${ddmm(t.end)}`,
+            missing: missingOf(t.id),
+            done: !!docOfTheme(t.id),
+          },
+          ...themeBranchGroups(yearPlan, branch, t.id).map((g) => {
+            const first = g.weeks[0];
+            const last = g.weeks[g.weeks.length - 1];
+            return {
+              key: `w-${t.id}-${first.start}`,
+              muted: !g.name,
+              here: g.weeks.some((w) => w.start === weekStart),
+              to: path(`/education/class/${classId}/weeks/${first.start}`),
+              label: `Kế hoạch tuần · nhánh ${g.no}: ${g.name || 'chưa đặt tên'}`,
+              time: `Tuần ${g.weeks.map((w) => w.no).join('+')}: ${ddmm(first.start)} → ${ddmm(last.end)}`,
+              missing: g.weeks.flatMap((w) => missingOf(t.id, w.start)),
+              done: g.weeks.every((w) => !!docOfWeek(w.start)),
+            };
+          }),
+        ])
+      : [];
 
-  return (
-    <>
-      <Card
-        title={`Học kỳ ${pkg.semesterNo}: ${themes.length} chủ đề`}
-        bodyClass={null}
-        className="mb-16"
-        collapsed={folded}
-        onToggle={() => setFolded((f) => !f)}
-        actions={
-          <div className="row row--wrap row--middle gap-2">
-            <EduStatusBadge status={pkg.status} doc={pkg} />
-            <DeadlineBadge doc={pkg} />
-            {allMissing.length > 0 && <span className="field__error text-sm nowrap">Còn thiếu {allMissing.length} mục</span>}
-            <ReviewActions
-              name={`học kỳ ${pkg.semesterNo}`}
-              sendTo={review.sendTo}
-              sendLabel={`Gửi duyệt học kỳ ${pkg.semesterNo}`}
-              can={review.can}
-              approveLabel={review.approveLabel}
-              approveAction={review.approveAction}
-              beforeOpen={(next) => {
-                if (next !== 'submit' || !allMissing.length) return true;
-                setShowMissing(true);
-                setFolded(false);
-                return false;
-              }}
-              showSend={
-                !review.principalPublish &&
-                (!!pkg.permissions?.canEdit || !!pkg.permissions?.canSubmit || (canComposeClassDocs && pkg.status === 'DRAFT'))
-              }
-              notes={untaught.length ? { submit: `MT chưa được dạy ngày nào: ${[...new Set(untaught)].join(', ')}.` } : {}}
-              onAct={act}
-              variant="btn--outline-primary"
-              menu={{
-                after: pkg.canRevise ? [{ label: 'Tạo phiên bản điều chỉnh', icon: Copy, onClick: () => setConfirmRevise(true) }] : [],
-              }}
-            />
-          </div>
-        }
-      >
-        <div className="card__body">
-          <div className="stack">
-            {pkg.status === 'REVIEW' && submitEntryOf(pkg)?.note && (
-              <Notice tone="info">{`Ghi chú khi gửi (${submitEntryOf(pkg).by || '—'}): ${submitEntryOf(pkg).note}`}</Notice>
-            )}
-            {pkg.timeLocked && pkg.status === 'APPROVED' && canComposeClassDocs && (
-              <Notice tone="info">Học kỳ đã bắt đầu, không điều chỉnh được nữa.</Notice>
-            )}
-            {showMissing && allMissing.length > 0 && (
-              <div className="ga-plan-error-summary field__error" role="alert">
-                <p>Chưa gửi duyệt được: còn thiếu {allMissing.length} mục. Bấm vào từng mục để mở đúng chỗ cần làm.</p>
-                {allMissing.map((m) => (
-                  <div key={`${m.kind}-${m.themeId}-${m.weekStart || ''}`}>
-                    <Link to={linkOfMissing(m)}>{labelOfMissing(m)}</Link>
-                  </div>
-                ))}
-              </div>
-            )}
+  return {
+    actions: (
+      <>
+        <ReviewActions
+          name={`học kỳ ${pkg.semesterNo}`}
+          sendTo={review.sendTo}
+          sendLabel={`Gửi duyệt học kỳ ${pkg.semesterNo}`}
+          can={review.can}
+          approveLabel={review.approveLabel}
+          approveAction={review.approveAction}
+          beforeOpen={(next) => {
+            if (next !== 'submit' || saver.unsaved || !allMissing.length) return true;
+            setReported({ id: pkg.id });
+            return false;
+          }}
+          showSend={
+            !review.principalPublish &&
+            (!!pkg.permissions?.canEdit || !!pkg.permissions?.canSubmit || (canComposeClassDocs && pkg.status === 'DRAFT'))
+          }
+          notes={untaught.length ? { submit: `MT chưa được dạy ngày nào: ${[...new Set(untaught)].join(', ')}.` } : {}}
+          unsaved={saver.unsaved}
+          onSave={saver.save}
+          onAct={act}
+          variant="btn--outline-primary"
+          menu={{
+            after: [
+              ...(pkg.canRevise ? [{ label: 'Tạo phiên bản điều chỉnh', icon: Copy, onClick: () => setConfirmRevise(true) }] : []),
+              // BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả
+              ...(pkg.canDiscardRevision
+                ? [{ label: 'Xóa phiên bản điều chỉnh', icon: Trash2, onClick: () => setConfirmDiscard(true) }]
+                : []),
+            ],
+          }}
+        />
+      </>
+    ),
+    progress: (
+      <>
+        {pkg.status === 'REVIEW' && submitEntryOf(pkg)?.note && (
+          <Notice tone="info">{`Ghi chú khi gửi (${submitEntryOf(pkg).by || '—'}): ${submitEntryOf(pkg).note}`}</Notice>
+        )}
+        {pkg.timeLocked && pkg.status === 'APPROVED' && canComposeClassDocs && (
+          <Notice tone="info">Học kỳ đã bắt đầu, không điều chỉnh được nữa.</Notice>
+        )}
+        {items.length > 0 && (
+          <Card title={`Tiến độ học kỳ ${pkg.semesterNo} · ${themes.length} chủ đề`} className="mb-16">
+            <p className="ga-plan-error-summary field__error" role="alert">
+              Chưa gửi duyệt được: còn thiếu {allMissing.length} mục.
+            </p>
             <DataTable
               className="ga-plan-table ga-class-plan-table"
               rowKey="key"
@@ -195,20 +193,32 @@ export function SemesterProgress({ classId, themeId, weekStart = null }) {
                 { key: 'status', header: 'Tình trạng', render: (r) => <Status missing={r.missing} done={r.done} /> },
               ]}
             />
-          </div>
-        </div>
-      </Card>
-      <ConfirmationModal
-        open={confirmRevise}
-        title={`Tạo phiên bản điều chỉnh học kỳ ${pkg.semesterNo}?`}
-        message="Bản đã ban hành vẫn hiệu lực tới khi phiên bản mới được duyệt."
-        confirmLabel="Tạo phiên bản"
-        onConfirm={async () => {
-          setConfirmRevise(false);
-          await act('revise');
-        }}
-        onClose={() => setConfirmRevise(false)}
-      />
-    </>
-  );
+          </Card>
+        )}
+        <ConfirmationModal
+          open={confirmDiscard}
+          danger
+          title={`Xóa phiên bản điều chỉnh học kỳ ${pkg.semesterNo}?`}
+          message="Mọi thay đổi trong phiên bản điều chỉnh sẽ mất, nội dung trở về bản đã ban hành. Học liệu đính kèm và lịch chủ đề nhánh không đổi lại."
+          confirmLabel="Xóa phiên bản"
+          onConfirm={async () => {
+            setConfirmDiscard(false);
+            await act('discard_revision');
+          }}
+          onClose={() => setConfirmDiscard(false)}
+        />
+        <ConfirmationModal
+          open={confirmRevise}
+          title={`Tạo phiên bản điều chỉnh học kỳ ${pkg.semesterNo}?`}
+          message="Bản đã ban hành vẫn hiệu lực tới khi phiên bản mới được duyệt."
+          confirmLabel="Tạo phiên bản"
+          onConfirm={async () => {
+            setConfirmRevise(false);
+            await act('revise');
+          }}
+          onClose={() => setConfirmRevise(false)}
+        />
+      </>
+    ),
+  };
 }

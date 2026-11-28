@@ -8,18 +8,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAsync } from '@/hooks/useAsync';
 import { ActionsMenu, ReviewActions } from '@/components/education-plan/reviewUi';
-import { Download, FileDown, History, Save, Sparkles, X } from '@/components/ui/icons';
+import { Download, FileDown, Save, Sparkles, X } from '@/components/ui/icons';
 import { AiThemeContentModal } from '@/components/education-plan/AiThemeContentModal';
-import { AiGoalContentModal } from '@/components/education-plan/AiGoalContentModal';
-import { applyGoalContents } from '@/models/education-plan/aiGoalContent.mjs';
-import { PrevYearTicksModal } from '@/components/education-plan/PrevYearTicksModal';
-import { listGoalSources, sendAiFeedback } from '@/services/education-plan/educationPlanService';
+import { applyGoalContents, rememberShown, requestGoalContents, shownFor } from '@/models/education-plan/aiGoalContent.mjs';
+import { listGoalSources, matchGoalContents, sendAiFeedback } from '@/services/education-plan/educationPlanService';
 import { yearPlanFile } from '@/utils/education-plan/yearPlanDoc';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { useYearPlanAutosave } from '@/hooks/education-plan/useYearPlanAutosave';
-import { recoveryText } from '@/models/education-plan/yearPlanAutosave.mjs';
+import { recoveryText, setPlanContentTick, trackSourceReviewTick } from '@/models/education-plan/yearPlanAutosave.mjs';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { ROLES } from '@/models/User';
@@ -39,6 +37,10 @@ import {
 } from '@/models/education-plan/goalTable';
 import { ThemeEventTable } from '@/components/education-plan/GoalTables';
 import { FilterableGoalTable } from '@/components/education-plan/FilterableGoalTable';
+import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { deadlineToday, planFormDeadline } from '@/models/education-plan/deadline.mjs';
+import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
+import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { submissionRequirementsIssue } from '@/models/education-plan/submitRequirements.mjs';
 import { mergeImportedGoals } from '@/models/education-plan/importGoals.mjs';
 import { mergeFilePlan } from '@/models/education-plan/importGoalFile.mjs';
@@ -160,7 +162,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     saveGoal,
     refreshGoal,
     refreshPlans,
-    resolveGoalReview,
     toast,
     user,
     staff,
@@ -194,9 +195,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         },
   );
   const [preservedDraft, setPreservedDraft] = useState(null);
-  const [resolving, setResolving] = useState(false);
-  const [reviewError, setReviewError] = useState('');
-  const inherited = !annual && form.sourceMode === 'INHERITED';
   const annualSources = allGoals.filter(
     (g) =>
       levelOf(g) === 'SCHOOL_YEAR' &&
@@ -248,8 +246,11 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const [importReport, setImportReport] = useState(null);
   const [fileOpen, setFileOpen] = useState(false);
   const [aiThemeOpen, setAiThemeOpen] = useState(false);
-  const [aiGoalOpen, setAiGoalOpen] = useState(false);
-  const [prevTicksOpen, setPrevTicksOpen] = useState(false);
+  // BE:EDU-106: AI điền thẳng vào bảng thành nháp ✓/✗; goalId null = nút chung (mọi mục tiêu chưa có nội dung)
+  const [aiGoal, setAiGoal] = useState({ busy: false, goalId: null });
+  const [aiPending, setAiPending] = useState({});
+  const aiStats = useRef({ suggested: 0, dropped: 0, failedDomains: 0, waitMs: 0 });
+  const aiShown = useRef({});
 
   const set = (patch) => {
     setForm((f) => ({ ...f, ...patch }));
@@ -265,6 +266,8 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     start: yearOption?.startDate || `${form.schoolYear.slice(0, 4)}-09-01`,
     end: yearOption?.endDate || `${Number(form.schoolYear.slice(0, 4)) + 1}-05-31`,
   };
+  // BE:EDU-109: đã tới hạn mà chưa ban hành thì khóa gửi, chỉ hiện thẻ Quá hạn
+  const overdue = planFormDeadline({ plan: existing, yearStart: yearOption?.startDate, today: deadlineToday() });
   // Phó HT và tổ trưởng nhóm tuổi cùng soạn, mỗi lúc một người giữ khóa "Đang sửa" (BE:EDU-03, EDU-10);
   const isReviewStatus = existing?.status === 'REVIEW' || existing?.status === EDU_STATUS.PENDING_VP;
   const pendingEdit = false;
@@ -344,7 +347,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         return false;
       }
       if (!annual && (form.reviewItems || []).some((item) => !item.resolved)) {
-        setErrors({ source: 'Còn mục cần rà soát theo nguồn mới. Sửa dấu tích và xác nhận từng mục trước khi gửi.' });
+        setErrors({ source: 'Còn mục cần rà soát theo nguồn mới. Kiểm tra dấu tích chủ đề và Lưu trước khi gửi.' });
         return false;
       }
       if (annual && (form.branchTemplates || []).some((t) => !t.name?.trim())) {
@@ -473,16 +476,129 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       if (!snapshot.title.trim()) throw Object.assign(new Error('Nhập tên kế hoạch'), { status: 400 });
       if (!annual && !existing && !annualSources.some((source) => source.id === snapshot.curriculumSourcePlanId))
         throw Object.assign(new Error('Nguồn không còn hợp lệ. Tải lại danh sách và chọn kế hoạch năm học hiện hành.'), { status: 409 });
-      const item = build(pendingEdit ? EDU_STATUS.PENDING_VP : EDU_STATUS.DRAFT, {}, snapshot);
+      const item = build(
+        pendingEdit ? EDU_STATUS.PENDING_VP : EDU_STATUS.DRAFT,
+        { reviewedSourceItemIds: Object.keys(snapshot.sourceReviewTouches || {}) },
+        snapshot,
+      );
       const saved = await saveGoal(item, { silent: true, edit: { ...editRef.current, requestId } });
       editRef.current.revision = saved.revision ?? editRef.current.revision;
       if (saved.id) savedId.current = saved.id;
       return formOf(saved);
     },
   });
+  const saveSourceReview = (contentId, goalId, themeId, checked) => {
+    const baseline = saver.saved();
+    if (!baseline) return false;
+    const review = trackSourceReviewTick(baseline, contentId, themeId, goalId);
+    if (review === baseline) return false;
+    const updateTick = (doc) => (themeId == null ? doc : setPlanContentTick(doc, contentId, themeId, checked));
+    const reviewIds = new Set(Object.keys(review.sourceReviewTouches));
+    saver
+      .savePatch(() => updateTick(review), updateTick)
+      .then((saved) => {
+        if (!saved) {
+          toast('Chưa lưu được thao tác rà soát. Vui lòng thử lại.', 'err');
+        } else if (saver.current().reviewItems?.some((item) => reviewIds.has(String(item.reviewItemId)) && !item.resolved)) {
+          toast('Mục này vẫn cần rà soát. Kiểm tra lại dấu tích chủ đề.', 'warn');
+        }
+      });
+    return true;
+  };
+  const reviewTicksNow = !annual && canEdit && contentReady && !finishing;
   const aiGoalAllowed = annual && saveReady && !finishing && form.canEditCurriculum !== false;
   const aiGoalState = useRef(null);
   aiGoalState.current = { allowed: aiGoalAllowed, form };
+  const aiAlive = useRef(true);
+  const aiRun = useAiRun();
+  useEffect(() => {
+    // StrictMode mount hai lần: phải bật lại, không thì kết quả AI bị bỏ ở bản dev
+    aiAlive.current = true;
+    return () => {
+      aiAlive.current = false;
+    };
+  }, []);
+  const ensureSavedForAi = async () => {
+    if (!aiGoalState.current.allowed) return null;
+    if ((saver.unsaved || !savedId.current) && !(await saver.save())) return null;
+    const plan = saver.current();
+    return { planId: savedId.current || currentPlanId, plan, allowed: aiGoalState.current.allowed && plan.canEditCurriculum !== false };
+  };
+  const askAiGoals = async (goalId = null) => {
+    if (aiGoal.busy || !aiGoalState.current.allowed) return;
+    setAiGoal({ busy: true, goalId: goalId ?? '*' });
+    const started = Date.now();
+    const live = aiRun.begin();
+    try {
+      const result = await requestGoalContents({
+        ensureSaved: ensureSavedForAi,
+        current: () => ({ plan: saver.current(), allowed: aiGoalState.current.allowed }),
+        active: () => aiAlive.current && live(),
+        request: (planId, id) => matchGoalContents(planId, { goalId: id, exclude: shownFor(aiShown.current, id) }),
+        goalId,
+      });
+      if (!aiAlive.current || !live()) return;
+      const value = result && applyGoalContents(saver.current(), result.matches, result.stamp, () => `ai-${uid()}`);
+      if (!value) {
+        toast('Bản soạn hoặc quyền sửa đã thay đổi trong lúc AI chạy. Bấm AI lại để nhận gợi ý cho bản hiện tại.', 'warn');
+        return;
+      }
+      const failed = result.failedDomains.map((d) => d.name).join(', ');
+      if (!value.added) {
+        toast(failed ? `AI chưa gợi ý được cho: ${failed}` : 'AI chưa có nội dung phù hợp để thêm', 'warn');
+        return;
+      }
+      aiShown.current = rememberShown(aiShown.current, result.matches);
+      set({ domains: value.domains });
+      setAiPending((p) => ({ ...p, ...value.pending }));
+      Object.assign(aiStats.current, {
+        suggested: aiStats.current.suggested + value.added,
+        failedDomains: aiStats.current.failedDomains + result.failedDomains.length,
+        waitMs: aiStats.current.waitMs + (Date.now() - started),
+      });
+      toast(`AI đã điền ${value.added} nội dung (chưa lưu)${failed ? ` · chưa gợi ý được: ${failed}` : ''}`, failed ? 'warn' : 'ok');
+    } catch (err) {
+      if (!aiAlive.current || !live()) return;
+      toast(
+        err?.errorCode === 8002 || err?.code === 'ECONNABORTED'
+          ? 'AI trả lời quá lâu. Thử lại sau; bạn vẫn thêm nội dung bằng tay được.'
+          : err?.errorCode === 8001
+            ? 'AI đang tắt hoặc chưa trả lời được. Bạn vẫn thêm nội dung bằng tay được.'
+            : err?.message || 'Chưa lấy được gợi ý. Bạn vẫn thêm nội dung bằng tay được.',
+        'err',
+      );
+    } finally {
+      if (aiAlive.current && live()) setAiGoal({ busy: false, goalId: null });
+    }
+  };
+  const cancelAiGoals = () => {
+    aiRun.cancel();
+    setAiGoal({ busy: false, goalId: null });
+  };
+  const settleAiContent = (id) => setAiPending(({ [id]: _, ...rest }) => rest);
+  const dropAiContent = (di, rowId, contentId) => {
+    set({
+      domains: saver
+        .current()
+        .domains.map((d, i) =>
+          i !== di
+            ? d
+            : { ...d, rows: d.rows.map((r) => (r.id !== rowId ? r : { ...r, contents: r.contents.filter((c) => c.id !== contentId) })) },
+        ),
+    });
+    settleAiContent(contentId);
+    aiStats.current.dropped += 1;
+  };
+  // Lưu xong ⇒ giữ mọi nháp AI còn chờ (như kế hoạch chủ đề) và gửi tỉ lệ giữ cho BE (EDU-103/106)
+  useEffect(() => {
+    if (saver.unsaved || !aiStats.current.suggested) return;
+    const { suggested, dropped, failedDomains, waitMs } = aiStats.current;
+    aiStats.current = { suggested: 0, dropped: 0, failedDomains: 0, waitMs: 0 };
+    setAiPending({});
+    sendAiFeedback({ kind: 'SCHOOL_YEAR', suggested, kept: suggested - dropped, failedDomains, waitMs }).catch(() =>
+      console.warn('[GoalFormPage] AI feedback not sent'),
+    );
+  }, [saver.unsaved]);
   const reloadContent = async () => {
     setPreservedDraft((old) => old || structuredClone(form));
     try {
@@ -550,7 +666,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const finish = async (action, note) => {
     if (finishing) return null;
     setFinishing(true);
-    setReviewError('');
     const item =
       action === 'submit'
         ? build('REVIEW', { sentAt: today(), sentBy: me, history: log('Gửi duyệt', note) })
@@ -563,8 +678,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         const msg = saver.error
           ? 'Không thể lưu bản nháp. Vui lòng kiểm tra lại thông tin.'
           : 'Không thể lưu bản nháp trước khi gửi duyệt.';
-        setReviewError(msg);
-        toast(msg, 'err');
         throw new Error(msg);
       }
       finished.current = true;
@@ -592,7 +705,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       guard.leaveNow(exitTo(`${basePath}/${saved.id}`));
       return saved;
     } catch (error) {
-      setReviewError(error.message);
       toast(error.message, 'err');
       if (error.status === 409 || error.status === 403) {
         setContentError(error.message);
@@ -748,7 +860,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       {annual && !levelsAvailable && (
         <Notice tone="info">Bạn đang soạn bản xem trước. Máy chủ chưa hỗ trợ lưu và gửi duyệt kế hoạch năm học.</Notice>
       )}
-      <fieldset disabled={!canEdit || !contentReady || finishing || resolving} className="ga-edit-fieldset">
+      <fieldset disabled={!canEdit || !contentReady || finishing} className="ga-edit-fieldset">
         <div className="ga-sticky-head">
           <PageHead
             crumbs={[
@@ -766,6 +878,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
           >
             {/* Bên trái giữ các thao tác lấy nội dung; tên tài liệu chỉ ở header chung. */}
             <div className="ga-year-toolbar__group">
+              {overdue && <DeadlineBadge doc={overdue} />}
               <FoldAllButton />
               {annual && (
                 <RowMenu
@@ -827,12 +940,13 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                 approveLabel={pendingEdit ? 'Lưu và ban hành' : 'Ban hành'}
                 can={{
                   send:
+                    !overdue &&
                     !contentError &&
                     !(form.reviewItems || []).some((item) => !item.resolved) &&
                     (!annual || levelsAvailable) &&
                     (existing?.permissions ? existing.permissions.canSubmit : canEdit) &&
                     !principalPublish,
-                  approve: principalPublish && !contentError && !(form.reviewItems || []).some((item) => !item.resolved),
+                  approve: !overdue && principalPublish && !contentError && !(form.reviewItems || []).some((item) => !item.resolved),
                 }}
                 variant="btn--outline-primary"
                 unsaved={saver.unsaved}
@@ -857,8 +971,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             </div>
           </ResponsiveToolbar>
         </div>
-
-        {reviewError && <Notice>{reviewError}</Notice>}
 
         {!existing && dupGoal && (
           <Notice>
@@ -1073,45 +1185,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             )}
           </YearPlanSourceCard>
         )}
-        {!annual && (
-          <>
-            {reviewError && <Notice>{reviewError}</Notice>}
-            <TeamSourceReview
-              plan={form}
-              busy={resolving || !saveReady || saver.saving}
-              onResolve={async (reviewItem) => {
-                if (resolving) return;
-                setResolving(true);
-                setReviewError('');
-                try {
-                  if (!(await saver.save())) return;
-                  const current = saver.current();
-                  const saved = await resolveGoalReview(
-                    savedId.current || form.id,
-                    reviewItem.reviewItemId,
-                    current.curriculumSourcePlanId,
-                    { ...editRef.current, requestId: crypto.randomUUID() },
-                  );
-                  editRef.current.revision = saved.revision ?? editRef.current.revision;
-                  const value = formOf(saved);
-                  setForm(value);
-                  saver.markClean(value);
-                } catch (error) {
-                  setReviewError(error.message);
-                  if (error.status === 409 || error.status === 403) {
-                    setContentError(error.message);
-                    setContentReady(false);
-                  }
-                } finally {
-                  setResolving(false);
-                }
-              }}
-            />
-          </>
-        )}
-        {inherited && (
-          <Notice tone="info">Nội dung kế thừa từ kế hoạch năm học được giữ cố định. Tích từng nội dung vào chủ đề ở phần 2.</Notice>
-        )}
+        {!annual && <TeamSourceReview plan={form} />}
         <Card
           title="2. Mục tiêu nội dung giáo dục cuối độ tuổi"
           className="ga-plan-section--goals"
@@ -1141,13 +1215,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                       disabled: saver.saving || finishing,
                       onClick: () => setAiThemeOpen(true),
                     },
-                    // BE:EDU-104: cần id kế hoạch đã lưu để BE tìm năm học liền trước
-                    {
-                      label: 'Lấy tick từ năm trước',
-                      icon: History,
-                      disabled: saver.saving || finishing || !(savedId.current || currentPlanId),
-                      onClick: () => setPrevTicksOpen(true),
-                    },
                   ]}
                 />
               )}
@@ -1155,10 +1222,13 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                 <ActionsMenu
                   items={[
                     {
-                      label: 'AI gợi ý nội dung cho mục tiêu',
+                      label:
+                        aiGoal.busy && aiGoal.goalId === '*'
+                          ? 'AI đang gợi ý nội dung…'
+                          : 'AI gợi ý nội dung cho mục tiêu chưa có nội dung',
                       icon: Sparkles,
-                      disabled: saver.saving || finishing || !goalsWithoutContent,
-                      onClick: () => setAiGoalOpen(true),
+                      disabled: saver.saving || finishing || aiGoal.busy || aiRun.cooling || !goalsWithoutContent,
+                      onClick: () => askAiGoals(),
                     },
                   ]}
                 />
@@ -1184,6 +1254,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             !errors.domains.includes('chủ đề') &&
             !errors.domains.includes('nhóm') && <Notice>{errors.domains}</Notice>}
           {!annual && themes.length === 0 && <p className="text-success text-sm text-right">{NO_THEME_NOTE}</p>}
+          {aiGoal.busy && <AiWorkingOverlay lock onCancel={cancelAiGoals} text="AI đang gợi ý nội dung cho mục tiêu…" />}
           <FilterableGoalTable
             reviewItems={form.reviewItems}
             newItems={form.newItems}
@@ -1197,6 +1268,14 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             numbers={numbers}
             showRequired={requireDates}
             onChange={(domains) => set({ domains })}
+            onReviewThemeTick={reviewTicksNow ? saveSourceReview : undefined}
+            onKeepSourceTicks={reviewTicksNow ? saveSourceReview : undefined}
+            ticksBusy={reviewTicksNow && saver.saving}
+            aiPending={annual ? aiPending : undefined}
+            onAiKeep={settleAiContent}
+            onAiDrop={dropAiContent}
+            onAskAiGoal={annual && aiGoalAllowed && !saver.saving && !finishing ? askAiGoals : undefined}
+            aiBusyGoalId={aiGoal.busy ? aiGoal.goalId : aiRun.cooling ? '' : null}
           />
           {!annual && (
             <AiThemeContentModal
@@ -1212,51 +1291,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                 sendAiFeedback({ kind: 'TEAM', ...stats }).catch(() => console.warn('[GoalFormPage] AI feedback not sent'));
               }}
               onClose={() => setAiThemeOpen(false)}
-            />
-          )}
-          {annual && aiGoalOpen && (
-            <AiGoalContentModal
-              plan={form}
-              allowed={aiGoalAllowed}
-              current={() => ({ plan: saver.current(), allowed: aiGoalState.current.allowed })}
-              ensureSaved={async () => {
-                if (!aiGoalState.current.allowed) return null;
-                if ((saver.unsaved || !savedId.current) && !(await saver.save())) return null;
-                const plan = saver.current();
-                return {
-                  planId: savedId.current || currentPlanId,
-                  plan,
-                  allowed: aiGoalState.current.allowed && plan.canEditCurriculum !== false,
-                };
-              }}
-              onApply={(result, picked) => {
-                if (!aiGoalState.current.allowed) return false;
-                const value = applyGoalContents(saver.current(), result.groups, picked, result.stamp, () => `ai-${uid()}`);
-                if (!value?.added) return false;
-                set({ domains: value.domains });
-                sendAiFeedback({
-                  kind: 'SCHOOL_YEAR',
-                  suggested: result.groups.reduce((n, g) => n + g.lines.length, 0),
-                  kept: value.added,
-                  failedDomains: result.failedDomains.length,
-                  waitMs: result.waitMs,
-                }).catch(() => console.warn('[GoalFormPage] AI feedback not sent'));
-                toast(`Đã thêm ${value.added} nội dung (chưa lưu)`);
-                return true;
-              }}
-              onClose={() => setAiGoalOpen(false)}
-            />
-          )}
-          {!annual && prevTicksOpen && (
-            <PrevYearTicksModal
-              open={prevTicksOpen}
-              plan={form}
-              planId={savedId.current || currentPlanId}
-              onApply={(domains, added) => {
-                set({ domains });
-                toast(`Đã thêm ${added} tick từ năm trước (chưa lưu)`);
-              }}
-              onClose={() => setPrevTicksOpen(false)}
             />
           )}
         </Card>

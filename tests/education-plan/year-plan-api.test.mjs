@@ -30,6 +30,8 @@ test('EDU-106: map quyền nội dung năm từ BE và API dùng timeout riêng,
   assert.equal(calls[0].timeout, 70000);
   assert.equal(calls[0].signal, controller.signal);
   assert.equal(calls[0].data, undefined);
+  await educationPlanApi.matchGoalContents('17', {goalId: '5'});
+  assert.deepEqual(JSON.parse(calls[1].data), {goalId: 5});
   await educationPlanApi.sendAiFeedback({kind:'SCHOOL_YEAR',suggested:2,kept:1,failedDomains:0,waitMs:50});
   assert.equal(JSON.parse(calls.at(-1).data).kind,'SCHOOL_YEAR');
 });
@@ -498,6 +500,31 @@ test('spec015 maps planType, sentAt, source baseline, distinct review IDs and re
   assert.equal(ui.newItems[0].itemId, '102');
   assert.equal(toUiGoal(detail({ createdAt: '2026-11-09T03:00:00Z', sentBy: null }), refs).sentAt, null);
   assert.equal(toUiGoal(detail({ sentBy: { at: '2026-11-08T03:00:00Z' } }), refs).sentAt, '2026-11-08');
+});
+
+test('saving a team plan sends touched review IDs with the ticks in a single update', async () => {
+  const calls = [];
+  const plan = detail({ id: 741, planType: 'TEAM', status: 'DRAFT', curriculumSourcePlanId: 20, contentRevision: 8 });
+  const edit = { revision: 8, requestId: crypto.randomUUID() };
+  axiosClient.defaults.adapter = async (config) => {
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    if (config.method === 'get' && config.url === '/education-plans/goals/741') return respond(config, plan);
+    calls.push(config);
+    return respond(config, {
+      ...plan,
+      contentRevision: 9,
+      reviewItems: [{ reviewItemId: 600, itemId: 200, itemKind: 'CONTENT', sourcePlanId: 20, resolved: true }],
+    });
+  };
+  const item = await educationPlanApi.getGoal('741');
+  assert.equal(Object.hasOwn(toYearPlanRequest(item, refs), 'reviewedSourceItemIds'), false);
+  const saved = await educationPlanApi.saveGoal({ ...item, reviewedSourceItemIds: ['600'] }, { edit, silent: true });
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [['put', '/education-plans/goals/741']]);
+  const body = JSON.parse(calls[0].data);
+  assert.deepEqual(body.reviewedSourceItemIds, [600]);
+  assert.deepEqual(body.domains[0].rows[1].contents[0].themeKeys, ['300']);
+  assert.equal(calls[0].headers.get('X-Plan-Revision'), '8');
+  assert.equal(saved.reviewItems[0].resolved, true);
 });
 
 test('resolve sends review primary key, current source and existing edit/revision/idempotency headers; conflicts propagate without retry', async () => {

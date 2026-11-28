@@ -63,6 +63,7 @@ export const actDoneText = (kind, action, status) => {
   const next = NEXT_SIGNER[status];
   if (action === 'extend') return `Đã mở khóa ${name}`;
   if (action === 'revise') return `Đã tạo phiên bản điều chỉnh ${name}`;
+  if (action === 'discard_revision') return `Đã xóa phiên bản điều chỉnh ${name}`;
   if (action === 'reject') return `Đã trả lại ${name}`;
   if (action === 'submit') return next ? `Đã gửi ${next} duyệt ${name}` : `Đã gửi ${name}`;
   return next ? `Đã duyệt ${name}, chuyển ${next} duyệt tiếp` : `Đã duyệt ${name}`;
@@ -346,13 +347,14 @@ export function EducationPlanProvider({
         }
       },
       getGoalChanges: service.getGoalChanges,
-      unlockGoal: async (id, body) => {
+      unlockGoal: async (id, body, { onError } = {}) => {
         try {
           const plan = await service.unlockGoal(id, body);
           if (isActive()) toast('Đã mở hạn');
           return plan;
         } catch (err) {
           if (isActive()) toastApi.error(err, 'Không mở khóa được');
+          onError?.(err);
           return null;
         }
       },

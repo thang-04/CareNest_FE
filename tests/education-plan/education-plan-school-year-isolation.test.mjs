@@ -226,6 +226,11 @@ const Outlet='outlet', EducationPlanProvider='provider';
 const useMatch = (path) => path === route.path;
 const useSearchParams = () => [new URLSearchParams()];
 const document = new EventTarget(), window = new EventTarget();
+class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
 `);
   for (const path of ['/education/settings', '/education/curriculum-sources', '/education/resources', '/education/plan-reviews']) {
     app.route.path = path;

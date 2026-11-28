@@ -12,6 +12,7 @@ export function PortraitPicker({
   onChange,
   error,
   disabled,
+  readOnly = false,
   required = false,
   embedded = false,
   inputId,
@@ -24,14 +25,15 @@ export function PortraitPicker({
   useEffect(() => setLocalError(''), [file, identity]);
   return (
     <div className={embedded ? 'tr-portrait-picker' : 'field'}>
-      {!embedded && (
+      {!embedded && readOnly && <span className="field__label">{label}</span>}
+      {!embedded && !readOnly && (
         <label className="field__label" htmlFor={id}>
           {label}
           {required && <span className="req">*</span>}
         </label>
       )}
       <div className="row row--wrap gap-3">
-        <PortraitImage source={file || photoUrl} alt={label} className="avatar avatar--xl avatar--photo">
+        <PortraitImage source={readOnly ? photoUrl : file || photoUrl} alt={label} className="avatar avatar--xl avatar--photo">
           {embedded ? (
             // Khung ảnh trống cùng cỡ ảnh thật: biết trước chỗ ảnh sẽ hiện, không nhảy bố cục khi tải lên
             <span className="tr-portrait-empty" aria-hidden="true">
@@ -44,46 +46,50 @@ export function PortraitPicker({
           )}
         </PortraitImage>
         <div className="stack gap-2">
-          {!file && !photoUrl && <span className="muted text-sm">Thiếu ảnh</span>}
-          <input
-            ref={input}
-            id={id}
-            className="sr-only"
-            type="file"
-            accept={PORTRAIT_ACCEPT}
-            disabled={disabled}
-            aria-labelledby={labelledBy}
-            aria-describedby={localError || error ? `${id}-error` : undefined}
-            onChange={(event) => {
-              const selected = event.target.files?.[0];
-              event.target.value = '';
-              if (!selected) return;
-              const message = portraitFileError(selected);
-              setLocalError(message);
-              if (!message) onChange(selected);
-            }}
-          />
-          <div className="row row--wrap gap-2">
-            <button type="button" className="btn btn--sm" disabled={disabled} onClick={() => input.current?.click()}>
-              <Upload size={15} /> {changeLabel || (file ? 'Thay ảnh' : 'Tải ảnh lên')}
-            </button>
-            {file && (
-              <button
-                type="button"
-                className="btn btn--sm"
+          {(readOnly || !file) && !photoUrl && <span className="muted text-sm">Thiếu ảnh</span>}
+          {!readOnly && (
+            <>
+              <input
+                ref={input}
+                id={id}
+                className="sr-only"
+                type="file"
+                accept={PORTRAIT_ACCEPT}
                 disabled={disabled}
-                onClick={() => {
-                  setLocalError('');
-                  onChange(null);
+                aria-labelledby={labelledBy}
+                aria-describedby={localError || error ? `${id}-error` : undefined}
+                onChange={(event) => {
+                  const selected = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!selected) return;
+                  const message = portraitFileError(selected);
+                  setLocalError(message);
+                  if (!message) onChange(selected);
                 }}
-              >
-                <Trash2 size={15} /> Bỏ ảnh
-              </button>
-            )}
-          </div>
+              />
+              <div className="row row--wrap gap-2">
+                <button type="button" className="btn btn--sm" disabled={disabled} onClick={() => input.current?.click()}>
+                  <Upload size={15} /> {changeLabel || (file ? 'Thay ảnh' : 'Tải ảnh lên')}
+                </button>
+                {file && (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    disabled={disabled}
+                    onClick={() => {
+                      setLocalError('');
+                      onChange(null);
+                    }}
+                  >
+                    <Trash2 size={15} /> Bỏ ảnh
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
-      {(localError || error) && (
+      {!readOnly && (localError || error) && (
         <span id={`${id}-error`} className="field__error" role="alert">
           {localError || error}
         </span>

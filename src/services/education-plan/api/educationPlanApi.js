@@ -457,13 +457,30 @@ export const educationPlanApi = {
   // BE:EDU-103 — gom nội dung vào chủ đề của kế hoạch tổ (song song theo lĩnh vực, ~40–60s): timeout riêng dài hơn mặc định
   matchThemeContents: (planId, body) =>
     axiosClient.post(`/education-plans/ai/team-plans/${serverId(planId)}/theme-content-map`, body, { timeout: AI_MATCH_TIMEOUT }),
+  // BE:EDU-106 — goalId null ⇒ mọi mục tiêu chưa có nội dung; có ⇒ đúng mục tiêu đó
   matchGoalContents: (planId, options = {}) =>
-    axiosClient.post(`/education-plans/ai/year-plans/${serverId(planId)}/goal-content-map`, undefined, {
-      timeout: AI_MATCH_TIMEOUT,
-      signal: options.signal,
-    }),
-  // BE:EDU-104 — tick kế hoạch tổ đã ban hành năm học liền trước (source null + reason khi không có)
-  getPreviousYearTicks: (planId) => axiosClient.get(`/education-plans/goals/${serverId(planId)}/previous-year-ticks`),
+    axiosClient.post(
+      `/education-plans/ai/year-plans/${serverId(planId)}/goal-content-map`,
+      options.goalId == null && !options.exclude
+        ? undefined
+        : { goalId: options.goalId == null ? undefined : serverId(options.goalId), exclude: options.exclude },
+      {
+        timeout: AI_MATCH_TIMEOUT,
+        signal: options.signal,
+      },
+    ),
+  // BE:EDU-115 — viết lại nội dung kế hoạch chủ đề theo tình hình lớp (nháp, không lưu)
+  rewriteClassContents: ({ classId, yearPlanId, situation, goals }) =>
+    axiosClient.post(
+      '/education-plans/ai/class-contents',
+      {
+        classId: serverId(classId),
+        yearPlanId: serverId(yearPlanId),
+        situation: situation || undefined,
+        goals: goals.filter((g) => serverId(g.id) != null).map((g) => ({ id: serverId(g.id), lines: g.lines, lineIndex: g.lineIndex })),
+      },
+      { timeout: AI_MATCH_TIMEOUT },
+    ),
   // BE:EDU-103 — số gợi ý / số giữ mỗi lần Áp dụng, BE chỉ ghi log
   sendAiFeedback: (body) => axiosClient.post('/education-plans/ai/feedback', body),
 };
