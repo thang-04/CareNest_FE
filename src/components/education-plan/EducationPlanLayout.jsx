@@ -43,21 +43,30 @@ export default function EducationPlanLayout() {
     const onPointer = () => set(false);
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPointer);
-    // Tiêu đề cột bảng dính ngay dưới hàng nút đang dính (Tiền 12/11/2026): đo chiều cao hàng nút (xuống 2 hàng khi hẹp).
-    // ponytail: đo lại khi cuộn/đổi cỡ thay vì theo dõi từng hàng nút; chỉ ghi khi số đo đổi
+    // Tiêu đề bảng bám sát mép dưới thanh thao tác, kể cả khi thanh đổi chiều cao hoặc trang cuộn trong khung riêng.
     let barH = '';
+    let toolbar = null;
     const measure = () => {
       const bar = scope.current?.querySelector('.ga-sticky-head > .ga-year-toolbar');
-      const next = `${bar ? bar.offsetHeight : 0}px`;
+      if (bar !== toolbar) {
+        if (toolbar) resize.unobserve(toolbar);
+        if (bar) resize.observe(bar);
+        toolbar = bar;
+      }
+      const next = `${bar?.getBoundingClientRect().height ?? 0}px`;
       if (next !== barH) scope.current?.style.setProperty('--ga-bar-h', (barH = next));
     };
-    window.addEventListener('scroll', measure, { passive: true });
+    const resize = new ResizeObserver(measure);
+    if (scope.current) resize.observe(scope.current);
+    measure();
+    window.addEventListener('scroll', measure, { capture: true, passive: true });
     window.addEventListener('resize', measure);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPointer);
-      window.removeEventListener('scroll', measure);
+      window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
+      resize.disconnect();
     };
   }, []);
   return (

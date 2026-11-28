@@ -496,7 +496,7 @@ export function WeekTab({
             )}
           </div>
         )}
-        <div className="table-wrap">
+        <div className="table-wrap ga-week-activities-table">
           <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
             <colgroup>
               <col className="ga-goal-table__group" />

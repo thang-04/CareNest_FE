@@ -3155,7 +3155,7 @@ html:has(.ga-page) {
   .ga-page .table-wrap {
     overflow-x: visible;
   }
-  .ga-page .table-wrap:where(:not(.ga-theme-goals-table, .ga-day-activity-tables)) > .table > thead {
+  .ga-page .table-wrap:where(:not(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table)) > .table > thead {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
     z-index: calc(var(--z-base) + 1);
@@ -3165,12 +3165,12 @@ html:has(.ga-page) {
 .ga-day-activity-tables > .ga-plan-table + .ga-plan-table {
   border-top: 0;
 }
-/* Bảng nội dung chủ đề và từng hoạt động ngày dính tiêu đề theo cuộn trang khi hết cuộn ngang. */
+/* Bảng nội dung chủ đề, lịch tuần và từng hoạt động ngày dính tiêu đề theo cuộn trang khi hết cuộn ngang. */
 @media (min-width: 768px) {
-  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables) {
+  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) {
     overflow: visible;
   }
-  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables) > .table > thead th {
+  .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) > .table > thead th {
     position: sticky;
     top: calc(var(--ga-stick-top) + var(--ga-bar-h, 0px));
     z-index: calc(var(--z-base) + 1);
