@@ -1,4 +1,4 @@
-import { devNow } from '@/utils/devClock';
+import { todayInput } from '@/utils/format';
 /**
  * Shared school structure used by many modules (classes, children, attendance, health, assessment…).
  * @typedef {Object} SchoolClass
@@ -51,8 +51,8 @@ export const CHILD_STATUS_LABELS = {
 
 export const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ' };
 
-/** Age in months on a given date (yyyy-mm-dd). */
-export const ageInMonths = (dateOfBirth, on = devNow().toISOString().slice(0, 10)) => {
+/** Age in months on a given date (yyyy-mm-dd); mặc định hôm nay theo giờ VN (không dùng toISOString — UTC lệch ngày 0h–7h). */
+export const ageInMonths = (dateOfBirth, on = todayInput()) => {
   const [y1, m1, d1] = dateOfBirth.split('-').map(Number);
   const [y2, m2, d2] = on.split('-').map(Number);
   return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
