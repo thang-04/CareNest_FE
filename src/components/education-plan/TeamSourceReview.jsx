@@ -28,7 +28,7 @@ export default function TeamSourceReview({ plan }) {
         <Notice tone={needsReview ? 'err' : 'ok'}>
           <strong>
             {needsReview
-              ? 'Có bản kế hoạch năm học mới đã ban hành. Vui lòng đối chiếu mục tiêu, nội dung và dấu tích chủ đề trong kế hoạch tổ trước khi gửi duyệt.'
+              ? 'Có bản kế hoạch năm học mới đã ban hành. Các dòng tô đỏ là những dòng bị ảnh hưởng bởi thay đổi. Vui lòng kiểm tra mục tiêu, nội dung và dấu tích chủ đề trước khi gửi duyệt.'
               : 'Đã rà soát các thay đổi của nguồn'}
           </strong>
         </Notice>

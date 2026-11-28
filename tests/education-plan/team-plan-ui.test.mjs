@@ -120,7 +120,7 @@ test('team plan review highlights the content and theme cells and uses the norma
       { reviewItemId: 'review-902', itemKind: 'GOAL', itemId: 'g', reason: 'SOURCE_REMOVED', resolved: true }],
     newItems: [{ itemKind: 'CONTENT', itemId: 'c2' }] };
   const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan }));
-  assert.match(html, /Có bản kế hoạch năm học mới đã ban hành\. Vui lòng đối chiếu mục tiêu, nội dung và dấu tích chủ đề trong kế hoạch tổ trước khi gửi duyệt\./);
+  assert.match(html, /Có bản kế hoạch năm học mới đã ban hành\. Các dòng tô đỏ là những dòng bị ảnh hưởng bởi thay đổi\. Vui lòng kiểm tra mục tiêu, nội dung và dấu tích chủ đề trước khi gửi duyệt\./);
   assert.doesNotMatch(html, /Còn 1 mục cần rà soát|Giữ dấu tích hiện tại|lưu ngay ô vừa đổi/);
   assert.doesNotMatch(html, /SOURCE_CHANGED|SOURCE_REMOVED/);
   assert.match(html, /Mới: Nội dung không chọn/);
