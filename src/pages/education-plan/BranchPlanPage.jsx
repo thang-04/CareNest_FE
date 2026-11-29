@@ -110,7 +110,7 @@ export default function BranchPlanPage() {
 function PublishedBranches({ ctx, classId, classFilters }) {
   const title = 'Dự kiến chủ đề - chủ đề nhánh';
   const navigate = useNavigate();
-  const { semesterPackages, branchPlans } = useEducationPlan();
+  const { semesterPackages, branchPlans, yearOption } = useEducationPlan();
   const [view, setView] = useState('list');
   const [semester, setSemester] = useState('');
   const packages = semesterPackages
@@ -118,11 +118,20 @@ function PublishedBranches({ ctx, classId, classFilters }) {
     .sort((a, b) => a.semesterNo - b.semesterNo);
   // BE EDU-111 (5): người xem lớp thấy lịch nhánh hiện tại ở mọi trạng thái (bản GV vừa lưu), chỉ xem
   const saved = branchPlans.find((b) => b.classId === classId && b.yearPlanId === ctx.yearPlan.id);
-  const calendar = saved ? adaptCalendar(saved, ctx.yearPlan) : null;
-  const inSemester = new Set(
-    packages.filter((pkg) => !semester || String(pkg.semesterNo) === semester).flatMap((pkg) => (pkg.themeIds || []).map(String)),
+  // GVCN chưa lưu ⇒ lịch hiện tại là chủ đề nhánh lấy từ kế hoạch tổ, giống bản người soạn thấy khi mở trang
+  const calendar = seedTeamBranchTemplates(
+    adaptCalendar(saved || emptyBranchPlan({ classId, yearPlanId: ctx.yearPlan.id }), ctx.yearPlan),
+    ctx.yearPlan,
   );
-  const rows = calendar ? teachingWeeks(ctx.yearPlan, calendar).filter((week) => !semester || inSemester.has(String(week.theme.id))) : [];
+  // Học kỳ theo năm học như chế độ soạn: lớp chưa có gói học kỳ vẫn lọc được (chủ đề chia theo ngày học kỳ)
+  const choices = semesterChoices(
+    yearOption,
+    ctx.yearPlan.themes.filter((t) => t.start && t.end),
+    packages,
+  );
+  const chosen = choices.find((c) => String(c.semesterNo) === semester) || null;
+  const inSemester = new Set(chosen ? chosen.themeIds : []);
+  const rows = teachingWeeks(ctx.yearPlan, calendar).filter((week) => !chosen || inSemester.has(String(week.theme.id)));
   return (
     <div className="page ga-page">
       <div className="ga-sticky-head">
@@ -140,7 +149,7 @@ function PublishedBranches({ ctx, classId, classFilters }) {
             onChange={setSemester}
             options={[
               { value: '', label: 'Tất cả' },
-              ...packages.map((pkg) => ({ value: String(pkg.semesterNo), label: `Học kỳ ${pkg.semesterNo}` })),
+              ...choices.map((c) => ({ value: String(c.semesterNo), label: `Học kỳ ${c.semesterNo}` })),
             ]}
           />
           <FilterSelect
