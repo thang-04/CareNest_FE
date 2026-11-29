@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, FileDown, Pencil, Trash2 } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
-import { AGE_GROUPS, DOMAINS, EDU_STATUS, SCHOOL_SCOPE } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, DOMAINS, EDU_ERROR_CODE, EDU_STATUS, SCHOOL_SCOPE } from '@/models/education-plan/educationPlanConstants';
 import { durationRangeIssue, goalIdsToTicks, numberGoals, themeWithoutDates, toRows } from '@/models/education-plan/goalTable';
 import { branchScheduleIssue } from '@/models/education-plan/branchTemplateSchedule.mjs';
 import { GoalTable, ThemeEventTable } from '@/components/education-plan/GoalTables';
@@ -23,6 +23,7 @@ import { getGoal, getOverdueGoal } from '@/services/education-plan/educationPlan
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { ReleasedVersionsPanel, VersionBadge, YearPlanVersionPanel } from '@/components/education-plan/VersionWidgets';
 import { chainOf, currentPlanInYear } from '@/models/education-plan/planVersions.mjs';
+import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
 import { sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { canPrincipalPublish, isEduVicePrincipal } from '@/utils/education-plan/eduPermissions';
@@ -138,18 +139,22 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
   const free = draftLike;
   const isReviewerForPlan = isReview && (g.waitingRole ? g.waitingRole === user.role : isVp);
   const canEditNow = perm ? perm.canEdit : free && (isVp || isLeader);
-  const canSend = perm ? perm.canSubmit : free && isLeader;
+  const overdueDraft = draftLike && g.timeLock?.timeLocked;
+  const canSend = !overdueDraft && (perm ? perm.canSubmit : free && isLeader);
   const canIssue = perm ? (perm.canApprove ?? perm.canIssue) : isReviewerForPlan;
   const canReturn = perm ? perm.canReturn : isReviewerForPlan;
   // Thông báo về khóa, hạn, rà soát chỉ dành cho người soạn (Tiền 11/11/2026); người khác thấy là thừa và lộ thông tin
   const isAuthor = g.owner?.userId === user.id || (!annual && isLeader) || !!perm?.canEdit || !!perm?.canSubmit;
   // EDU-110 (8), (10): HT soạn loại này và chuỗi duyệt rỗng ⇒ nút Ban hành thay Gửi duyệt
-  const principalPublish = canPrincipalPublish({
-    user,
-    policy: eduConfig?.workflowPolicy?.[annual ? 'schoolYear' : 'year'],
-    status: g.status,
-    author: canEditNow || canSend,
-  });
+  const principalPublish =
+    !overdueView &&
+    !g.timeLock?.reviewDeadline?.locked &&
+    canPrincipalPublish({
+      user,
+      policy: eduConfig?.workflowPolicy?.[annual ? 'schoolYear' : 'year'],
+      status: g.status,
+      author: canEditNow || canSend,
+    });
   // BE:EDU-116 — phiên bản điều chỉnh (năm, tổ) chỉ người tạo xóa được; quyền do BE trả
   const canDelete = perm ? perm.canDelete : annual && isVp && g.status === EDU_STATUS.DRAFT;
   const isRevision = Number(g.versionNo) > 1;
@@ -225,7 +230,10 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     try {
       saved = await saveGoal(next, { action: apiAction, silent: true });
     } catch (error) {
-      const msg = error.message || 'Không thực hiện được. Tải lại trạng thái trước khi thử lại.';
+      const msg =
+        error.errorCode === EDU_ERROR_CODE.PLAN_TIME_LOCKED
+          ? BLOCKED_TEXT.DEADLINE_PASSED
+          : error.message || 'Không thực hiện được. Tải lại trạng thái trước khi thử lại.';
       setActionError(msg);
       toast(msg, 'err');
       throw error;
@@ -298,8 +306,14 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
               approveLabel={principalPublish || g.review?.roles?.at(-1) === g.review?.waitingRole ? 'Ban hành' : 'Duyệt'}
               variant="btn--outline-primary"
               can={{ send: canSend && !principalPublish, reject: canReturn, approve: canIssue || principalPublish }}
+              showSend={canEditNow && !!overdueDraft && !principalPublish}
+              sendDisabledReason={overdueDraft ? BLOCKED_TEXT.DEADLINE_PASSED : undefined}
               // EDU-52 (Tiền 10/11/2026): chủ đề chưa chọn ngày thì chưa gửi, chưa ban hành được; sửa ngày ở màn chỉnh sửa
               beforeOpen={(action) => {
+                if (overdueDraft && (action === 'submit' || action === 'approve')) {
+                  toast(BLOCKED_TEXT.DEADLINE_PASSED, 'warn');
+                  return false;
+                }
                 const undated = (action === 'approve' || action === 'submit') && themeWithoutDates(themes);
                 if (undated)
                   toast(

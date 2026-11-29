@@ -10,6 +10,7 @@ import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { numberGoals } from '@/models/education-plan/goalTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
+import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
 import { coverageOf, ddmm, normalizeTheme, themeBranchGroups, themeGoalBlocks, yearWeeks } from '@/models/education-plan/classPlan';
 
 const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch chủ đề', week: 'kế hoạch tuần' };
@@ -145,6 +146,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
             !review.principalPublish &&
             (!!pkg.permissions?.canEdit || !!pkg.permissions?.canSubmit || (canComposeClassDocs && pkg.status === 'DRAFT'))
           }
+          sendDisabledReason={BLOCKED_TEXT[pkg.blockedReason]}
           notes={untaught.length ? { submit: `MT chưa được dạy ngày nào: ${[...new Set(untaught)].join(', ')}.` } : {}}
           unsaved={saver.unsaved}
           onSave={saver.save}

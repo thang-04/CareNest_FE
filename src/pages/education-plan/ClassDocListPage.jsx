@@ -8,6 +8,8 @@ import { useAsync } from '@/hooks/useAsync';
 import { clearDocEditing } from '@/hooks/education-plan/useDocEditMode';
 import { getClassDocSummaries } from '@/services/education-plan/educationPlanService';
 import { AGE_GROUPS, ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
@@ -37,6 +39,8 @@ const KINDS = {
 export default function ClassDocListPage({ kind }) {
   const meta = KINDS[kind];
   const { user, schoolYearId, classes } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const navigate = useNavigate();
   const [ageGroupId, setAgeGroupId] = useState('');
   const [classId, setClassId] = useState('');
@@ -79,7 +83,10 @@ export default function ClassDocListPage({ kind }) {
                 label="Nhóm tuổi"
                 value={ageGroupId}
                 onChange={pick(setAgeGroupId)}
-                options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...ageRangeOptions(withSelected(yearGroups, ageGroupId)).map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
               />
             )}
             <FilterSelect

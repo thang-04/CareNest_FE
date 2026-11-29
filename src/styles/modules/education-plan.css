@@ -2140,6 +2140,17 @@ h2.ga-cur-domain__head {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Mọi ô chọn của module (bộ lọc, bảng soạn, hộp thoại) dùng danh sách xổ chung như các trang khác (components.css,
+   Tiền 29/11/2026): bo góc, mục đang chọn nền xanh nhạt. Giá trị dài bị cắt, không có "…"; trình duyệt chưa hỗ trợ
+   base-select vẫn dùng rule trên. Ô lọc mục tiêu (ga-cur-select--ellipsis) giữ "…" */
+@supports (appearance: base-select) {
+  .ga-page .select:not([multiple]):not([size]):not(.ga-cur-select--ellipsis),
+  .ga-modal .select:not([multiple]):not([size]):not(.ga-cur-select--ellipsis) {
+    appearance: base-select;
+    display: flex;
+    align-items: center;
+  }
+}
 
 /* Nhãn loại mục trong hộp chọn mục tiêu (Bộ / kế hoạch có sẵn): lĩnh vực con, nhóm kết quả */
 .ga-cur-kind {

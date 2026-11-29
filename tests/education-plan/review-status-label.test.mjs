@@ -30,7 +30,9 @@ test('tổng quan toàn trường không hiển thị hồ sơ chờ duyệt', a
     const AGE_GROUPS=[], ageRangeOptions=()=>AGE_GROUPS, sameAgeRange=(a,b)=>a===b, allGoalItems=()=>[], themeNumber=()=>'', themeWeeksOf=()=>[], yearWeeks=()=>[], clickableRowProps=()=>({}), fmtDate=()=>'', fmtDateTime=()=>'';
   `;
   const isolated = source.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '');
-  const { code } = await transformWithOxc(stubs + isolated, 'SchoolPlansPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
+  const { code } = await transformWithOxc(stubs + `
+const useYearAgeGroups = () => ({ groups: null, error: null }), withSelected = (groups) => [...(groups || [])];
+` + isolated, 'SchoolPlansPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
   const { default: Page } = await import(
     `data:text/javascript;base64,${Buffer.from(code.replace('from "react"', `from ${JSON.stringify(import.meta.resolve('react'))}`)).toString('base64')}`
   );

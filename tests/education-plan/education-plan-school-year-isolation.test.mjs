@@ -91,7 +91,9 @@ test('hồ sơ chờ duyệt ghim đúng bản tổ cũ cùng năm, không ghim 
 const compileComponent = async (relativePath, imports) => {
   const source = await readFile(new URL(relativePath, import.meta.url), 'utf8');
   const isolated = source.replace(/^import '[^']+';\r?\n/gm, '').replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '');
-  const { code } = await transformWithOxc(imports + isolated, relativePath, {
+  const { code } = await transformWithOxc(imports + `
+const useYearAgeGroups = () => ({ groups: null, error: null }), withSelected = (groups) => [...(groups || [])];
+` + isolated, relativePath, {
     lang: 'jsx',
     jsx: { runtime: 'classic' },
   });

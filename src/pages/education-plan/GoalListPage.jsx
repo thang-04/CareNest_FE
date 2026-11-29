@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, RotateCcw } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
-import { AGE_GROUPS, EDU_STATUS, allGoalItems, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, EDU_STATUS, allGoalItems, ageRangeKey, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { Card, EmptyState, PageHead, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
 import { StatCard } from '@/components/ui/StatCard';
 import { SearchSubmit } from '@/components/ui/SearchSubmit';
@@ -44,6 +46,8 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   const basePath = planRoute({ planLevel });
   const pageLabel = annual ? 'Kế hoạch năm học' : 'Kế hoạch giáo dục tổ';
   const { schoolYearId, yearOption, role, user, eduConfig } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(yearOption?.id);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [age, setAge] = useState('');
@@ -139,7 +143,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                 <SearchSubmit value={q} placeholder="Tìm theo tên hoặc mã" label="Tìm kế hoạch" onSearch={goTo(setQ)} />
                 <select className="select" value={age} onChange={(e) => goTo(setAge)(e.target.value)} aria-label="Lọc theo nhóm tuổi">
                   <option value="">Tất cả nhóm tuổi</option>
-                  {ageRangeOptions().map((a) => (
+                  {ageRangeOptions(withSelected(yearGroups, AGE_GROUPS.find((g) => ageRangeKey(g) === age)?.id)).map((a) => (
                     <option key={a.rangeKey} value={a.rangeKey}>
                       {a.name}
                     </option>

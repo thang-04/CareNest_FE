@@ -57,7 +57,6 @@ import { DocTable } from '@/components/ui/DocTable';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLES } from '@/models/User';
 import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
-import { hasBePermission } from '@/utils/bePermissions';
 
 /**
  * "Dự kiến chủ đề - chủ đề nhánh" theo mẫu MN Thái Dương.
@@ -77,7 +76,6 @@ export default function BranchPlanPage() {
   const classFilters = {
     showAllAges: !fixedAgeGroups,
     fixedAgeGroups,
-    showAllClasses: user?.role === ROLES.VICE_PRINCIPAL && hasBePermission(user, 'EDU_ACADEMIC_DUTY'),
   };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ
   const [editing, setEditing] = useState(false);
@@ -122,7 +120,7 @@ function PublishedBranches({ ctx, classId, classFilters }) {
     .sort((a, b) => a.semesterNo - b.semesterNo);
   // BE EDU-111 (5): người xem lớp thấy lịch nhánh hiện tại ở mọi trạng thái (bản GV vừa lưu), chỉ xem
   const saved = branchPlans.find((b) => b.classId === classId && b.yearPlanId === ctx.yearPlan.id);
-  // GVCN chưa lưu ⇒ lịch hiện tại là chủ đề nhánh lấy từ kế hoạch tổ, giống bản người soạn thấy khi mở trang
+  // GV phụ trách chính chưa lưu ⇒ lịch hiện tại là chủ đề nhánh lấy từ kế hoạch tổ, giống bản người soạn thấy khi mở trang
   const calendar = seedTeamBranchTemplates(
     adaptCalendar(saved || emptyBranchPlan({ classId, yearPlanId: ctx.yearPlan.id }), ctx.yearPlan),
     ctx.yearPlan,
@@ -424,7 +422,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   const editReason = ctx.superseded
     ? 'Đang xem phiên bản kế hoạch tổ cũ'
     : !canEdit
-      ? 'Chỉ giáo viên chủ nhiệm của lớp được chỉnh sửa'
+      ? 'Chỉ GV phụ trách chính của lớp được chỉnh sửa'
       : null;
   const saveReason =
     editReason || dateIssue || (saver.saving ? 'Đang lưu' : !saver.unsaved && !saver.error ? 'Không có thay đổi cần lưu' : null);

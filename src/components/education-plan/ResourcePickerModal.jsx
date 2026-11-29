@@ -11,6 +11,9 @@ import { LearningResourceViewer } from './LearningResourceViewer';
 import { ResourceLinkForm } from './ResourceLinkForm';
 import { resourceLibraryService as library } from '@/services/education-plan/resourceLibraryService';
 import { AGE_GROUPS, ageRangeOptions, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
+import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { KIND_LABELS, MATCH_LABELS, MEDIA_ACCEPT, formatBytes, norm, resourceKind } from '@/models/education-plan/learningResources.mjs';
 import { Checkbox, TextField } from '@/components';
 
@@ -31,6 +34,8 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
   const [query, setQuery] = useState('');
   // Mặc định cùng nhóm tuổi của lớp; học liệu không ghi nhóm tuổi luôn hiện (BE lọc)
   const [age, setAge] = useState(rangeOptionId(context.ageGroupId));
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(useEducationPlan().yearOption?.id);
   const [theme, setTheme] = useState('');
   const [themes, setThemes] = useState([]);
   const [rows, setRows] = useState([]);
@@ -239,7 +244,10 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
               label="Nhóm tuổi"
               value={age}
               onChange={setAge}
-              options={[{ value: '', label: 'Mọi nhóm tuổi' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
+              options={[
+                { value: '', label: 'Mọi nhóm tuổi' },
+                ...ageRangeOptions(withSelected(yearGroups, age)).map((g) => ({ value: String(g.id), label: g.name })),
+              ]}
             />
           </div>
           <FilterChips

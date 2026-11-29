@@ -205,7 +205,7 @@ function DayPlansList({ classId }) {
                 ) : (
                   !viewer && <DocAvailabilityBadge status="NOT_DRAFTED" />
                 )}
-                {/* Thẻ chủ đề chỉ để GVCN gửi duyệt; duyệt/trả lại ở trang xem giáo án ngày, nơi thấy nội dung (EDU-93) */}
+                {/* Thẻ chủ đề chỉ để GV phụ trách chính gửi duyệt; duyệt/trả lại ở trang xem giáo án ngày, nơi thấy nội dung (EDU-93) */}
                 {review && (review.can.send || (canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT)) && (
                   <ReviewActions
                     name={`kế hoạch giáo dục ngày ${t.name}`}

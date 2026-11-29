@@ -17,7 +17,7 @@ test('EDU-111 (5): người chỉ xem đọc lịch nhánh hiện tại của l�
   assert.match(page, /adaptCalendar\(saved \|\| emptyBranchPlan\(\{ classId, yearPlanId: ctx\.yearPlan\.id \}\), ctx\.yearPlan\)/);
 });
 
-test('EDU-111 (5): GVCN chưa lưu ⇒ người xem thấy chủ đề nhánh lấy từ kế hoạch tổ như người soạn', async () => {
+test('EDU-111 (5): GV phụ trách chính chưa lưu ⇒ người xem thấy chủ đề nhánh lấy từ kế hoạch tổ như người soạn', async () => {
   const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
   const { emptyBranchPlan } = await import('@/models/education-plan/classPlan');
   const plan = {
@@ -108,4 +108,44 @@ test('EDU-98 ngoại lệ Tổ trưởng: chưa chọn lớp ⇒ mở lớp đan
     fixedAgeHomePath('/education/day-plans', scope.home, new URLSearchParams('ageGroup=MG_3_4&week=2026-09-07')),
     '/education/day-plans/c2?week=2026-09-07',
   );
+});
+
+test('EDU-98 (Tiền 29/11/2026): ô nhóm tuổi theo năm học, giữ giá trị đang chọn ngoài năm, chưa tải thì không rơi về toàn bộ danh mục', async () => {
+  const { AGE_GROUPS, setAgeGroups, ageRangeOptions } = await import('@/models/education-plan/educationPlanConstants');
+  const { toCatalogGroups, withSelected } = await import('@/models/education-plan/yearAgeGroups.mjs');
+  const saved = [...AGE_GROUPS];
+  setAgeGroups([
+    { id: 'NT', name: 'Nhà trẻ', ageFromMonths: 24, ageToMonths: 36 },
+    { id: 'MG_3_4', name: 'Mẫu giáo bé', ageFromMonths: 36, ageToMonths: 48 },
+    { id: 'MG_4_5', name: 'Mẫu giáo nhỡ', ageFromMonths: 48, ageToMonths: 60 },
+  ]);
+  try {
+    // BE /age-groups?schoolYearId= trả id số + mã; ô chọn dùng mã như danh mục, tên riêng của năm
+    const year = toCatalogGroups([{ id: 7, code: 'MG_4_5', name: 'Lớp Nhỡ 2026', ageFromMonths: 48, ageToMonths: 60 }]);
+    assert.deepEqual(
+      year.map((g) => [g.id, g.databaseId]),
+      [['MG_4_5', 7]],
+    );
+    assert.deepEqual(
+      ageRangeOptions(withSelected(year)).map((g) => g.name),
+      ['Lớp Nhỡ 2026'],
+    );
+    // Giá trị đang chọn không thuộc năm (đường dẫn cũ, nhãn học liệu cũ) vẫn có trong ô
+    assert.deepEqual(
+      withSelected(year, 'NT', '', null).map((g) => g.id),
+      ['MG_4_5', 'NT'],
+    );
+    assert.deepEqual(
+      withSelected(year, 'MG_4_5').map((g) => g.id),
+      ['MG_4_5'],
+    );
+    // Đang tải: chỉ còn giá trị đang chọn
+    assert.deepEqual(
+      withSelected(null, 'MG_3_4').map((g) => g.id),
+      ['MG_3_4'],
+    );
+    assert.deepEqual(withSelected(null), []);
+  } finally {
+    setAgeGroups(saved);
+  }
 });

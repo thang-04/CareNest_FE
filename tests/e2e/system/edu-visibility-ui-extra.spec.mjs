@@ -3,7 +3,7 @@ import { api, beReachable, sql } from '../support/realBe.mjs';
 import { login, spaGo } from '../support/ui.mjs';
 
 // Giao diện cho các phần spec 002/003 trước đây chỉ có test API (IT-002-02/03/04, IT-003-04/05, thông báo có đường dẫn).
-// Dữ liệu dev 10/11/2026: teamlead34 = Tổ trưởng + GVCN lớp 1 (3–4 tuổi, cơ sở A), teacher6 = GV thứ hai lớp đó.
+// Dữ liệu dev 10/11/2026: teamlead34 = Tổ trưởng + GV phụ trách chính lớp 1 (3–4 tuổi, cơ sở A), teacher6 = GV thứ hai lớp đó.
 test.describe.configure({ mode: 'serial' });
 
 const U = { vp: 'viceprincipal', ht: 'principal', tl: 'teacher1', gv2: 'teacher2' };
