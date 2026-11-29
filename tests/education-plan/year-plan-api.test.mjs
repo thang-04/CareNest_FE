@@ -335,6 +335,35 @@ test('BE:EDU-11 — cấu hình: lĩnh vực thêm là lĩnh vực không chuẩ
 const sourceActor = { id: 'vp-demo', role: 'VICE_PRINCIPAL' };
 const respond = (config, data) => ({ status: 200, statusText: 'OK', headers: {}, config, data: { code: 200, desc: 'ok', data } });
 
+test('annual import sources match both ends of the configured source-year age range', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    if (config.url === '/age-groups') {
+      const start = config.params.schoolYearId === 7 ? 24 : 25;
+      return respond(config, [
+        { id: 3, ageFromMonths: start, ageToMonths: 36 },
+        { id: 4, ageFromMonths: 24, ageToMonths: 35 },
+      ]);
+    }
+    return respond(config, {
+      items: [
+        { id: 51, schoolYearId: 7, ageGroupId: 4 },
+        { id: 52, schoolYearId: 7, ageGroupId: 3 },
+        { id: 53, schoolYearId: 8, ageGroupId: 3 },
+      ],
+      totalPages: 1,
+    });
+  };
+  const scope = { planLevel: 'SCHOOL_YEAR', ageRange: '24:36' };
+  const sources = await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 7 }, { role: 'VICE_PRINCIPAL' });
+  assert.deepEqual(sources.map(({ id }) => id), ['52']);
+  assert.equal(calls.find(({ url }) => url === '/education-plans/goals').params.ageGroupId, 3);
+  assert.deepEqual(await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 8 }, { role: 'VICE_PRINCIPAL' }), []);
+  assert.deepEqual(calls.filter(({ url }) => url === '/education-plans/goals').map(({ params }) => params.schoolYearId), [7]);
+});
+
 test('import sources maps filters, traverses pages, dedupes/excludes and never eagerly loads details', async () => {
   const calls = [];
   const signal = new AbortController().signal;

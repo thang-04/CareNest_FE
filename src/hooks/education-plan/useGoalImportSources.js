@@ -10,17 +10,50 @@ const keyed = async (key, load) => {
   }
 };
 
-export function useGoalImportSources({ schoolYear, ageGroupId, excludeId, sourceId, actor, planLevel = 'TEAM' }) {
-  const listKey = JSON.stringify([schoolYear, ageGroupId, excludeId, planLevel, actor.id, actor.role, actor.ageGroupId]);
-  const list = useAsync(() => keyed(listKey, () => listGoalSources({ schoolYear, ageGroupId, excludeId, planLevel }, actor)), [listKey], {
-    enabled: !!schoolYear,
-  });
+export function useGoalImportSources({
+  schoolYear,
+  schoolYearId,
+  ageGroupId,
+  ageRange,
+  excludeId,
+  sourceId,
+  actor,
+  planLevel = 'TEAM',
+  enabled = true,
+}) {
+  const active = enabled && !!(schoolYearId ?? schoolYear);
+  const listKey = JSON.stringify([
+    schoolYearId ?? schoolYear,
+    ageGroupId,
+    ageRange,
+    excludeId,
+    planLevel,
+    actor.id,
+    actor.role,
+    actor.ageGroupId,
+  ]);
+  const list = useAsync(
+    () => keyed(listKey, () => listGoalSources({ schoolYear, schoolYearId, ageGroupId, ageRange, excludeId, planLevel }, actor)),
+    [listKey],
+    { enabled: active },
+  );
   const listError = list.error?.importKey === listKey ? list.error : null;
   const listReady = list.data?.key === listKey;
-  const sources = listReady ? list.data.value : [];
-  const currentId = sources.some((item) => item.id === sourceId) ? sourceId : sources[0]?.id || '';
+  const sources = active && listReady ? list.data.value : [];
+  const selected = sources.find((item) => item.id === sourceId) || sources[0];
+  const currentId = selected?.id || '';
   const sourceKey = `${listKey}:${currentId}`;
-  const detail = useAsync(() => keyed(sourceKey, () => getGoalSource(currentId, actor)), [sourceKey], { enabled: !!currentId });
+  const readSource = async () => {
+    const source = await getGoalSource(currentId, actor);
+    if (
+      ageRange &&
+      (source.ageGroupId !== selected.ageGroupId || String(source.schoolYearId) !== String(schoolYearId) || source.planLevel !== planLevel)
+    ) {
+      throw new Error('Kế hoạch nguồn không còn thuộc năm học và nhóm tuổi đã chọn.');
+    }
+    return source;
+  };
+  const detail = useAsync(() => keyed(sourceKey, readSource), [sourceKey], { enabled: !!currentId });
   const sourceError = detail.error?.importKey === sourceKey ? detail.error : null;
   const sourceReady = detail.data?.key === sourceKey;
   return {
@@ -30,10 +63,10 @@ export function useGoalImportSources({ schoolYear, ageGroupId, excludeId, source
     sourceKey,
     listError,
     sourceError,
-    loadingList: !!schoolYear && (list.loading || (!listReady && !listError)),
+    loadingList: active && (list.loading || (!listReady && !listError)),
     loadingSource: !!currentId && (detail.loading || (!sourceReady && !sourceError)),
     reloadList: list.reload,
     reloadSource: detail.reload,
-    readFresh: () => getGoalSource(currentId, actor),
+    readFresh: readSource,
   };
 }

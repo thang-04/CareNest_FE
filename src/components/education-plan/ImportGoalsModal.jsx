@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from '@/components/ui/icons';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useGoalImportSources } from '@/hooks/education-plan/useGoalImportSources';
-import { AGE_GROUPS, ageRangeOptions, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
-import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
-import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
+import { ageRangeKey } from '@/models/education-plan/educationPlanConstants';
 import { getImportGoals } from '@/models/education-plan/importGoals.mjs';
 import { EmptyState, Modal, Notice, YearPlanStatusBadge } from '@/components/education-plan/eduUi';
 import { ErrorState, LoadingState } from '@/components/ui/States';
@@ -12,9 +10,9 @@ import { GoalPicker } from '@/components/education-plan/GoalPicker';
 import { versionOf } from '@/models/education-plan/planVersions.mjs';
 
 export default function ImportGoalsModal({
-  planLevel = 'TEAM',
   excludeId,
-  defaultAgeGroupId,
+  targetAgeGroup,
+  loadingAgeGroup = false,
   defaultYear,
   defaultSourceId = '',
   onClose,
@@ -23,9 +21,8 @@ export default function ImportGoalsModal({
   const { schoolYears, yearOptions, user } = useEducationPlan();
   // Mặc định năm học của kế hoạch đang soạn (Tiền 31/10)
   const [year, setYear] = useState(schoolYears.includes(defaultYear) ? defaultYear : schoolYears[1] || schoolYears[0] || '');
-  const [ageGroupId, setAgeGroupId] = useState(rangeOptionId(defaultAgeGroupId));
-  // BE:EDU-98 (Tiền 29/11/2026): nhóm tuổi đã cấu hình cho năm học nguồn đang chọn (schoolYears cùng thứ tự yearOptions)
-  const { groups: yearGroups } = useYearAgeGroups(yearOptions?.[schoolYears.indexOf(year)]?.id);
+  const schoolYearId = yearOptions?.[schoolYears.indexOf(year)]?.id;
+  const ageRange = ageRangeKey(targetAgeGroup);
   const [sourceId, setSourceId] = useState(defaultSourceId);
   const [picked, setPicked] = useState({ key: '', ids: [] });
   // Lĩnh vực con bỏ tích (khóa `${lĩnh vực}|${id dòng}`): chỉ lấy mục tiêu, không lấy lĩnh vực con (Tiền 05/11)
@@ -33,9 +30,10 @@ export default function ImportGoalsModal({
   const [checking, setChecking] = useState(false);
   const [confirmError, setConfirmError] = useState('');
   const query = useGoalImportSources({
-    schoolYear: year,
-    planLevel,
-    ageGroupId,
+    schoolYearId,
+    planLevel: 'SCHOOL_YEAR',
+    ageRange,
+    enabled: !!ageRange,
     excludeId,
     sourceId,
     actor: user,
@@ -145,7 +143,7 @@ export default function ImportGoalsModal({
   const ready = source && !query.loadingSource && !query.sourceError && !query.loadingList && !query.listError;
   return (
     <Modal
-      title={planLevel === 'SCHOOL_YEAR' ? 'Lấy mục tiêu từ kế hoạch năm' : 'Lấy mục tiêu từ kế hoạch có sẵn'}
+      title="Lấy mục tiêu từ kế hoạch năm"
       width={1100}
       className="ga-cur-modal"
       onClose={close}
@@ -184,28 +182,16 @@ export default function ImportGoalsModal({
           <label className="field__label" htmlFor="imp-age">
             Nhóm tuổi
           </label>
-          <select
-            id="imp-age"
-            className="select"
-            value={ageGroupId}
-            onChange={(event) => {
-              reset();
-              setAgeGroupId(event.target.value);
-              setSourceId('');
-            }}
-          >
-            <option value="">Tất cả nhóm tuổi</option>
-            {ageRangeOptions(withSelected(yearGroups, ageGroupId)).map((age) => (
-              <option key={age.id} value={age.id}>
-                {age.name}
-              </option>
-            ))}
+          <select id="imp-age" className="select" value={targetAgeGroup?.code || ''} disabled>
+            <option value={targetAgeGroup?.code || ''}>{targetAgeGroup?.name || 'Chưa xác định nhóm tuổi'}</option>
           </select>
         </div>
       </div>
       {confirmError && <Notice>{confirmError}</Notice>}
-      {query.loadingList ? (
+      {loadingAgeGroup || query.loadingList ? (
         <LoadingState />
+      ) : !ageRange ? (
+        <EmptyState title="Chưa xác định được khoảng tuổi của kế hoạch đích" />
       ) : query.listError ? (
         <ErrorState
           error={query.listError}
@@ -215,7 +201,7 @@ export default function ImportGoalsModal({
           }}
         />
       ) : !query.sources.length ? (
-        <EmptyState title="Không có kế hoạch phù hợp" />
+        <EmptyState title="Không có kế hoạch cùng nhóm tuổi trong năm học này" />
       ) : (
         <>
           <div className="field">
@@ -253,7 +239,7 @@ export default function ImportGoalsModal({
             ready && (
               <>
                 <div className="ga-cur-meta">
-                  <span className="chip chip--blue">{AGE_GROUPS.find((age) => age.id === source.ageGroupId)?.name}</span>
+                  <span className="chip chip--blue">{targetAgeGroup.name}</span>
                   <span className="muted text-sm">
                     {source.schoolYear} · Phiên bản {versionOf(source)}
                   </span>

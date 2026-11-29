@@ -28,6 +28,7 @@ import {
   EDU_ERROR_CODE,
   EDU_STATUS,
   SCHOOL_SCOPE,
+  ageRangeKey,
   isStandardDomain,
 } from '@/models/education-plan/educationPlanConstants';
 import {
@@ -205,9 +206,15 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   );
   const savedThemes = useRef(existing?.themes || []);
   const needsYearAgeGroups = annual && !existing;
-  const { data: yearAgeGroups, error: yearAgeGroupsError } = useAsync(() => getPlanYearAgeGroups(form.schoolYearId), [form.schoolYearId], {
-    enabled: needsYearAgeGroups && !!form.schoolYearId,
+  const {
+    data: yearAgeGroups,
+    error: yearAgeGroupsError,
+    loading: loadingYearAgeGroups,
+  } = useAsync(() => getPlanYearAgeGroups(form.schoolYearId), [form.schoolYearId], {
+    enabled: annual && !!form.schoolYearId,
   });
+  const targetAgeGroup = yearAgeGroups?.find((group) => group.code === form.ageGroupId);
+  const targetAgeRange = ageRangeKey(targetAgeGroup);
   const ageGroupOptions = needsYearAgeGroups ? (yearAgeGroups || []).map((group) => ({ id: group.code, name: group.name })) : AGE_GROUPS;
   const allowedAgeGroupIds = needsYearAgeGroups
     ? ageGroupOptions.map((group) => group.id).filter((id) => creationScopes.includes(id))
@@ -258,13 +265,13 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const { data: reusePlan } = useAsync(
     async () => {
       for (const year of priorYears) {
-        const sources = await listGoalSources({ schoolYearId: year.id, ageGroupId: form.ageGroupId, excludeId: form.id, planLevel }, user);
+        const sources = await listGoalSources({ schoolYearId: year.id, ageRange: targetAgeRange, excludeId: form.id, planLevel }, user);
         if (sources.length) return sources.find((plan) => plan.status === EDU_STATUS.APPROVED) ?? sources[0];
       }
       return null;
     },
-    [user.id, form.ageGroupId, form.id, planLevel, priorYears.map((year) => year.id).join(',')],
-    { enabled: !!form.ageGroupId && priorYears.length > 0 },
+    [user.id, targetAgeRange, form.id, planLevel, priorYears.map((year) => year.id).join(',')],
+    { enabled: !!targetAgeRange && priorYears.length > 0 },
   );
   const [importing, setImporting] = useState(false);
   const [importingThemes, setImportingThemes] = useState(false);
@@ -936,7 +943,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                   icon={<Download size={16} aria-hidden />}
                   className="btn btn--sm btn--outline-primary"
                   items={[
-                    { label: 'Lấy kế hoạch năm', icon: Download, onClick: () => setImporting(true) },
+                    { label: 'Lấy kế hoạch năm', icon: Download, disabled: !form.ageGroupId, onClick: () => setImporting(true) },
                     {
                       label: 'Lấy từ Chương trình của Bộ',
                       icon: Download,
@@ -1428,9 +1435,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
 
         {importing && (
           <ImportGoalsModal
-            planLevel={planLevel}
             excludeId={form.id}
-            defaultAgeGroupId={form.ageGroupId}
+            targetAgeGroup={targetAgeGroup}
+            loadingAgeGroup={loadingYearAgeGroups}
             defaultYear={importing.year || form.schoolYear}
             defaultSourceId={importing.sourceId}
             onClose={() => setImporting(false)}
