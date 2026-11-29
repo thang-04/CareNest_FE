@@ -1,4 +1,5 @@
 import { MEAL_SESSION_LABELS } from '@/models/mealSessions';
+import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
 import { toReceipt } from '@/services/dryStockApi';
 import { beClient } from '@/services/http/beClient';
 import { toBaseQuantity, toPurchaseQuantity } from '@/utils/kitchen/stockUnits';
@@ -119,6 +120,18 @@ export const toDayMarket = (market) => {
       balance: totals.balance ?? null,
       groups: totals.groups || [],
     },
+    // Xem cả trường: BE trả phần từng điểm trường; xem một điểm trường thì rỗng
+    campuses: (market?.campuses || []).map((c) => ({
+      campusId: c.campusId,
+      name: c.name || '',
+      basis: c.basis,
+      servings: c.servings ?? 0,
+      foodBudget: c.foodBudget ?? null,
+      cost: c.cost ?? 0,
+      marketCost: c.freshCost ?? 0,
+      stockCost: c.dryCost ?? 0,
+      balance: c.balance ?? null,
+    })),
     menu: (market?.menu || []).map((meal) => ({
       code: meal.session,
       name: MEAL_SESSION_LABELS[meal.session] || meal.session,
@@ -241,9 +254,10 @@ export const createFreshGoodsApi = ({ client = beClient } = {}) => ({
     return { id };
   },
 
-  /** Bảng đi chợ của điểm trường trong một ngày: thực phẩm, tiền theo nhóm tuổi, thu–chi, thực đơn. */
+  /** Bảng đi chợ của điểm trường (hoặc cả trường khi `campusId` = ALL_CAMPUSES) trong một ngày: thực phẩm, tiền theo nhóm tuổi, thu–chi, thực đơn. */
   async getDayMarket({ campusId, date } = {}) {
-    return toDayMarket(await client.get('/nutrition/day-market', { params: params({ campusId, date }) }));
+    const campus = campusId === ALL_CAMPUSES ? undefined : campusId;
+    return toDayMarket(await client.get('/nutrition/day-market', { params: params({ campusId: campus, date }) }));
   },
 
   /** Hai lần kiểm nhận của điểm trường trong ngày. */
