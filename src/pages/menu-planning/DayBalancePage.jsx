@@ -131,6 +131,12 @@ export default function DayBalancePage() {
         <Link className="text-sm" to={`/menu/weekly?week=${week}`}>
           Xem cả tuần
         </Link>
+        {/* Bản dự trù lấy số từ cân đối lần 1 nên mở tiếp từ đây */}
+        {round === 1 && (
+          <Link className="btn btn--sm" to="/kitchen/forecast">
+            Sang bản dự trù
+          </Link>
+        )}
       </div>
       {offDays.length > 0 && (
         <div className="alert alert--info" role="status">

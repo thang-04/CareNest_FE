@@ -25,7 +25,7 @@ const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Bảng kế hoạch tuần của một khối như sổ thực đơn: cột là các thứ, mỗi bữa một dải tiêu đề, bữa trưa tách hàng theo loại món,
- * hàng cuối "Suất dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
+ * hàng cuối "Lưu ý về dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
  * `onEdit(fn)` nhận hàm biến đổi bản nháp; `editable` false ⇒ chỉ xem (đã công bố hoặc không có quyền sửa).
  * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `dayActions(day, index)`: mục menu "…" đầu cột ngày (Sửa ngày, Chép sang ngày…, Mở ở Cân đối khẩu phần) theo dạng `RowMenu`.
@@ -265,7 +265,7 @@ export function MealPlanGrid({
             <tr className="td-week__allergy-row">
               <th scope="row" className="td-week__label">
                 <span className="td-week__allergy-label">
-                  <AlertTriangle size={14} aria-hidden="true" /> Suất dị ứng
+                  <AlertTriangle size={14} aria-hidden="true" /> Lưu ý về dị ứng
                 </span>
               </th>
               {draft.days.map((day) => {

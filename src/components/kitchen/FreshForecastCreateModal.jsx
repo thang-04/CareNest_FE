@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Calculator, CheckCircle2, Save } from '@/components/ui/icons';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Save } from '@/components/ui/icons';
 import { Button, DateInput, FormField, Modal, Spinner, StatCard, TextField } from '@/components';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { WeekPicker } from '@/components/form/WeekPicker';
@@ -25,8 +26,8 @@ const PERIOD_INVALID = 6041;
 const PERIOD_FROM_PAST_CODE = 6052;
 
 /**
- * Lập bản dự trù trong modal: chọn kỳ theo tuần (hoặc tùy chọn ngày), BE tính lượng thực phẩm ngay (xem trước, chưa lưu),
- * sửa số trẻ dự kiến rồi "Tính lại", cuối cùng lưu. Bảng chỉ lưu được khi khớp kỳ và số trẻ đang nhập.
+ * Lập bản dự trù trong modal: chọn kỳ theo tuần (hoặc tùy chọn ngày), BE tính lượng thực phẩm ngay (xem trước, chưa lưu)
+ * theo bản cân đối khẩu phần lần 1 của từng ngày; số trẻ dự kiến chỉ xem. Còn ngày có bữa chưa cân đối thì chưa lưu được.
  * Cột trái là đầu vào (kỳ, số trẻ, ghi chú), cột phải là kết quả BE tính.
  * Lưu xong gọi `onSaved(id)` để mở bản vừa lập.
  */
@@ -50,10 +51,6 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
   const setField = (field, value) => {
     setForm((f) => ({ ...f, [field]: value }));
     setErrors((e) => ({ ...e, [field]: undefined, _form: undefined }));
-  };
-  const setCount = (index, value) => {
-    setForm((f) => ({ ...f, counts: f.counts.map((c, i) => (i === index ? { ...c, expectedCount: value } : c)) }));
-    setErrors((e) => ({ ...e, [`counts.${index}`]: undefined, _form: undefined }));
   };
   const pickWeek = (next) => {
     setWeek(next);
@@ -84,7 +81,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     try {
       const result = await freshGoodsApi.previewForecast({ ...input, dryOrder: null });
       if (run !== lastRun.current) return;
-      // Lần đầu BE điền sẵn số trẻ đang theo học; các lần sau BE trả đúng số đã gửi
+      // Số trẻ dự kiến BE lấy theo bản cân đối lần 1, chỉ để xem
       const counts = countsToForm(result.counts);
       // Lượng hàng khô đặt lấy lại gợi ý của BE mỗi lần tính, vì phần thiếu đổi theo kỳ và số trẻ
       const dryOrder = result.dryOrder.map((line) => ({ food: line.food, purchaseQuantity: line.purchaseQuantity }));
@@ -98,7 +95,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     }
   }, []);
 
-  // Đổi kỳ là tính lại ngay; sửa số trẻ thì chờ bấm "Tính lại". formRef giữ số trẻ mới nhất mà không chạy lại theo từng phím
+  // Đổi kỳ là tính lại ngay
   const formRef = useRef(form);
   formRef.current = form;
   useEffect(() => {
@@ -113,7 +110,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     setConfirmReplace(false);
     setBusy('save');
     try {
-      const saved = await freshGoodsApi.saveForecast(form);
+      const saved = await freshGoodsApi.saveForecast({ ...form, counts: null });
       toast.success('Đã lưu bản dự trù.');
       onSaved(saved.id);
     } catch (err) {
@@ -139,6 +136,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
   const periodError = errors.periodFrom || errors.periodTo;
   const schoolDays = data ? data.days.filter((d) => !d.off).length : 0;
   const dryCount = data?.dryLines?.length ?? 0;
+  const unbalanced = data ? data.days.filter((d) => d.balanceMissing) : [];
   const views = data
     ? [
         { key: 'fresh', label: 'Hàng tươi cần đặt', count: data.lines.length },
@@ -154,16 +152,16 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
         <Spinner small /> Đang tính lượng thực phẩm…
       </span>
     );
-  } else if (stale) {
+  } else if (unbalanced.length) {
     status = (
       <span className="kb-fcm__status kb-fcm__status--warn" role="status">
-        <AlertTriangle size={16} /> Số trẻ đã đổi, bấm Tính lại trước khi lưu
+        <AlertTriangle size={16} /> Còn {unbalanced.length} ngày chưa cân đối khẩu phần lần 1
       </span>
     );
   } else if (data) {
     status = (
       <span className="kb-fcm__status kb-fcm__status--ok" role="status">
-        <CheckCircle2 size={16} /> Bảng khớp kỳ và số trẻ đang nhập
+        <CheckCircle2 size={16} /> Bảng theo bản cân đối lần 1 của các ngày trong kỳ
       </span>
     );
   }
@@ -185,7 +183,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
             variant="primary"
             icon={Save}
             loading={busy === 'save'}
-            disabled={!data || stale || busy === 'preview'}
+            disabled={!data || stale || unbalanced.length > 0 || busy === 'preview'}
             onClick={requestSave}
           >
             Lưu bản dự trù
@@ -243,19 +241,13 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
             </h3>
             {data ? (
               <>
-                <ForecastCountsTable counts={form.counts} editable={busy !== 'save'} errors={errors} onChange={setCount} />
-                <p className="text-xs muted">Mặc định bằng số trẻ đang theo học. Sửa số rồi bấm Tính lại.</p>
+                <ForecastCountsTable counts={form.counts} editable={false} />
+                <p className="text-xs muted">
+                  Số trẻ theo bản cân đối lần 1 (ngày đông nhất trong kỳ). Muốn đổi, sửa ở màn Cân đối khẩu phần.
+                </p>
               </>
             ) : (
               <p className="text-sm muted">Chọn kỳ để hiện số trẻ theo nhóm tuổi.</p>
-            )}
-            {stale && busy !== 'preview' && !periodError && (
-              <div className="alert alert--warning kb-forecast-stale" role="status">
-                <span>Bảng thực phẩm chưa cập nhật theo số trẻ mới.</span>
-                <Button size="sm" icon={Calculator} onClick={() => calculate(form)}>
-                  Tính lại
-                </Button>
-              </div>
             )}
           </section>
 
@@ -282,6 +274,21 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
                 <StatCard tone="green" icon={false} label="Hàng tươi cần đặt" value={data.lines.length} />
                 <StatCard tone="orange" icon={false} label="Hàng khô cần nhập thêm" value={dryCount} />
               </div>
+              {unbalanced.length > 0 && (
+                <div className="alert alert--warning mb-16" role="alert">
+                  <div>
+                    <b>Chưa cân đối khẩu phần lần 1, chưa lưu được bản dự trù:</b>
+                    <ul>
+                      {unbalanced.map((d) => (
+                        <li key={d.date}>
+                          {formatWeekdayDate(d.date)} ·{' '}
+                          <Link to={`/menu/nutrition?week=${schoolWeekStart(d.date)}&date=${d.date}`}>Cân đối ngày này</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
               <Tabs items={views} value={view} onChange={setView} ariaLabel="Kết quả dự trù" />
               {view === 'fresh' &&
                 (data.lines.length ? (
