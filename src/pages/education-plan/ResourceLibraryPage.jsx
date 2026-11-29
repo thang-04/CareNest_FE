@@ -53,10 +53,10 @@ function ResourceLibraryForYear({ schoolYearId }) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
   const [pickedAge, setAgeGroupId] = useState('');
-  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): một nhóm tuổi ⇒ cố định, chỉ đọc; GV dạy nhiều nhóm chỉ chọn trong các nhóm đó
+  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): nhóm tuổi cố định, chỉ đọc. API chỉ lọc một nhóm ⇒
+  // GV dạy nhiều nhóm tuổi không gửi bộ lọc nhóm (kho riêng của chính GV)
   const fixed = fixedAgeScope(user, classes || []);
-  const leaderAge = fixed?.ageGroups.length === 1 ? fixed.ageGroups[0] : null;
-  const ageGroupId = leaderAge ? String(leaderAge) : pickedAge;
+  const ageGroupId = fixed ? (fixed.ageGroups.length === 1 ? String(fixed.ageGroups[0]) : '') : pickedAge;
   const [theme, setTheme] = useState('');
   const [themes, setThemes] = useState([]);
   const [page, setPage] = useState(0);
@@ -187,19 +187,14 @@ function ResourceLibraryForYear({ schoolYearId }) {
               options={[{ value: '', label: 'Mọi chủ đề' }, ...themes.map((t) => ({ value: themeKey(t), label: themeLabel(t) }))]}
             />
             <FilterSelect label="Loại" value={kind} onChange={setKind} options={KIND_OPTIONS} />
-            {leaderAge ? (
-              <FilterText label="Nhóm tuổi" value={ageName(leaderAge)} />
+            {fixed ? (
+              <FilterText label="Nhóm tuổi" value={fixed.ageGroups.map((id) => ageName(id) || id).join(', ')} />
             ) : (
               <FilterSelect
                 label="Nhóm tuổi"
                 value={ageGroupId}
                 onChange={setAgeGroupId}
-                options={[
-                  { value: '', label: 'Tất cả' },
-                  ...ageRangeOptions()
-                    .filter((g) => !fixed || fixed.ageGroups.some((id) => String(id) === String(g.id)))
-                    .map((g) => ({ value: String(g.id), label: g.name })),
-                ]}
+                options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
               />
             )}
           </div>
@@ -210,7 +205,7 @@ function ResourceLibraryForYear({ schoolYearId }) {
               query && { key: 'q', label: `Tên: ${query}`, onRemove: () => setQuery('') },
               chosen && { key: 'theme', label: `Chủ đề: ${themeLabel(chosen)}`, onRemove: () => setTheme('') },
               kind && { key: 'kind', label: `Loại: ${KIND_OPTIONS.find((o) => o.value === kind).label}`, onRemove: () => setKind('') },
-              !leaderAge && ageGroupId && { key: 'age', label: `Nhóm tuổi: ${ageName(ageGroupId)}`, onRemove: () => setAgeGroupId('') },
+              !fixed && ageGroupId && { key: 'age', label: `Nhóm tuổi: ${ageName(ageGroupId)}`, onRemove: () => setAgeGroupId('') },
             ].filter(Boolean)}
           />
         </div>
