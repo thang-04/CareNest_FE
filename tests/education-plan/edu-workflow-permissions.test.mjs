@@ -111,14 +111,23 @@ test('EDU-98 ngoại lệ Tổ trưởng: chưa chọn lớp ⇒ mở lớp đan
   ];
   const leader = { id: 7, role: 'TEAM_LEADER', ageGroupId: 'MG_4_5' };
   const scope = fixedAgeScope(leader, classes);
-  assert.deepEqual(scope.ageGroups, ['MG_4_5']);
+  // Tiền 30/11/2026: Tổ trưởng dạy lớp c0 ở nhóm khác vẫn thấy lớp đó; nhóm cố định gồm nhóm được giao + nhóm lớp mình dạy
+  assert.deepEqual(scope.ageGroups, ['MG_4_5', 'MG_3_4']);
   assert.deepEqual(
     scope.classes.map((c) => c.id),
-    ['c1', 'c2'],
+    ['c0', 'c1', 'c2'],
   );
   assert.equal(scope.home.id, 'c2');
-  assert.equal(fixedAgeScope({ ...leader, id: 9 }, classes).home.id, 'c1');
-  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home, null);
+  const other = fixedAgeScope({ ...leader, id: 9 }, classes);
+  assert.deepEqual(other.ageGroups, ['MG_4_5']);
+  assert.deepEqual(
+    other.classes.map((c) => c.id),
+    ['c1', 'c2'],
+  );
+  assert.equal(other.home.id, 'c1');
+  // Nhóm được giao không có lớp: vào lớp mình dạy ở nhóm khác; không dạy lớp nào thì không có lớp mặc định
+  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home.id, 'c0');
+  assert.equal(fixedAgeScope({ ...leader, id: 9, ageGroupId: 'NT' }, classes).home, null);
   assert.equal(fixedAgeScope({ id: 1, role: 'VICE_PRINCIPAL' }, classes), null);
   // Giáo viên: nhóm tuổi của các lớp đang dạy, mở lớp đầu tiên; chưa có lớp ⇒ giữ ô chọn
   const teacher = fixedAgeScope({ id: 7, role: 'TEACHER' }, classes);

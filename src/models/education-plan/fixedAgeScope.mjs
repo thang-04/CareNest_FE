@@ -4,14 +4,20 @@ const teaches = (cls, user) => (cls.teacherIds || []).some((id) => String(id) ==
 
 /**
  * BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): không chọn nhóm tuổi.
- * Tổ trưởng: nhóm được giao; chưa chọn lớp ⇒ lớp đang dạy trong nhóm, không có thì lớp đầu tiên của nhóm.
+ * Tổ trưởng: nhóm được giao + lớp mình dạy ở nhóm khác; chưa chọn lớp ⇒ lớp đang dạy trong nhóm, rồi lớp mình dạy, rồi lớp đầu của nhóm.
  * Giáo viên: nhóm tuổi của các lớp đang dạy; chưa chọn lớp ⇒ lớp đầu tiên. Vai trò khác / chưa có lớp ⇒ null.
  */
 export function fixedAgeScope(user, classes) {
   if (user?.role === ROLES.TEAM_LEADER && user.ageGroupId) {
-    const group = classes.filter((c) => String(c.ageGroupId) === String(user.ageGroupId));
-    const home = group.find((c) => teaches(c, user)) || group[0] || null;
-    return { ageGroups: [user.ageGroupId], classes: group, home };
+    const inGroup = (c) => String(c.ageGroupId) === String(user.ageGroupId);
+    // Tiền 30/11/2026: Tổ trưởng dạy lớp ở nhóm tuổi khác vẫn thấy lớp mình; nhóm cố định gồm cả nhóm của lớp đó
+    const scoped = classes.filter((c) => inGroup(c) || teaches(c, user));
+    const home = scoped.find((c) => inGroup(c) && teaches(c, user)) || scoped.find((c) => teaches(c, user)) || scoped.find(inGroup) || null;
+    const ageGroups = [user.ageGroupId];
+    scoped.forEach(
+      (c) => c.ageGroupId != null && !ageGroups.some((id) => String(id) === String(c.ageGroupId)) && ageGroups.push(c.ageGroupId),
+    );
+    return { ageGroups, classes: scoped, home };
   }
   if (user?.role === ROLES.TEACHER) {
     const own = classes.filter((c) => teaches(c, user) && c.ageGroupId != null);
