@@ -11,7 +11,7 @@ rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-
 - **Kho + dòng gắn** (EDU-82): tệp/link lưu một lần; giáo án ngày giữ dòng gắn theo mục `ngày#hoc|ngoai_troi|goc|chieu`
   (EDU-81). Một mục tối đa 20 học liệu, không gắn trùng; chỉ gắn học liệu trong kho của mình.
 - **Mục III giáo án ngày** (`components/education-plan/DayResources.jsx`): mỗi mục một nút **"+ Thêm học liệu"** (tắt khi đủ 20)
-  mở hộp gộp `ResourcePickerModal.jsx`: tìm, lọc chủ đề đã dạy; luôn lọc theo nhóm tuổi của lớp, không có ô chọn nhóm tuổi (BE:EDU-87, Tiền 30/11/2026), Gợi ý / Tất cả
+  mở hộp gộp `ResourcePickerModal.jsx`: một ô chọn "Cách thêm" gom mọi lựa chọn (Gợi ý từ kho của tôi / Tất cả học liệu trong kho của tôi / Tải tệp lên / Dán link, Tiền 30/11/2026), chế độ kho có tìm theo tên và lọc chủ đề đã dạy; luôn lọc theo nhóm tuổi của lớp, không có ô chọn nhóm tuổi (BE:EDU-87, Tiền 30/11/2026)
   (`aria-pressed`), nhãn "Cùng MT" / "Cùng chủ đề · <năm>", "Đã gắn" (không chọn được), 50 dòng + "Xem thêm"; phía dưới
   Tải lên và Dán link; kho trống ⇒ trạng thái trống kèm 2 thao tác đó. Học liệu đã gắn là thẻ `file-row` trong `SortableList`
   (kéo + nút lên/xuống, lỗi 7136 khi danh sách đã đổi), menu Xem / Gỡ khỏi mục; chỉ xem khi giáo án không sửa được.
