@@ -1,3 +1,4 @@
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download } from '@/components/ui/icons';
@@ -85,7 +86,9 @@ function DayOverview({ counts }) {
 export default function MealCountPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const md = useMasterData();
+  // Tên điểm trường theo năm đang chọn
+  const { schoolYear } = useSchoolYear();
+  const md = useMasterData(schoolYear);
   const [params, setParams] = useSearchParams();
   const today = schoolToday();
   const date = params.get('date') || today;

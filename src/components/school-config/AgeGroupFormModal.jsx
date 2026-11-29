@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/States';
 import { FormField } from '@/components/form/FormField';
 import { TextField } from '@/components/form/Field';
 import { getAgeGroupCatalog, saveAgeGroup } from '@/services/school-config/schoolConfigService';
-import { MEAL_SESSION_LABELS, MEAL_SESSION_OPTIONS } from '@/models/school-config/schoolConfigConstants';
+import { MEAL_SESSION_LABELS, MEAL_SESSION_OPTIONS, ageBlockOf } from '@/models/school-config/schoolConfigConstants';
 import { validateAgeGroup, hasErrors, errorsAfterChange, AGE_GROUP_LIMITS } from '@/utils/school-config/schoolConfigValidation';
 
 const EMPTY = {
@@ -38,7 +38,9 @@ export function AgeGroupFormModal({ open, onClose, group, existing, classes = []
       .then((rows) => {
         setCatalog(rows || []);
         const standard = (rows || []).find((item) => String(item.id) === String(group?.id));
-        setForm(group ? { ...EMPTY, ...group, standardAgeGroupId: standard?.id || group.id } : EMPTY);
+        setForm(
+          group ? { ...EMPTY, ...group, mealSessions: ageBlockOf(group).sessions, standardAgeGroupId: standard?.id || group.id } : EMPTY,
+        );
       })
       .catch((err) => setErrors({ _form: err.message || 'Không tải được danh mục nhóm tuổi chuẩn' }))
       .finally(() => setCatalogLoading(false));
@@ -53,8 +55,6 @@ export function AgeGroupFormModal({ open, onClose, group, existing, classes = []
     setErrors((e) => errorsAfterChange(e, patch, { ...form, ...patch }, AGE_GROUP_LIMITS));
   };
   const others = existing.filter((g) => g.id !== group?.id);
-  const toggleMeal = (s) =>
-    set({ mealSessions: form.mealSessions.includes(s) ? form.mealSessions.filter((x) => x !== s) : [...form.mealSessions, s] });
   // Đổi bữa của nhóm đang có lớp: cảnh báo áp dụng từ nay, dữ liệu cũ giữ nguyên
   const mealsChanged = !!group && [...(group.mealSessions || [])].sort().join(',') !== [...form.mealSessions].sort().join(',');
   // Màn hình biết lớp của năm đang chọn; mock/BE kiểm tra lại trên mọi năm chưa kết thúc
@@ -147,6 +147,7 @@ export function AgeGroupFormModal({ open, onClose, group, existing, classes = []
                 ageFromMonths: standard.ageFromMonths,
                 ageToMonths: standard.ageToMonths,
                 maxClassSize: standard.maxClassSize,
+                mealSessions: ageBlockOf(standard).sessions,
               });
             }}
           >
@@ -170,11 +171,14 @@ export function AgeGroupFormModal({ open, onClose, group, existing, classes = []
           <div className="sc-meals__options">
             {MEAL_SESSION_OPTIONS.map((s) => (
               <label key={s} className={`sc-meal ${form.mealSessions.includes(s) ? 'sc-meal--on' : ''}`}>
-                <input type="checkbox" checked={form.mealSessions.includes(s)} onChange={() => toggleMeal(s)} />
+                <input type="checkbox" checked={form.mealSessions.includes(s)} disabled readOnly />
                 {MEAL_SESSION_LABELS[s]}
               </label>
             ))}
           </div>
+          {form.standardAgeGroupId ? (
+            <span className="field__hint">{ageBlockOf(form).label}: bữa tại trường theo quy định, không chọn khác được.</span>
+          ) : null}
           {errors.mealSessions ? (
             <span className="field__error" role="alert">
               {errors.mealSessions}

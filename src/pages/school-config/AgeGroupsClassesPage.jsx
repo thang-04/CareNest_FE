@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2, Info, Copy, UserCheck, History, UserMinus } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,7 +28,13 @@ import {
   teacherAssignmentAccess,
 } from '@/utils/school-config/schoolConfigPermissions';
 import { classCrumbs } from '@/utils/school-config/breadcrumbs';
-import { PERMISSION_ACCESS, YEAR_STATUS, ageRangeLabel, mealSessionsLabel } from '@/models/school-config/schoolConfigConstants';
+import {
+  PERMISSION_ACCESS,
+  YEAR_STATUS,
+  ageRangeLabel,
+  mealSessionsLabel,
+  groupByAgeBlock,
+} from '@/models/school-config/schoolConfigConstants';
 import '@/styles/modules/school-config.css';
 
 /**
@@ -188,80 +194,89 @@ export default function AgeGroupsClassesPage({ embedded = false }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {ageGroups.map((g) => {
-                    const count = classes.filter((c) => c.ageGroupId === g.id).length;
-                    const leader = teamLeaders.find((a) => a.ageGroupId === g.id);
-                    const leaderName = leader && (leader.fullName || md.userById(leader.userId)?.fullName);
-                    return (
-                      <tr key={g.id}>
-                        <td className="fw-600">{g.name}</td>
-                        <td>{ageRangeLabel(g)}</td>
-                        <td>{mealSessionsLabel(g)}</td>
-                        <td className="num">{g.maxClassSize ?? '—'}</td>
-                        <td>
-                          {teamLeaders
-                            .filter((a) => a.ageGroupId === g.id)
-                            .map(
-                              (a) =>
-                                `${a.fullName || md.userById(a.userId)?.fullName || '—'} (${md.campusById(a.campusId)?.shortName || '—'})`,
-                            )
-                            .join(', ') || <span className="muted">Chưa có</span>}
-                          {canPickLeader && leaders.data && (
-                            <button type="button" className="btn btn--sm btn--ghost" onClick={() => setLeaderGroup(g)}>
-                              <UserCheck size={14} /> {teamLeaders.some((a) => a.ageGroupId === g.id) ? 'Đổi' : 'Phân công'}
-                            </button>
-                          )}
-                        </td>
-                        <td className="num">{count}</td>
-                        {editable && (
-                          <td className="cell--actions">
-                            <RowActions
-                              edit={{ onClick: () => setGroupModal({ group: g }), label: 'Sửa nhóm tuổi' }}
-                              menu={[
-                                { label: 'Thêm lớp', icon: Plus, onClick: () => addClass(g.id) },
-                                // Cùng thao tác như màn Phân công giáo viên & tổ trưởng; đổi tổ trưởng dùng nút Đổi ở cột Tổ trưởng (Cần 18/11/2026)
-                                ...(canLeaders
-                                  ? [
-                                      {
-                                        label: 'Lịch sử phân công',
-                                        icon: History,
-                                        onClick: () => setHistory({ kind: 'leader', id: g.id, name: g.name, schoolYear: yearId }),
-                                      },
-                                    ]
-                                  : []),
-                                ...(leader && canPickLeader && leaderActs.delete
-                                  ? [
-                                      {
-                                        label: 'Gỡ tổ trưởng',
-                                        icon: UserMinus,
-                                        danger: true,
-                                        onClick: () => removeLeader(g),
-                                        confirm: {
-                                          title: 'Gỡ tổ trưởng',
-                                          message: `Gỡ ${leaderName || 'tổ trưởng'} khỏi vai trò tổ trưởng ${g.name}?`,
-                                          confirmLabel: 'Gỡ tổ trưởng',
-                                        },
-                                      },
-                                    ]
-                                  : []),
-                                ...(count === 0
-                                  ? [
-                                      {
-                                        label: 'Xóa nhóm tuổi',
-                                        icon: Trash2,
-                                        danger: true,
-                                        onClick: () => setRemoving({ kind: 'group', item: g }),
-                                      },
-                                    ]
-                                  : []),
-                              ]}
-                              name={g.shortName}
-                            />
-                          </td>
-                        )}
+                  {groupByAgeBlock(ageGroups).map((ageBlock) => (
+                    <Fragment key={ageBlock.key}>
+                      <tr>
+                        <th colSpan={editable ? 7 : 6} scope="colgroup">
+                          {ageBlock.label}
+                        </th>
                       </tr>
-                    );
-                  })}
+                      {ageBlock.groups.map((g) => {
+                        const count = classes.filter((c) => c.ageGroupId === g.id).length;
+                        const leader = teamLeaders.find((a) => a.ageGroupId === g.id);
+                        const leaderName = leader && (leader.fullName || md.userById(leader.userId)?.fullName);
+                        return (
+                          <tr key={g.id}>
+                            <td className="fw-600">{g.name}</td>
+                            <td>{ageRangeLabel(g)}</td>
+                            <td>{mealSessionsLabel(g)}</td>
+                            <td className="num">{g.maxClassSize ?? '—'}</td>
+                            <td>
+                              {teamLeaders
+                                .filter((a) => a.ageGroupId === g.id)
+                                .map(
+                                  (a) =>
+                                    `${a.fullName || md.userById(a.userId)?.fullName || '—'} (${md.campusById(a.campusId)?.shortName || '—'})`,
+                                )
+                                .join(', ') || <span className="muted">Chưa có</span>}
+                              {canPickLeader && leaders.data && (
+                                <button type="button" className="btn btn--sm btn--ghost" onClick={() => setLeaderGroup(g)}>
+                                  <UserCheck size={14} /> {teamLeaders.some((a) => a.ageGroupId === g.id) ? 'Đổi' : 'Phân công'}
+                                </button>
+                              )}
+                            </td>
+                            <td className="num">{count}</td>
+                            {editable && (
+                              <td className="cell--actions">
+                                <RowActions
+                                  edit={{ onClick: () => setGroupModal({ group: g }), label: 'Sửa nhóm tuổi' }}
+                                  menu={[
+                                    { label: 'Thêm lớp', icon: Plus, onClick: () => addClass(g.id) },
+                                    // Cùng thao tác như màn Phân công giáo viên & tổ trưởng; đổi tổ trưởng dùng nút Đổi ở cột Tổ trưởng (Cần 18/11/2026)
+                                    ...(canLeaders
+                                      ? [
+                                          {
+                                            label: 'Lịch sử phân công',
+                                            icon: History,
+                                            onClick: () => setHistory({ kind: 'leader', id: g.id, name: g.name, schoolYear: yearId }),
+                                          },
+                                        ]
+                                      : []),
+                                    ...(leader && canPickLeader && leaderActs.delete
+                                      ? [
+                                          {
+                                            label: 'Gỡ tổ trưởng',
+                                            icon: UserMinus,
+                                            danger: true,
+                                            onClick: () => removeLeader(g),
+                                            confirm: {
+                                              title: 'Gỡ tổ trưởng',
+                                              message: `Gỡ ${leaderName || 'tổ trưởng'} khỏi vai trò tổ trưởng ${g.name}?`,
+                                              confirmLabel: 'Gỡ tổ trưởng',
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(count === 0
+                                      ? [
+                                          {
+                                            label: 'Xóa nhóm tuổi',
+                                            icon: Trash2,
+                                            danger: true,
+                                            onClick: () => setRemoving({ kind: 'group', item: g }),
+                                          },
+                                        ]
+                                      : []),
+                                  ]}
+                                  name={g.shortName}
+                                />
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -339,9 +354,15 @@ export default function AgeGroupsClassesPage({ embedded = false }) {
         message={
           removing && (
             <>
-              Xóa {removing.kind === 'class' ? 'lớp' : 'nhóm tuổi'} <b>{removing.item.name}</b>?{' '}
+              {/* Tên lớp thường đã bắt đầu bằng "Lớp": không lặp lại chữ đó */}
+              Xóa {removing.kind !== 'class' ? 'nhóm tuổi ' : /^lớp\s/i.test(removing.item.name) ? '' : 'lớp '}
+              <b>{removing.item.name}</b>?{' '}
               {removing.kind === 'class'
-                ? 'Lớp đã có trẻ hoặc dữ liệu điểm danh, suất ăn, đánh giá sẽ không xóa được.'
+                ? `Lớp đã có trẻ hoặc dữ liệu điểm danh, suất ăn, đánh giá sẽ không xóa được.${
+                    removing.item.teachers?.length
+                      ? ` Phân công của ${removing.item.teachers.map((t) => t.fullName).join(', ')} ở lớp này cũng bị xóa.`
+                      : ''
+                  }`
                 : 'Nhóm tuổi đã có lớp ở bất kỳ năm học nào sẽ không xóa được.'}
             </>
           )

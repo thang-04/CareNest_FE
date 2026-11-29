@@ -6,7 +6,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/States';
 import { FormField } from '@/components/form/FormField';
 import { DateInput } from '@/components/form/DateInput';
-import { assignSubstituteTeacher } from '@/services/school-config/schoolConfigService';
+import { useAsync } from '@/hooks/useAsync';
+import { assignSubstituteTeacher, getUnavailableSubstitutes } from '@/services/school-config/schoolConfigService';
 import { formatDate, isIsoDate, todayInput } from '@/utils/format';
 
 /**
@@ -24,7 +25,16 @@ export function SubstituteTeacherModal({ cls, teachers, campusName, yearEnd, onC
   const candidates = teachers
     .filter((t) => !cls.teacherIds.includes(t.id))
     .sort((a, b) => Number(b.campusId === cls.campusId) - Number(a.campusId === cls.campusId));
-  const optionLabel = (t) => `${t.fullName} · ${t.campusId ? campusName(t.campusId) : 'Chưa có lớp'}`;
+  // BE cho biết ai không đi được trong khoảng ngày đã chọn; chưa đủ ngày thì chưa khóa ai
+  const rangeReady = isIsoDate(form.validFrom) && isIsoDate(form.validTo) && form.validTo >= form.validFrom;
+  const { data: blocked } = useAsync(
+    () => getUnavailableSubstitutes({ classId: cls.id, from: form.validFrom, to: form.validTo }, user),
+    [cls.id, form.validFrom, form.validTo],
+    { enabled: rangeReady },
+  );
+  const reasonOf = (id) => (rangeReady ? blocked?.find((b) => String(b.teacherId) === String(id))?.reason : undefined);
+  const optionLabel = (t) =>
+    `${t.fullName} · ${t.campusId ? campusName(t.campusId) : 'Chưa có lớp'}${reasonOf(t.id) ? ` (${reasonOf(t.id)})` : ''}`;
   // Người được thay: GV đang đứng lớp
   const classTeachers = teachers.filter((t) => cls.teacherIds.includes(t.id));
   const set = (patch) => {
@@ -41,6 +51,7 @@ export function SubstituteTeacherModal({ cls, teachers, campusName, yearEnd, onC
     if (!isIsoDate(form.validTo)) e.validTo = 'Chọn ngày kết thúc';
     else if (isIsoDate(form.validFrom) && form.validTo < form.validFrom) e.validTo = 'Ngày kết thúc phải từ ngày bắt đầu';
     else if (yearEnd && form.validTo > yearEnd) e.validTo = `Không quá ngày kết thúc năm học (${formatDate(yearEnd)})`;
+    if (!e.userId && reasonOf(form.userId)) e.userId = reasonOf(form.userId);
     setErrors(e);
     if (Object.keys(e).length) return;
     setSaving(true);
@@ -94,7 +105,7 @@ export function SubstituteTeacherModal({ cls, teachers, campusName, yearEnd, onC
         <select className="select" value={form.userId} onChange={(e) => set({ userId: e.target.value })}>
           <option value="">Chọn giáo viên</option>
           {candidates.map((t) => (
-            <option key={t.id} value={t.id}>
+            <option key={t.id} value={t.id} disabled={!!reasonOf(t.id)}>
               {optionLabel(t)}
             </option>
           ))}

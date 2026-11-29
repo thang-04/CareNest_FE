@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml tại commit e2ab721e 2026-11-29
+Nguồn: CareNest_BE docs/api/openapi.yaml tại commit 60d0e29a 2026-11-29
 
-Tổng: 463 endpoint.
+Tổng: 468 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -213,6 +213,7 @@ PUT /classes/{classId}/daily-assessment/general · src/main/java/com/carenest/co
 PUT /classes/{classId}/daily-assessment/skills · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#saveSkills
 GET /classes/{classId}/menu · src/main/java/com/carenest/controller/meals/ClassMenuController.java#getWeek
 GET /classes/{classId}/pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#getBoard
+GET /classes/{classId}/substitute-unavailable · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#getUnavailableSubstitutes
 GET /classes/{classId}/teacher-assignments/history · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#getClassTeacherHistory
 PUT /classes/{classId}/teachers · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#assignClassTeachers
 GET /classes/{classId}/teaching-activities · src/main/java/com/carenest/controller/eduplan/ClassTeachingActivityController.java#getWeek
@@ -331,6 +332,10 @@ GET /meal-counts · src/main/java/com/carenest/controller/meals/MealCountControl
 POST /meal-counts/{mealCountId}/confirm · src/main/java/com/carenest/controller/meals/MealCountController.java#confirm
 POST /meal-counts/adjustments · src/main/java/com/carenest/controller/meals/MealCountController.java#adjust
 GET /meal-counts/class · src/main/java/com/carenest/controller/meals/MealCountController.java#getClassMealCount
+POST /mobile/auth/login · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogin
+POST /mobile/auth/logout · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogout
+POST /mobile/auth/password/setup · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthSetupPassword
+POST /mobile/auth/refresh · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthRefresh
 GET /notification-rules · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#listRules
 PUT /notification-rules/{type} · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#updateRule
 GET /nutrition/age-group-configs · src/main/java/com/carenest/controller/meals/AgeGroupMealConfigController.java#getEffectiveConfigs
