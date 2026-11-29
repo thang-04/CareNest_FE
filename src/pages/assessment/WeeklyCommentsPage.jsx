@@ -1,4 +1,5 @@
 import { childNameWithHistory } from '@/utils/childHistory';
+import { DataTable } from '@/components/ui/DataTable';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PenLine, Save, Send, Sparkles } from '@/components/ui/icons';
@@ -35,6 +36,7 @@ import {
   WEEKLY_COMMENT_MAX,
   WEEKLY_STATUS,
   weekDataCells,
+  weekMealRows,
   weekLocked,
   weekOptionLabel,
 } from '@/models/assessment/weeklyComments.mjs';
@@ -45,6 +47,15 @@ import { weekRange } from '@/utils/assessment/transferredHistory';
 import '@/styles/modules/assessment.css';
 
 /** Nhận xét tuần theo trẻ (BE OBS-29): GV viết nháp từ số liệu tuần, sửa, gửi phụ huynh; BGH, tổ trưởng chỉ xem. */
+// Bảng ăn uống tuần: số bữa ăn ít / không ăn lớn hơn 0 tô cảnh báo
+const countCell = (n) => <span className={n ? 'chip chip--orange' : ''}>{n}</span>;
+const MEAL_COLUMNS = [
+  { key: 'label', header: 'Bữa', className: 'fw-600' },
+  { key: 'finished', header: 'Ăn hết', className: 'center' },
+  { key: 'little', header: 'Ăn ít', className: 'center', render: (m) => countCell(m.little) },
+  { key: 'none', header: 'Không ăn', className: 'center', render: (m) => countCell(m.none) },
+];
+
 export default function WeeklyCommentsPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -297,6 +308,9 @@ export default function WeeklyCommentsPage() {
                     </div>
                   ))}
                 </div>
+                {weekMealRows(row.data).length > 0 && (
+                  <DataTable columns={MEAL_COLUMNS} rows={weekMealRows(row.data)} rowKey="session" className="table--compact wc-meals" />
+                )}
                 {row.data?.unmetGoals?.length > 0 && (
                   <div className="wc-unmet">
                     <span className="text-sm fw-600">Mục tiêu chưa đạt</span>
