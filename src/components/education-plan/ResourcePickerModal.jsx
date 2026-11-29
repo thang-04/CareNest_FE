@@ -10,10 +10,7 @@ import { FilterSelect } from './planUi';
 import { LearningResourceViewer } from './LearningResourceViewer';
 import { ResourceLinkForm } from './ResourceLinkForm';
 import { resourceLibraryService as library } from '@/services/education-plan/resourceLibraryService';
-import { AGE_GROUPS, ageRangeOptions, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
-import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
-import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
-import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
+import { AGE_GROUPS, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
 import { KIND_LABELS, MATCH_LABELS, MEDIA_ACCEPT, formatBytes, norm, resourceKind } from '@/models/education-plan/learningResources.mjs';
 import { Checkbox, TextField } from '@/components';
 
@@ -33,9 +30,9 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   // Mặc định cùng nhóm tuổi của lớp; học liệu không ghi nhóm tuổi luôn hiện (BE lọc)
-  const [age, setAge] = useState(rangeOptionId(context.ageGroupId));
+  // Tiền 30/11/2026 (EDU-87): luôn lọc theo nhóm tuổi của lớp đang soạn, không có ô chọn nhóm tuổi
+  const age = rangeOptionId(context.ageGroupId);
   // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
-  const { groups: yearGroups } = useYearAgeGroups(useEducationPlan().yearOption?.id);
   const [theme, setTheme] = useState('');
   const [themes, setThemes] = useState([]);
   const [rows, setRows] = useState([]);
@@ -97,7 +94,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
   }, [user, query, age, theme, page]);
 
   const shown = mode === 'SUGGEST' ? rows.filter((r) => r.match) : rows;
-  const filtered = !!(query || age || theme);
+  const filtered = !!(query || theme);
   const toggle = (rid) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -240,15 +237,6 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
               onChange={setTheme}
               options={[{ value: '', label: 'Mọi chủ đề' }, ...themes.map((t) => ({ value: themeKey(t), label: themeLabel(t) }))]}
             />
-            <FilterSelect
-              label="Nhóm tuổi"
-              value={age}
-              onChange={setAge}
-              options={[
-                { value: '', label: 'Mọi nhóm tuổi' },
-                ...ageRangeOptions(withSelected(yearGroups, age)).map((g) => ({ value: String(g.id), label: g.name })),
-              ]}
-            />
           </div>
           <FilterChips
             count={total}
@@ -256,7 +244,6 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
             chips={[
               query && { key: 'q', label: `Tên: ${query}`, onRemove: () => setQ('') },
               chosen && { key: 'theme', label: `Chủ đề: ${themeLabel(chosen)}`, onRemove: () => setTheme('') },
-              age && { key: 'age', label: `Nhóm tuổi: ${ageName(age)}`, onRemove: () => setAge('') },
             ].filter(Boolean)}
           />
           <div className="row gap-2" role="group" aria-label="Hiển thị">
