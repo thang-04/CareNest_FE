@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, Copy, DoorOpen, Pencil, Plus, RotateCcw, Search, Shapes, Trash2, UserCheck } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/Button';
 import { AssignClassTeachersDialog } from '@/components/school-config/AssignDialogs';
 import { canAssignClass } from '@/utils/school-config/schoolConfigPermissions';
 import { useMasterData } from '@/hooks/useMasterData';
@@ -193,6 +194,16 @@ export function ClassListSection({
                 Thu gọn tất cả
               </button>
             </>
+          )}
+          {editable && canCopy && (
+            <Button icon={Copy} onClick={onCopy}>
+              Sao chép từ năm khác
+            </Button>
+          )}
+          {editable && (
+            <Button variant="primary" icon={Plus} onClick={() => onAdd('')}>
+              Thêm lớp
+            </Button>
           )}
         </span>
       </div>
