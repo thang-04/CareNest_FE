@@ -24,6 +24,7 @@ const Link=({children,to})=><a href={to}>{children}</a>, Plus=()=>null, RotateCc
 const YearPlanStatusBadge=({status})=><span data-status={status}>{status}</span>;
 const VersionBadge=()=> <span className="chip">Phiên bản màu</span>;
 const useAsync=(fn)=>{ const r=fn(); return {data:r instanceof Promise ? (context.queue ?? null) : r,loading:false,reload:()=>{}}; }, usePolling=()=>{}, getReviewQueue=async()=>[];
+const getPlanYearAgeGroups=()=>context.yearAgeGroups ?? [{code:'ag-5'}];
 // BE giả của danh sách phân trang + số liệu (edu-list-paging): ẩn bản ban hành có bản ban hành mới hơn cùng năm, nhóm tuổi
 const levelGoals=(f)=>(context.goals||[]).filter((g)=>levelOf(g)===f.planLevel);
 const isReplaced=(g)=>g.status==='APPROVED'&&(context.goals||[]).some((x)=>x.status==='APPROVED'&&x.ageGroupId===g.ageGroupId&&x.schoolYearId===g.schoolYearId&&x.versionNo>g.versionNo);
@@ -32,7 +33,9 @@ const getGoalStats=(u,f)=>{ const lv=levelGoals(f); return {total:lv.length,issu
 const submitEntryOf=(d)=>[...(d?.history||[])].reverse().find((h)=>h.code==='SUBMIT'||h.action==='submit')||null;
 const paginate=(items,page,size)=>items.slice((page-1)*size,page*size), Pagination=()=>null;
 `;
-const { code } = await transformWithOxc(stubs + isolated, 'GoalListPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
+const { code } = await transformWithOxc(stubs + `
+const useYearAgeGroups = () => ({ groups: null, error: null }), withSelected = (groups) => [...(groups || [])];
+` + isolated, 'GoalListPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
 const { default: GoalListPage, context } = await import(
   `data:text/javascript;base64,${Buffer.from(code.replace('from "react"', `from ${JSON.stringify(import.meta.resolve('react'))}`)).toString('base64')}`
 );
@@ -205,6 +208,22 @@ test('explicit empty annual creation scopes from server remain authoritative', (
   }
 });
 
+test('annual create button requires a configured group without a plan in the selected year', () => {
+  const previous = { ...context };
+  const html = () => renderToStaticMarkup(React.createElement(GoalListPage, { planLevel: 'SCHOOL_YEAR' }));
+  try {
+    context.yearAgeGroups = [{ code: 'ag-5' }];
+    context.eduConfig = { schoolYearCreationScopes: ['ag-4', 'ag-5'] };
+    context.goals = [{ id: 'existing', planLevel: 'SCHOOL_YEAR', ageGroupId: 'ag-5', status: 'DRAFT' }];
+    assert.doesNotMatch(html(), /school-year-plans\/new/);
+    context.yearAgeGroups.push({ code: 'ag-4' });
+    assert.match(html(), /school-year-plans\/new/);
+  } finally {
+    Object.keys(context).forEach((key) => delete context[key]);
+    Object.assign(context, previous);
+  }
+});
+
 test('TEAM ngày gửi ưu tiên sentAt, tương thích sentBy.at và chưa gửi không dùng ngày tạo', () => {
   const html = render([
     plan('new-date', 1, 'DRAFT', { sentAt: '2026-11-09', sentBy: { at: '2026-11-08' } }),
@@ -251,6 +270,7 @@ const queueStubs =
     ) +
   `
 const LoadingState=()=>null, getClassDocSummaries=async()=>({items:[],totalElements:0});
+const useYearAgeGroups=()=>({groups:null,error:null}), withSelected=(groups)=>[...(groups||[])];
 import { mixedPage } from ${JSON.stringify(new URL('../../src/models/education-plan/classDocSummary.mjs', import.meta.url).href)};
 const EduStatusBadge=YearPlanStatusBadge, fmtDateTime=(value)=>value, DeadlineBadge=()=>null, Eye=()=>null, FilterText=()=>null;
 const PENDING_OF={}, CLASS_DOC_LABELS={year:'Kế hoạch tổ', branch:'Nhánh', theme:'Chủ đề'};

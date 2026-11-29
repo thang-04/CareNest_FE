@@ -62,7 +62,7 @@ export function deadlineLabel(doc, today) {
 
 /** Lý do không gửi được (blockedReason của BE). */
 export const BLOCKED_TEXT = {
-  DEADLINE_PASSED: 'Quá hạn — chờ Hiệu trưởng mở hạn.',
+  DEADLINE_PASSED: 'Kế hoạch đã quá hạn. Cần Hiệu trưởng mở hạn để gửi duyệt.',
   // BE:EDU-75 — kế hoạch giáo dục chủ đề chưa ban hành vẫn soạn/lưu được giáo án ngày, chỉ chưa gửi kế hoạch giáo dục ngày
   SEMESTER_NOT_RELEASED:
     'Kế hoạch giáo dục chủ đề của học kỳ chưa ban hành nên chưa gửi duyệt được kế hoạch giáo dục ngày. Vẫn soạn và lưu giáo án ngày bình thường; kế hoạch giáo dục chủ đề gửi duyệt ở trang Kế hoạch giáo dục chủ đề.',

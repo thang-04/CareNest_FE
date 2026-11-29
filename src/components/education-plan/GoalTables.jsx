@@ -16,6 +16,7 @@ import {
   numberGoals,
   domainRoman,
   durationRangeIssue,
+  hasNewPastThemeStart,
   initialsOf,
   isBlankBreak,
   nextThemeDates,
@@ -23,10 +24,11 @@ import {
   subDomainBranch,
   themeAbbr,
   themeGoalIds,
-  isWholeWeekTheme,
+  overlappingBreaks,
   overlappingThemes,
   themeGapIssue,
   weekCount,
+  weekdayOf,
 } from '@/models/education-plan/goalTable';
 import { fmtDate } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
@@ -1265,6 +1267,8 @@ export function ThemeEventTable({
   onChange,
   readOnly: viewOnly = false,
   yearRange,
+  today = '',
+  savedThemes = [],
   requireDates = false,
   hideGoals = false,
   fixedFields = false,
@@ -1322,7 +1326,9 @@ export function ThemeEventTable({
   // col: tiền tố data-focus của cột cần đặt con trỏ ở dòng mới ('' = ô tên)
   const insertTheme = (afterIdx, name = '', col = '') => {
     // Thêm vào cuối: tự điền ngày nối tiếp chủ đề trước, người lập vẫn sửa được (EDU-39)
-    const dates = afterIdx === themes.length - 1 ? nextThemeDates(themes, breaks, yearRange, durationPolicy?.theme?.minWeeks ?? 2) : null;
+    const limits = durationPolicy?.theme;
+    const weeks = Math.max(limits?.minWeeks ?? 1, Math.min(4, limits?.maxWeeks ?? 4));
+    const dates = afterIdx === themes.length - 1 ? nextThemeDates(themes, breaks, yearRange, weeks, today) : null;
     const t = { ...blankTheme(), name, abbr: initialsOf(name), ...dates };
     onChange({ themes: [...themes.slice(0, afterIdx + 1), t, ...themes.slice(afterIdx + 1)] });
     setFocusId(`${col}${t.id}`);
@@ -1379,8 +1385,9 @@ export function ThemeEventTable({
       ))}
     </tr>
   );
-  const dateCell = (value, onValue, label, row, others, compact = false) =>
-    readOnly ? (
+  const dateCell = (value, onValue, label, row, others, compact = false, error = '') => {
+    const errorId = error ? `date-${label.replaceAll(' ', '-')}-${row.id}` : undefined;
+    return readOnly ? (
       <div className="ga-goal-table__pad">
         {value
           ? compact
@@ -1391,18 +1398,31 @@ export function ThemeEventTable({
             : '—'}
       </div>
     ) : (
-      <DatePickerCell
-        value={value}
-        onChange={onValue}
-        label={label}
-        range={row}
-        compact={compact}
-        taken={others}
-        openAt={yearRange?.start}
-        min={yearRange?.start}
-        max={yearRange?.end}
-      />
+      <>
+        <DatePickerCell
+          value={value}
+          onChange={onValue}
+          label={label}
+          range={row}
+          compact={compact}
+          taken={others}
+          openAt={yearRange?.start}
+          min={yearRange?.start}
+          max={yearRange?.end}
+          invalid={!!error}
+          errorId={errorId}
+        />
+        {error && (
+          <div id={errorId} className="text-xs text-danger" role="alert">
+            {error}
+          </div>
+        )}
+      </>
     );
+  };
+  const yearDateIssue = (date) =>
+    date && ((yearRange?.start && date < yearRange.start) || (yearRange?.end && date > yearRange.end)) ? 'Ngày nằm ngoài năm học.' : '';
+  const reversedDates = (row) => row.start && row.end && row.end < row.start;
   // Khoảng thời gian đã dùng (tô đỏ trên lịch): mọi chủ đề và đợt nghỉ khác dòng đang chọn
   const span = (x, label) => ({ start: x.start, end: x.end || x.start, label });
   const breakSpans = breaks.filter((b) => b.start).map((b) => ({ ...span(b, `đợt nghỉ "${b.label || 'chưa đặt tên'}"`), id: b.id }));
@@ -1501,6 +1521,17 @@ export function ThemeEventTable({
                 ? Math.max(1, branchTemplates.filter((b) => String(b.themeId) === String(t.id)).length + (branchReadOnly ? 0 : 1))
                 : 1;
               const durationIssue = readOnly ? null : durationRangeIssue(t, breaks, durationPolicy?.theme, 'Chủ đề');
+              const overlap = overlapOf(t);
+              const startIssue =
+                yearDateIssue(t.start) ||
+                (hasNewPastThemeStart(t, savedThemes, today) && 'Ngày bắt đầu không được trước hôm nay.') ||
+                (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
+              const endIssue =
+                yearDateIssue(t.end) ||
+                (reversedDates(t) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') ||
+                (t.end && weekdayOf(t.end) !== 5 && 'Chọn ngày Thứ Sáu.') ||
+                (overlap.length > 0 && `Trùng thời gian với ${overlap.join(', ')}.`) ||
+                durationIssue;
               const leadingCells = (
                 <>
                   <td rowSpan={span} className="cell--fixed ga-stt">
@@ -1522,27 +1553,32 @@ export function ThemeEventTable({
                     <SourceItemMark itemKind="THEME" itemId={t.id} reviewItems={reviewItems} newItems={newItems} />
                     <div className={`ga-branch-template-dates ga-branch-date-range${themeSug.has(t.id) ? ' ga-date--bad' : ''}`}>
                       <div className="ga-branch-date-endpoint">
-                        {dateCell(t.start, (start) => patchTheme(t.id, { start }), `Từ ngày chủ đề ${i + 1}`, t, takenForTheme(t), true)}
+                        {dateCell(
+                          t.start,
+                          (start) => patchTheme(t.id, { start }),
+                          `Từ ngày chủ đề ${i + 1}`,
+                          t,
+                          takenForTheme(t),
+                          true,
+                          startIssue,
+                        )}
                         {missingDate(t.start)}
                       </div>
                       <span aria-hidden="true">-</span>
                       <div className="ga-branch-date-endpoint">
-                        {dateCell(t.end, (end) => patchTheme(t.id, { end }), `Đến ngày chủ đề ${i + 1}`, t, takenForTheme(t), true)}
+                        {dateCell(
+                          t.end,
+                          (end) => patchTheme(t.id, { end }),
+                          `Đến ngày chủ đề ${i + 1}`,
+                          t,
+                          takenForTheme(t),
+                          true,
+                          endIssue,
+                        )}
                         {missingDate(t.end)}
                       </div>
                     </div>
                     {themeSug.has(t.id) && suggestion(themeSug.get(t.id), () => patchTheme(t.id, themeSug.get(t.id)))}
-                    {!readOnly && overlapOf(t).length > 0 && (
-                      <div className="ga-goal-table__pad text-xs text-danger">Trùng thời gian với {overlapOf(t).join(', ')}</div>
-                    )}
-                    {durationIssue && (
-                      <div className="ga-goal-table__pad text-xs text-danger" role="alert">
-                        {durationIssue}
-                      </div>
-                    )}
-                    {!readOnly && !isWholeWeekTheme(t) && !themeSug.has(t.id) && (
-                      <div className="ga-goal-table__pad text-xs text-danger">Bắt đầu Thứ 2, kết thúc Thứ 6</div>
-                    )}
                   </td>
                   <td rowSpan={span} className="center ga-goal-table__center">
                     {textCell(t.abbr, (abbr) => patchTheme(t.id, { abbr }), `Viết tắt chủ đề ${i + 1}`, {
@@ -1657,35 +1693,58 @@ export function ThemeEventTable({
                   </td>
                 </tr>
               )}
-              {breaks.map((b, i) => (
-                <SortableRow key={b.id} id={b.id}>
-                  <td className="cell--fixed ga-stt">
-                    <div className="ga-goal-table__pad">
-                      <SortIndex id={b.id} index={i} />
-                    </div>
-                  </td>
-                  <td>
-                    {textCell(b.label, (label) => patchBreak(b.id, { label }), `Tên đợt nghỉ ${i + 1}`, {
-                      'data-focus': b.id,
-                      placeholder: 'Nhập tên đợt nghỉ',
-                      onKeyDown: nameKeys(b, i, insertBreak, isBlankBreak),
-                    })}
-                    <div className={`ga-branch-template-dates ga-branch-date-range${breakSug.has(b.id) ? ' ga-date--bad' : ''}`}>
-                      <div className="ga-branch-date-endpoint">
-                        {dateCell(b.start, (start) => patchBreak(b.id, { start }), `Từ ngày đợt nghỉ ${i + 1}`, b, takenForBreak(b), true)}
+              {breaks.map((b, i) => {
+                const overlaps = overlappingBreaks(b, breaks);
+                const overlap =
+                  overlaps.length > 0 && `Trùng ngày với ${overlaps.map((item) => item.label || 'đợt nghỉ chưa đặt tên').join(', ')}.`;
+                const startIssue = yearDateIssue(b.start) || (!b.start && b.end && 'Chọn ngày bắt đầu đợt nghỉ.') || (!b.end && overlap);
+                const endIssue = yearDateIssue(b.end) || (reversedDates(b) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') || overlap;
+                return (
+                  <SortableRow key={b.id} id={b.id}>
+                    <td className="cell--fixed ga-stt">
+                      <div className="ga-goal-table__pad">
+                        <SortIndex id={b.id} index={i} />
                       </div>
-                      <span aria-hidden="true">-</span>
-                      <div className="ga-branch-date-endpoint">
-                        {dateCell(b.end, (end) => patchBreak(b.id, { end }), `Đến ngày đợt nghỉ ${i + 1}`, b, takenForBreak(b), true)}
+                    </td>
+                    <td>
+                      {textCell(b.label, (label) => patchBreak(b.id, { label }), `Tên đợt nghỉ ${i + 1}`, {
+                        'data-focus': b.id,
+                        placeholder: 'Nhập tên đợt nghỉ',
+                        onKeyDown: nameKeys(b, i, insertBreak, isBlankBreak),
+                      })}
+                      <div className={`ga-branch-template-dates ga-branch-date-range${breakSug.has(b.id) ? ' ga-date--bad' : ''}`}>
+                        <div className="ga-branch-date-endpoint">
+                          {dateCell(
+                            b.start,
+                            (start) => patchBreak(b.id, { start }),
+                            `Từ ngày đợt nghỉ ${i + 1}`,
+                            b,
+                            takenForBreak(b),
+                            true,
+                            startIssue,
+                          )}
+                        </div>
+                        <span aria-hidden="true">-</span>
+                        <div className="ga-branch-date-endpoint">
+                          {dateCell(
+                            b.end,
+                            (end) => patchBreak(b.id, { end }),
+                            `Đến ngày đợt nghỉ ${i + 1}`,
+                            b,
+                            takenForBreak(b),
+                            true,
+                            b.end ? endIssue : '',
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    {breakSug.has(b.id) && suggestion(breakSug.get(b.id), () => patchBreak(b.id, breakSug.get(b.id)))}
-                  </td>
-                  {!readOnly && (
-                    <td className="cell--actions">{actionButtons(breakLabel(i), () => askDeleteBreak(b, i), `Xóa đợt nghỉ ${i + 1}`)}</td>
-                  )}
-                </SortableRow>
-              ))}
+                      {breakSug.has(b.id) && suggestion(breakSug.get(b.id), () => patchBreak(b.id, breakSug.get(b.id)))}
+                    </td>
+                    {!readOnly && (
+                      <td className="cell--actions">{actionButtons(breakLabel(i), () => askDeleteBreak(b, i), `Xóa đợt nghỉ ${i + 1}`)}</td>
+                    )}
+                  </SortableRow>
+                );
+              })}
               {!readOnly && newRow(2, 'Thêm đợt nghỉ', NO_BREAKS_HINT, (label) => insertBreak(breaks.length - 1, label))}
             </tbody>
           </table>

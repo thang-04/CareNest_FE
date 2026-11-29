@@ -12,8 +12,10 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { getOverdueBoard } from '@/services/education-plan/educationPlanService';
 import { ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { planRoute } from '@/models/education-plan/planLevel.mjs';
-import { OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
+import { earliestExtensionBefore, OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
 
 const EMPTY_FILTER = { ageGroupId: '', classId: '', kind: '', semesterNo: '' };
 const PAGE_SIZE = 5;
@@ -40,6 +42,8 @@ export default function OverduePlansPage() {
 function OverduePlansForYear({ schoolYearId }) {
   const id = useId();
   const { user, classes, actOnClassDoc, unlockGoal } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const [tab, setTab] = useState('overdue');
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [page, setPage] = useState(1);
@@ -70,7 +74,7 @@ function OverduePlansForYear({ schoolYearId }) {
     if (board.data && page > lastPage) setPage(lastPage);
   }, [board.data, page, lastPage]);
   const count = (t) => (t === 'overdue' ? overdueCount : extendedCount);
-  const groups = ageRangeOptions();
+  const groups = ageRangeOptions(withSelected(yearGroups, filter.ageGroupId));
   const groupClasses = classes.filter((c) => filter.ageGroupId && sameAgeRange(c.ageGroupId, filter.ageGroupId));
   // Chọn dòng chỉ trong trang đang xem; đổi lọc/tab về trang 1
   const setF = (patch) => {
@@ -337,6 +341,7 @@ function OverduePlansForYear({ schoolYearId }) {
       {target && (
         <ExtendDeadlineModal
           title={target.length > 1 ? `Mở hạn ${target.length} kế hoạch` : `Mở hạn: ${target[0].title}`}
+          extensionBefore={earliestExtensionBefore(target)}
           onClose={() => setTarget(null)}
           onConfirm={extend}
         />

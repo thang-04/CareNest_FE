@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Card, EduStatusBadge, EmptyState, PageHead, fmtDate } from '@/components/education-plan/eduUi';
-import { FilterSelect } from '@/components/education-plan/planUi';
+import { FilterSelect, FilterText } from '@/components/education-plan/planUi';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useAsync } from '@/hooks/useAsync';
 import { clearDocEditing } from '@/hooks/education-plan/useDocEditMode';
 import { getClassDocSummaries } from '@/services/education-plan/educationPlanService';
-import { ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { Checkbox } from '@/components/form/Checkbox';
@@ -36,6 +39,8 @@ const KINDS = {
 export default function ClassDocListPage({ kind }) {
   const meta = KINDS[kind];
   const { user, schoolYearId, classes } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const navigate = useNavigate();
   const [ageGroupId, setAgeGroupId] = useState('');
   const [classId, setClassId] = useState('');
@@ -43,13 +48,16 @@ export default function ClassDocListPage({ kind }) {
   const [showOld, setShowOld] = useState(false);
   // Mở hồ sơ từ danh sách luôn bắt đầu ở chế độ xem
   useEffect(clearDocEditing, []);
-  const groupClasses = classes.filter((c) => !ageGroupId || sameAgeRange(c.ageGroupId, ageGroupId));
+  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): nhóm tuổi cố định, chỉ đọc (như trang duyệt)
+  const fixed = fixedAgeScope(user, classes);
+  const age = fixed ? null : ageGroupId;
+  const groupClasses = fixed ? fixed.classes : classes.filter((c) => !age || sameAgeRange(c.ageGroupId, age));
   const scopedClassId = groupClasses.some((c) => c.id === classId) ? classId : '';
-  const classIds = scopedClassId ? [scopedClassId] : ageGroupId ? groupClasses.map((c) => c.id) : [];
+  const classIds = scopedClassId ? [scopedClassId] : fixed || age ? groupClasses.map((c) => c.id) : [];
   const docs = useAsync(
     () => getClassDocSummaries(schoolYearId, user, { kinds: [kind], classIds, currentOnly: !showOld, page: page - 1, size: PAGE_SIZE }),
     [user.id, schoolYearId, kind, page, showOld, classIds.join(',')],
-    { enabled: !!schoolYearId && !(ageGroupId && !classIds.length), refreshOnDataChange: true },
+    { enabled: !!schoolYearId && !((fixed || age) && !classIds.length), refreshOnDataChange: true },
   );
   const items = docs.data?.items || [];
   const total = docs.data?.totalElements || 0;
@@ -65,12 +73,22 @@ export default function ClassDocListPage({ kind }) {
         <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: meta.title }]} title={meta.title} />
         <div className="card mb-16">
           <div className="filter-bar">
-            <FilterSelect
-              label="Nhóm tuổi"
-              value={ageGroupId}
-              onChange={pick(setAgeGroupId)}
-              options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
-            />
+            {fixed ? (
+              <FilterText
+                label="Nhóm tuổi"
+                value={fixed.ageGroups.map((id) => AGE_GROUPS.find((g) => String(g.id) === String(id))?.name || id).join(', ')}
+              />
+            ) : (
+              <FilterSelect
+                label="Nhóm tuổi"
+                value={ageGroupId}
+                onChange={pick(setAgeGroupId)}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...ageRangeOptions(withSelected(yearGroups, ageGroupId)).map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
+              />
+            )}
             <FilterSelect
               label="Lớp"
               value={scopedClassId}

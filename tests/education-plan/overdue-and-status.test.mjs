@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filterOverdue, overdueClassTarget, overdueRows } from '../../src/models/education-plan/overdue.mjs';
+import { earliestExtensionBefore, filterOverdue, overdueClassTarget, overdueRows } from '../../src/models/education-plan/overdue.mjs';
+
+test('bulk deadline extension uses the earliest closing date of all selected records', () => {
+  const plan = { planId: 4, doc: { timeLock: { extensionBefore: '2027-05-31' } } };
+  const semester = { doc: { extensionBefore: '2027-01-22' } };
+  const dossier = { doc: { extensionBefore: '2026-12-04' } };
+  assert.equal(earliestExtensionBefore([plan, semester, dossier]), '2026-12-04');
+  assert.equal(earliestExtensionBefore([plan, { doc: {} }]), null);
+});
 import { deadlineLabel } from '../../src/models/education-plan/deadline.mjs';
 import { publishedBranchCalendar } from '../../src/models/education-plan/branchCalendar.mjs';
 

@@ -102,7 +102,10 @@ test('ST-005-13 HT tích 2 dòng, Mở hạn một lần (lý do + hạn mới) 
   await expect(page.getByText(`[E2E] Mở hạn hàng loạt ${run}`).first()).toBeVisible();
 });
 
-test('ST-005-14 trang chi tiết không có nút mở hạn; nhãn hạn ("Hạn: …") tách khỏi nhãn trạng thái duyệt', async ({ page: htPage, browser }) => {
+test('ST-005-14 trang chi tiết không có nút mở hạn; nhãn hạn ("Hạn: …") tách khỏi nhãn trạng thái duyệt', async ({
+  page: htPage,
+  browser,
+}) => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || docs.classes[0];
   await login(htPage, U.ht);
@@ -149,7 +152,7 @@ test('ST-005-16 lớp không có trong phạm vi: trang vẫn có hàng lọc v�
 
 // Tiền 11/11/2026: trang Dự kiến chủ đề - chủ đề nhánh xem được dạng Danh sách hoặc Bảng (cột tuần của tháng, hàng chủ đề lớn)
 test('ST-005-17 chủ đề nhánh: chuyển Danh sách / Bảng, bảng có cột Tuần theo tháng', async ({ page }) => {
-  // Lớp chủ nhiệm của tổ trưởng (có kế hoạch tổ đã ban hành); lớp bất kỳ có thể chưa có kế hoạch tổ ⇒ trang trống
+  // Lớp phụ trách chính của tổ trưởng (có kế hoạch tổ đã ban hành); lớp bất kỳ có thể chưa có kế hoạch tổ ⇒ trang trống
   const me = await api(U.tl, 'GET', '/accounts/me');
   const cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || docs.classes[0];
   await login(page, U.ht);
@@ -203,9 +206,7 @@ test('ST-005-20 nút Hủy ở trang Cấu hình; Xuất file của Kế hoạch
 });
 
 // Tiền 11/11/2026: người chỉ xem thấy khung cả hai học kỳ ở trang Kế hoạch giáo dục chủ đề; phần chưa ban hành để trống (Tiền 23/11/2026)
-test('ST-005-21 PHT xem Kế hoạch giáo dục chủ đề: đủ học kỳ, gói chưa ban hành để trống, không hạn, không nút', async ({
-  page,
-}) => {
+test('ST-005-21 PHT xem Kế hoạch giáo dục chủ đề: đủ học kỳ, gói chưa ban hành để trống, không hạn, không nút', async ({ page }) => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const vpDocs = (await api(U.vp, 'GET', DOCS)).data;
   const cls = vpDocs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || vpDocs.classes[0];

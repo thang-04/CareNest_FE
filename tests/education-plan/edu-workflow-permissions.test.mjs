@@ -14,7 +14,30 @@ test('FR6: PHT không có mã nào chỉ xem; mock không có bePermissions gi�
 test('EDU-111 (5): người chỉ xem đọc lịch nhánh hiện tại của lớp ở mọi trạng thái', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../../src/pages/education-plan/BranchPlanPage.jsx', import.meta.url), 'utf8');
-  assert.match(page, /const calendar = saved \? adaptCalendar\(saved, ctx\.yearPlan\) : null/);
+  assert.match(page, /adaptCalendar\(saved \|\| emptyBranchPlan\(\{ classId, yearPlanId: ctx\.yearPlan\.id \}\), ctx\.yearPlan\)/);
+});
+
+test('EDU-111 (5): GV phụ trách chính chưa lưu ⇒ người xem thấy chủ đề nhánh lấy từ kế hoạch tổ như người soạn', async () => {
+  const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
+  const { emptyBranchPlan } = await import('@/models/education-plan/classPlan');
+  const plan = {
+    id: 'p1',
+    themes: [{ id: 't1', name: 'Gia đình', start: '2026-09-07', end: '2026-09-18' }],
+    breaks: [],
+    branchTemplates: [{ id: 'bt1', themeId: 't1', name: 'Bé và gia đình', startDate: '2026-09-07', endDate: '2026-09-11' }],
+  };
+  const seeded = seedTeamBranchTemplates(adaptCalendar(emptyBranchPlan({ classId: 'c2', yearPlanId: 'p1' }), plan), plan);
+  assert.deepEqual(
+    seeded.branches.map((b) => b.name),
+    ['Bé và gia đình'],
+  );
+  assert.equal(seeded.names['2026-09-07'], 'Bé và gia đình');
+  // Bản GV đã lưu thì giữ nguyên, không chèn mẫu
+  const saved = { ...seeded, branches: [{ ...seeded.branches[0], name: 'Nhà của bé' }] };
+  assert.deepEqual(
+    seedTeamBranchTemplates(adaptCalendar(saved, plan), plan).branches.map((b) => b.name),
+    ['Nhà của bé'],
+  );
 });
 
 test('publishedBranchCalendar: chỉ gói học kỳ đã ban hành', async () => {
@@ -52,4 +75,77 @@ test('Không ban hành thẳng khi người soạn không phải HT, còn chuỗ
   );
   assert.equal(canPrincipalPublish({ user: { role: 'VICE_PRINCIPAL' }, policy: htCreates, status: 'REVIEW', author: true }), false);
   assert.equal(canPrincipalPublish({ user: ht, policy: undefined, status: 'DRAFT', author: true }), false);
+});
+
+test('EDU-98 ngoại lệ Tổ trưởng: chưa chọn lớp ⇒ mở lớp đang dạy trong nhóm, không có thì lớp đầu tiên', async () => {
+  const { fixedAgeScope, fixedAgeHomePath } = await import('@/models/education-plan/fixedAgeScope.mjs');
+  const classes = [
+    { id: 'c0', ageGroupId: 'MG_3_4', teacherIds: ['7'] },
+    { id: 'c1', ageGroupId: 'MG_4_5', teacherIds: [] },
+    { id: 'c2', ageGroupId: 'MG_4_5', teacherIds: [7] },
+  ];
+  const leader = { id: 7, role: 'TEAM_LEADER', ageGroupId: 'MG_4_5' };
+  const scope = fixedAgeScope(leader, classes);
+  assert.deepEqual(scope.ageGroups, ['MG_4_5']);
+  assert.deepEqual(
+    scope.classes.map((c) => c.id),
+    ['c1', 'c2'],
+  );
+  assert.equal(scope.home.id, 'c2');
+  assert.equal(fixedAgeScope({ ...leader, id: 9 }, classes).home.id, 'c1');
+  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home, null);
+  assert.equal(fixedAgeScope({ id: 1, role: 'VICE_PRINCIPAL' }, classes), null);
+  // Giáo viên: nhóm tuổi của các lớp đang dạy, mở lớp đầu tiên; chưa có lớp ⇒ giữ ô chọn
+  const teacher = fixedAgeScope({ id: 7, role: 'TEACHER' }, classes);
+  assert.deepEqual(teacher.ageGroups, ['MG_3_4', 'MG_4_5']);
+  assert.deepEqual(
+    teacher.classes.map((c) => c.id),
+    ['c0', 'c2'],
+  );
+  assert.equal(teacher.home.id, 'c0');
+  assert.equal(fixedAgeScope({ id: 99, role: 'TEACHER' }, classes), null);
+  assert.equal(
+    fixedAgeHomePath('/education/day-plans', scope.home, new URLSearchParams('ageGroup=MG_3_4&week=2026-09-07')),
+    '/education/day-plans/c2?week=2026-09-07',
+  );
+});
+
+test('EDU-98 (Tiền 29/11/2026): ô nhóm tuổi theo năm học, giữ giá trị đang chọn ngoài năm, chưa tải thì không rơi về toàn bộ danh mục', async () => {
+  const { AGE_GROUPS, setAgeGroups, ageRangeOptions } = await import('@/models/education-plan/educationPlanConstants');
+  const { toCatalogGroups, withSelected } = await import('@/models/education-plan/yearAgeGroups.mjs');
+  const saved = [...AGE_GROUPS];
+  setAgeGroups([
+    { id: 'NT', name: 'Nhà trẻ', ageFromMonths: 24, ageToMonths: 36 },
+    { id: 'MG_3_4', name: 'Mẫu giáo bé', ageFromMonths: 36, ageToMonths: 48 },
+    { id: 'MG_4_5', name: 'Mẫu giáo nhỡ', ageFromMonths: 48, ageToMonths: 60 },
+  ]);
+  try {
+    // BE /age-groups?schoolYearId= trả id số + mã; ô chọn dùng mã như danh mục, tên riêng của năm
+    const year = toCatalogGroups([{ id: 7, code: 'MG_4_5', name: 'Lớp Nhỡ 2026', ageFromMonths: 48, ageToMonths: 60 }]);
+    assert.deepEqual(
+      year.map((g) => [g.id, g.databaseId]),
+      [['MG_4_5', 7]],
+    );
+    assert.deepEqual(
+      ageRangeOptions(withSelected(year)).map((g) => g.name),
+      ['Lớp Nhỡ 2026'],
+    );
+    // Giá trị đang chọn không thuộc năm (đường dẫn cũ, nhãn học liệu cũ) vẫn có trong ô
+    assert.deepEqual(
+      withSelected(year, 'NT', '', null).map((g) => g.id),
+      ['MG_4_5', 'NT'],
+    );
+    assert.deepEqual(
+      withSelected(year, 'MG_4_5').map((g) => g.id),
+      ['MG_4_5'],
+    );
+    // Đang tải: chỉ còn giá trị đang chọn
+    assert.deepEqual(
+      withSelected(null, 'MG_3_4').map((g) => g.id),
+      ['MG_3_4'],
+    );
+    assert.deepEqual(withSelected(null), []);
+  } finally {
+    setAgeGroups(saved);
+  }
 });

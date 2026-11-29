@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { DataTable } from '@/components/ui/DataTable';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { dayMarketSupplierGroups } from '@/utils/kitchen/dayMarketGroups';
 import { formatMoney } from '@/utils/format';
@@ -165,6 +166,40 @@ export function DayMarketMoney({ data }) {
       </table>
     </div>
   );
+}
+
+const balanceCell = (n) =>
+  n == null ? dash : <span className={n < 0 ? 'kb-short' : ''}>{`${n >= 0 ? 'Thừa' : 'Thiếu'} ${formatMoney(Math.abs(n))}`}</span>;
+
+const CAMPUS_COLUMNS = [
+  { key: 'name', header: 'Điểm trường', render: (c) => (c.total ? <strong>{c.name}</strong> : c.name) },
+  { key: 'basis', header: 'Số suất theo', render: (c) => (c.total ? '' : c.basis === 'CONFIRMED' ? 'Đã chốt' : 'Sĩ số đang học') },
+  { key: 'servings', header: 'Số suất', className: 'num' },
+  { key: 'foodBudget', header: 'Ngân sách thực phẩm', className: 'num nowrap', render: (c) => money(c.foodBudget) },
+  { key: 'marketCost', header: 'Chi mua chợ', className: 'num nowrap', render: (c) => formatMoney(c.marketCost) },
+  { key: 'stockCost', header: 'Chi xuất kho', className: 'num nowrap', render: (c) => formatMoney(c.stockCost) },
+  { key: 'cost', header: 'Tổng chi', className: 'num nowrap', render: (c) => formatMoney(c.cost) },
+  { key: 'balance', header: 'Thừa / thiếu', className: 'num nowrap', render: (c) => balanceCell(c.balance) },
+];
+
+/** Bảng cả trường: phần của từng điểm trường (số BE tính) và dòng cả trường lấy từ tổng BE trả. */
+export function DayMarketCampuses({ data }) {
+  const { totals } = data;
+  const rows = [
+    ...data.campuses,
+    {
+      campusId: 'total',
+      total: true,
+      name: 'Cả trường',
+      servings: totals.servings,
+      foodBudget: totals.foodBudget,
+      marketCost: totals.marketCost,
+      stockCost: totals.stockCost,
+      cost: totals.cost,
+      balance: totals.balance,
+    },
+  ];
+  return <DataTable columns={CAMPUS_COLUMNS} rows={rows} rowKey="campusId" className="table--compact" />;
 }
 
 /** Các món của một bữa, mỗi món một dòng trong ô (dùng cho cả màn và bản in). */

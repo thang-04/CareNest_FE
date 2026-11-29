@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, EmptyState, Modal, Notice, PageHead, fmtDateTime } from '@/components/education-plan/eduUi';
-import { FilterSelect } from '@/components/education-plan/planUi';
+import { FilterSelect, FilterText } from '@/components/education-plan/planUi';
 import { LearningResourceViewer } from '@/components/education-plan/LearningResourceViewer';
 import { ResourceRenameModal } from '@/components/education-plan/DayResources';
 import { ResourceTagsModal } from '@/components/education-plan/ResourceTagsModal';
@@ -17,6 +17,9 @@ import { useAsync } from '@/hooks/useAsync';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { resourceLibraryService as api } from '@/services/education-plan/resourceLibraryService';
 import { AGE_GROUPS, EDU_STATUS_LABELS, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { mondayOf } from '@/models/education-plan/classPlan';
 import { sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
 import {
@@ -48,10 +51,16 @@ export default function ResourceLibraryPage() {
 }
 
 function ResourceLibraryForYear({ schoolYearId }) {
-  const { user, toast } = useEducationPlan();
+  const { user, toast, classes } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
-  const [ageGroupId, setAgeGroupId] = useState('');
+  const [pickedAge, setAgeGroupId] = useState('');
+  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): nhóm tuổi cố định, chỉ đọc. API chỉ lọc một nhóm ⇒
+  // GV dạy nhiều nhóm tuổi không gửi bộ lọc nhóm (kho riêng của chính GV)
+  const fixed = fixedAgeScope(user, classes || []);
+  const ageGroupId = fixed ? (fixed.ageGroups.length === 1 ? String(fixed.ageGroups[0]) : '') : pickedAge;
   const [theme, setTheme] = useState('');
   const [themes, setThemes] = useState([]);
   const [page, setPage] = useState(0);
@@ -157,7 +166,7 @@ function ResourceLibraryForYear({ schoolYearId }) {
       render: (r) => <RowMenu label={`Thao tác với ${r.title}`} items={menuOf(r)} />,
     },
   ];
-  const filtered = !!(query || kind || ageGroupId || theme);
+  const filtered = !!(query || kind || pickedAge || theme);
 
   return (
     <div className="page ga-page">
@@ -182,12 +191,19 @@ function ResourceLibraryForYear({ schoolYearId }) {
               options={[{ value: '', label: 'Mọi chủ đề' }, ...themes.map((t) => ({ value: themeKey(t), label: themeLabel(t) }))]}
             />
             <FilterSelect label="Loại" value={kind} onChange={setKind} options={KIND_OPTIONS} />
-            <FilterSelect
-              label="Nhóm tuổi"
-              value={ageGroupId}
-              onChange={setAgeGroupId}
-              options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
-            />
+            {fixed ? (
+              <FilterText label="Nhóm tuổi" value={fixed.ageGroups.map((id) => ageName(id) || id).join(', ')} />
+            ) : (
+              <FilterSelect
+                label="Nhóm tuổi"
+                value={ageGroupId}
+                onChange={setAgeGroupId}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...ageRangeOptions(withSelected(yearGroups, pickedAge)).map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
+              />
+            )}
           </div>
           <FilterChips
             count={total}
@@ -196,7 +212,7 @@ function ResourceLibraryForYear({ schoolYearId }) {
               query && { key: 'q', label: `Tên: ${query}`, onRemove: () => setQuery('') },
               chosen && { key: 'theme', label: `Chủ đề: ${themeLabel(chosen)}`, onRemove: () => setTheme('') },
               kind && { key: 'kind', label: `Loại: ${KIND_OPTIONS.find((o) => o.value === kind).label}`, onRemove: () => setKind('') },
-              ageGroupId && { key: 'age', label: `Nhóm tuổi: ${ageName(ageGroupId)}`, onRemove: () => setAgeGroupId('') },
+              !fixed && ageGroupId && { key: 'age', label: `Nhóm tuổi: ${ageName(ageGroupId)}`, onRemove: () => setAgeGroupId('') },
             ].filter(Boolean)}
           />
         </div>

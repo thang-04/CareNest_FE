@@ -1,5 +1,5 @@
 import { useMasterData } from '@/hooks/useMasterData';
-import { ALL_MEAL_SESSIONS, MEAL_SESSION_LABELS } from '@/models/kitchen/kitchenConstants';
+import { ALL_CAMPUSES, ALL_MEAL_SESSIONS, MEAL_SESSION_LABELS } from '@/models/kitchen/kitchenConstants';
 import { DateInput } from '@/components/form/DateInput';
 import { SelectField } from '@/components/form/Field';
 import { formatQty, isIsoDate } from '@/utils/format';
@@ -48,7 +48,8 @@ export function KbSessionFilter({ value, onChange, withAll = false, sessions = A
 }
 
 /** Campus picker for the Principal (school-wide scope); other roles see their campus name only. */
-export function KbCampusFilter({ campusId, onChange, canPick, campuses }) {
+// `allLabel`: thêm lựa chọn xem gộp mọi điểm trường (giá trị ALL_CAMPUSES) cho màn có chế độ cả trường
+export function KbCampusFilter({ campusId, onChange, canPick, campuses, allLabel }) {
   const md = useMasterData();
   // `campuses` = danh sách service của màn trả về (cùng nguồn với dữ liệu); không truyền thì lấy danh mục chung
   const list = campuses || md.campuses;
@@ -68,6 +69,7 @@ export function KbCampusFilter({ campusId, onChange, canPick, campuses }) {
     <label className="date-filter">
       Điểm trường
       <SelectField value={campusId} onChange={(e) => onChange(e.target.value)}>
+        {allLabel && <option value={ALL_CAMPUSES}>{allLabel}</option>}
         {list.map((c) => (
           <option key={c.id} value={c.id}>
             {c.shortName || c.name}

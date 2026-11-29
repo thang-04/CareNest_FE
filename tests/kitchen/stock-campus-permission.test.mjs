@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { canManageStockAt } = await import('@/utils/kitchen/kitchenPermissions');
+const { canManageStock, canManageStockAt } = await import('@/utils/kitchen/kitchenPermissions');
 
 const principal = { role: 'PRINCIPAL', campusId: 'c1', bePermissions: ['STOCK_MANAGE'] };
 const vpCampus1 = { role: 'VICE_PRINCIPAL', campusId: 'c1', locationIds: ['c1'], bePermissions: ['STOCK_MANAGE'] };
@@ -25,4 +25,11 @@ test('HT ghi mọi điểm trường; thiếu mã STOCK_MANAGE thì không ai gh
 
 test('Vai trò khác không ghi kho dù có điểm trường', () => {
   assert.equal(canManageStockAt({ role: 'TEACHER', campusId: 'c1', bePermissions: ['STOCK_MANAGE'] }, 'c1'), false);
+});
+
+test('AUTH-20: nút lập phiếu nhập chỉ hiện khi BE trả STOCK_MANAGE; bản demo (không có mã BE) giữ theo vai trò', () => {
+  assert.equal(canManageStock(vpCampus1), true);
+  assert.equal(canManageStock({ ...vpCampus1, bePermissions: ['EDU_ACADEMIC_DUTY'] }), false);
+  assert.equal(canManageStock({ role: 'VICE_PRINCIPAL', campusId: 'c1' }), true);
+  assert.equal(canManageStock({ role: 'TEACHER', campusId: 'c1', bePermissions: ['STOCK_MANAGE'] }), false);
 });

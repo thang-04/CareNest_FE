@@ -3,7 +3,7 @@ import { api, beReachable, sql } from '../support/realBe.mjs';
 import { login, saveStatus, spaGo } from '../support/ui.mjs';
 
 // System spec 002 trên dữ liệu dev sau reset 10/11/2026 (năm 2026–2027, nhóm 3–4 tuổi): teamlead34 = Tổ trưởng và
-// GVCN lớp 1 cơ sở A, teacher6 = GV thứ hai lớp đó, viceprincipal = PHT duyệt kế hoạch tổ.
+// GV phụ trách chính lớp 1 cơ sở A, teacher6 = GV thứ hai lớp đó, viceprincipal = PHT duyệt kế hoạch tổ.
 test.describe.configure({ mode: 'serial' });
 
 const U = { vp: 'viceprincipal', ht: 'principal', tl: 'teacher1', gv2: 'teacher2' };
@@ -33,8 +33,10 @@ test.beforeAll(async () => {
 
 const page404 = (page) => page.getByText(/Không tìm thấy|Đã có lỗi/);
 
-test('ST-002-01 GVCN lưu được trang Dự kiến chủ đề - chủ đề nhánh (Lưu đổi trạng thái, tải lại còn thay đổi)', async ({ page }) => {
-  test.skip(!homeroomClass, 'Tổ trưởng teamlead34 không có lớp chủ nhiệm');
+test('ST-002-01 GV phụ trách chính lưu được trang Dự kiến chủ đề - chủ đề nhánh (Lưu đổi trạng thái, tải lại còn thay đổi)', async ({
+  page,
+}) => {
+  test.skip(!homeroomClass, 'Tổ trưởng teamlead34 không có lớp phụ trách chính');
   const failures = [];
   page.on('response', async (r) => {
     if (r.url().includes('/class-docs/') && r.request().method() !== 'GET' && r.status() >= 400)
@@ -175,7 +177,7 @@ test('ST-002-05 giáo viên thứ hai mở kế hoạch tổ đã ban hành, b�
   await expect(page.getByRole('button', { name: /Gửi duyệt|Ban hành|Trả lại/ })).toHaveCount(0);
 });
 
-test('ST-002-06 GVCN xóa được chủ đề nhánh do lớp tự thêm (có hộp xác nhận), lưu xong nhánh biến mất', async ({ page }) => {
+test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp tự thêm (có hộp xác nhận), lưu xong nhánh biến mất', async ({ page }) => {
   test.skip(!homeroomClass, 'Thiếu lớp');
   const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
   const doc = docs.data.branchPlans.find((b) => String(b.classId) === String(homeroomClass.id));

@@ -22,7 +22,7 @@ export const USERS = {
   teacher2: 'teacher2',
 };
 
-// Dữ liệu riêng của bộ test: năm học 2027-2028 (đang chuẩn bị), nhóm Mẫu giáo nhỡ (ag-4), Lớp Chồi 1 của năm đó (teacher1 chủ nhiệm, teacher2 dạy cùng)
+// Dữ liệu riêng của bộ test: năm học 2027-2028 (đang chuẩn bị), nhóm Mẫu giáo nhỡ (ag-4), Lớp Chồi 1 của năm đó (teacher1 phụ trách chính, teacher2 dạy cùng)
 export const E2E = {
   titlePrefix: '[E2E]',
   schoolYear: '2027-2028',
@@ -79,13 +79,9 @@ export const editHeaders = (session, revision) => ({
 export const newSession = () => randomUUID();
 
 export function sql(query) {
-  return execFileSync(
-    'docker',
-    ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', PG_DB, '-At', '-v', 'ON_ERROR_STOP=1', '-c', query],
-    {
-      encoding: 'utf8',
-    },
-  ).trim();
+  return execFileSync('docker', ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', PG_DB, '-At', '-v', 'ON_ERROR_STOP=1', '-c', query], {
+    encoding: 'utf8',
+  }).trim();
 }
 
 export async function beReachable() {

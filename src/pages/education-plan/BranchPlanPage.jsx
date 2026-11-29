@@ -54,6 +54,9 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { ImportBranchFileModal } from '@/components/education-plan/ImportBranchFileModal';
 import { applyBranchFile, branchPayload } from '@/models/education-plan/importBranchFile.mjs';
 import { DocTable } from '@/components/ui/DocTable';
+import { useAuth } from '@/contexts/AuthContext';
+import { ROLES } from '@/models/User';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 
 /**
  * "Dự kiến chủ đề - chủ đề nhánh" theo mẫu MN Thái Dương.
@@ -65,7 +68,15 @@ export default function BranchPlanPage() {
   const navigate = useNavigate();
   const ctx = useClassPlanContext(classId);
   const { cls, classes, yearPlan } = ctx;
-  const { pollClassDocs } = useEducationPlan();
+  const { pollClassDocs, fixedBranchAgeGroups, user: eduUser } = useEducationPlan();
+  const { user } = useAuth();
+  // BE:EDU-98 ngoại lệ Giáo viên (Tiền 29/11/2026): nhóm tuổi theo lớp đang dạy, chỉ đọc; tổ trưởng theo BE (EDU-111 (5))
+  const teacherScope = user?.role === ROLES.TEACHER ? fixedAgeScope(eduUser, classes) : null;
+  const fixedAgeGroups = fixedBranchAgeGroups || teacherScope?.ageGroups;
+  const classFilters = {
+    showAllAges: !fixedAgeGroups,
+    fixedAgeGroups,
+  };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ
   const [editing, setEditing] = useState(false);
   usePolling(() => pollClassDocs?.().catch(() => {}), { enabled: !editing });
@@ -73,7 +84,7 @@ export default function BranchPlanPage() {
   if (!cls || !yearPlan) {
     return (
       <ClassPageEmpty
-        showAllAges
+        {...classFilters}
         crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Dự kiến chủ đề - chủ đề nhánh' }]}
         title="Dự kiến chủ đề - chủ đề nhánh"
         classes={classes}
@@ -85,22 +96,23 @@ export default function BranchPlanPage() {
   }
   // Đổi lớp hoặc nguồn thì dựng lại vùng soạn của lớp mới.
   if (!ctx.canComposeClassDocs) {
-    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} />;
+    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} classFilters={classFilters} />;
   }
   return (
     <BranchPlanInner
       key={`${classId}:${yearPlan.id}:${yearPlan.curriculumSourcePlanId || 'legacy'}`}
       classId={classId}
       ctx={ctx}
+      classFilters={classFilters}
       onEditingChange={setEditing}
     />
   );
 }
 
-function PublishedBranches({ ctx, classId }) {
+function PublishedBranches({ ctx, classId, classFilters }) {
   const title = 'Dự kiến chủ đề - chủ đề nhánh';
   const navigate = useNavigate();
-  const { semesterPackages, branchPlans } = useEducationPlan();
+  const { semesterPackages, branchPlans, yearOption } = useEducationPlan();
   const [view, setView] = useState('list');
   const [semester, setSemester] = useState('');
   const packages = semesterPackages
@@ -108,17 +120,26 @@ function PublishedBranches({ ctx, classId }) {
     .sort((a, b) => a.semesterNo - b.semesterNo);
   // BE EDU-111 (5): người xem lớp thấy lịch nhánh hiện tại ở mọi trạng thái (bản GV vừa lưu), chỉ xem
   const saved = branchPlans.find((b) => b.classId === classId && b.yearPlanId === ctx.yearPlan.id);
-  const calendar = saved ? adaptCalendar(saved, ctx.yearPlan) : null;
-  const inSemester = new Set(
-    packages.filter((pkg) => !semester || String(pkg.semesterNo) === semester).flatMap((pkg) => (pkg.themeIds || []).map(String)),
+  // GV phụ trách chính chưa lưu ⇒ lịch hiện tại là chủ đề nhánh lấy từ kế hoạch tổ, giống bản người soạn thấy khi mở trang
+  const calendar = seedTeamBranchTemplates(
+    adaptCalendar(saved || emptyBranchPlan({ classId, yearPlanId: ctx.yearPlan.id }), ctx.yearPlan),
+    ctx.yearPlan,
   );
-  const rows = calendar ? teachingWeeks(ctx.yearPlan, calendar).filter((week) => !semester || inSemester.has(String(week.theme.id))) : [];
+  // Học kỳ theo năm học như chế độ soạn: lớp chưa có gói học kỳ vẫn lọc được (chủ đề chia theo ngày học kỳ)
+  const choices = semesterChoices(
+    yearOption,
+    ctx.yearPlan.themes.filter((t) => t.start && t.end),
+    packages,
+  );
+  const chosen = choices.find((c) => String(c.semesterNo) === semester) || null;
+  const inSemester = new Set(chosen ? chosen.themeIds : []);
+  const rows = teachingWeeks(ctx.yearPlan, calendar).filter((week) => !chosen || inSemester.has(String(week.theme.id)));
   return (
     <div className="page ga-page">
       <div className="ga-sticky-head">
         <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: title }]} title={title} />
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={ctx.classes}
           classId={classId}
           canPick={ctx.canPickClass}
@@ -130,7 +151,7 @@ function PublishedBranches({ ctx, classId }) {
             onChange={setSemester}
             options={[
               { value: '', label: 'Tất cả' },
-              ...packages.map((pkg) => ({ value: String(pkg.semesterNo), label: `Học kỳ ${pkg.semesterNo}` })),
+              ...choices.map((c) => ({ value: String(c.semesterNo), label: `Học kỳ ${c.semesterNo}` })),
             ]}
           />
           <FilterSelect
@@ -206,7 +227,7 @@ export function BranchPlanLegacyRedirect() {
   return <Navigate to={`/education/branches/${classId}`} replace />;
 }
 
-function BranchPlanInner({ classId, ctx, onEditingChange }) {
+function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   const { user, branchPlans, semesterPackages, themeDossiers, semesterConfigMissing, saveClassDoc, toast, eduConfig, staff } =
     useEducationPlan();
   const [preview, setPreview] = useState(null);
@@ -401,7 +422,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
   const editReason = ctx.superseded
     ? 'Đang xem phiên bản kế hoạch tổ cũ'
     : !canEdit
-      ? 'Chỉ giáo viên chủ nhiệm của lớp được chỉnh sửa'
+      ? 'Chỉ GV phụ trách chính của lớp được chỉnh sửa'
       : null;
   const saveReason =
     editReason || dateIssue || (saver.saving ? 'Đang lưu' : !saver.unsaved && !saver.error ? 'Không có thay đổi cần lưu' : null);
@@ -533,7 +554,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
           </div>
         </ResponsiveToolbar>
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={classes}
           classId={classId}
           canPick={ctx.canPickClass}

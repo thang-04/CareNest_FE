@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Checkbox, DataTable } from '@/components';
+import { Button, Checkbox, DataTable } from '@/components';
+import { Info } from '@/components/ui/icons';
+import { FoodInfoModal } from '@/components/menu-planning/FoodInfoModal';
 import { NumberCell } from '@/components/menu-planning/balance/NumberCell';
 import { MEAL_SESSION_LABELS, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { baseUnitLabels } from '@/utils/menu-planning/foodUnits';
@@ -13,6 +15,7 @@ const money = (value) => (value == null ? '—' : formatMoney(Number(value)));
  */
 export function BalanceFoodTable({ view, group, busy, onEdit }) {
   const [detail, setDetail] = useState(false);
+  const [info, setInfo] = useState(null);
   const rows = foodRowsOf(view, group.ageGroupId);
   const children = view.groups.find((g) => String(g.ageGroupId) === String(group.ageGroupId))?.children ?? 0;
   const edit = (foodId, change) => onEdit({ ageGroupId: group.ageGroupId, foodId, ...change });
@@ -25,7 +28,17 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
       className: 'td-bal__name',
       render: (r) => (
         <div className="td-bal__food">
-          <b>{r.name}</b>
+          <span className="td-bal__food-name">
+            <b>{r.name}</b>
+            {/* Xem thông tin, thành phần dinh dưỡng của thực phẩm khi cân đối, như nút thông tin món ở Thực đơn tuần */}
+            <Button
+              variant="icon"
+              icon={Info}
+              aria-label={`Thông tin ${r.name}`}
+              title={`Thông tin ${r.name}`}
+              onClick={() => setInfo({ id: r.foodId, name: r.name })}
+            />
+          </span>
           {detail && (
             <ul className="td-bal__meals text-sm muted">
               {r.meals.map((m, i) => (
@@ -119,6 +132,7 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
         )}
         empty={{ title: 'Chưa có thực phẩm', description: 'Món của ngày chưa khai định lượng cho nhóm tuổi này.' }}
       />
+      {info && <FoodInfoModal foodId={info.id} fallbackName={info.name} onClose={() => setInfo(null)} />}
     </section>
   );
 }

@@ -7,6 +7,8 @@ import { SIGNER_SHORT } from '@/components/education-plan/reviewUi';
 import { ROLES } from '@/models/User';
 import { AGE_GROUPS, EDU_STATUS, ageRangeOptions, sameAgeRange, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { toRows } from '@/models/education-plan/goalTable';
 import { ddmm, emptyBranchPlan, themeBranchGroups, yearWeeks } from '@/models/education-plan/classPlan';
 import { PENDING_OF } from '@/models/education-plan/eduConfig';
@@ -46,8 +48,8 @@ export function useClassPlanContext(classId) {
   const waiting = (!!raw && raw.summary) || (!!rawPrevious && rawPrevious.summary);
   const isClassTeacher = !!cls && (cls.teacherIds || []).some((id) => String(id) === String(user.id));
   const isHomeroomTeacher = isClassTeacher && String(cls.homeroomTeacherId) === String(user.id);
-  // BE EDU-110 (12): người soạn hồ sơ lớp theo vai trò soạn đã cấu hình (GV chủ nhiệm / tổ trưởng / PHT / HT) — dùng cờ
-  // BE trả (năm chỉ xem vẫn là người soạn để thấy bản đang soạn); chưa có cờ (mock) thì coi GV chủ nhiệm là người soạn
+  // BE EDU-110 (12): người soạn hồ sơ lớp theo vai trò soạn đã cấu hình (GV phụ trách chính / tổ trưởng / PHT / HT) — dùng cờ
+  // BE trả (năm chỉ xem vẫn là người soạn để thấy bản đang soạn); chưa có cờ (mock) thì coi GV phụ trách chính là người soạn
   const capOf = (kind) => creationCapabilities.find((cap) => String(cap.classId) === String(classId) && cap.kind === kind);
   const authorOf = (kind) => (capOf(kind) ? capOf(kind).reasonCode !== 'AUTHOR_FORBIDDEN' : isHomeroomTeacher);
   const branchAuthor = authorOf('branch');
@@ -161,20 +163,27 @@ export function docReview(kind, doc, ctx, user, eduConfig) {
 export const classFilterPath = (base, classId, ageGroupId) =>
   classId ? `${base}/${classId}` : `${base}/no-class?ageGroup=${encodeURIComponent(ageGroupId)}`;
 
-export function ClassPicker({ classes, classId, onPick, showAllAges = false }) {
+export function ClassPicker({ classes, classId, onPick, showAllAges = false, fixedAgeGroups }) {
   const [params] = useSearchParams();
   const id = useId();
   const current = classes.find((c) => c.id === classId);
-  const groups = ageRangeOptions(
-    showAllAges ? AGE_GROUPS : AGE_GROUPS.filter((g) => classes.some((c) => sameAgeRange(c.ageGroupId, g.id))),
-    { includeIncomplete: showAllAges },
-  );
+  // BE:EDU-98: chỉ nhóm tuổi đã cấu hình cho năm học đang chọn (giữ nhóm của lớp / đường dẫn đang mở)
+  const { yearOption } = useEducationPlan();
+  const pool = withSelected(useYearAgeGroups(yearOption?.id).groups, current?.ageGroupId, showAllAges ? params.get('ageGroup') : null);
+  const groups = ageRangeOptions(showAllAges ? pool : pool.filter((g) => classes.some((c) => sameAgeRange(c.ageGroupId, g.id))), {
+    includeIncomplete: showAllAges,
+  });
   const selectedAge = rangeOptionId(current?.ageGroupId ?? (showAllAges ? params.get('ageGroup') : null), groups);
-  const inGroup = selectedAge ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
+  const inGroup = selectedAge && !fixedAgeGroups ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
   return (
     <>
       {/* Chỉ một nhóm tuổi: hiện dạng chữ, không ô chọn bị khóa (Tiền 12/11/2026) */}
-      {!showAllAges && groups.length < 2 ? (
+      {fixedAgeGroups ? (
+        <FilterText
+          label="Nhóm tuổi"
+          value={fixedAgeGroups.map((code) => AGE_GROUPS.find((group) => group.id === code)?.name || code).join(', ')}
+        />
+      ) : !showAllAges && groups.length < 2 ? (
         <FilterText label="Nhóm tuổi" value={groups[0]?.name} />
       ) : (
         <div className="field">
@@ -233,6 +242,7 @@ export function ClassPageEmpty({
   onPick,
   canPick = classes.length > 1,
   showAllAges = false,
+  fixedAgeGroups,
   emptyTitle,
   children,
 }) {
@@ -240,7 +250,14 @@ export function ClassPageEmpty({
     <div className="page ga-page">
       <div className="ga-sticky-head">
         <PageHead crumbs={crumbs} title={title} />
-        <ClassFilterBar classes={classes} classId={classId} canPick={canPick} showAllAges={showAllAges} onPick={onPick}>
+        <ClassFilterBar
+          classes={classes}
+          classId={classId}
+          canPick={canPick}
+          showAllAges={showAllAges}
+          fixedAgeGroups={fixedAgeGroups}
+          onPick={onPick}
+        >
           {children}
         </ClassFilterBar>
       </div>
@@ -250,15 +267,25 @@ export function ClassPageEmpty({
 }
 
 /** Hàng lọc chung của các màn tài liệu lớp: Nhóm tuổi → Lớp rồi các ô lọc riêng của màn; ô chọn cùng cỡ (FR-022a). */
-export function ClassFilterBar({ classes, classId, onPick, canPick = true, showAllAges = false, children, footer = null, filters = true }) {
+export function ClassFilterBar({
+  classes,
+  classId,
+  onPick,
+  canPick = true,
+  showAllAges = false,
+  fixedAgeGroups,
+  children,
+  footer = null,
+  filters = true,
+}) {
   // Trang chi tiết không có hàng lọc (chỉ trang danh sách có); giữ phần footer (tên chủ đề, tab) nếu có
   if (!filters) return footer ? <div className="card mb-16">{footer}</div> : null;
   const current = classes.find((c) => c.id === classId);
   return (
     <div className="card mb-16">
       <div className="filter-bar">
-        {canPick || showAllAges ? (
-          <ClassPicker classes={classes} classId={classId} onPick={onPick} showAllAges={showAllAges} />
+        {canPick || showAllAges || fixedAgeGroups ? (
+          <ClassPicker classes={classes} classId={classId} onPick={onPick} showAllAges={showAllAges} fixedAgeGroups={fixedAgeGroups} />
         ) : (
           // Không chọn được lớp (giáo viên một lớp): vẫn giữ hàng lọc, hiện lớp dạng chữ để các trang cùng khung (Tiền 12/11/2026)
           current && (

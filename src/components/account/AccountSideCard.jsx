@@ -1,4 +1,4 @@
-import { AtSign, Building, Mail, Phone, School, Utensils } from '@/components/ui/icons';
+import { AtSign, BookOpen, Building, Mail, Phone, School, Utensils } from '@/components/ui/icons';
 import { AccountPhotoActions } from '@/components/account/AccountPhotoActions';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +25,7 @@ export function AccountSideCard({ profile, children }) {
           </span>
           {accountDutyTags(user).map((tag) => (
             <span key={tag.key} className="chip chip--blue">
-              <Utensils size={14} /> {tag.label}
+              {tag.key === 'nutrition' ? <Utensils size={14} /> : <BookOpen size={14} />} {tag.label}
             </span>
           ))}
         </div>

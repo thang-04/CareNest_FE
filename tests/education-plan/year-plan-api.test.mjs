@@ -20,6 +20,30 @@ const CONFIG = {
 };
 const refs = buildRefs(CONFIG);
 
+test('branch view loads class choices for the year and only requests the selected schedule', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    return respond(config, { classes: [], fixedBranchAgeGroups: ['ag-3'] });
+  };
+  await educationPlanApi.getBranchView('5');
+  await educationPlanApi.getBranchView('5', '13');
+  assert.equal(calls[0].url, '/education-plans/class-docs');
+  assert.deepEqual(calls[0].params, { schoolYearId: 5, view: 'BRANCH' });
+  assert.deepEqual(calls[1].params, { schoolYearId: 5, view: 'BRANCH', classId: 13 });
+});
+
+test('annual creation loads age groups for the selected school year', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    return respond(config, CONFIG.ageGroups);
+  };
+  assert.deepEqual(await educationPlanApi.getPlanYearAgeGroups('5'), CONFIG.ageGroups);
+  assert.equal(calls[0].url, '/age-groups');
+  assert.deepEqual(calls[0].params, { schoolYearId: 5 });
+});
+
 test('EDU-106: map quyền nội dung năm từ BE và API dùng timeout riêng, signal, không nhận ứng viên', async () => {
   assert.equal(toUiGoal(detail({ canEditCurriculum: true }), refs).canEditCurriculum, true);
   assert.equal(toUiGoal(detail({ canEditCurriculum: false }), refs).canEditCurriculum, false);

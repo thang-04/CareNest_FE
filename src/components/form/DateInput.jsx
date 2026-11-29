@@ -12,7 +12,10 @@ const toText = (value) => (isIsoDate(value) ? formatDate(value) : value || '');
  *
  * <DateInput value={form.startDate} onChange={(v) => set({ startDate: v })} />
  */
-export const DateInput = forwardRef(function DateInput({ value, onChange, onBlur, min, max, className = '', disabled, ...props }, ref) {
+export const DateInput = forwardRef(function DateInput(
+  { value, onChange, onBlur, min, max, allowOutOfRangeText = false, className = '', disabled, ...props },
+  ref,
+) {
   const [text, setText] = useState(() => toText(value));
   const pickerRef = useRef(null);
   // Ngày hợp lệ gần nhất: đoạn gõ dở được truyền lên làm value nên không thể dùng value để quay về
@@ -26,7 +29,8 @@ export const DateInput = forwardRef(function DateInput({ value, onChange, onBlur
 
   const handleType = (e) => {
     // Ngày đủ nhưng ngoài min/max thì không nhận: quay về ngày hợp lệ gần nhất (cùng quy tắc với lịch chọn)
-    const { text: nextText, emit } = typedDateOutcome(e.target.value, { lastValid: lastValid.current, min, max });
+    const bounds = allowOutOfRangeText ? {} : { min, max };
+    const { text: nextText, emit } = typedDateOutcome(e.target.value, { lastValid: lastValid.current, ...bounds });
     setText(nextText);
     onChange?.(emit);
   };

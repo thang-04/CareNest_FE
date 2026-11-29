@@ -20,7 +20,8 @@ rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-
 - **Dán link** (EDU-83, `ResourceLinkForm.jsx`): chỉ https YouTube (chuẩn hóa `watch?v=<id>`) và Google Drive/Docs.
 - **Trang Kho** `/education/resources` (`pages/education-plan/ResourceLibraryPage.jsx`): nhóm theo chủ đề đã dạy + năm học
   ("Chưa ghi chủ đề" cuối), tìm, lọc chủ đề / loại / nhóm tuổi. Menu: Xem, Đổi tên, Sửa nhãn (`ResourceTagsModal.jsx`:
-  nhóm tuổi, chủ đề, MT; nhãn tự thêm không bỏ được), Nơi đang dùng, Xóa vĩnh viễn.
+  nhóm tuổi, chủ đề, MT; nhãn tự thêm không bỏ được), Nơi đang dùng, Xóa vĩnh viễn. Tổ trưởng / giáo viên: nhóm tuổi cố định theo nhóm
+  được giao / nhóm của lớp đang dạy, hiện dạng chữ (BE:EDU-98, Tiền 29/11/2026).
 - **Xóa / đổi tên** (EDU-85, EDU-88): gọi `usages` trước. Bị khóa (gắn giáo án Chờ duyệt, hoặc đã ban hành mà ngày dạy là
   hôm nay hoặc chưa tới) ⇒ thông báo chặn nêu lớp – ngày – mục và "Xóa được từ dd/mm/yyyy" / "sau khi giáo án được duyệt
   hoặc trả lại"; không khóa mà đang dùng ⇒ xác nhận kèm danh sách, xóa là gỡ khỏi mọi giáo án (trạng thái giáo án giữ nguyên).

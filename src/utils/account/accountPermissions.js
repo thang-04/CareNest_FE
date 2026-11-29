@@ -21,11 +21,22 @@ export { hasBePermission };
 export const canManageParentAccounts = (user) =>
   [ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL].includes(user?.role) && hasBePermission(user, PERMISSIONS.PARENT_ACCOUNT_MANAGE);
 
+const DUTY_RULES = [
+  // AUTH-20: PHT dinh dưỡng là người được HT cấp sửa danh mục bán trú
+  { key: 'nutrition', label: 'Phụ trách dinh dưỡng', short: 'Dinh dưỡng', codes: [PERMISSIONS.NUTRITION_MANAGE] },
+  // EDU-108: BE trả EDU_ACADEMIC_DUTY cho PHT trừ khi HT thu hồi (giao dinh dưỡng)
+  { key: 'academic', label: 'Phụ trách chuyên môn', short: 'Chuyên môn', codes: [PERMISSIONS.EDU_ACADEMIC_DUTY] },
+];
+
 /**
- * Tag phụ trách ở hồ sơ tài khoản. Dinh dưỡng = Phó hiệu trưởng được cấp NUTRITION_MANAGE (BE AUTH-20).
- * Chỉ tin `bePermissions` từ BE; mock không có dữ liệu này ⇒ không hiện tag. Giáo dục chưa có mã quyền BE nên chưa có tag.
+ * Mảng phụ trách của PHT, suy từ `bePermissions` BE trả; mock không có dữ liệu này ⇒ không hiện.
+ * Dùng chung cho hồ sơ tài khoản và hộp tài khoản ở sidebar.
  */
 export const accountDutyTags = (user) =>
-  user?.role === ROLES.VICE_PRINCIPAL && Array.isArray(user.bePermissions) && user.bePermissions.includes(PERMISSIONS.NUTRITION_MANAGE)
-    ? [{ key: 'nutrition', label: 'Phụ trách dinh dưỡng' }]
+  user?.role === ROLES.VICE_PRINCIPAL && Array.isArray(user.bePermissions)
+    ? DUTY_RULES.filter((rule) => rule.codes.some((code) => user.bePermissions.includes(code))).map(({ key, label, short }) => ({
+        key,
+        label,
+        short,
+      }))
     : [];

@@ -13,6 +13,8 @@ import {
   ageRangeOptions,
   sameAgeRange,
 } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { themeNumber, themeWeeksOf, yearWeeks } from '@/models/education-plan/classPlan';
 import { StatCard } from '@/components/ui/StatCard';
 import { clickableRowProps } from '@/utils/clickableRow';
@@ -36,7 +38,9 @@ const sentEntry = (doc) => [...(doc.history || [])].reverse().find((h) => !h.ton
  * chỉ xem; duyệt theo chuỗi người ký ở trang Duyệt kế hoạch giáo dục.
  */
 export default function SchoolPlansPage() {
-  const { goals, classes, schoolYearId, user } = useEducationPlan();
+  const { goals, classes, schoolYearId, user, yearOption } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(yearOption?.id);
   // Bản gọn (không nội dung soạn) của chủ đề nhánh + kế hoạch chủ đề toàn trường, thay vì tải cả gói tài liệu lớp
   const docs = useAsync(() => getAllClassDocSummaries(schoolYearId, user, ['branch', 'theme']), [schoolYearId, user.id], {
     enabled: !!schoolYearId,
@@ -159,7 +163,7 @@ export default function SchoolPlansPage() {
           <SearchSubmit value={q} placeholder="Tìm tên, mã, người lập" label="Tìm kế hoạch" onSearch={setQ} />
           <select className="select" value={age} onChange={(e) => setAge(e.target.value)} aria-label="Lọc theo nhóm tuổi">
             <option value="">Tất cả nhóm tuổi</option>
-            {ageRangeOptions().map((a) => (
+            {ageRangeOptions(withSelected(yearGroups, age)).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
