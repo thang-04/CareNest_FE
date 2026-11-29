@@ -54,7 +54,7 @@ test('EDU-14 (Tiền 30/11/2026): lớp đã lưu lịch nhánh (kể cả bỏ 
   assert.equal(out.names['2026-09-07'], undefined);
 });
 
-test('EDU-75 (Tiền 30/11/2026): lý do chưa soạn được giáo án ngày mới theo dayComposeBlocked của BE', async () => {
+test('EDU-118: lý do chưa soạn được giáo án ngày mới theo dayComposeBlocked của BE', async () => {
   const { dayComposeText } = await import('@/models/education-plan/deadline.mjs');
   assert.equal(dayComposeText(null), null);
   assert.equal(dayComposeText({ dayComposeBlocked: null, themeSemesterNo: 1 }), null);

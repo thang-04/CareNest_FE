@@ -187,7 +187,7 @@ function DayPlansList({ classId }) {
         const savedWeek = (ws) => !!dayDoc(ws);
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
         const showActions = !viewer || themeRows.some((r) => r.type !== 'break' && savedWeek(r.start));
-        // BE:EDU-75 (Tiền 30/11/2026): gói học kỳ chưa ban hành ⇒ khóa Soạn giáo án ngày mới, bản đã lưu vẫn mở
+        // BE:EDU-118: gói học kỳ chưa ban hành ⇒ khóa Soạn giáo án ngày mới, bản đã lưu vẫn mở
         const composeBlocked = viewer ? null : dayComposeText(dossier);
         return (
           <Card

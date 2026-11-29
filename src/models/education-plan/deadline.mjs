@@ -63,12 +63,12 @@ export function deadlineLabel(doc, today) {
 /** Lý do không gửi được (blockedReason của BE). */
 export const BLOCKED_TEXT = {
   DEADLINE_PASSED: 'Kế hoạch đã quá hạn. Cần Hiệu trưởng mở hạn để gửi duyệt.',
-  // BE:EDU-75 (Tiền 30/11/2026): giáo án ngày đã lưu trước vẫn sửa được, chỉ chưa gửi kế hoạch giáo dục ngày
+  // BE:EDU-118: giáo án ngày đã lưu trước vẫn sửa được, chỉ chưa gửi kế hoạch giáo dục ngày
   SEMESTER_NOT_RELEASED:
     'Kế hoạch giáo dục chủ đề của học kỳ chưa ban hành nên chưa gửi duyệt được kế hoạch giáo dục ngày. Kế hoạch giáo dục chủ đề gửi duyệt ở trang Kế hoạch giáo dục chủ đề.',
 };
 
-/** BE:EDU-75 (Tiền 30/11/2026): lý do chưa soạn được giáo án ngày mới (dayComposeBlocked của hồ sơ chủ đề), null = soạn được. */
+/** BE:EDU-118: lý do chưa soạn được giáo án ngày mới (dayComposeBlocked của hồ sơ chủ đề), null = soạn được. */
 export function dayComposeText(dossier) {
   if (dossier?.dayComposeBlocked === 'SEMESTER_UNKNOWN') return 'Chưa xác định được học kỳ của chủ đề.';
   if (dossier?.dayComposeBlocked === 'SEMESTER_NOT_RELEASED')
