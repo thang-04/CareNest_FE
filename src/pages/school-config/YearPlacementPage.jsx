@@ -404,6 +404,7 @@ export default function YearPlacementPage() {
                           yearId={yearId}
                           from={selected}
                           targets={plan.targets}
+                          ageGroups={plan.ageGroups}
                           campusName={campusName}
                           groupName={groupName}
                           editable={plan.editable}
