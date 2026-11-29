@@ -41,10 +41,12 @@ test.beforeAll(async () => {
   }
 });
 
-const openDay = async (page) => {
+const openDay = async (page, { edit = false } = {}) => {
   await login(page, U.tl);
   await spaGo(page, `/education/day-plans/${cls.id}?week=${week.weekStart}`);
   await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible({ timeout: 30_000 });
+  // Trang mở ở chế độ xem; sửa thì bấm Soạn / Chỉnh sửa trên thanh thao tác (gói học kỳ đã ban hành ⇒ EDU-118 cho soạn)
+  if (edit) await clickAction(page, /^(Soạn|Chỉnh sửa)$/);
 };
 
 test('ST-005-01 giáo án ngày có 4 mục a/b/c, mục học 3 dòng gợi ý; không còn phần đánh giá trẻ và ô điều chỉnh', async ({ page }) => {
@@ -67,7 +69,7 @@ test('ST-005-01 giáo án ngày có 4 mục a/b/c, mục học 3 dòng gợi ý;
 
 test('ST-005-02 xóa hết dòng gợi ý, thêm "Hoạt động 1", lưu, tải lại: không tạo lại dòng gợi ý', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
-  await openDay(page);
+  await openDay(page, { edit: true });
   // Chỉ xóa dòng của mục học: các nút xóa của mục học có nhãn ô tên bước "1. Hoạt động học"
   // Dòng trống cuối ("tên bước mới") luôn có để gõ thêm dòng, không tính là dòng thật (Tiền 11/11/2026)
   const realRows = 'textarea[aria-label^="1. Hoạt động học – tên bước "]:not([aria-label$="mới"])';
@@ -87,10 +89,13 @@ test('ST-005-02 xóa hết dòng gợi ý, thêm "Hoạt động 1", lưu, tải
   await expect(page.getByLabel('1. Hoạt động học – tên bước 1')).toHaveValue('Hoạt động 1');
   await page.getByLabel('1. Hoạt động học – hoạt động của cô dòng 1').fill('[E2E] Cô giới thiệu bài');
   const saved = page.waitForResponse((r) => r.url().includes(`${DOCS}/day/`) && r.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  // Có thay đổi thì thanh thao tác gom nút Lưu vào menu; Ctrl+S lưu như nút Lưu (EDU-22)
+  await page.keyboard.press('Control+s');
   expect((await saved).status()).toBe(200);
   await page.reload();
   await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible({ timeout: 30_000 });
+  // Tải lại thì trang về chế độ xem; bản đã lưu mở sửa bằng Chỉnh sửa
+  await clickAction(page, 'Chỉnh sửa');
   await expect(page.locator(realRows)).toHaveCount(1);
   await expect(page.getByLabel('1. Hoạt động học – tên bước 1')).toHaveValue('Hoạt động 1');
   const day = (await api(U.tl, 'GET', DOCS)).data.dayPlans.find(
@@ -103,7 +108,7 @@ test('ST-005-02 xóa hết dòng gợi ý, thêm "Hoạt động 1", lưu, tải
 // Tiền 11/11/2026: phần a/b/c của một mục không cố định — cô tự xóa được và thêm lại được; BE lưu phần đã xóa
 test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, lưu, tải lại vẫn mất; thêm lại được', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
-  await openDay(page);
+  await openDay(page, { edit: true });
   const sec = '4. Hoạt động chiều';
   const confirmIfAsked = async () => {
     const confirm = page.getByRole('dialog');
@@ -117,10 +122,13 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   await expect(page.getByLabel(`${sec} – tên bước mới`)).toHaveCount(0);
   await expect(page.getByLabel(`${sec} – chuẩn bị`)).toBeVisible();
   let saved = page.waitForResponse((r) => r.url().includes(`${DOCS}/day/`) && r.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  // Có thay đổi thì thanh thao tác gom nút Lưu vào menu; Ctrl+S lưu như nút Lưu (EDU-22)
+  await page.keyboard.press('Control+s');
   expect((await saved).status()).toBe(200);
   await page.reload();
   await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible({ timeout: 30_000 });
+  // Tải lại thì trang về chế độ xem; bản đã lưu mở sửa bằng Chỉnh sửa
+  await clickAction(page, 'Chỉnh sửa');
   await expect(page.getByLabel(`${sec} – mục đích, yêu cầu`)).toHaveCount(0);
   const day = (await api(U.tl, 'GET', DOCS)).data.dayPlans.find(
     (d) => String(d.classId) === String(cls.id) && d.weekStart === week.weekStart,
@@ -131,7 +139,8 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   await page.getByRole('button', { name: `Thêm lại c) Tiến hành – ${sec}` }).click();
   await expect(page.getByLabel(`${sec} – mục đích, yêu cầu`)).toBeVisible();
   saved = page.waitForResponse((r) => r.url().includes(`${DOCS}/day/`) && r.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  // Có thay đổi thì thanh thao tác gom nút Lưu vào menu; Ctrl+S lưu như nút Lưu (EDU-22)
+  await page.keyboard.press('Control+s');
   expect((await saved).status()).toBe(200);
 });
 
