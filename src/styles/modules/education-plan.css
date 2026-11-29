@@ -1037,6 +1037,10 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   margin-top: auto;
   padding: var(--space-2);
 }
+/* Hộp thêm học liệu: hàng "Cách thêm" thẳng lề với danh sách / form bên dưới (trong modal không cần lề của thanh lọc) */
+.ga-resource-picker__bar {
+  padding-inline: 0;
+}
 /* Ô chọn hoạt động: chữ gốc trong suốt, nhãn đè cắt "…" khi cột hẹp; danh sách khi mở vẫn đủ chữ */
 .ga-act-pick {
   position: relative;

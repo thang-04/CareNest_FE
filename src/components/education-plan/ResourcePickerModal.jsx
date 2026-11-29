@@ -215,7 +215,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
       {error && <Notice>{error}</Notice>}
       {room < 1 && <Notice>Mục đã đủ {MAX_PER_SECTION} học liệu; gỡ bớt rồi mới thêm.</Notice>}
       {picked.size > room && <Notice>Mục chỉ còn nhận {room} học liệu; bỏ chọn bớt.</Notice>}
-      <div className="filter-bar">
+      <div className="filter-bar ga-resource-picker__bar">
         <FilterSelect
           label="Cách thêm"
           value={mode}
@@ -330,7 +330,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
         </>
       )}
       {mode === 'UPLOAD' && (pending ? uploadForm : filePicker)}
-      {mode === 'LINK' && <ResourceLinkForm busy={busy} onSubmit={(v) => done(() => onAddLink(v))} onCancel={() => setMode('SUGGEST')} />}
+      {mode === 'LINK' && <ResourceLinkForm busy={busy} onSubmit={(v) => done(() => onAddLink(v))} />}
     </Modal>
   );
 }
