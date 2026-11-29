@@ -40,6 +40,31 @@ test('EDU-111 (5): GV phụ trách chính chưa lưu ⇒ người xem thấy ch�
   );
 });
 
+test('EDU-14 (Tiền 30/11/2026): lớp đã lưu lịch nhánh (kể cả bỏ hết nhánh) thì không chèn lại mẫu tổ', async () => {
+  const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
+  const plan = {
+    id: 'p1',
+    themes: [{ id: 't1', name: 'Gia đình', start: '2026-09-07', end: '2026-09-18' }],
+    breaks: [],
+    branchTemplates: [{ id: 'bt1', themeId: 't1', name: 'Bé và gia đình', startDate: '2026-09-07', endDate: '2026-09-11' }],
+  };
+  const cleared = { id: 'bp_c2_p1', classId: 'c2', yearPlanId: 'p1', version: 3, schemaVersion: 2, themeSchedules: [], branches: [] };
+  const out = seedTeamBranchTemplates(adaptCalendar(cleared, plan), plan);
+  assert.deepEqual(out.branches, []);
+  assert.equal(out.names['2026-09-07'], undefined);
+});
+
+test('EDU-75 (Tiền 30/11/2026): lý do chưa soạn được giáo án ngày mới theo dayComposeBlocked của BE', async () => {
+  const { dayComposeText } = await import('@/models/education-plan/deadline.mjs');
+  assert.equal(dayComposeText(null), null);
+  assert.equal(dayComposeText({ dayComposeBlocked: null, themeSemesterNo: 1 }), null);
+  assert.equal(
+    dayComposeText({ dayComposeBlocked: 'SEMESTER_NOT_RELEASED', themeSemesterNo: 2 }),
+    'Kế hoạch giáo dục chủ đề của học kỳ 2 chưa được duyệt.',
+  );
+  assert.equal(dayComposeText({ dayComposeBlocked: 'SEMESTER_UNKNOWN' }), 'Chưa xác định được học kỳ của chủ đề.');
+});
+
 test('publishedBranchCalendar: chỉ gói học kỳ đã ban hành', async () => {
   const { publishedBranchCalendar } = await import('@/models/education-plan/branchCalendar.mjs');
   const plan = { themes: [{ id: 't1', startDate: '2026-09-07', endDate: '2026-09-18' }], breaks: [] };
