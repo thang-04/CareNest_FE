@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Trash2, Info, Copy, UserCheck, History, UserMinus } from '@/components/ui/icons';
+import { Plus, Trash2, Info, UserCheck, History, UserMinus } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfigYear } from '@/hooks/school-config/useConfigYear';
@@ -130,18 +130,6 @@ export default function AgeGroupsClassesPage({ embedded = false }) {
       <Breadcrumb items={classCrumbs()} />
       <div className="page__head">
         <h1 className="page__title">Nhóm tuổi & lớp</h1>
-        {editable && (
-          <div className="row row--wrap">
-            {canCopy && (
-              <button className="btn btn--lg" onClick={() => setCopyOpen(true)}>
-                <Copy size={18} /> Sao chép từ năm khác
-              </button>
-            )}
-            <button className="btn btn--primary btn--lg" onClick={() => addClass('')}>
-              <Plus size={18} /> Thêm lớp
-            </button>
-          </div>
-        )}
       </div>
 
       {yearsError && <ErrorState error={yearsError} />}

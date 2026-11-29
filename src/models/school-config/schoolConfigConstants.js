@@ -179,7 +179,8 @@ export const groupByAgeBlock = (groups) =>
 export const mealSessionsLabel = (g) =>
   (g?.mealSessions?.length ? SESSION_ORDER.filter((s) => g.mealSessions.includes(s)) : []).map((s) => MEAL_SESSION_SHORT[s]).join(' · ') ||
   '—';
-export const ageRangeLabel = (g) => (g && g.ageFromMonths != null ? `${g.ageFromMonths}–${g.ageToMonths} tháng` : '—');
+// Mốc "đến" không tính chính tháng đó: ghi "dưới" để không lệch với tên nhóm (vd. 3–12 tháng lưu 3 đến dưới 13)
+export const ageRangeLabel = (g) => (g && g.ageFromMonths != null ? `Từ ${g.ageFromMonths} đến dưới ${g.ageToMonths} tháng` : '—');
 
 /** Class fill shown on Age Groups & Classes: NEAR from 90% of the max size. Each class has 2 teachers (SRS 4.1.3). */
 export const CLASS_FILL = {
