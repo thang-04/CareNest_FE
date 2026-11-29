@@ -233,6 +233,7 @@
     "GET /signatures/me/{x}/url",
     "GET /teacher-assignments",
     "GET /team-leader-assignments",
+    "PATCH /accounts/me/profile",
     "PATCH /accounts/{x}/profile",
     "PATCH /accounts/{x}/status",
     "PATCH /campuses/{x}/status",

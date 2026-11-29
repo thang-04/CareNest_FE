@@ -1,20 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Briefcase,
-  Cake,
-  Gender,
-  IdCard,
-  KeyRound,
-  Lock,
-  MapPin,
-  Pencil,
-  PencilLine,
-  Phone,
-  Save,
-  ShieldCheck,
-  X,
-} from '@/components/ui/icons';
+import { Briefcase, Cake, Gender, IdCard, KeyRound, Lock, MapPin, Pencil, PencilLine, Save, ShieldCheck, X } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Breadcrumb, ErrorState, FormField, LoadingState, Spinner } from '@/components';
@@ -24,14 +10,14 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useProfile } from '@/hooks/account/useAccount';
 import { updateProfile } from '@/services/account/accountService';
 import { validateProfile } from '@/utils/account/accountValidation';
-import { canEditProfileField, canViewProfile } from '@/utils/account/accountPermissions';
+import { canViewProfile } from '@/utils/account/accountPermissions';
 import { acCrumbs } from '@/utils/account/breadcrumbs';
 import { GENDER_LABELS, STAFF_ROLE_LABELS } from '@/models/account/accountConstants';
 import { ROLES, ROLE_LABELS } from '@/models/User';
 import { formatDate, formatDateTime } from '@/utils/format';
 import '@/styles/modules/account.css';
 
-const formFrom = (p) => ({ phone: p?.phone || '', dateOfBirth: p?.dateOfBirth || '', gender: p?.gender || '', address: p?.address || '' });
+const formFrom = (p) => ({ dateOfBirth: p?.dateOfBirth || '', gender: p?.gender || '', address: p?.address || '' });
 
 /** Screen 7 – User Profile (SRS 1.5): own details; contact fields are editable, school-managed fields are read-only. */
 export default function ProfilePage() {
@@ -167,23 +153,6 @@ export default function ProfilePage() {
             <div className="card__body">
               {editing ? (
                 <div className="ac-form-grid">
-                  <FormField
-                    label="Số điện thoại"
-                    required
-                    error={errors.phone}
-                    hint="Dùng để nhà trường liên hệ và nhận mã xác thực trên ứng dụng"
-                  >
-                    <input
-                      className="input"
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="0912 345 678"
-                      value={form.phone}
-                      disabled={!canEditProfileField('phone', user)}
-                      onChange={(e) => set({ phone: e.target.value })}
-                      onBlur={() => blur('phone')}
-                    />
-                  </FormField>
                   <FormField label="Ngày sinh" error={errors.dateOfBirth}>
                     <input
                       className="input"
@@ -243,12 +212,6 @@ export default function ProfilePage() {
                       <Gender size={14} /> Giới tính
                     </dt>
                     <dd>{GENDER_LABELS[profile.gender] || empty}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <Phone size={14} /> Số điện thoại
-                    </dt>
-                    <dd>{profile.phone || empty}</dd>
                   </div>
                   <div>
                     <dt>
