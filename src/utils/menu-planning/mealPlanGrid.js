@@ -92,7 +92,7 @@ export const rowItems = (day, block, session, row) =>
     !row.type ? true : row.type === 'OTHER' ? !LUNCH_TYPES.includes(item.dishType) : item.dishType === row.type,
   );
 
-/** Hàng "Suất dị ứng": món trong ngày (khối đang xem) có chất gây dị ứng theo danh mục món — chỉ hiển thị. */
+/** Hàng "Lưu ý về dị ứng": món trong ngày (khối đang xem) có chất gây dị ứng theo danh mục món — chỉ hiển thị. */
 export const dayAllergenNotes = (day, block, dishById) =>
   (day?.items || [])
     .filter((item) => item.block === block)
