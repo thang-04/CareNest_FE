@@ -14,7 +14,8 @@ import {planLevel as levelOf, planRoute, inheritAnnual} from ${JSON.stringify(im
 import {branchScheduleIssue} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/branchTemplateSchedule.mjs'))};
 import {previousSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 const BranchTemplateEditor=()=>null;
-const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', planFormDeadline=()=>null, rememberShown=(s)=>s, shownFor=()=>undefined;
+const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
+import {BLOCKED_TEXT, planFormDeadline} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 const TeamSourceReview=()=>null;
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
 
@@ -27,7 +28,7 @@ const ROLES={VICE_PRINCIPAL:'vp',TEAM_LEADER:'leader'}, AGE_GROUPS=[{id:'ag-5',n
 export const formContext={goals:[],user:{id:'test',name:'Người soạn',role:'vp'}};
 const useGoalDetails=()=>({loading:false});
 const useEducationPlan=()=>({...formContext,schoolYear:'2026 – 2027',schoolYearId:1,yearOptions:[],staff:[],goals:formContext.goals.map(g=>({...g,schoolYearId:g.schoolYearId ?? (g.schoolYear==='2026 – 2027' ? 1 : 2)}))});
-const useYearPlanAutosave=()=>({label:'Đã lưu',drafts:[],saved:()=>null}), useLeaveGuard=()=>({modal:{}});
+const useYearPlanAutosave=()=>({label:'Đã lưu',unsaved:formContext.dirty,drafts:[],saved:()=>null}), useLeaveGuard=()=>({modal:{}});
 const goalIdsToTicks=(domains,themes)=>({domains,themes});
 const numberGoals=()=>({}), themeScheduleIssue=()=>'', isBlankTheme=()=>false, isBlankBreak=()=>false;
 const Card=({title,num,actions,children,className})=><section className={className}><h2>{num}. {title}</h2>{actions}{children}</section>;
@@ -37,7 +38,8 @@ const GoalTable=({fixedCells,readOnly,canAssignContents})=> <div data-table="goa
 const PlanTabs=()=> <div role="tablist"/>, Stepper=()=> <nav data-stepper="true"/>;
 const Download=()=>null, FileDown=()=>null, Save=()=>null, X=()=>null, Upload=()=>null, ArrowLeft=()=>null, ArrowRight=()=>null;
 const canPrincipalPublish=()=>false;
-const ReviewActions=()=>null, VersionHistory=()=> <button data-history="true"/>, yearPlanLines=()=>[], LeaveConfirmModal=()=>null, fmtDate=(v)=>v;
+const ReviewActions=({showSend, can, sendDisabledReason})=>showSend ? <button data-can-send={can.send} title={sendDisabledReason}>Gửi duyệt</button> : null;
+const VersionHistory=()=> <button data-history="true"/>, yearPlanLines=()=>[], LeaveConfirmModal=()=>null, fmtDate=(v)=>v;
 // Như Button thật (@/components/ui/Button): btn + biến thể + cỡ
 const Button = ({variant,size,icon:Icon,loading=false,disabled=false,type='button',className='',children,...rest}) => <button type={type} className={['btn',variant&&'btn--'+variant,size&&'btn--'+size,className].filter(Boolean).join(' ')} disabled={disabled||loading} {...rest}>{Icon && <Icon/>}{children}</button>;
 const Link=({to,children})=><a href={to}>{children}</a>;
@@ -111,6 +113,7 @@ const detailSource = await readFile(new URL('../../src/pages/education-plan/Goal
 const detailStubs = `
 import React, {useState} from 'react';
 const devNow=()=>new Date(), todayInput=()=>'2026-11-28';
+import {BLOCKED_TEXT} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 import {planLevel as levelOf, planRoute} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};
 import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 const BranchTemplateEditor=()=>null;
@@ -127,7 +130,9 @@ const useGoalDetails=()=>({loading:false});const useEducationPlan=()=>({...detai
 const goalIdsToTicks=(domains,themes)=>({domains,themes}), numberGoals=()=>({}), chainOf=()=>[], currentPlanInYear=()=>null;
 const Card=({title,num,children})=><section><h2>{num}. {title}</h2>{children}</section>;
 const ResponsiveToolbar = ({children, ...props}) => <div {...props}>{children}</div>;
-const PageHead=({actions})=><header>{actions}</header>, FoldAllButton=()=>null, VersionBadge=()=>null, YearPlanVersionPanel=()=>null, ReviewHistory=()=>null, ReviewActions=()=>null, RejectedNotice=()=>null;
+const PageHead=({actions})=><header>{actions}</header>, FoldAllButton=()=>null, VersionBadge=()=>null, YearPlanVersionPanel=()=>null, ReviewHistory=()=>null, RejectedNotice=()=>null;
+const ReviewActions=({showSend, can, sendDisabledReason})=>showSend ? <button data-can-send={can.send} title={sendDisabledReason}>Gửi duyệt</button> : null;
+const Notice=({children})=><p>{children}</p>;
 const GoalTable=()=> <div data-table="goals"/>, ThemeEventTable=()=> <div data-table="themes"/>, PlanTabs=()=> <div role="tablist"/>;
 const Copy=()=>null, FileDown=()=>null, Pencil=()=>null, Trash2=()=>null, ArrowLeft=()=>null, fmtDate=()=> '—';
 const Link=({to,children,...props})=><a href={to} data-back-to={props.state?.backTo} data-replace={props.replace ? 'true' : 'false'} className={props.className}>{children}</a>;
@@ -181,6 +186,37 @@ test('chi tiết năm và tổ mở từ Kế hoạch quá hạn chỉ hiện M�
     }
   } finally {
     Object.assign(detailContext, before);
+  }
+});
+
+test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt báo quá hạn', () => {
+  const formBefore = { ...formContext };
+  const detailBefore = { ...detailContext };
+  try {
+    for (const planLevel of ['SCHOOL_YEAR', 'TEAM']) {
+      const draft = {
+        ...detailBefore.goals[0],
+        planLevel,
+        schoolYear: '2026 – 2027',
+        ageGroupId: 'ag-5',
+        permissions: { canEdit: true, canSubmit: false },
+        timeLock: { timeLocked: true, deadlineState: 'OVERDUE' },
+      };
+      Object.assign(formContext, { editId: draft.id, goals: [draft], dirty: true });
+      detailContext.goals = [draft];
+      const form = renderToStaticMarkup(React.createElement(GoalFormPage, { planLevel }));
+      const detail = renderToStaticMarkup(React.createElement(GoalDetailPage, { planLevel }));
+      assert.match(form, /<button[^>]*title="Lưu \(Ctrl\+S\)"[^>]*> Lưu<\/button>/);
+      assert.doesNotMatch(form, /<button[^>]*disabled=""[^>]*title="Lưu \(Ctrl\+S\)"/);
+      assert.match(detail, /\/edit"[^>]*> Chỉnh sửa<\/a>/);
+      for (const html of [form, detail]) {
+        assert.match(html, /data-can-send="false" title="Kế hoạch đã quá hạn[^"]*">Gửi duyệt<\/button>/);
+      }
+    }
+  } finally {
+    Object.keys(formContext).forEach((key) => delete formContext[key]);
+    Object.assign(formContext, formBefore);
+    Object.assign(detailContext, detailBefore);
   }
 });
 

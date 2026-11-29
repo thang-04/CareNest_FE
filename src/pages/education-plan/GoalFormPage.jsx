@@ -22,7 +22,14 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { ROLES } from '@/models/User';
 import { canPrincipalPublish } from '@/utils/education-plan/eduPermissions';
-import { AGE_GROUPS, DOMAINS, EDU_STATUS, SCHOOL_SCOPE, isStandardDomain } from '@/models/education-plan/educationPlanConstants';
+import {
+  AGE_GROUPS,
+  DOMAINS,
+  EDU_ERROR_CODE,
+  EDU_STATUS,
+  SCHOOL_SCOPE,
+  isStandardDomain,
+} from '@/models/education-plan/educationPlanConstants';
 import {
   duplicateAbbrThemeIds,
   duplicateNameIds,
@@ -40,7 +47,7 @@ import {
 import { ThemeEventTable } from '@/components/education-plan/GoalTables';
 import { FilterableGoalTable } from '@/components/education-plan/FilterableGoalTable';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
-import { deadlineToday, planFormDeadline } from '@/models/education-plan/deadline.mjs';
+import { BLOCKED_TEXT, deadlineToday, planFormDeadline } from '@/models/education-plan/deadline.mjs';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { submissionRequirementsIssue } from '@/models/education-plan/submitRequirements.mjs';
@@ -691,6 +698,10 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
 
   // Kiểm tra trước khi gửi / ban hành; mở lại mọi thẻ để thấy chỗ báo lỗi
   const checkBeforeFinish = (action) => {
+    if (overdue && (action === 'submit' || action === 'approve')) {
+      toast(BLOCKED_TEXT.DEADLINE_PASSED, 'warn');
+      return false;
+    }
     setFolded({});
     // BE:EDU-52 (Tiền 10/11/2026): điều kiện ban hành chặn từ bước gửi ⇒ báo "Chọn ngày" cả khi gửi
     setRequireDates(action === 'approve' || action === 'submit');
@@ -741,8 +752,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       guard.leaveNow(exitTo(`${basePath}/${saved.id}`));
       return saved;
     } catch (error) {
-      toast(error.message, 'err');
-      if (error.status === 409 || error.status === 403) {
+      const deadlinePassed = error.errorCode === EDU_ERROR_CODE.PLAN_TIME_LOCKED;
+      toast(deadlinePassed ? BLOCKED_TEXT.DEADLINE_PASSED : error.message, 'err');
+      if (!deadlinePassed && (error.status === 409 || error.status === 403)) {
         setContentError(error.message);
         setContentReady(false);
       }
@@ -982,8 +994,10 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                     (!annual || levelsAvailable) &&
                     (existing?.permissions ? existing.permissions.canSubmit : canEdit) &&
                     !principalPublish,
-                  approve: !overdue && principalPublish && !contentError && !(form.reviewItems || []).some((item) => !item.resolved),
+                  approve: principalPublish && !contentError && (!!overdue || !(form.reviewItems || []).some((item) => !item.resolved)),
                 }}
+                showSend={canEdit && !!overdue && !principalPublish}
+                sendDisabledReason={overdue ? BLOCKED_TEXT.DEADLINE_PASSED : undefined}
                 variant="btn--outline-primary"
                 unsaved={saver.unsaved}
                 onSave={saver.save}

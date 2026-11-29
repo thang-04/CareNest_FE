@@ -35,7 +35,7 @@ test('khóa gốc và giáo án ngày khớp BE', () => {
   assert.equal(dossierKey('22', '730'), 'ds_22_730');
   assert.equal(dayKeyOf('wp_22_2026-09-07_356'), 'dd_22_2026-09-07_356');
   // Spec 005 FR-021: chỉ Hiệu trưởng mở hạn
-  assert.equal(BLOCKED_TEXT.DEADLINE_PASSED, 'Quá hạn — chờ Hiệu trưởng mở hạn.');
+  assert.equal(BLOCKED_TEXT.DEADLINE_PASSED, 'Kế hoạch đã quá hạn. Cần Hiệu trưởng mở hạn để gửi duyệt.');
 });
 
 // EDU-109: khóa đúng ngày hạn, không còn ngày ân hạn (graceTo bị bỏ qua)
