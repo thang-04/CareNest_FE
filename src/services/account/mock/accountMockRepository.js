@@ -13,7 +13,7 @@ import {
   EDITABLE_PROFILE_FIELDS,
   PASSWORD_TOKEN_PURPOSE,
 } from '@/models/account/accountConstants';
-import { validateEmailForm, validateOtp, validatePasswordChange, validateProfile, normalizePhone } from '@/utils/account/accountValidation';
+import { validateEmailForm, validateOtp, validatePasswordChange, validateProfile } from '@/utils/account/accountValidation';
 import { canManageOwnAccount, canViewNotification } from '@/utils/account/accountPermissions';
 
 /*
@@ -245,10 +245,6 @@ export const accountMockRepository = {
       const target = userOf(db, user.id);
       if (!target) throw new ApiError(404, MSG_PROFILE_UNAVAILABLE);
       const errors = validateProfile({ ...target, ...changes });
-      const phone = normalizePhone(changes.phone ?? target.phone);
-      if (!errors.phone && db.users.some((u) => u.id !== user.id && normalizePhone(u.phone) === phone)) {
-        errors.phone = 'Số điện thoại đã được dùng cho tài khoản khác';
-      }
       if (Object.keys(errors).length) throw new ApiError(422, 'Thông tin hồ sơ chưa hợp lệ', errors);
       Object.assign(target, changes, { updatedAt: new Date().toISOString() });
       return publicProfile(db, target);

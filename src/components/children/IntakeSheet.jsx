@@ -16,13 +16,16 @@ export function IntakeSheet({ title, children, band = true }) {
   );
 }
 
-export function IntakeField({ sheet = false, number, label, required, children, ...props }) {
+export function IntakeField({ sheet = false, number, label, required, children, action, ...props }) {
   const id = useId();
   if (!sheet)
     return (
-      <FormField label={label} required={required} {...props}>
-        {children}
-      </FormField>
+      <>
+        <FormField label={label} required={required} {...props}>
+          {children}
+        </FormField>
+        {action}
+      </>
     );
   return (
     <tr>
@@ -35,25 +38,30 @@ export function IntakeField({ sheet = false, number, label, required, children, 
       </th>
       <td>
         <FormField {...props}>{cloneElement(children, { id, 'aria-labelledby': id + '-label' })}</FormField>
+        {action}
       </td>
     </tr>
   );
 }
 
 /** A portrait upload row that belongs to the same intake sheet as its person details. */
-export function IntakePortraitField({ label, required = false, number, ...props }) {
+export function IntakePortraitField({ label, required = false, number, readOnly = false, ...props }) {
   const id = useId();
   return (
     <tr>
       <td className="num">{number}</td>
       <th scope="row" id={id + '-label'}>
-        <label htmlFor={id}>
-          {label}
-          {required && <span className="req">*</span>}
-        </label>
+        {readOnly ? (
+          label
+        ) : (
+          <label htmlFor={id}>
+            {label}
+            {required && <span className="req">*</span>}
+          </label>
+        )}
       </th>
       <td>
-        <PortraitPicker label={label} embedded inputId={id} labelledBy={id + '-label'} {...props} />
+        <PortraitPicker label={label} embedded inputId={id} labelledBy={id + '-label'} readOnly={readOnly} {...props} />
       </td>
     </tr>
   );

@@ -3,7 +3,10 @@ import { branchDateIssues } from '@/models/education-plan/branchTemplateSchedule
 import { removeThemeReferences } from '@/models/education-plan/planLevel.mjs';
 import { fillGoalLabels, goalDisplayLabel, isLabelGoal } from '@/models/education-plan/goalLabels.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Trash2, X } from '@/components/ui/icons';
+import { Check, Sparkles, Trash2, X } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
+import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
+import { AI_CONTENT_SOURCE_LABELS } from '@/models/education-plan/aiGoalContent.mjs';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
 import {
   DUPLICATE_ABBR_MESSAGE,
@@ -145,6 +148,9 @@ export function GoalTable({
   onChange,
   readOnly: viewOnly = false,
   canAssignContents = false,
+  onReviewThemeTick,
+  onKeepSourceTicks,
+  ticksBusy = false,
   canEditContents = false,
   fixedCells = false,
   editLabels = false,
@@ -152,12 +158,19 @@ export function GoalTable({
   newItems = [],
   // Điều kiện gửi duyệt (mục tiêu thiếu nội dung) chỉ báo đỏ sau khi bấm Gửi duyệt (Tiền 11/11/2026, đợt 2)
   showRequired = false,
+  // BE:EDU-106 — nội dung AI vừa điền chờ ✓/✗ ({ [contentId]: { source, ref } }) và nút AI từng mục tiêu
+  aiPending = {},
+  onAiKeep,
+  onAiDrop,
+  onAskAiGoal,
+  aiBusyGoalId = null,
 }) {
   const readOnly = viewOnly || fixedCells;
   const setFocusId = useCellFocus();
   const edit = !readOnly && !fixedCells;
   const editContent = edit || canEditContents;
   const isEditing = Boolean(edit || canEditContents || canAssignContents);
+  const pendingReviews = new Set(reviewItems.filter((item) => !item.resolved).map((item) => `${item.itemKind}:${item.itemId}`));
   const newRowIds = useRef(new Map());
   const existingRowIds = new Set(domains.flatMap((d) => d.rows.flatMap((r) => [r.id, ...(r.contents || []).map((c) => c.id)])));
   const allocateNewRowId = (slot) => {
@@ -278,10 +291,12 @@ export function GoalTable({
     });
   };
   const flip = (list, id) => (list.includes(id) ? list.filter((t) => t !== id) : [...list, id]);
-  const toggleTick = (di, r, c, themeId) =>
+  const toggleTick = (di, r, c, themeId) => {
+    if (ticksBusy || onReviewThemeTick?.(c.id, r.id, themeId, !c.themes.includes(themeId))) return;
     mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, themes: flip(x.themes, themeId) } : x)));
+  };
   /** Các ô "Chủ đề thực hiện" của một nội dung (c = null: mục tiêu chưa có nội dung, ô trống). */
-  const themeCells = (di, r, c, label) =>
+  const themeCells = (di, r, c, label, needsReview = false) =>
     themes.map((t) => {
       const on = !!c && c.themes.includes(t.id);
       // EDU-50: nội dung trống (chỉ có khoảng trắng) chưa tích được; dấu tích cũ vẫn bỏ được
@@ -291,12 +306,12 @@ export function GoalTable({
       return (
         <td
           key={t.id}
-          className={c && (edit || canAssignContents) ? 'center ga-theme-tick-cell' : 'center'}
+          className={`center${c && (edit || canAssignContents) ? ' ga-theme-tick-cell' : ''}${needsReview ? ' ga-source-review-cell' : ''}`}
           // Ô cao theo hàng: bấm phần trống dưới nút cũng tick (bàn phím vẫn dùng nút)
           onClick={
             c && (edit || canAssignContents)
               ? (e) => {
-                  if (e.target !== e.currentTarget || blocked) return;
+                  if (e.target !== e.currentTarget || blocked || ticksBusy) return;
                   e.currentTarget.querySelector('button')?.focus();
                   toggleTick(di, r, c, t.id);
                 }
@@ -310,7 +325,7 @@ export function GoalTable({
               aria-pressed={on}
               aria-label={`Chủ đề ${t.name || abbr} – ${label}`}
               title={blocked ? 'Nhập nội dung trước khi tích chủ đề' : t.name}
-              disabled={blocked}
+              disabled={blocked || ticksBusy}
               onClick={() => toggleTick(di, r, c, t.id)}
             >
               {on ? tickLabel : ''}
@@ -503,6 +518,19 @@ export function GoalTable({
                 </div>
               )}
               {dupHint(r.id, 'Mục tiêu đã có')}
+              {onAskAiGoal && r.text.trim() && (
+                <div className="ga-goal-table__pad text-right">
+                  <Button
+                    variant="icon"
+                    icon={Sparkles}
+                    title={`Gợi ý nội dung (AI) cho ${goalDisplayLabel(r, no)}`}
+                    aria-label={`Gợi ý nội dung bằng AI cho ${goalDisplayLabel(r, no)}`}
+                    loading={aiBusyGoalId != null && String(aiBusyGoalId) === String(r.id)}
+                    disabled={aiBusyGoalId != null}
+                    onClick={() => onAskAiGoal(r.id)}
+                  />
+                </div>
+              )}
             </>
           ) : (
             <div className="ga-goal-table__pad">
@@ -567,11 +595,14 @@ export function GoalTable({
             {k === 0 && del}
           </tr>
         );
+      const needsReview = pendingReviews.has(`CONTENT:${c.id}`) || pendingReviews.has(`GOAL:${r.id}`);
       return (
         <tr key={`content-${c.id}`}>
           {k === 0 && lead}
           {k === 0 && head}
-          <td className={editContent ? 'ga-goal-content-cell ga-cell-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}>
+          <td
+            className={`${editContent ? 'ga-goal-content-cell ga-cell-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}${c.id in aiPending ? ' ga-cell--ai' : ''}${needsReview ? ' ga-source-review-cell' : ''}`}
+          >
             {editContent ? (
               <>
                 <div className="ga-goal-line__text">
@@ -584,7 +615,7 @@ export function GoalTable({
                     onKeyDown: contentKeys(di, r, c),
                     onPaste: contentPaste(di, r, c),
                   })}
-                  {edit && (
+                  {edit && !(c.id in aiPending) && (
                     <button
                       type="button"
                       className="icon-btn icon-btn--danger"
@@ -615,7 +646,29 @@ export function GoalTable({
                   </div>
                 )}
                 {!edit && <SourceItemMark itemKind="CONTENT" itemId={c.id} reviewItems={reviewItems} newItems={newItems} />}
+                {needsReview && onKeepSourceTicks && (
+                  <div className="text-right">
+                    <Button
+                      variant="icon"
+                      className="ga-ai-keep"
+                      icon={Check}
+                      title="Giữ dấu tích hiện tại"
+                      aria-label={`Giữ dấu tích hiện tại – ${c.text}`}
+                      disabled={ticksBusy}
+                      onClick={() => onKeepSourceTicks(c.id, r.id)}
+                    />
+                  </div>
+                )}
                 {dupHint(c.id, 'Nội dung đã có')}
+                {c.id in aiPending && (
+                  <div className="ga-goal-table__pad">
+                    <div className="text-sm muted">
+                      Gợi ý AI · {AI_CONTENT_SOURCE_LABELS[aiPending[c.id].source] || AI_CONTENT_SOURCE_LABELS.AI}
+                    </div>
+                    {aiPending[c.id].ref && <RagRefLine refs={[aiPending[c.id].ref]} />}
+                    <AiPick label={c.text} onKeep={() => onAiKeep?.(c.id)} onDrop={() => onAiDrop?.(di, r.id, c.id)} />
+                  </div>
+                )}
               </>
             ) : (
               <div className="ga-goal-table__pad">
@@ -624,7 +677,7 @@ export function GoalTable({
               </div>
             )}
           </td>
-          {themeCells(di, r, c, `nội dung ${k + 1} của mục tiêu ${no || 'mới'}`)}
+          {themeCells(di, r, c, `nội dung ${k + 1} của mục tiêu ${no || 'mới'}`, needsReview)}
           {k === 0 && del}
         </tr>
       );
@@ -961,10 +1014,11 @@ export function GoalTable({
                 {themes.map((t) => (
                   <th
                     key={t.id}
-                    className={`center text-xs ${isEditing && canAssignContents ? 'ga-th-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}`}
+                    className={`center text-xs ${isEditing && canAssignContents ? 'ga-th-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}${pendingReviews.has(`THEME:${t.id}`) ? ' ga-source-review-cell' : ''}`}
                     title={t.name}
                   >
                     {themeAbbr(t) || '?'}
+                    {pendingReviews.has(`THEME:${t.id}`) && <div className="text-danger">Cần rà soát</div>}
                   </th>
                 ))}
               </tr>

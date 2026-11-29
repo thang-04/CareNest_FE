@@ -60,12 +60,11 @@ const campusName = (db, id) => db.campuses?.find((c) => c.id === id)?.name || ''
 const scopedClasses = (db, user, campusId) => {
   const ofCampus = db.classes.filter((c) => c.campusId === campusId);
   if (isPrincipal(user)) return ofCampus;
-  if (isVicePrincipal(user)) return user.campusId === campusId ? ofCampus : [];
+  if (isVicePrincipal(user)) return ofCampus;
   return ofCampus.filter((c) => teachesClass(c, user));
 };
 
-const canSeeCampaign = (db, user, c) =>
-  isPrincipal(user) || (isVicePrincipal(user) && user.campusId === c.campusId) || scopedClasses(db, user, c.campusId).length > 0;
+const canSeeCampaign = (db, user, c) => isPrincipal(user) || isVicePrincipal(user) || scopedClasses(db, user, c.campusId).length > 0;
 
 const findCampaign = (db, id, user) => {
   const c = db.healthCheckCampaigns.find((x) => x.id === id);
@@ -112,7 +111,7 @@ const byName = (a, b) => a.fullName.localeCompare(b.fullName, 'vi');
  * Lớp của trẻ tại một ngày theo db.childPlacements (số đo mock không lưu lớp). Đơn giản hóa so với BE (HLT-09): chỉ biết các lần
  * xếp/chuyển lớp đã ghi; không có lần nào thì là lớp hiện tại.
  */
-const classAtDate = (db, ch, date) => {
+export const classAtDate = (db, ch, date) => {
   const moves = (db.childPlacements || [])
     .filter((p) => p.childId === ch.id)
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
@@ -183,7 +182,7 @@ export const rosterOf = (db, campaign, cls, { withMoved = false, canRecord = fal
       conclusionCategory: screen?.conclusionCategory || null,
       conclusion: conclusionBrief(m),
       published: !!m?.published,
-      canEdit: canRecord && !movedTo,
+      canEdit: canRecord && !movedTo && ch.status === CHILD_STATUS.ACTIVE,
       movedTo: movedTo ? { ...classLabelOf(db, ch.classId), from: movedTo.effectiveFrom } : null,
       measuredIn: m && measuredClassId !== cls.id ? { ...classLabelOf(db, measuredClassId), date: m.date } : null,
       absentToday: !movedTo && isAbsentToday(db, ch.id, today),

@@ -18,6 +18,8 @@ after(async () => {
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
 const { BranchCalendarEditor } = await server.ssrLoadModule('/src/components/education-plan/BranchCalendarEditor.jsx');
+const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
+const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
 const domains = [
   {
@@ -113,28 +115,117 @@ test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi g�
   assert.match(classHtml, /Nhánh cần từ 1 đến 2 tuần học/);
 });
 
-const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
-test('review panel separates unresolved/resolved/new items and uses reviewItemId for its action identity', () => {
+test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {
+  const theme = (id, name, start) => ({ id, name, start, end: start });
+  const ctx = {
+    canComposeClassDocs: true,
+    yearPlan: {
+      id: 'plan',
+      themes: [
+        theme('next', 'Bé đến trường', '2026-10-05'),
+        theme('outside', 'Chủ đề học kỳ 2', '2027-01-04'),
+        theme('current', 'Bác Hồ', '2026-09-07'),
+        theme('saved', 'Ngày của cô giáo', '2026-11-02'),
+      ],
+    },
+  };
+  const pickerProps = {
+    ctx,
+    semester: { semesterNo: 1, themeIds: ['next', 'current', 'saved'] },
+    classId: 'class',
+    themeId: 'current',
+    plans: [
+      { classId: 'class', yearPlanId: 'plan', themeId: 'saved' },
+      { classId: 'class', yearPlanId: 'older', themeId: 'next' },
+    ],
+    onGo() {},
+  };
+  const html = renderToStaticMarkup(React.createElement(SemesterThemePicker, pickerProps));
+  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><span[^>]*>Đang mở/);
+  assert.match(html, /<option value="current" selected="">Bác Hồ/);
+  assert.match(html, /<option value="next">Bé đến trường · Chưa soạn/);
+  assert.match(html, /<option value="saved">Ngày của cô giáo · Đã có kế hoạch/);
+  assert.ok(html.indexOf('Bác Hồ') < html.indexOf('Bé đến trường'));
+  assert.doesNotMatch(html, /Chủ đề học kỳ 2/);
+
+  const readOnly = renderToStaticMarkup(React.createElement(SemesterThemePicker, {
+    ...pickerProps, ctx: { ...ctx, canComposeClassDocs: false },
+  }));
+  assert.match(readOnly, /Ngày của cô giáo/);
+  assert.doesNotMatch(readOnly, /Bé đến trường/);
+});
+
+test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
+  const week = (themeId, start, end) => ({ theme: { id: themeId }, start, end });
+  const current = week('current', '2026-09-07', '2026-09-11');
+  const destinations = [];
+  const dayProps = {
+    ctx: { yearPlan: { id: 'plan' }, canComposeClassDocs: true },
+    classId: 'class',
+    week: current,
+    weeks: [
+      current,
+      week('current', '2026-09-14', '2026-09-18'),
+      week('current', '2026-09-21', '2026-09-25'),
+      week('other', '2026-10-05', '2026-10-09'),
+    ],
+    plans: [{ classId: 'class', yearPlanId: 'plan', weekStart: '2026-09-21' }],
+    onGo: (to) => destinations.push(to),
+  };
+  const day = renderToStaticMarkup(React.createElement(DayWeekPicker, dayProps));
+  assert.match(day, /Chuyển tuần/);
+  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><span[^>]*>Đang mở/);
+  assert.match(day, /Tuần 2 · Chưa soạn/);
+  assert.match(day, /Tuần 3 · Đã có kế hoạch/);
+  assert.doesNotMatch(day, /Chuyển chủ đề|\d{2}\/\d{2}|→/);
+
+  const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
+  const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
+  assert.match(readOnly, /Tuần 3 · Đã có kế hoạch/);
+  assert.doesNotMatch(readOnly, /Tuần 2/);
+  DayWeekPicker(dayProps).props.onSelect('2026-09-14');
+  DayWeekPicker(historical).props.onSelect('2026-09-21');
+  assert.deepEqual(destinations, [
+    '/education/day-plans/class?week=2026-09-14',
+    '/education/day-plans/class?week=2026-09-21&plan=plan',
+  ]);
+});
+
+test('team plan review highlights the content and theme cells and uses the normal save action', () => {
   const plan = { domains, themes: props.themes,
     reviewItems: [{ reviewItemId: 'review-901', itemKind: 'CONTENT', itemId: 'c1', sourcePlanId: 'annual-2', reason: 'SOURCE_CHANGED', resolved: false },
       { reviewItemId: 'review-902', itemKind: 'GOAL', itemId: 'g', reason: 'SOURCE_REMOVED', resolved: true }],
     newItems: [{ itemKind: 'CONTENT', itemId: 'c2' }] };
-  const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan, onResolve() {} }));
-  assert.match(html, /Còn 1 mục cần rà soát/); assert.match(html, /Nội dung nguồn đã thay đổi/);
+  const html = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan }));
+  assert.match(html, /Có bản kế hoạch năm học mới đã ban hành\. Các dòng tô đỏ là những dòng bị ảnh hưởng bởi thay đổi\. Vui lòng kiểm tra mục tiêu, nội dung và dấu tích chủ đề trước khi gửi duyệt\./);
+  assert.doesNotMatch(html, /Còn 1 mục cần rà soát|Giữ dấu tích hiện tại|lưu ngay ô vừa đổi/);
   assert.doesNotMatch(html, /SOURCE_CHANGED|SOURCE_REMOVED/);
-  assert.match(html, /Mới: Nội dung không chọn/); assert.match(html, /Đã kiểm tra/);
-  assert.equal((html.match(/<button/g) || []).length, 1);
-  assert.match(html, /class="field__error" role="alert"><strong>Còn 1 mục/);
-  assert.match(html, /class="text-success"><strong>[^<]+<\/strong>: Mục này đã bị bỏ khỏi nguồn/);
+  assert.match(html, /Mới: Nội dung không chọn/);
+  assert.doesNotMatch(html, /<button|Đã sửa liên kết/);
+  assert.match(html, /class="field__error" role="alert"><strong>Có bản kế hoạch năm học mới/);
   assert.match(html, /class="text-success text-sm" role="status"><strong>Mục mới/);
-  const table = renderToStaticMarkup(React.createElement(GoalTable, {
+  const tableProps = {
     domains, themes: props.themes, numbers: { g: 1 }, readOnly: true, fixedCells: true,
     reviewItems: plan.reviewItems, newItems: plan.newItems,
-  }));
-  assert.match(table, /text-danger text-xs[^>]*role="note">Cần rà soát: Nội dung nguồn đã thay đổi/);
-  assert.match(table, /text-success text-xs[^>]*role="note">Mới từ nguồn năm học/);
-  assert.match(table, /Nội dung không chọn/);
-  const refreshed = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan: { ...plan, reviewItems: plan.reviewItems.map((item) => ({ ...item, resolved: true })) } }));
-  assert.doesNotMatch(refreshed, /Còn 1 mục|<button/);
+  };
+  for (const editing of [false, true]) {
+    const table = renderToStaticMarkup(React.createElement(GoalTable, {
+      ...tableProps, canEditContents: editing, canAssignContents: editing, onChange() {},
+      onKeepSourceTicks: editing ? () => {} : undefined,
+    }));
+    const row = table.match(/<tr>(?:(?!<\/tr>).)*Cần kiểm tra dấu tích chủ đề.*?<\/tr>/s)?.[0] || '';
+    assert.equal((row.match(/ga-source-review-cell/g) || []).length, 2);
+    assert.equal((table.match(/ga-source-review-cell/g) || []).length, 2);
+    assert.equal((table.match(/title="Giữ dấu tích hiện tại"/g) || []).length, editing ? 1 : 0);
+    if (editing) assert.match(row, /<button[^>]*ga-ai-keep[^>]*aria-label="Giữ dấu tích hiện tại – Nội dung đã chọn"/);
+    assert.match(table, /text-success text-xs[^>]*role="note">Mới từ nguồn năm học/);
+  }
+  const resolved = plan.reviewItems.map((item) => ({ ...item, resolved: true }));
+  const refreshed = renderToStaticMarkup(React.createElement(TeamSourceReview, { plan: { ...plan, reviewItems: resolved } }));
+  assert.doesNotMatch(refreshed, /Có bản kế hoạch năm học mới|<button/);
   assert.match(refreshed, /class="text-success text-sm" role="status"><strong>Đã rà soát các thay đổi/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, { ...tableProps, reviewItems: resolved })), /ga-source-review-cell/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, {
+    ...tableProps, reviewItems: resolved, canEditContents: true, canAssignContents: true, onKeepSourceTicks() {},
+  })), /Giữ dấu tích hiện tại/);
 });

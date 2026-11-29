@@ -6,6 +6,8 @@ import { moveItem } from '@/hooks/useSortableList';
 import { AiDraftTag } from '@/components/ui/AiDraftTag';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
+import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
+import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { Card } from '@/components/education-plan/eduUi';
 import { Cell, focusCell } from '@/components/education-plan/planUi';
 import {
@@ -494,7 +496,7 @@ export function WeekTab({
             )}
           </div>
         )}
-        <div className="table-wrap">
+        <div className="table-wrap ga-week-activities-table">
           <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
             <colgroup>
               <col className="ga-goal-table__group" />
@@ -945,6 +947,11 @@ export function DayTab({
 }) {
   // Mục đang chờ AI (key) hoặc null
   const [aiBusy, setAiBusy] = useState(null);
+  const aiRun = useAiRun();
+  const cancelAi = () => {
+    aiRun.cancel();
+    setAiBusy(null);
+  };
   // Mẩu RAG AI dùng khi gợi ý tiến trình (BE EDU-113); chỉ để cô xem, không lưu vào giáo án
   const [aiRefs, setAiRefs] = useState([]);
   // Ô tiến trình AI điền đang chờ ✓/✗ (Tiền 25/11/2026): chỉ ở màn hình; Lưu mà không bấm ⇒ giữ hết
@@ -1020,6 +1027,7 @@ export function DayTab({
         .filter(Boolean);
     const topics = s.key === 'hoc' ? lines(hoc.topic) : [fw.name, fw.main, fw.combined].filter(Boolean);
     setAiBusy(s.key);
+    const live = aiRun.begin();
     try {
       const res = await suggestLessonSteps({
         subject: s.key === 'hoc' ? hoc.subject || '' : '',
@@ -1028,6 +1036,7 @@ export function DayTab({
         activity: s.label.replace(/^\d+\.\s*/, ''),
         steps: steps.map((t, n) => t || `Bước ${n + 1}`),
       });
+      if (!live()) return;
       setAiRefs(res?.refs || []);
       const out = res?.rows?.length ? res.rows : [res?.a, res?.b, res?.c];
       update((x) => {
@@ -1051,10 +1060,11 @@ export function DayTab({
       });
       if (!(res?.rows?.length || res?.a)) notify('AI chưa có gợi ý cho hoạt động này, cô tự soạn hoặc thử lại sau', 'warn');
     } catch (error) {
+      if (!live()) return;
       // AI lỗi/hết lượt (AI-03): báo rõ, cô vẫn tự soạn được
       notify(error?.message || 'Trợ lý AI đang không khả dụng, vui lòng thử lại sau', 'err');
     } finally {
-      setAiBusy(null);
+      if (live()) setAiBusy(null);
     }
   };
   const keepAiCell = (key) => setAiCells(({ [key]: _, ...rest }) => rest);
@@ -1144,6 +1154,7 @@ export function DayTab({
             {aiEditNote}
           </p>
         )}
+        {aiBusy && <AiWorkingOverlay lock onCancel={cancelAi} text="AI đang gợi ý tiến trình giờ học…" />}
         {aiDocKey && (
           <AiEditDayModal
             open={aiEditOpen}
@@ -1163,142 +1174,142 @@ export function DayTab({
             }}
           />
         )}
-        <div className="table-wrap">
-          <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
-            <colgroup>
-              <col className="ga-goal-table__group" />
-              <col />
-              <col />
-              <col className="ga-goal-table__group" />
-              {editable && <col className="ga-goal-table__group" />}
-            </colgroup>
-            <tbody>
-              {DAY_SECTIONS.map((s) => {
-                const sec = d.sections[s.key];
-                const fw = fromWeek[s.key];
-                const cols = editable ? 5 : 4;
-                const off = partsOff(sec);
-                return (
-                  <Fragment key={s.key}>
-                    <tr>
-                      <th scope="colgroup" colSpan={cols} className="cell--fixed">
-                        <div className="ga-goal-table__pad">
-                          <div className="row row--between">
-                            <span>
-                              {s.label}
-                              {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
-                            </span>
-                            {editable && (
-                              <Button
-                                variant="outline-primary"
-                                size="sm"
-                                icon={Sparkles}
-                                loading={aiBusy === s.key}
-                                disabled={!!aiBusy}
-                                onClick={() => aiSteps(s)}
-                              >
-                                AI gợi ý
-                              </Button>
-                            )}
-                          </div>
-                          {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
-                          {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
-                          {missing.some((m) => m.key === s.key) && <p className="field__error">Mục này chưa có nội dung.</p>}
-                          {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
-                          {fw.goals.length > 0 && (
-                            <div className="ga-cell-text">
-                              {fw.goals.map((g, i) => (
-                                <Fragment key={g.id}>
-                                  {i > 0 && ', '}
-                                  <span className="ga-goal-code" title={g.text}>
-                                    MT{g.no}
-                                  </span>
-                                </Fragment>
-                              ))}
-                            </div>
-                          )}
-                          {typedRows.has(s.row) && <p className="text-danger text-sm">Có hoạt động chưa gắn MT</p>}
-                          {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}
-                        </div>
-                      </th>
-                    </tr>
-                    {[
-                      ['aims', 'a) Mục đích, yêu cầu', 'mục đích, yêu cầu'],
-                      ['prep', 'b) Chuẩn bị', 'chuẩn bị'],
-                    ]
-                      .filter(([f]) => !off.includes(f))
-                      .map(([f, name, aria]) => (
-                        <tr key={f}>
-                          <td className={editable ? 'cell--fixed' : ''}>
-                            <div className="ga-goal-table__pad fw-600">{name}</div>
-                          </td>
-                          <td colSpan={editable ? cols - 2 : cols - 1} className={editable ? 'ga-cell-editable' : ''}>
-                            <LimitedCell
-                              editable={editable}
-                              value={sec[f]}
-                              label={`${s.label} – ${aria}`}
-                              onChange={(v) => setSec(s.key, f, v)}
-                            />
-                          </td>
+        <div className="table-wrap ga-day-activity-tables">
+          {DAY_SECTIONS.map((s) => {
+            const sec = d.sections[s.key];
+            const fw = fromWeek[s.key];
+            const cols = editable ? 5 : 4;
+            const off = partsOff(sec);
+            return (
+              <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
+                <colgroup>
+                  <col className="ga-goal-table__group" />
+                  <col />
+                  <col />
+                  <col className="ga-goal-table__group" />
+                  {editable && <col className="ga-goal-table__group" />}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="colgroup" colSpan={cols} className="cell--fixed">
+                      <div className="ga-goal-table__pad">
+                        <div className="row row--between">
+                          <span>
+                            {s.label}
+                            {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
+                          </span>
                           {editable && (
-                            <td className="cell--actions">
-                              <div className="ga-goal-table__pad">
-                                <button
-                                  type="button"
-                                  className="icon-btn icon-btn--danger"
-                                  aria-label={`Xóa phần ${name} – ${s.label}`}
-                                  title="Xóa phần này"
-                                  onClick={() => dropPart(s, f, name)}
-                                >
-                                  <Trash2 size={16} aria-hidden />
-                                </button>
-                              </div>
-                            </td>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              icon={Sparkles}
+                              loading={aiBusy === s.key}
+                              disabled={!!aiBusy || aiRun.cooling}
+                              onClick={() => aiSteps(s)}
+                            >
+                              AI gợi ý
+                            </Button>
                           )}
-                        </tr>
-                      ))}
-                    {!off.includes('rows') && (
-                      <StepRows
-                        rows={sec.rows}
-                        editable={editable}
-                        label={s.label}
-                        cols={cols}
-                        onChange={(rows) => setSec(s.key, 'rows', rows)}
-                        onAskDelete={(name, run) => setAskDelete({ name, run })}
-                        onRemovePart={() => dropPart(s, 'rows', 'c) Tiến hành')}
-                        aiCells={aiCells}
-                        onAiKeep={keepAiCell}
-                        onAiDrop={dropAiCell}
-                      />
-                    )}
-                    {editable && off.length > 0 && (
-                      <tr>
-                        <td colSpan={cols}>
-                          <div className="ga-goal-table__pad row row--wrap gap-2">
-                            {SECTION_PARTS.filter((x) => off.includes(x.key)).map((x) => (
-                              <button
-                                key={x.key}
-                                type="button"
-                                className="btn btn--sm btn--outline-primary"
-                                aria-label={`Thêm lại ${x.label} – ${s.label}`}
-                                onClick={() =>
-                                  update(
-                                    (doc) => ((doc.days[index].sections[s.key] = restorePart(doc.days[index].sections[s.key], x.key)), doc),
-                                  )
-                                }
-                              >
-                                <Plus size={16} aria-hidden /> {x.label}
-                              </button>
+                        </div>
+                        {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
+                        {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
+                        {missing.some((m) => m.key === s.key) && <p className="field__error">Mục này chưa có nội dung.</p>}
+                        {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
+                        {fw.goals.length > 0 && (
+                          <div className="ga-cell-text">
+                            {fw.goals.map((g, i) => (
+                              <Fragment key={g.id}>
+                                {i > 0 && ', '}
+                                <span className="ga-goal-code" title={g.text}>
+                                  MT{g.no}
+                                </span>
+                              </Fragment>
                             ))}
                           </div>
+                        )}
+                        {typedRows.has(s.row) && <p className="text-danger text-sm">Có hoạt động chưa gắn MT</p>}
+                        {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['aims', 'a) Mục đích, yêu cầu', 'mục đích, yêu cầu'],
+                    ['prep', 'b) Chuẩn bị', 'chuẩn bị'],
+                  ]
+                    .filter(([f]) => !off.includes(f))
+                    .map(([f, name, aria]) => (
+                      <tr key={f}>
+                        <td className={editable ? 'cell--fixed' : ''}>
+                          <div className="ga-goal-table__pad fw-600">{name}</div>
                         </td>
+                        <td colSpan={editable ? cols - 2 : cols - 1} className={editable ? 'ga-cell-editable' : ''}>
+                          <LimitedCell
+                            editable={editable}
+                            value={sec[f]}
+                            label={`${s.label} – ${aria}`}
+                            onChange={(v) => setSec(s.key, f, v)}
+                          />
+                        </td>
+                        {editable && (
+                          <td className="cell--actions">
+                            <div className="ga-goal-table__pad">
+                              <button
+                                type="button"
+                                className="icon-btn icon-btn--danger"
+                                aria-label={`Xóa phần ${name} – ${s.label}`}
+                                title="Xóa phần này"
+                                onClick={() => dropPart(s, f, name)}
+                              >
+                                <Trash2 size={16} aria-hidden />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                    ))}
+                  {!off.includes('rows') && (
+                    <StepRows
+                      rows={sec.rows}
+                      editable={editable}
+                      label={s.label}
+                      cols={cols}
+                      onChange={(rows) => setSec(s.key, 'rows', rows)}
+                      onAskDelete={(name, run) => setAskDelete({ name, run })}
+                      onRemovePart={() => dropPart(s, 'rows', 'c) Tiến hành')}
+                      aiCells={aiCells}
+                      onAiKeep={keepAiCell}
+                      onAiDrop={dropAiCell}
+                    />
+                  )}
+                  {editable && off.length > 0 && (
+                    <tr>
+                      <td colSpan={cols}>
+                        <div className="ga-goal-table__pad row row--wrap gap-2">
+                          {SECTION_PARTS.filter((x) => off.includes(x.key)).map((x) => (
+                            <button
+                              key={x.key}
+                              type="button"
+                              className="btn btn--sm btn--outline-primary"
+                              aria-label={`Thêm lại ${x.label} – ${s.label}`}
+                              onClick={() =>
+                                update(
+                                  (doc) => ((doc.days[index].sections[s.key] = restorePart(doc.days[index].sections[s.key], x.key)), doc),
+                                )
+                              }
+                            >
+                              <Plus size={16} aria-hidden /> {x.label}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            );
+          })}
         </div>
       </Section>
       <ConfirmationModal

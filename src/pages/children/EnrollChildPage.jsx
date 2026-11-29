@@ -216,7 +216,7 @@ export default function EnrollChildPage() {
   const waitingNames = effectiveInfo.guardians
     .filter((g) => (effectiveInfo.guardians.length === 1 || g.accountRecipient) && !accountOf(g.idNumber))
     .map((g) => g.fullName);
-  const validateInfo = (value) => validateChildInfo(value, { intakeDate: todayInput() });
+  const validateInfo = (value) => validateChildInfo(value, { intakeDate: todayInput(), requirePhotos: true });
 
   const goTo = (i) => {
     setStep(i);
@@ -268,7 +268,7 @@ export default function EnrollChildPage() {
         {
           reason: readmitReason,
           schoolYearId: readmitYear?.id,
-          startDate: readmitStart,
+          ...(readmitStart ? { startDate: readmitStart } : {}),
           campusId: readmitCampusId,
         },
         user,
@@ -348,7 +348,7 @@ export default function EnrollChildPage() {
           classId,
           campusId: campusId || undefined,
           schoolYearId: intakeYear?.id,
-          startDate,
+          ...(startDate ? { startDate } : {}),
           declaration,
         },
         user,
@@ -375,8 +375,12 @@ export default function EnrollChildPage() {
     const created = accounts.filter((a) => a.result === 'CREATED');
     // Tài khoản có sẵn đổi SĐT ở form ⇒ tên đăng nhập mới, mật khẩu mới gửi SMS (user chốt 2026-10-28).
     const renamed = accounts.filter((a) => a.result === 'LINKED' && a.phoneChanged);
-    const smsFailed = [...created, ...renamed].filter((a) => a.smsStatus === 'FAILED');
-    const smsSent = created.filter((a) => a.smsStatus !== 'FAILED');
+    const codes = created.filter((a) => a.credential === 'ACTIVATION_CODE');
+    const passwords = created.filter((a) => a.credential !== 'ACTIVATION_CODE');
+    const codeSent = codes.filter((a) => a.smsStatus !== 'FAILED');
+    const codeFailed = codes.filter((a) => a.smsStatus === 'FAILED');
+    const smsFailed = [...passwords, ...renamed].filter((a) => a.smsStatus === 'FAILED');
+    const smsSent = passwords.filter((a) => a.smsStatus !== 'FAILED');
     const renamedSent = renamed.filter((a) => a.smsStatus !== 'FAILED');
     const linked = accounts.filter((a) => a.result === 'LINKED');
     const waiting = accounts.filter((a) => a.result === 'NOT_ACTIVATED');
@@ -400,12 +404,16 @@ export default function EnrollChildPage() {
                 Mã trẻ <b>{saved.code}</b>.
               </div>
               {saved.plannedAdmission && <div>{plannedAdmissionNotice(saved.plannedAdmission)}</div>}
+              {codeSent.length > 0 && <div>Đã tạo tài khoản phụ huynh, mã kích hoạt gửi qua SMS tới {phones(codeSent)}.</div>}
+              {codeFailed.length > 0 && (
+                <div>Chưa gửi được SMS mã kích hoạt tới {phones(codeFailed)}: gửi lại mã kích hoạt ở màn Tài khoản phụ huynh.</div>
+              )}
               {smsSent.length > 0 && <div>Đã tạo tài khoản phụ huynh, mật khẩu tạm gửi qua SMS tới {phones(smsSent)}.</div>}
               {renamedSent.length > 0 && (
                 <div>Tài khoản có sẵn đổi tên đăng nhập sang {phones(renamedSent)}; mật khẩu tạm mới đã gửi qua SMS tới số mới.</div>
               )}
               {smsFailed.length > 0 && (
-                <div>Chưa gửi được SMS mật khẩu tới {phones(smsFailed)}: gửi lại mật khẩu ở màn Tài khoản phụ huynh.</div>
+                <div>Chưa gửi được SMS mật khẩu tới {phones(smsFailed)}: cấp lại mật khẩu tạm ở màn Tài khoản phụ huynh.</div>
               )}
               {linked.length > 0 && (
                 <div>Liên kết vào tài khoản có sẵn của {names(linked)}; phụ huynh xem được trẻ trên ứng dụng, không cần mật khẩu mới.</div>
@@ -432,9 +440,14 @@ export default function EnrollChildPage() {
               <Link className="btn" to={`/children/${saved.id}`}>
                 <Eye size={16} /> Xem hồ sơ
               </Link>
+              {codes.length > 0 && (
+                <Link className="btn btn--primary" to={`/children/activation?childId=${saved.id}`}>
+                  <KeyRound size={16} /> Gửi lại mã kích hoạt
+                </Link>
+              )}
               {(waiting.length > 0 || smsFailed.length > 0) && (
                 <Link className="btn btn--primary" to={`/children/activation?childId=${saved.id}`}>
-                  <KeyRound size={16} /> {waiting.length > 0 ? 'Kích hoạt tài khoản phụ huynh' : 'Gửi lại mật khẩu'}
+                  <KeyRound size={16} /> {waiting.length > 0 ? 'Kích hoạt tài khoản phụ huynh' : 'Cấp lại mật khẩu tạm'}
                 </Link>
               )}
             </div>
@@ -518,16 +531,6 @@ export default function EnrollChildPage() {
                       <RotateCcw size={15} /> Mở lại hồ sơ cũ
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn--sm"
-                    onClick={() => {
-                      setDuplicate(null);
-                      toPlacement();
-                    }}
-                  >
-                    Vẫn tạo hồ sơ mới
-                  </button>
                 </div>
               </div>
             </div>

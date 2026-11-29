@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/education-plan/eduUi';
 import { Cell, focusCell } from '@/components/education-plan/planUi';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
@@ -8,8 +8,19 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Adjustments, Plus, RotateCcw, Sparkles } from '@/components/ui/icons';
 import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
+import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import ThemeGoalPickerModal from '@/components/education-plan/ThemeGoalPickerModal';
 import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
+import { AiClassContentModal } from '@/components/education-plan/AiClassContentModal';
+import {
+  activityDrafts,
+  activityTargets,
+  applyRewrite,
+  cardsLostByRewrite,
+  restoreCards,
+  rewriteRequestGoals,
+} from '@/models/education-plan/aiClassContent.mjs';
+import { AI_CONTENT_SOURCE_LABELS } from '@/models/education-plan/aiGoalContent.mjs';
 import { Button } from '@/components';
 
 /**
@@ -36,7 +47,12 @@ function CardChips({ cards, editable, onEdit, pending = {}, onKeep, onDrop }) {
         const type = c.slot ? slotLabel(c.slot) : '';
         return (
           <Fragment key={c.id}>
-            <button type="button" className="ga-sug" aria-label={`Sửa hoạt động ${cardText(c)}`} onClick={() => onEdit(c)}>
+            <button
+              type="button"
+              className={`ga-sug${c.id in pending ? ' ga-ai-filled' : ''}`}
+              aria-label={`Sửa hoạt động ${cardText(c)}`}
+              onClick={() => onEdit(c)}
+            >
               <span className="ga-sug__body">
                 {c.slot ? <span className="ga-sug__type">{type}</span> : <span className="text-danger text-sm">Chưa rõ loại giờ</span>}
                 <span className="ga-sug__text">{colon > 0 && c.slot ? c.name.slice(colon + 1).trim() : c.name}</span>
@@ -51,6 +67,49 @@ function CardChips({ cards, editable, onEdit, pending = {}, onKeep, onDrop }) {
           </Fragment>
         );
       })}
+    </div>
+  );
+}
+
+/** BE:EDU-115: dưới ô Nội dung — nút AI cả mục tiêu và từng dòng (khi có nhiều dòng), hoặc nháp AI chờ ✓/✗. */
+function ContentAi({ goal, lines, pending, busy, onAsk, onKeep, onDrop }) {
+  if (pending)
+    return (
+      <div className="ga-goal-table__pad">
+        <div className="text-sm muted">Gợi ý AI · {pending.sources.map((s) => AI_CONTENT_SOURCE_LABELS[s] || s).join(', ')}</div>
+        <RagRefLine refs={[...new Map(pending.refs.map((r) => [r.id, r])).values()]} />
+        <AiPick label={`Nội dung MT${goal.no}`} onKeep={onKeep} onDrop={onDrop} />
+      </div>
+    );
+  return (
+    <div className="ga-goal-table__pad">
+      {lines.length > 1 &&
+        lines.map((line, i) => (
+          <div key={`${i}-${line}`} className="row row--middle gap-2 text-sm">
+            <span className="muted">
+              {i + 1}. {line}
+            </span>
+            <span className="spacer" />
+            <Button
+              variant="icon"
+              icon={Sparkles}
+              title={`Viết lại dòng ${i + 1} (AI)`}
+              aria-label={`Viết lại dòng ${i + 1} của MT${goal.no} bằng AI`}
+              disabled={busy}
+              onClick={() => onAsk(i)}
+            />
+          </div>
+        ))}
+      <div className="text-right">
+        <Button
+          variant="icon"
+          icon={Sparkles}
+          title={`Viết lại nội dung MT${goal.no} (AI)`}
+          aria-label={`Viết lại toàn bộ nội dung MT${goal.no} bằng AI`}
+          disabled={busy}
+          onClick={() => onAsk(null)}
+        />
+      </div>
     </div>
   );
 }
@@ -73,6 +132,8 @@ export function ThemePlanBody({
   suggestActivities = null,
   notify = () => {},
   unsaved = true,
+  // BE:EDU-115: AI viết lại nội dung; null khi chỉ xem
+  rewriteContents = null,
   // Chỗ đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút của trang (phần tử DOM do trang cấp)
 }) {
   const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), themeId, draft?.customTicks);
@@ -93,28 +154,46 @@ export function ThemePlanBody({
     putCards(cards.some((c) => c.id === card.id) ? cards.map((c) => (c.id === card.id ? card : c)) : [...cards, card]);
     setEditing(null);
   };
-  const allRefsOf = (g) => contentLinesOf(rowOf(g).contents).map((_, i) => `${g.id}:${i}`);
   const lineGoals = () => goals.map((g) => ({ id: g.id, no: g.no, text: g.text, lines: contentLinesOf(rowOf(g).contents) }));
-  // AI gợi ý (EDU-20 mở rộng, BE POST /ai/activities): cho mọi MT chưa có hoạt động, hoặc cho đúng một MT ở dòng của nó
-  // (kể cả MT đã có hoạt động, để thêm ý); mỗi gợi ý Dùng / Bỏ, chưa dùng thì chưa thành thẻ
-  const [ai, setAi] = useState({ busy: false, goalId: null, items: [] });
+  // BE:EDU-114: gợi ý theo dòng nội dung (nút chung: dòng chưa có hoạt động; nút từng MT: mọi dòng của MT)
+  const [ai, setAi] = useState({ busy: false, goalId: null });
+  const activityRun = useAiRun();
+  const rewriteRun = useAiRun();
+  const cancelActivities = () => {
+    activityRun.cancel();
+    setAi({ busy: false, goalId: null });
+  };
+  const cancelRewrite = () => {
+    rewriteRun.cancel();
+    setRewrite({ scope: null, busy: false });
+  };
   const askAi = async (goalId = null) => {
-    setAi({ busy: true, goalId, items: [] });
+    const targets = activityTargets(lineGoals(), cards, goalId);
+    if (!targets.length) {
+      notify('Mục tiêu chưa có nội dung để gợi ý', 'warn');
+      return;
+    }
+    setAi({ busy: true, goalId });
+    const live = activityRun.begin();
     try {
-      const target = lineGoals().filter((g) => (goalId ? String(g.id) === String(goalId) : !cardsOf(g).length));
-      const items = await suggestActivities({ themeName: currentTheme.name, goals: target });
-      // Điền thẳng vào bảng (Tiền 25/11/2026): thẻ thành nháp chờ ✓/✗; Lưu mà không bấm ⇒ giữ hết
-      const next = items.map((it) => {
-        const g = goals.find((x) => String(x.id) === it.goalId);
-        return { ...newCard({ slot: it.slot, name: it.name, goalIds: [it.goalId], contentRefs: g ? allRefsOf(g) : [] }), ref: it.ref };
+      const items = await suggestActivities({
+        themeName: currentTheme.name,
+        goals: targets.map(({ id, no, text, lines }) => ({ id: String(id), no, text, lines })),
       });
-      if (next.length) putCards([...cards, ...next.map(({ ref: _ref, ...c }) => c)]);
+      if (!live()) return;
+      const now = latest.current;
+      const { drafts, skipped } = activityDrafts(items, targets, Object.fromEntries(now.lines.map((g) => [g.id, g.lines])));
+      // Điền thẳng vào bảng (Tiền 25/11/2026): thẻ thành nháp chờ ✓/✗; Lưu mà không bấm ⇒ giữ hết
+      const next = drafts.map(({ ref, ...d }) => ({ ...newCard(d), ref }));
+      if (next.length) now.setField('activities', [...now.cards, ...next.map(({ ref: _ref, ...c }) => c)]);
       setAiPending((p) => ({ ...p, ...Object.fromEntries(next.map((c) => [c.id, c.ref || null])) }));
       if (!next.length) notify('AI chưa có gợi ý phù hợp', 'warn');
-      setAi({ busy: false, goalId: null, items: [] });
+      else if (skipped) notify('Mục tiêu đã sửa trong lúc chờ AI được giữ nguyên', 'warn');
     } catch (error) {
-      setAi({ busy: false, goalId: null, items: [] });
+      if (!live()) return;
       notify(error.message || 'Chưa gợi ý được, thử lại sau', 'err');
+    } finally {
+      if (live()) setAi({ busy: false, goalId: null });
     }
   };
   // Thẻ AI đang chờ: { [cardId]: ref RAG | null } — chỉ ở màn hình, không lưu vào kế hoạch
@@ -124,10 +203,57 @@ export function ThemePlanBody({
     putCards(cards.filter((c) => c.id !== id));
     settleAi(id);
   };
+  // EDU-115: nội dung AI viết lại đang chờ ✓/✗, theo MT; scope = {} (tất cả) | { goalId } | { goalId, lineIndex }
+  const [contentPending, setContentPending] = useState({});
+  const [rewrite, setRewrite] = useState({ scope: null, busy: false });
   // Đã lưu ⇒ giữ hết gợi ý đang chờ
   useEffect(() => {
-    if (!unsaved) setAiPending({});
+    if (!unsaved) {
+      setAiPending({});
+      setContentPending({});
+    }
   }, [unsaved]);
+  const rewriteGoals = (scope) =>
+    rewriteRequestGoals(
+      lineGoals().filter((g) => !(g.id in contentPending)),
+      scope,
+    );
+  // Bảng mới nhất tại thời điểm AI trả lời (cô có thể vẫn đang gõ trong lúc chờ)
+  const latest = useRef(null);
+  const runRewrite = async (situation) => {
+    const requestGoals = rewriteGoals(rewrite.scope);
+    setRewrite((r) => ({ ...r, busy: true }));
+    const live = rewriteRun.begin();
+    try {
+      const res = await rewriteContents({ situation, goals: requestGoals });
+      if (!live()) return;
+      const now = latest.current;
+      const result = applyRewrite({
+        requestGoals,
+        current: Object.fromEntries(now.lines.map((g) => [g.id, { text: now.rowOf(g).contents, lines: g.lines }])),
+        cards: now.cards,
+        matches: res?.matches,
+      });
+      now.lines.filter((g) => g.id in result.rows).forEach((g) => now.setRow(g, 'contents', result.rows[g.id]));
+      if (result.cards.length !== now.cards.length) now.setField('activities', result.cards);
+      setContentPending((p) => ({ ...p, ...result.pending }));
+      if (!result.changed) notify('AI chưa có nội dung phù hợp để thay', 'warn');
+      else if (result.skipped) notify('Mục tiêu đã sửa trong lúc chờ AI được giữ nguyên', 'warn');
+      setRewrite({ scope: null, busy: false });
+    } catch (error) {
+      if (!live()) return;
+      setRewrite((r) => ({ ...r, busy: false }));
+      notify(error.message || 'AI chưa viết được nội dung, thử lại sau', 'err');
+    }
+  };
+  const keepContent = (goalId) => setContentPending(({ [goalId]: _, ...rest }) => rest);
+  const dropContent = (g) => {
+    const entry = contentPending[g.id];
+    setRow(g, 'contents', entry.before);
+    if (entry.removed.length) putCards(restoreCards(cards, entry.removed));
+    keepContent(g.id);
+  };
+  latest.current = { lines: lineGoals(), rowOf, cards, setRow, setField };
   // Trùng tên và loại giờ: chỉ cảnh báo (edge case)
   const dupes = cards.filter((c, i) => cards.findIndex((x) => x.slot === c.slot && x.name.trim() === c.name.trim()) !== i);
   // Mục I và II là hai thẻ riêng, mỗi thẻ thu gọn / mở được như các phần khác (Tiền 12/11/2026)
@@ -184,11 +310,22 @@ export function ThemePlanBody({
                   size="sm"
                   icon={Sparkles}
                   loading={ai.busy && !ai.goalId}
-                  disabled={ai.busy || !goals.some((g) => !cardsOf(g).length)}
-                  title={goals.length && !goals.some((g) => !cardsOf(g).length) ? 'Mọi MT đã có hoạt động' : undefined}
+                  disabled={ai.busy || activityRun.cooling || !activityTargets(lineGoals(), cards).length}
+                  title={goals.length && !activityTargets(lineGoals(), cards).length ? 'Mọi dòng nội dung đã có hoạt động' : undefined}
                   onClick={() => askAi()}
                 >
-                  Gợi ý AI cho MT chưa có hoạt động
+                  Gợi ý hoạt động cho nội dung chưa có
+                </Button>
+              )}
+              {rewriteContents && (
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  icon={Sparkles}
+                  disabled={rewrite.busy || activityRun.cooling || !rewriteGoals({}).length}
+                  onClick={() => setRewrite({ scope: {}, busy: false })}
+                >
+                  Viết lại nội dung (AI)
                 </Button>
               )}
             </div>
@@ -219,7 +356,24 @@ export function ThemePlanBody({
               onClose={() => setEditing(null)}
             />
           )}
-          {ai.busy && <AiWorkingOverlay text="AI đang gợi ý hoạt động…" />}
+          {ai.busy && <AiWorkingOverlay lock onCancel={cancelActivities} text="AI đang gợi ý hoạt động…" />}
+          {rewrite.busy && <AiWorkingOverlay lock onCancel={cancelRewrite} text="AI đang viết lại nội dung…" />}
+          {rewrite.scope && (
+            <AiClassContentModal
+              scopeLabel={
+                rewrite.scope.goalId == null
+                  ? 'mọi mục tiêu của chủ đề'
+                  : `MT${goals.find((g) => String(g.id) === String(rewrite.scope.goalId))?.no}${
+                      rewrite.scope.lineIndex == null ? '' : `, dòng ${rewrite.scope.lineIndex + 1}`
+                    }`
+              }
+              lostCards={cardsLostByRewrite(cards, rewriteGoals(rewrite.scope))}
+              usedCellsOf={usedCellsOf}
+              busy={rewrite.busy}
+              onSubmit={runRewrite}
+              onClose={() => !rewrite.busy && setRewrite({ scope: null, busy: false })}
+            />
+          )}
           {showGoalModal && (
             <ThemeGoalPickerModal
               open={showGoalModal}
@@ -233,7 +387,7 @@ export function ThemePlanBody({
               onResetDefault={resetToDefault}
             />
           )}
-          <div className="table-wrap">
+          <div className="table-wrap ga-theme-goals-table">
             <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
               <colgroup>
                 <col className="ga-goal-table__del" />
@@ -286,13 +440,24 @@ export function ThemePlanBody({
                             {flagOf(g.id) && <div className="field__error">{flagOf(g.id).message}</div>}
                           </div>
                         </td>
-                        <td className={editable ? 'ga-cell-editable' : ''}>
+                        <td className={`${editable ? 'ga-cell-editable' : ''}${contentPending[g.id] ? ' ga-cell--ai' : ''}`}>
                           <Cell
                             editable={editable}
                             value={rowOf(g).contents}
                             label={`Nội dung của MT${g.no}`}
                             onChange={(v) => setRow(g, 'contents', v)}
                           />
+                          {editable && rewriteContents && (
+                            <ContentAi
+                              goal={g}
+                              lines={contentLinesOf(rowOf(g).contents)}
+                              pending={contentPending[g.id]}
+                              busy={rewrite.busy || activityRun.cooling}
+                              onAsk={(lineIndex) => setRewrite({ scope: { goalId: g.id, lineIndex }, busy: false })}
+                              onKeep={() => keepContent(g.id)}
+                              onDrop={() => dropContent(g)}
+                            />
+                          )}
                         </td>
                         <td>
                           {cardsOf(g).length > 0 ? (
@@ -327,7 +492,7 @@ export function ThemePlanBody({
                                   title={`Gợi ý hoạt động (AI) cho MT${g.no}`}
                                   aria-label={`Gợi ý hoạt động bằng AI cho MT${g.no}`}
                                   loading={ai.busy && String(ai.goalId) === String(g.id)}
-                                  disabled={ai.busy}
+                                  disabled={ai.busy || activityRun.cooling}
                                   onClick={() => askAi(g.id)}
                                 >
                                   <Sparkles size={16} aria-hidden />

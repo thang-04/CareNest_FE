@@ -29,8 +29,8 @@ export const INTEGRATION_MODULES = {
   guardian: {
     source: 'api',
     routes: ['/children/activation'],
-    files: ['src/services/account/api/guardianApi.js'],
-    facades: ['src/services/account/guardianService.js'],
+    files: ['src/services/account/api/guardianApi.js', 'src/services/account/api/phoneChangeApi.js'],
+    facades: ['src/services/account/guardianService.js', 'src/services/guardianPhoneService.js'],
   },
   'school-config': {
     source: 'api',
@@ -130,6 +130,8 @@ export const INTEGRATION_MODULES = {
       'src/services/http/schoolYearIds.js',
     ],
     facades: ['src/services/children/childrenService.js', 'src/services/children/healthCheckService.js'],
+    // G94-180 (PR 154 của BE): màn Sửa hồ sơ chỉ cho đổi ảnh trong chế độ demo trong lúc chờ BE.
+    pending: ['PUT /children/{x}/photo', 'PUT /children/{x}/guardian-photos/{x}'],
   },
   // Đón trẻ trên BE (PickupController); lớp lấy GET /pickups/classes theo quyền PICKUP_RECORD, không qua school-lookup
   pickup: {
@@ -182,7 +184,7 @@ export const INTEGRATION_MODULES = {
   'meal-plan': {
     source: 'api',
     // Cân đối khẩu phần đọc kế hoạch tuần và bản cân đối ngày /nutrition/day-balances
-    routes: ['/menu/weekly', '/menu/statistics', '/menu/nutrition'],
+    routes: ['/menu/weekly', '/menu/nutrition'],
     files: ['src/services/mealPlanApi.js', 'src/services/dayBalanceApi.js'],
   },
   // Mẫu thực đơn một ngày theo khối trên BE /nutrition/menu-templates (NUT-13, đổi 04/11)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PenLine, Soup } from '@/components/ui/icons';
+import { Button } from './Button';
 import { LottiePlayer } from './LottiePlayer';
 import { modalStack } from './modalStack';
 
@@ -18,8 +19,17 @@ const DEFAULT_STEPS = {
 /**
  * Lớp phủ khi AI đang chạy (ngoại lệ có blur của DESIGN.md): mặc định phủ cả màn, trên modal, dưới toast.
  * kind: 'cooking' (thực đơn) | 'writing'. `scoped`: chỉ phủ khối cha có `position: relative`.
+ * `lock`: khóa cả bàn phím trong lúc chờ (kế hoạch giáo dục: mỗi lúc chỉ một việc AI).
+ * `onCancel`: hiện nút Hủy ngay từ đầu (Tiền 28/11/2026).
  */
-export function AiWorkingOverlay({ kind = 'writing', text = 'AI đang soạn…', steps = DEFAULT_STEPS[kind], scoped = false }) {
+export function AiWorkingOverlay({
+  kind = 'writing',
+  text = 'AI đang soạn…',
+  steps = DEFAULT_STEPS[kind],
+  scoped = false,
+  lock = false,
+  onCancel,
+}) {
   const [step, setStep] = useState(0);
   const art = ART[kind] || ART.writing;
 
@@ -37,6 +47,21 @@ export function AiWorkingOverlay({ kind = 'writing', text = 'AI đang soạn…'
     return () => modalStack.remove(token);
   }, [scoped]);
 
+  // Lớp phủ chỉ chặn chuột: bỏ focus và nuốt phím để không gõ, Enter hay Ctrl+S phía dưới (vẫn cho tải lại trang)
+  useEffect(() => {
+    if (!lock) return undefined;
+    if (!document.activeElement?.closest?.('.ai-veil')) document.activeElement?.blur?.();
+    const stop = (e) => {
+      // Phím trên nút của lớp phủ (Enter/Space ở nút Hủy) vẫn dùng được
+      if (e.target?.closest?.('.ai-veil')) return;
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', stop, true);
+    return () => window.removeEventListener('keydown', stop, true);
+  }, [lock]);
+
   const veil = (
     <div className={`ai-veil ${scoped ? 'ai-veil--scoped' : ''}`} role="status" aria-live="polite" aria-busy="true">
       <div className="ai-veil__body">
@@ -50,6 +75,11 @@ export function AiWorkingOverlay({ kind = 'writing', text = 'AI đang soạn…'
           <div key={step} className="ai-veil__step">
             {steps[step]}
           </div>
+        )}
+        {onCancel && (
+          <Button autoFocus onClick={onCancel}>
+            Hủy
+          </Button>
         )}
       </div>
     </div>

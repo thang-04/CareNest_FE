@@ -15,10 +15,12 @@ export const setPasswordWithToken = (body) => authRepo.setPasswordWithToken(body
 export const changePassword = (body, user) => authRepo.changePassword(body, user);
 export const getProfile = async (user) => {
   if (AUTH_USE_MOCK) return businessRepo.getProfile(user);
-  const account = await api.getProfile();
-  return { ...normalizeAccountProfile(account), profileEditable: false };
+  return normalizeAccountProfile(await api.getProfile());
 };
-export const updateProfile = (patch, user) => (AUTH_USE_MOCK ? businessRepo : api).updateProfile(patch, user);
+export const updateProfile = async (patch, user) => {
+  if (AUTH_USE_MOCK) return businessRepo.updateProfile(patch, user);
+  return normalizeAccountProfile(await api.updateProfile(patch));
+};
 export const getNotification = (id, user) => businessRepo.getNotification(id, user);
 
 export const IS_OTP_DEMO = AUTH_USE_MOCK;

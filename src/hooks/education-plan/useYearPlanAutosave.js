@@ -49,8 +49,9 @@ export function useYearPlanAutosave({ doc, setDoc, enabled, mayBackup, save, use
       read: () => latest.current.doc,
       enabled: () => latest.current.enabled && navigator.onLine,
       write: (snapshot, requestId) => latest.current.save(snapshot, requestId),
-      accept: (saved, snapshot) => {
-        const current = reconcileYearPlanIds(latest.current.doc, snapshot, saved);
+      accept: (saved, snapshot, merge) => {
+        const draft = latest.current.doc;
+        const current = reconcileYearPlanIds(merge ? merge(draft) : draft, snapshot, saved);
         const baseline = reconcileYearPlanIds(snapshot, snapshot, saved);
         if (yearPlanContentKey(current) === yearPlanContentKey(baseline)) {
           try {
@@ -168,6 +169,10 @@ export function useYearPlanAutosave({ doc, setDoc, enabled, mayBackup, save, use
     },
     current: () => latest.current.doc,
     save: saveNow,
+    savePatch(makeSnapshot, merge) {
+      if (!savedDoc.current) return Promise.resolve(false);
+      return queue.current.savePatch(makeSnapshot(savedDoc.current), merge);
+    },
     settle: () => queue.current.settle(),
     // Dùng mốc (hoặc bản đã lưu): thay toàn bộ nội dung; mốc gốc thành lần soạn này, dọn khi ghi mốc mới
     restore(entry) {

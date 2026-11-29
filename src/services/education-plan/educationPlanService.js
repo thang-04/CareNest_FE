@@ -1,5 +1,13 @@
 import { calendarPayload } from '@/models/education-plan/branchCalendar.mjs';
-import { educationPlanApi as repo } from '@/services/education-plan/api/educationPlanApi';
+import { isDemoModule } from '@/services/demoSource';
+import { educationPlanApi } from '@/services/education-plan/api/educationPlanApi';
+
+// Module chỉ có bản API, không có dữ liệu demo: build mock không gọi mạng (tránh lỗi kết nối và 401 làm văng phiên đăng nhập mock)
+const DEMO_UNAVAILABLE = 'Kế hoạch giáo dục chỉ dùng được khi nối máy chủ; bản dữ liệu demo chưa có chức năng này.';
+const unavailable = () => Promise.reject(Object.assign(new Error(DEMO_UNAVAILABLE), { status: 501, isApiError: true }));
+const repo = isDemoModule('education-plan')
+  ? new Proxy(educationPlanApi, { get: (api, key) => (typeof api[key] === 'function' ? unavailable : api[key]) })
+  : educationPlanApi;
 
 /** Facade: UI only calls these functions. */
 export const getEducationPlans = (user, filter) => repo.getAll(user, filter);
@@ -72,9 +80,8 @@ export const getClassDocChecks = (kind, docKey) => repo.getClassDocChecks(kind, 
 export const editDayByRequest = (docKey, prompt) => repo.editDayByRequest(docKey, prompt);
 // BE:EDU-103 — AI gom nội dung vào chủ đề ở kế hoạch tổ (nháp, áp dụng chỉ thêm tick) và log tỉ lệ giữ
 export const matchThemeContents = (planId, body) => repo.matchThemeContents(planId, body);
+export const rewriteClassContents = (body) => repo.rewriteClassContents(body);
 export const matchGoalContents = (planId, options) => repo.matchGoalContents(planId, options);
-// BE:EDU-104 — lấy tick từ kế hoạch tổ năm trước (FE ghép chủ đề/nội dung, áp dụng chỉ thêm tick)
-export const getPreviousYearTicks = (planId) => repo.getPreviousYearTicks(planId);
 export const sendAiFeedback = (body) => repo.sendAiFeedback(body);
 
 export const previewClassCalendar = (request) =>
