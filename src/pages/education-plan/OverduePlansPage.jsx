@@ -13,7 +13,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { getOverdueBoard } from '@/services/education-plan/educationPlanService';
 import { ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
 import { planRoute } from '@/models/education-plan/planLevel.mjs';
-import { OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
+import { earliestExtensionBefore, OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
 
 const EMPTY_FILTER = { ageGroupId: '', classId: '', kind: '', semesterNo: '' };
 const PAGE_SIZE = 5;
@@ -337,6 +337,7 @@ function OverduePlansForYear({ schoolYearId }) {
       {target && (
         <ExtendDeadlineModal
           title={target.length > 1 ? `Mở hạn ${target.length} kế hoạch` : `Mở hạn: ${target[0].title}`}
+          extensionBefore={earliestExtensionBefore(target)}
           onClose={() => setTarget(null)}
           onConfirm={extend}
         />

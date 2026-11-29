@@ -24,6 +24,7 @@ const Link=({children,to})=><a href={to}>{children}</a>, Plus=()=>null, RotateCc
 const YearPlanStatusBadge=({status})=><span data-status={status}>{status}</span>;
 const VersionBadge=()=> <span className="chip">Phiên bản màu</span>;
 const useAsync=(fn)=>{ const r=fn(); return {data:r instanceof Promise ? (context.queue ?? null) : r,loading:false,reload:()=>{}}; }, usePolling=()=>{}, getReviewQueue=async()=>[];
+const getPlanYearAgeGroups=()=>context.yearAgeGroups ?? [{code:'ag-5'}];
 // BE giả của danh sách phân trang + số liệu (edu-list-paging): ẩn bản ban hành có bản ban hành mới hơn cùng năm, nhóm tuổi
 const levelGoals=(f)=>(context.goals||[]).filter((g)=>levelOf(g)===f.planLevel);
 const isReplaced=(g)=>g.status==='APPROVED'&&(context.goals||[]).some((x)=>x.status==='APPROVED'&&x.ageGroupId===g.ageGroupId&&x.schoolYearId===g.schoolYearId&&x.versionNo>g.versionNo);
@@ -199,6 +200,22 @@ test('explicit empty annual creation scopes from server remain authoritative', (
     context.role = 'vp';
     context.eduConfig = { schoolYearCreationScopes: [] };
     assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalListPage, { planLevel: 'SCHOOL_YEAR' })), /school-year-plans\/new/);
+  } finally {
+    Object.keys(context).forEach((key) => delete context[key]);
+    Object.assign(context, previous);
+  }
+});
+
+test('annual create button requires a configured group without a plan in the selected year', () => {
+  const previous = { ...context };
+  const html = () => renderToStaticMarkup(React.createElement(GoalListPage, { planLevel: 'SCHOOL_YEAR' }));
+  try {
+    context.yearAgeGroups = [{ code: 'ag-5' }];
+    context.eduConfig = { schoolYearCreationScopes: ['ag-4', 'ag-5'] };
+    context.goals = [{ id: 'existing', planLevel: 'SCHOOL_YEAR', ageGroupId: 'ag-5', status: 'DRAFT' }];
+    assert.doesNotMatch(html(), /school-year-plans\/new/);
+    context.yearAgeGroups.push({ code: 'ag-4' });
+    assert.match(html(), /school-year-plans\/new/);
   } finally {
     Object.keys(context).forEach((key) => delete context[key]);
     Object.assign(context, previous);

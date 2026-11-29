@@ -2345,7 +2345,7 @@ h2.ga-cur-domain__head {
   padding-bottom: var(--space-2-5);
 }
 /* Ô ngày lệch (không trọn tuần thứ 2 – thứ 6 hoặc khác năm học): chữ đỏ, gợi ý dời ngày ngay dưới (Tiền 04/11) */
-.table.ga-goal-table td.ga-date--bad .ga-cal__trigger {
+.table.ga-goal-table :is(.ga-date--bad .ga-cal__trigger, .ga-cal__trigger[aria-invalid='true']) {
   color: var(--color-danger-fg);
 }
 .ga-date-sug .link-btn,

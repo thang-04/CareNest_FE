@@ -14,7 +14,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { usePolling } from '@/hooks/usePolling';
 import { LoadingState, ErrorState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
-import { getGoalPage, getGoalStats, getReviewQueue } from '@/services/education-plan/educationPlanService';
+import { getGoalPage, getGoalStats, getPlanYearAgeGroups, getReviewQueue } from '@/services/education-plan/educationPlanService';
 import { isReviewTurn } from '@/models/education-plan/reviewTurn.mjs';
 import { Button } from '@/components';
 import { DEFAULT_WORKFLOW_POLICY } from '@/models/education-plan/eduConfig';
@@ -88,13 +88,12 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   // EDU-89: năm đã kết thúc / năm sắp tới chưa tới ngày mở chuẩn bị ⇒ chỉ xem, không lập kế hoạch
   const yearOpt = yearOption;
   const yearWritable = !!yearOpt && (yearOpt.status === 'ACTIVE' || yearOpt.preparing);
+  const canAuthor = annual && yearWritable && !principalViewer && (creationScopes ? creationScopes.length > 0 : isYearCreator);
+  const { data: yearAgeGroups } = useAsync(() => getPlanYearAgeGroups(schoolYearId), [schoolYearId], {
+    enabled: !!canAuthor && !!schoolYearId,
+  });
   const canCreate =
-    annual &&
-    yearWritable &&
-    !principalViewer &&
-    (creationScopes
-      ? creationScopes.some((id) => !withPlan.includes(id))
-      : isYearCreator && (!user.ageGroupId || !withPlan.includes(user.ageGroupId)));
+    canAuthor && (yearAgeGroups || []).some(({ code }) => (!creationScopes || creationScopes.includes(code)) && !withPlan.includes(code));
 
   // Bản đã ban hành có bản mới hơn thay thế: hiện "Đã thay thế" (cờ current từ BE), mặc định ẩn (Tiền 12/11/2026)
   const replaced = (g) => g.status === EDU_STATUS.APPROVED && g.current === false;

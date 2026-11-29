@@ -63,11 +63,13 @@ export const getAllClassDocSummaries = async (schoolYearId, user, kinds, filter 
 export const getClassDocSummaries = (schoolYearId, user, filter) => repo.getClassDocSummaries(schoolYearId, filter);
 export const getClassDoc = (kind, docKey) => repo.getClassDoc(kind, docKey);
 export const getClassDocContext = (schoolYearId) => repo.getClassDocContext(schoolYearId);
+export const getBranchView = (schoolYearId, classId) => repo.getBranchView(schoolYearId, classId);
 export const saveClassDoc = (kind, doc, user, options) => repo.saveClassDoc(kind, doc, options);
 export const actOnClassDoc = (kind, id, body, user, options) => repo.actOnClassDoc(kind, id, body, options);
 
 // Cấu hình kế hoạch giáo dục của trường (lĩnh vực, người ký, dòng hoạt động tuần)
 export const getEduConfig = () => repo.getEduConfig();
+export const getPlanYearAgeGroups = (schoolYearId) => repo.getPlanYearAgeGroups(schoolYearId);
 export const getEduConfigCached = () => repo.getEduConfigCached();
 export const saveEduConfig = (cfg) => repo.saveEduConfig(cfg);
 

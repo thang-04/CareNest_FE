@@ -72,3 +72,22 @@ test('nextThemeDates chains a new theme after the previous one, skips whole-week
   assert.equal(nextThemeDates([{ start: '2027-05-17', end: '2027-05-21' }], [], year, 2), null);
   assert.equal(nextThemeDates([{ start: '2026-09-07', end: '' }], [], year, 2), null);
 });
+
+test('new annual themes suggest four teaching weeks from the next eligible Monday', async () => {
+  const { nextThemeDates } = await import('@/models/education-plan/goalTable');
+  const year = { start: '2026-09-01', end: '2027-05-31' };
+  const breaks = [{ start: '2026-11-30', end: '2026-12-04' }, { start: '2026-12-10' }];
+  assert.deepEqual(nextThemeDates([], breaks, year, undefined, '2026-11-24'), { start: '2026-12-07', end: '2027-01-01' });
+});
+
+test('one-day breaks overlap on shared endpoints and saved historical starts can remain', async () => {
+  const { overlappingBreaks, hasNewPastThemeStart } = await import('@/models/education-plan/goalTable');
+  const span = { id: 'a', start: '2026-12-07', end: '2026-12-09' };
+  const sameDay = { id: 'b', start: '2026-12-09' };
+  const nextDay = { id: 'c', start: '2026-12-10' };
+  assert.deepEqual(overlappingBreaks(span, [span, sameDay, nextDay]), [sameDay]);
+  assert.deepEqual(overlappingBreaks(sameDay, [span, sameDay, nextDay]), [span]);
+  assert.equal(hasNewPastThemeStart(span, [span], '2026-12-10'), false);
+  assert.equal(hasNewPastThemeStart({ ...span, start: '2026-12-06' }, [span], '2026-12-10'), true);
+  assert.equal(hasNewPastThemeStart(nextDay, [], '2026-12-10'), false);
+});

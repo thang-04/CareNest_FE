@@ -39,6 +39,8 @@ export default function DatePickerCell({
   max,
   disabled = false,
   compact = false,
+  invalid = false,
+  errorId,
   // false: chỉ đổi ngày, không xóa trắng (vd. chủ đề nhánh: xóa ngày làm mất tên nhánh)
   clearable = true,
 }) {
@@ -86,10 +88,16 @@ export default function DatePickerCell({
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const m = e.target.value.trim().match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/);
-    if (!m) return;
+    if (!m) {
+      setTypeError('Nhập ngày theo định dạng dd/mm/yyyy.');
+      return;
+    }
     const y = Number(m[3] || view.getUTCFullYear());
     const d = new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[1])));
-    if (d.getUTCDate() !== Number(m[1])) return;
+    if (d.getUTCDate() !== Number(m[1]) || d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCFullYear() !== y) {
+      setTypeError('Ngày không hợp lệ.');
+      return;
+    }
     if (outside(isoOf(d))) {
       setTypeError(`Chọn ngày trong năm học: ${fmtDate(min)} – ${fmtDate(max)}`);
       return;
@@ -120,6 +128,8 @@ export default function DatePickerCell({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={errorId}
         onClick={toggle}
       >
         {value ? <span>{displayDate}</span> : <span className="muted">{compact ? 'dd/mm/yyyy' : 'Chọn ngày'}</span>}

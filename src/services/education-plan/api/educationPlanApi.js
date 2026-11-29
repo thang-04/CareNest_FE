@@ -379,6 +379,11 @@ export const educationPlanApi = {
     return axiosClient.get('/education-plans/class-docs/summary', { params, timeout: LIST_TIMEOUT });
   },
   getClassDoc: (kind, docKey) => axiosClient.get(`/education-plans/class-docs/${kind}/${encodeURIComponent(docKey)}`),
+  getBranchView: (schoolYearId, classId) =>
+    axiosClient.get('/education-plans/class-docs', {
+      params: { ...yearParam(schoolYearId), view: 'BRANCH', ...(serverId(classId) != null ? { classId: serverId(classId) } : {}) },
+      timeout: LIST_TIMEOUT,
+    }),
   getClassDocContext: async (schoolYearId) => {
     const id = serverId(schoolYearId) ?? (schoolYearId ? buildRefs(await loadConfig()).schoolYearId(String(schoolYearId)) : null);
     return axiosClient.get('/education-plans/class-docs/context', { params: id == null ? {} : { schoolYearId: id } });
@@ -386,6 +391,7 @@ export const educationPlanApi = {
   getOverdueClassPlans: (schoolYearId) =>
     axiosClient.get('/education-plans/class-docs/overdue', { params: yearParam(schoolYearId), timeout: LIST_TIMEOUT }),
   getEduConfig: () => loadEduConfig(),
+  getPlanYearAgeGroups: (schoolYearId) => axiosClient.get('/age-groups', { params: yearParam(schoolYearId) }),
   // Provider mọi trang: cấu hình + luồng duyệt + chính sách thời lượng tải một lần mỗi phiên trang (lưu cấu hình thì tải lại)
   getEduConfigCached: () => {
     eduConfigCache ||= loadEduConfig().catch((err) => {

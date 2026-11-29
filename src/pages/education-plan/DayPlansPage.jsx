@@ -2,6 +2,7 @@ import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { classFilterPath, ClassPageEmpty, docReview, useClassPlanContext } from '@/components/education-plan/planUi';
+import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { Card, DocAvailabilityBadge, EduStatusBadge, EmptyCard, FoldAllButton, PageHead } from '@/components/education-plan/eduUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
@@ -45,17 +46,21 @@ export default function DayPlansPage() {
 
 function DayPlansWeek({ classId, params }) {
   const navigate = useNavigate();
+  const { user } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
   const [issue, setIssue] = useState(null);
   if (ctx.loading) return <LoadingState />;
   const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
+  const leader = ctx.cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   if (!weeks.length)
     return (
       <ClassPageEmpty
-        showAllAges
+        showAllAges={!leader}
+        fixedAgeGroups={leader?.ageGroups}
         crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục ngày' }]}
         title="Kế hoạch giáo dục ngày"
-        classes={ctx.classes}
+        classes={leader?.classes || ctx.classes}
         classId={classId}
         onPick={(id, age) => navigate(classFilterPath('/education/day-plans', id, age))}
         emptyTitle={ctx.cls ? 'Chưa có tuần học' : 'Không tìm thấy lớp'}
@@ -98,6 +103,8 @@ function DayPlansList({ classId }) {
   // Người khác gửi/duyệt/trả lại kế hoạch giáo dục ngày thì trang tự cập nhật
   usePolling(() => pollClassDocs?.().catch(() => {}));
   if (ctx.loading) return <LoadingState />;
+  const leader = cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   const head = (extra = null) => (
     <div className="ga-sticky-head">
       <PageHead

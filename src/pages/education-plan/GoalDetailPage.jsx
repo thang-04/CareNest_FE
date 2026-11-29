@@ -278,6 +278,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
                 key={JSON.stringify([user.id, schoolYearId, g.id])}
                 title={`Mở hạn: ${g.title}`}
                 canExtend={g.timeLock?.canUnlock}
+                extensionBefore={g.timeLock?.extensionBefore}
                 onExtend={async (input) => {
                   let failure;
                   const saved = await unlockGoal(g.id, input, { onError: (err) => (failure = err) });

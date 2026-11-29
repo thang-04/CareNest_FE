@@ -277,7 +277,9 @@ export const state={schoolYearId:42,user:{id:'teacher'},requests:[]};
 const useEducationPlan=()=>state, ageRangeOptions=()=>[];
 const api={list:(_user,query)=>state.requests.push(query)};
 const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
-const PageHead='header', FilterSelect='select', SearchSubmit='search-box', FilterChips='div', Card='section', EmptyState='div';
+const PageHead='header', FilterSelect='select', FilterText='filter-text', SearchSubmit='search-box', FilterChips='div', Card='section', EmptyState='div';
+const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'},{id:'MG_3_4',name:'Mẫu giáo 3-4 tuổi'}];
+const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],home:null}:u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
 `);
   const render = () => {
     const wrapper = app.render(app.default, app.componentState());
@@ -293,11 +295,27 @@ const PageHead='header', FilterSelect='select', SearchSubmit='search-box', Filte
   app.state.schoolYearId = null;
   render();
   assert.equal(app.state.requests.length, 2);
+
+  // EDU-98 ngoại lệ Tổ trưởng: nhóm tuổi cố định theo nhóm được giao, không có ô chọn
+  app.state.schoolYearId = 42;
+  app.state.user = { id: 'leader', role: 'TEAM_LEADER', ageGroupId: 'MG_4_5' };
+  const [, page] = render();
+  assert.equal(app.state.requests.at(-1).ageGroupId, 'MG_4_5');
+  const nodes = descendants(page);
+  assert.ok(nodes.some((n) => n.type === 'filter-text' && n.props.label === 'Nhóm tuổi'));
+  assert.ok(!nodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
+
+  // Giáo viên dạy lớp của hai nhóm tuổi: khóa hẳn, hiện cả hai nhóm, không gửi bộ lọc nhóm
+  app.state.user = { id: 'teacher', role: 'TEACHER', fixedGroups: ['MG_3_4', 'MG_4_5'] };
+  const multi = descendants(render()[1]);
+  assert.equal(app.state.requests.at(-1).ageGroupId, null);
+  assert.ok(multi.some((n) => n.type === 'filter-text' && n.props.value === 'Mẫu giáo 3-4 tuổi, Mẫu giáo 4-5 tuổi'));
+  assert.ok(!multi.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
 });
 
 test('R-01 mở hạn hàng loạt giữ đúng đích khi đổi năm và không ghi kết quả vào năm mới', async () => {
   const app = await compileComponent('../../src/pages/education-plan/OverduePlansPage.jsx', hookStubs + `
-import { overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
+import { earliestExtensionBefore, overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
 export const state = {schoolYearId:5, user:{id:'principal'}, goals:[], classes:[], semesterPackages:[], themeDossiers:[], loading:false};
 const useEducationPlan=()=>state, useGoalDetails=()=>{}, usePolling=()=>{};
 const useSearchParams=()=>[new URLSearchParams(), ()=>{}];
@@ -345,4 +363,30 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   assert.ok(next.filter((node) => node.type === 'input' && node.props.type === 'checkbox').every((node) => !node.props.checked));
   assert.ok(next.some((node) => React.Children.toArray(node.props.children).includes('B-1')));
   assert.equal(app.state.reloads, 0);
+});
+
+test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
+  const app = await compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
+export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
+  classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
+const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{};
+const sameAgeRange=(a,b)=>String(a)===String(b), ageRangeOptions=()=>[];
+const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
+const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
+const getClassDocSummaries=(_y,_u,query)=>state.requests.push(query);
+const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
+const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='section', EmptyState='div', LoadingState='div',
+  ErrorState='div', Pagination='div', Checkbox='input', DataTable='table', Link='a', EduStatusBadge='span', DeadlineBadge='span', fmtDate=(d)=>d;
+`);
+  const nodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
+  assert.deepEqual(app.state.requests.at(-1).classIds, ['c1']);
+  assert.ok(nodes.some((n) => n.type === 'filter-text' && n.props.label === 'Nhóm tuổi' && n.props.value === 'Mẫu giáo 4-5 tuổi'));
+  assert.ok(!nodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
+  const classSelect = nodes.find((n) => n.type === 'select' && n.props.label === 'Lớp');
+  assert.deepEqual(classSelect.props.options.map((o) => o.value), ['', 'c1']);
+
+  app.state.user = { id: 'vp', role: 'VICE_PRINCIPAL' };
+  const vpNodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
+  assert.ok(vpNodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
+  assert.deepEqual(app.state.requests.at(-1).classIds, []);
 });

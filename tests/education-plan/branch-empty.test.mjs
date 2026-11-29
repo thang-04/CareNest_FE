@@ -18,6 +18,10 @@ const stubs = `
   const useClassPlanContext = () => ctx;
   const useEducationPlan = () => ({ pollClassDocs: async () => {} });
   const usePolling = () => {};
+  const useAuth = () => ({ user: null });
+  const ROLES = {};
+  const hasBePermission = () => false;
+  const fixedAgeScope = () => null;
   const useState = React.useState;
   const LoadingState = () => <p>Đang tải</p>;
   export let pick;
