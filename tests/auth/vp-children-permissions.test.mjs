@@ -61,6 +61,8 @@ test('AUTH-07: trang PHT không có mã sửa nào thì báo đang chỉ xem; c�
   assert.equal(isVpReadOnlyPage(beVp(['CHILD_PLACEMENT']), '/children'), false);
   assert.equal(isVpReadOnlyPage(beVp([]), '/menu/foods/12'), true);
   assert.equal(isVpReadOnlyPage(beVp(['NUTRITION_MANAGE']), '/menu/foods'), false);
+  // NUT-17: định mức chỉ HT sửa, PHT dinh dưỡng vẫn được báo chỉ xem
+  assert.equal(isVpReadOnlyPage(beVp(['NUTRITION_MANAGE']), '/menu/setup'), true);
   assert.equal(isVpReadOnlyPage(beVp([]), '/kitchen/stock-history'), false);
   assert.equal(isVpReadOnlyPage({ role: 'VICE_PRINCIPAL' }, '/children'), false);
   assert.equal(isVpReadOnlyPage({ role: 'PRINCIPAL', bePermissions: [] }, '/children'), false);

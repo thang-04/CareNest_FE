@@ -6,7 +6,9 @@ import { hasBePermission } from '@/utils/bePermissions';
  */
 const READ_ONLY_PAGES = [
   [/^\/children$/, ['CHILD_ENROLL', 'CHILD_PROFILE_EDIT', 'CHILD_PLACEMENT', 'PARENT_ACCOUNT_MANAGE']],
-  [/^\/menu\/(foods|dishes|setup|suppliers)(\/|$)/, ['NUTRITION_MANAGE']],
+  [/^\/menu\/(foods|dishes|suppliers)(\/|$)/, ['NUTRITION_MANAGE']],
+  // NUT-17: định mức, bữa, giá suất chỉ HT sửa; PHT dinh dưỡng có NUTRITION_MANAGE vẫn chỉ xem
+  [/^\/menu\/setup(\/|$)/, ['MEAL_CONFIG_MANAGE']],
   [/^\/menu\/(weekly|templates)(\/|$)/, ['MENU_MANAGE']],
   [/^\/kitchen\/(dry-stock|stock-receipts|forecast|fresh-receipts)(\/|$)/, ['STOCK_MANAGE']],
   [/^\/kitchen\/food-samples(\/|$)/, ['FOOD_SAFETY_APPROVE']],
