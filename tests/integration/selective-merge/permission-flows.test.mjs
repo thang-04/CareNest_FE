@@ -75,10 +75,21 @@ test('toggleFlow chỉ đổi mã chỉnh được và giữ quan hệ cần-có
 
 test('accountDutyTags: tag dinh dưỡng chỉ cho Phó hiệu trưởng có NUTRITION_MANAGE từ BE', () => {
   assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['NUTRITION_MANAGE'] }), [
-    { key: 'nutrition', label: 'Phụ trách dinh dưỡng' },
+    { key: 'nutrition', label: 'Phụ trách dinh dưỡng', short: 'Dinh dưỡng' },
   ]);
   assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['MENU_MANAGE'] }), []);
   assert.deepEqual(accountDutyTags({ role: 'PRINCIPAL', bePermissions: ['NUTRITION_MANAGE'] }), []);
   assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL' }), [], 'mock không có bePermissions');
   assert.deepEqual(accountDutyTags(null), []);
+});
+
+test('accountDutyTags: PHT còn EDU_ACADEMIC_DUTY mang nhãn chuyên môn; PHT dinh dưỡng bị thu hồi thì không (EDU-108)', () => {
+  assert.deepEqual(
+    accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['EDU_ACADEMIC_DUTY', 'STOCK_MANAGE'] }).map((t) => t.key),
+    ['academic'],
+  );
+  assert.deepEqual(
+    accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['NUTRITION_MANAGE', 'MENU_MANAGE'] }).map((t) => t.short),
+    ['Dinh dưỡng'],
+  );
 });
