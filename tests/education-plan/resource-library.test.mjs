@@ -57,3 +57,11 @@ test('FR-013 EDU-87 SC-005: Cùng MT (kể cả mã Bộ năm trước) → Cùn
     [3, 2, 4, 1],
   );
 });
+
+test('EDU-87 (Tiền 30/11/2026): hộp thêm học liệu không có ô Nhóm tuổi, luôn lọc theo nhóm tuổi của lớp', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../src/components/education-plan/ResourcePickerModal.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /label="Nhóm tuổi"/);
+  assert.match(src, /const age = rangeOptionId\(context\.ageGroupId\)/);
+  assert.match(src, /ageGroupId: age \|\| null/);
+});

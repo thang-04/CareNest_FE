@@ -181,7 +181,10 @@ export function ClassPicker({ classes, classId, onPick, showAllAges = false, fix
       {fixedAgeGroups ? (
         <FilterText
           label="Nhóm tuổi"
-          value={fixedAgeGroups.map((code) => AGE_GROUPS.find((group) => group.id === code)?.name || code).join(', ')}
+          // Tiền 30/11/2026: chỉ nhóm tuổi của lớp đang chọn (tổ trưởng dạy lớp nhóm khác không hiện như quản lý 2 nhóm)
+          value={(current?.ageGroupId != null ? [current.ageGroupId] : fixedAgeGroups)
+            .map((code) => AGE_GROUPS.find((group) => String(group.id) === String(code))?.name || code)
+            .join(', ')}
         />
       ) : !showAllAges && groups.length < 2 ? (
         <FilterText label="Nhóm tuổi" value={groups[0]?.name} />

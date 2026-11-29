@@ -25,8 +25,11 @@ const isoPlus = (days) => {
 let cls;
 let target; // thứ Hai của tuần duy nhất còn trống tên (tuần học đầu tiên của học kỳ 2)
 
+// PHT/HT thấy bản đang chờ duyệt ở danh sách duyệt (view=REVIEW); danh sách mặc định chỉ có bản đã ban hành
 const packageOf = async (user, no) =>
-  (await api(user, 'GET', DOCS)).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === no);
+  (await api(user, 'GET', user === U.tl || user === U.tl2 ? DOCS : `${DOCS}?view=REVIEW`)).data.semesterPackages.find(
+    (p) => String(p.classId) === String(cls.id) && p.semesterNo === no,
+  );
 // Spec 004: kế hoạch giáo dục chủ đề phải đủ kế hoạch chủ đề, kế hoạch tuần mới gửi được ⇒ soạn nhanh phần còn thiếu qua API (trừ tên nhánh)
 const fillPackage = async (no) => {
   const pkg = await packageOf(U.tl, no);
@@ -164,18 +167,19 @@ test('ST-004-02 gói thiếu phần thì chưa gửi được và liệt kê m�
   const before = await packageOf(U.tl, 2);
   if ((before.missing || []).some((m) => m.kind !== 'branch')) {
     await spaGo(page, `/education/theme-plans/${cls.id}?hk=2`);
-    await expect(page.getByRole('combobox', { name: 'Học kỳ' })).toHaveValue('2');
+    // EDU-112 (Tiền 29/11/2026): ?hk=2 mở thẳng chủ đề đầu của học kỳ 2, không còn ô chọn Học kỳ
     // Tiền 11/11/2026: điều kiện còn thiếu chỉ hiện (chữ đỏ) sau khi bấm Gửi duyệt, không mở hộp gửi
-    await expect(page.getByText(/Còn thiếu \d+ mục trước khi gửi/)).toHaveCount(0);
+    await expect(page.getByText(/còn thiếu \d+ mục/i)).toHaveCount(0);
     await clickAction(page, 'Gửi duyệt học kỳ 2');
-    await expect(page.getByRole('alert').filter({ hasText: /Còn thiếu \d+ mục trước khi gửi/ })).toBeVisible();
+    // EDU-112 (Tiền 29/11/2026): bảng Tiến độ học kỳ chỉ hiện sau khi gửi mà thiếu nội dung
+    await expect(page.getByText(/Chưa gửi duyệt được: còn thiếu \d+ mục/)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   await fillPackage(2);
   expect((await packageOf(U.tl, 2)).missing || []).toEqual([]);
   // Phần thiếu soạn qua API ⇒ tải lại trang để nạp dữ liệu mới
   await page.goto(`/education/theme-plans/${cls.id}?hk=2`);
-  await expect(page.getByText(/Còn thiếu \d+ mục/)).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText(/còn thiếu \d+ mục/i)).toHaveCount(0, { timeout: 30_000 });
   const send = async () => {
     await clickAction(page, 'Gửi duyệt học kỳ 2');
     const dialog = page.getByRole('dialog');
@@ -227,7 +231,8 @@ test('ST-004-03 PHT mở gói từ hàng chờ duyệt, duyệt trên trang Kế
     expect(step.status, step.desc).toBe(200);
   }
   await login(page, U.vp);
-  await spaGo(page, `/education/theme-plans/${cls.id}?hk=2`);
+  // Đường dẫn như hàng chờ duyệt (PlanReviewQueuePage): có review=1 thì PHT thấy bản đang chờ duyệt
+  await spaGo(page, `/education/theme-plans/${cls.id}?hk=2&plan=${encodeURIComponent(pending.yearPlanId)}&review=1`);
   await clickAction(page, 'Duyệt');
   const dialog = page.getByRole('dialog');
   const acted = page.waitForResponse((r) => r.url().includes(`${DOCS}/semester/`) && r.url().endsWith('/actions'));
@@ -261,9 +266,14 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
   await page.getByRole('tab', { name: 'Kế hoạch tuần', exact: true }).click();
   const weekCard = page.getByRole('tabpanel');
   await expect(weekCard.getByText('Kế hoạch tuần chưa được duyệt')).toHaveCount(0);
-  if (editable) await expect(weekCard.locator('textarea:not([disabled])').first()).toBeVisible();
-  else await expect(weekCard.locator('textarea:not([disabled]), input:not([disabled])')).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: 'Tuần' })).toHaveValue(week.weekStart);
+  if (editable) {
+    // Trang mở ở chế độ xem; gói học kỳ đã ban hành nên nút Soạn mở được chế độ sửa (EDU-118)
+    await clickAction(page, 'Soạn');
+    await expect(page.getByRole('tabpanel').locator('textarea:not([disabled])').first()).toBeVisible();
+  } else await expect(weekCard.locator('textarea:not([disabled]), input:not([disabled])')).toHaveCount(0);
+  // EDU-112 (Tiền 29/11/2026): ô chọn Tuần thay bằng hàng nút "Chuyển tuần"; tuần đang mở đánh dấu aria-current
+  await expect(page.getByRole('navigation', { name: 'Chuyển tuần' }).locator('[aria-current="true"]')).toContainText('Đang mở');
+  await expect(page.getByText(dmy(week.weekStart)).first()).toBeVisible();
 });
 
 test('ST-004-05 menu tách Kế hoạch giáo dục chủ đề và Kế hoạch giáo dục ngày; đường dẫn cũ chuyển hướng', async ({ page }) => {

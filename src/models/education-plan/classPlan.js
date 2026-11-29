@@ -666,7 +666,11 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
   const hocItems = lines(hoc.topic);
   // File "Chủ đề gia đình": giờ học ghi "Hoạt động chính" (môn + nội dung chính) và "Hoạt động kết hợp" (các dòng sau)
   const main = [hoc.subject?.trim(), hocItems[0]].filter(Boolean).join(': ');
-  const corners = (doc.corners || []).filter((c) => c.name?.trim() || c.content?.trim());
+  // BE:EDU-119: mục góc lấy từ dòng Góc của bảng Thứ 2–6 (ô của ngày hoặc ô cả tuần); "Góc x: nội dung" tách tên góc
+  const gocItems = lines(textOf('goc')).map((t) => {
+    const at = t.indexOf(': ');
+    return at > 0 ? { title: t.slice(0, at).trim(), teacher: t.slice(at + 2).trim() } : { title: t, teacher: '' };
+  });
   // Ngoài trời: dòng đầu của ô ngày = hoạt động có mục đích, các dòng sau = trò chơi vận động, phần chung cả tuần = chơi theo ý thích
   const outRow = weekRows().find((x) => x.key === 'ngoai_troi');
   const outCell = outRow ? rowCell(doc, outRow) : null;
@@ -694,17 +698,14 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
       prep: '',
       rows: outParts.some((x) => x.length) ? NGOAI_TROI_SUGGESTED_ROWS.map((title, n) => ({ title, teacher: outParts[n].join('\n') })) : [],
     },
-    // Mục góc của ngày theo file: mỗi góc một dòng "tên góc: nội dung"; mục đích, chuẩn bị, cách tiến hành nằm ở bảng góc của tuần
+    // Mục góc của ngày theo file: mỗi góc một dòng "tên góc: nội dung"
     goc: {
-      name: corners
-        .map((c) => c.name)
-        .filter((x) => x?.trim())
-        .join(', '),
+      name: gocItems.map((c) => c.title).join(', '),
       goals: goalsOf('goc'),
       cards: cardIdsOf('goc'),
       aims: '',
       prep: '',
-      rows: corners.map((c) => ({ title: c.name || '', teacher: c.content || '' })),
+      rows: gocItems,
     },
     // Buổi chiều theo file: danh sách gạch đầu dòng
     chieu: {
@@ -722,40 +723,6 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
 export const rowsSig = (rows = []) =>
   rows.map((r) => [r.title, r.teacher, r.child, r.note].map((x) => x || '').join('\u0001')).join('\u0002');
 export const rowsFromDraft = (rows) => rows.map((r) => ({ ...emptyRow(r.title), teacher: r.teacher || '' }));
-
-/** Dòng Góc của bảng Thứ 2–6 sinh từ bảng góc chi tiết, chỉ xem (FR-015b). */
-export function cornersToGrid(doc) {
-  const r = weekRows().find((x) => x.key === 'goc');
-  if (!r || !doc.corners) return doc;
-  const g = (doc.grid.goc ||= rowCell(doc, r));
-  g.allWeek = true;
-  g.common = doc.corners
-    .filter((c) => c.name?.trim() || c.content?.trim())
-    .map((c) => [c.name?.trim(), c.content?.trim()].filter(Boolean).join(': '))
-    .join('\n');
-  return doc;
-}
-
-/**
- * Chép bảng góc tuần trước vào tuần đang trống (FR-015c); MT chỉ giữ khi thuộc MT của chủ đề tuần mới.
- * goalIds: Set id MT của chủ đề tuần mới.
- */
-export function copyPrevCorners(doc, prev, goalIds) {
-  if (!prev?.corners?.length || doc.corners?.length) return doc;
-  const idMap = new Map();
-  doc.corners = prev.corners.map((c) => {
-    const id = newId();
-    idMap.set(c.id, id);
-    return { ...c, id };
-  });
-  const picks = (prev.picks?.['goc.all'] || []).filter(
-    (p) => idMap.has(p.cornerId) && resolveGoals(p).some((id) => goalIds.has(id) || goalIds.has(Number(id))),
-  );
-  (doc.picks ||= {})['goc.all'] = picks.map((p) => ({ ...p, cornerId: idMap.get(p.cornerId) }));
-  return cornersToGrid(doc);
-}
-
-export const newCorner = () => ({ id: newId(), name: '', content: '', aims: '', prep: '', steps: '' });
 
 /** Phần nội dung của hoạt động để ghi vào ô ("Trò chuyện: Ngày hội đến trường" → "Ngày hội đến trường"). */
 export const activityBody = (text) => (text.includes(':') ? text.slice(text.indexOf(':') + 1).trim() : text);
