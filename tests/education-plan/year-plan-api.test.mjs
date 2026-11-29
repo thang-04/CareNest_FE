@@ -222,6 +222,26 @@ test('lưu kế hoạch mới: POST rồi trả bản BE (id thật), bóc envel
   await assert.rejects(axiosClient.get('/education-plans/goals/999'), { status: 404, message: 'Year plan not found' });
 });
 
+test('ministry catalog sends the selected year for both lists and supports calls without a year', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    calls.push([config.url, config.params]);
+    return respond(config, []);
+  };
+
+  await educationPlanApi.getCurriculumGoals('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '6' });
+  await educationPlanApi.getCurriculumGoals('ag-3');
+  assert.deepEqual(calls, [
+    ['/education-plans/curriculum/goals', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 6 }],
+    ['/education-plans/curriculum/goals', { ageGroupId: 3 }],
+  ]);
+});
+
 test('EDU-70 — dữ liệu EDITING cũ hiển thị nháp, không giữ khóa sửa', () => {
   const goal = toUiGoal(
     detail({ status: 'EDITING', editing: { userId: 7, name: 'Demo leader', title: null, at: '2026-10-22T03:05:00Z' } }),

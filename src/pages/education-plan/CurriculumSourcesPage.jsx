@@ -22,10 +22,15 @@ export default function CurriculumSourcesPage() {
   const { hash } = useLocation();
   // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
   const { yearOption } = useEducationPlan();
-  const ageOptions = ageRangeOptions(withSelected(useYearAgeGroups(yearOption?.id).groups, params.get('ageGroup')));
-  const ageGroupId = rangeOptionId(params.get('ageGroup'), ageOptions) || ageOptions[0]?.id;
+  const { groups: yearGroups, error: yearGroupsError } = useYearAgeGroups(yearOption?.id);
+  const requestedAgeGroup = params.get('ageGroup');
+  const ageOptions = ageRangeOptions(withSelected(yearGroups, requestedAgeGroup));
+  const ageGroupId =
+    ageOptions.find((option) => option.id === requestedAgeGroup)?.id || rangeOptionId(requestedAgeGroup, ageOptions) || ageOptions[0]?.id;
+  const waitingForYearGroups = yearOption?.id != null && yearGroups == null && !yearGroupsError;
+  const schoolYearId = yearGroups?.some((group) => group.id === ageGroupId) ? yearOption.id : undefined;
   const tab = params.get('tab') === 'contents' ? 'contents' : 'goals';
-  const data = useCurriculum(ageGroupId);
+  const data = useCurriculum(ageGroupId, { enabled: !waitingForYearGroups, schoolYearId });
   const tree = useMemo(() => curriculumTree(data.goals), [data.goals]);
   // Mục tiêu giữ id cg-{id} để đường dẫn đối chiếu (#cg-…) từ kế hoạch vẫn cuộn đúng chỗ
   const pickTree = useMemo(() => curriculumPickTree(tree, (id) => `cg-${id}`), [tree]);
@@ -99,7 +104,7 @@ export default function CurriculumSourcesPage() {
       </div>
       <Card bodyClass={null}>
         <div className="card__body stack">
-          {data.loading ? (
+          {waitingForYearGroups || data.loading ? (
             <LoadingState />
           ) : data.error ? (
             <ErrorState error={data.error} onRetry={data.reload} />

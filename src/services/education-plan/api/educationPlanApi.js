@@ -125,7 +125,8 @@ const runSteps = async (goal, refs, edit, forceSave = false, action) => {
 const curriculumOf = async (path, ageGroupCode, options = {}) => {
   const ageGroupId = buildRefs(await loadConfig()).ageGroupId(ageGroupCode);
   if (ageGroupId == null) throw sourceError(400, 'Nhóm tuổi đã chọn không hợp lệ.');
-  return axiosClient.get(`/education-plans/curriculum/${path}`, { params: { ageGroupId }, signal: options.signal });
+  const params = options.schoolYearId == null ? { ageGroupId } : { ageGroupId, ...yearParam(options.schoolYearId) };
+  return axiosClient.get(`/education-plans/curriculum/${path}`, { params, signal: options.signal });
 };
 
 export const educationPlanApi = {
