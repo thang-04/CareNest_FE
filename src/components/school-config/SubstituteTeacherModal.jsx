@@ -13,14 +13,18 @@ import { formatDate, isIsoDate, todayInput } from '@/utils/format';
  * Dạy thay (BE AUTH-16, AUTH-24, SCH-04): GV khác dạy thay một GV đứng lớp trong khoảng ngày (vd. cô nghỉ ốm, nghỉ sinh);
  * không đổi phân công chính của lớp. BE kiểm năm học, tài khoản, điểm trường, người được thay và ngày kết thúc.
  */
-export function SubstituteTeacherModal({ cls, teachers, yearEnd, onClose }) {
+export function SubstituteTeacherModal({ cls, teachers, campusName, yearEnd, onClose }) {
   const { user } = useAuth();
   const toast = useToast();
   const today = todayInput();
   const [form, setForm] = useState({ userId: '', replacedTeacherId: '', validFrom: today, validTo: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const candidates = teachers.filter((t) => !cls.teacherIds.includes(t.id));
+  // Cô cùng điểm trường xếp trước; tên kèm điểm trường vì danh sách gồm mọi điểm trường
+  const candidates = teachers
+    .filter((t) => !cls.teacherIds.includes(t.id))
+    .sort((a, b) => Number(b.campusId === cls.campusId) - Number(a.campusId === cls.campusId));
+  const optionLabel = (t) => `${t.fullName} · ${t.campusId ? campusName(t.campusId) : 'Chưa có lớp'}`;
   // Người được thay: GV đang đứng lớp
   const classTeachers = teachers.filter((t) => cls.teacherIds.includes(t.id));
   const set = (patch) => {
@@ -91,7 +95,7 @@ export function SubstituteTeacherModal({ cls, teachers, yearEnd, onClose }) {
           <option value="">Chọn giáo viên</option>
           {candidates.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.fullName}
+              {optionLabel(t)}
             </option>
           ))}
         </select>

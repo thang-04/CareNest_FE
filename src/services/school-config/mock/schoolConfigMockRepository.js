@@ -1221,6 +1221,12 @@ export const schoolConfigMockRepository = {
       throw new ApiError(400, 'Chọn giáo viên được dạy thay', { replacedTeacherId: 'Chọn giáo viên được dạy thay' });
     return clone({ ...body, substitute: true });
   },
+  // BE giả AUTH-16: bản demo không lưu đợt dạy thay nên chỉ kiểm quyền và trả lại yêu cầu
+  async endSubstituteTeacher(body, user) {
+    await delay();
+    if (!canConfigureSchool(user) && user?.role !== 'VICE_PRINCIPAL') throw forbid();
+    return clone(body);
+  },
   // BE giả: bản demo không có đánh giá học kỳ nên học kỳ chưa khóa
   async getSemesterLocks() {
     await delay();

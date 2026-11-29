@@ -13,6 +13,8 @@ export function ClassDateBar({ classes, classId, onClassChange, date, onDateChan
   const [dateError, setDateError] = useState('');
   const md = useMasterData();
   const multiCampus = new Set((classes || []).map((c) => c.campusId)).size > 1;
+  // Giáo viên không đọc được danh sách điểm trường: dùng tên BE trả kèm lớp, không hiện mã số
+  const campusLabel = (c) => c.campusName || md.campusById?.(c.campusId)?.shortName || md.campusById?.(c.campusId)?.name || '';
   return (
     <div className="filter-bar dd-bar">
       {classes && (
@@ -32,7 +34,7 @@ export function ClassDateBar({ classes, classId, onClassChange, date, onDateChan
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.historicalReadOnly ? ' (lịch sử · chỉ xem)' : ''}
-                  {multiCampus ? ` – ${md.campusById?.(c.campusId)?.shortName || md.campusById?.(c.campusId)?.name || c.campusId}` : ''}
+                  {multiCampus && campusLabel(c) ? ` – ${campusLabel(c)}` : ''}
                 </option>
               ))}
             </select>
