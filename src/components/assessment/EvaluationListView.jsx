@@ -44,7 +44,7 @@ export function EvaluationListView({ kind }) {
   const yearEnd = kind === EVAL_KIND.YEAR_END;
   const pickYearEndClass = yearEnd && (leader || isTeamLeader(user));
   const { classes } = useDailyAssessmentClasses({ enabled: !pickYearEndClass });
-  const { data: ageGroups } = useAsync(getAgeGroups, [user?.id], { enabled: pickYearEndClass });
+  const { data: ageGroups } = useAsync(() => getAgeGroups(schoolYear), [user?.id, schoolYear], { enabled: pickYearEndClass });
   const classScope = useAsync(
     () => (SCHOOL_CONFIG_API ? getThemeClasses({ schoolYear }, user) : getDailyAssessmentClasses(schoolYear, user)),
     [schoolYear, user?.id],

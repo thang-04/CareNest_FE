@@ -24,7 +24,8 @@ export const createSchoolConfigApi = (axiosClient) => ({
   deleteSchoolYear: (id) => axiosClient.delete(`/school-years/${id}`),
 
   getStructure: (filters) => axiosClient.get('/school-structure', { params: filters }),
-  getAgeGroups: () => axiosClient.get('/age-groups'),
+  // Có năm: nhóm tuổi và tên của năm đó; không có: danh mục chung
+  getAgeGroups: (schoolYearId) => axiosClient.get('/age-groups', { params: { schoolYearId: schoolYearId || undefined } }),
   getAgeGroupCatalog: () => axiosClient.get('/age-groups/catalog'),
   // PENDING BE: nhóm tuổi gửi mealSessions (MORNING | LUNCH | AFTERNOON), mealsPerDay = số phần tử
   // Nhóm tuổi theo năm học (Cần chốt 22/10/2026): thêm / xóa chỉ ở năm đang chọn

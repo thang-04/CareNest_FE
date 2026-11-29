@@ -42,7 +42,7 @@ export const closeSchoolYear = (id, user) => repo.closeSchoolYear(id, user);
 export const deleteSchoolYear = (id, user) => repo.deleteSchoolYear(id, user);
 
 export const getStructure = (filters, user) => repo.getStructure(filters, user);
-export const getAgeGroups = () => repo.getAgeGroups();
+export const getAgeGroups = (schoolYearId) => repo.getAgeGroups(schoolYearId);
 export const getAgeGroupCatalog = () => repo.getAgeGroupCatalog();
 export const saveAgeGroup = (id, form, user, schoolYearId) => repo.saveAgeGroup(id, form, user, schoolYearId);
 export const deleteAgeGroup = (id, user, schoolYearId) => repo.deleteAgeGroup(id, user, schoolYearId);
