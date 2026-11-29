@@ -145,7 +145,7 @@ export const STOCK_MOVEMENT_LABELS = {
   SHORTFALL_DEDUCT: 'Trừ phần thiếu',
   RECEIPT_CANCEL: 'Hủy phiếu',
   SUPPLIER_RETURN: 'Trả nhà cung cấp',
-  WRITE_OFF: 'Xuất hủy (hết hạn)',
+  WRITE_OFF: 'Xuất hủy',
 };
 
 export const SUPPLIER_STATUS = { ACTIVE: 'ACTIVE', INACTIVE: 'INACTIVE' };
@@ -161,13 +161,13 @@ export const CONTRACT_STATUS_LABELS = {
 
 export const NOTE_MAX = 500;
 
-// Xuất kho khô: lô còn hạn trả lại NCC; lô hết hạn xuất hủy kèm lý do. Khác RETURN (hoàn kho, cộng tồn).
+// Xuất kho khô: lô còn hạn trả lại NCC; lô hết hạn hoặc hư hỏng xuất hủy kèm lý do (BE NUT-29, NUT-30). Khác RETURN (hoàn kho, cộng tồn).
 export const DISPOSAL_KIND = { SUPPLIER_RETURN: 'SUPPLIER_RETURN', WRITE_OFF: 'WRITE_OFF' };
-export const DISPOSAL_KIND_LABELS = { SUPPLIER_RETURN: 'Xuất kho cho NCC', WRITE_OFF: 'Xuất kho (hết hạn)' };
+export const DISPOSAL_KIND_LABELS = { SUPPLIER_RETURN: 'Xuất kho cho NCC', WRITE_OFF: 'Xuất kho (hết hạn, hư hỏng)' };
 export const DISPOSAL_REASON_MIN = 3;
 export const DISPOSAL_REASON_HINTS = {
   SUPPLIER_RETURN: ['Giao thừa so với đơn đặt', 'Sai quy cách', 'Chất lượng không đạt'],
-  WRITE_OFF: ['Hết hạn sử dụng', 'Hư hỏng, ẩm mốc'],
+  WRITE_OFF: ['Hết hạn sử dụng', 'Hư hỏng do bảo quản', 'Ẩm mốc / côn trùng', 'Bao bì rách, đổ vỡ'],
 };
 
 // Giữ mã lịch sử và widget bếp cũ, không mở lại luồng chế biến/bàn giao mới.
