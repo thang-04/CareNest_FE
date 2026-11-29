@@ -70,3 +70,8 @@ test('sửa nhầm sau giờ chốt gửi đúng các bữa đã chọn', () => 
   const api = readFileSync('src/services/attendance/api/attendanceApi.js', 'utf8');
   assert.match(api, /meal-participation`, \{\s*date,\s*participates,\s*meals,?\s*\}/);
 });
+
+test('nhãn Không có suất xế chỉ hiện sau giờ chốt', () => {
+  const page = readFileSync('src/pages/attendance/AttendancePage.jsx', 'utf8');
+  assert.match(page, /day\?\.baseLocked &&\s+\(isMorningUnexcused\(row\)/);
+});

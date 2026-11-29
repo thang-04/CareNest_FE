@@ -926,7 +926,8 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                               <span className="text-xs">{mealText(entry.meals, rowSessions(row))}</span>
                             )}
                             {/* ATT-03/B2: sáng vắng không phép, bữa xế đã bỏ từ giờ chốt thì chiều đến cũng không có suất */}
-                            {(isMorningUnexcused(row) || row.record?.absentPartUnexcused) &&
+                            {day?.baseLocked &&
+                              (isMorningUnexcused(row) || row.record?.absentPartUnexcused) &&
                               row.child.mealRegistered !== false &&
                               sessions.includes(MEAL_SESSION.AFTERNOON) &&
                               !row.record?.meals?.[MEAL_SESSION.AFTERNOON] && (
