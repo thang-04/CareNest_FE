@@ -374,11 +374,12 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       });
       if (requiredIssue) {
         const isThemeIssue =
-          requiredIssue.includes('chủ đề') ||
-          requiredIssue.includes('Chủ đề') ||
-          requiredIssue.includes('thời lượng') ||
-          requiredIssue.includes('Nhánh') ||
-          requiredIssue.includes('nhánh');
+          annual &&
+          (requiredIssue.includes('chủ đề') ||
+            requiredIssue.includes('Chủ đề') ||
+            requiredIssue.includes('thời lượng') ||
+            requiredIssue.includes('Nhánh') ||
+            requiredIssue.includes('nhánh'));
         setErrors(isThemeIssue ? { themes: requiredIssue } : { domains: requiredIssue });
         return false;
       }
