@@ -315,7 +315,7 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
 
 test('R-01 mở hạn hàng loạt giữ đúng đích khi đổi năm và không ghi kết quả vào năm mới', async () => {
   const app = await compileComponent('../../src/pages/education-plan/OverduePlansPage.jsx', hookStubs + `
-import { overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
+import { earliestExtensionBefore, overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
 export const state = {schoolYearId:5, user:{id:'principal'}, goals:[], classes:[], semesterPackages:[], themeDossiers:[], loading:false};
 const useEducationPlan=()=>state, useGoalDetails=()=>{}, usePolling=()=>{};
 const useSearchParams=()=>[new URLSearchParams(), ()=>{}];
