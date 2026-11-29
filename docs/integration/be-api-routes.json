@@ -256,6 +256,7 @@
     "POST /accounts",
     "POST /accounts/lookup",
     "POST /accounts/photos/urls",
+    "POST /accounts/{x}/permission-overrides/carry-over",
     "POST /accounts/{x}/staff-role/revoke",
     "POST /accounts/{x}/temporary-password",
     "POST /age-groups",
