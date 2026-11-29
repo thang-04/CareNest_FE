@@ -117,7 +117,7 @@ export const createAssessmentBeApi = (client) => ({
       }),
       // Tổ trưởng không đọc được danh mục điểm trường (màn không lọc điểm trường cho tổ trưởng)
       isLeader(user) ? client.get('/campuses', { params: { schoolYearId: schoolYear || undefined } }).catch(() => []) : [],
-      client.get('/age-groups').catch(() => []),
+      client.get('/age-groups', { params: { schoolYearId: schoolYear || undefined } }).catch(() => []),
     ]);
     return withNames(overview, campuses, ageGroups);
   },
@@ -239,14 +239,14 @@ export const createAssessmentBeApi = (client) => ({
       client.get('/assessment/theme-evaluations/classes', { params: { schoolYearId: schoolYear || undefined } }).catch(() => []),
       // Chỉ HT/PHT đọc được danh mục điểm trường; GV để tên trống (màn không lọc điểm trường)
       isLeader(user) ? client.get('/campuses', { params: { schoolYearId: schoolYear || undefined } }).catch(() => []) : [],
-      client.get('/age-groups').catch(() => []),
+      client.get('/age-groups', { params: { schoolYearId: schoolYear || undefined } }).catch(() => []),
     ]);
     const classOf = new Map(classes.map((c) => [String(c.classId), c]));
     return rows.map((r) => {
       const ageGroupId = classOf.get(String(r.classId))?.ageGroupId ?? null;
       return {
         ...r,
-        campusName: campusFull(campuses, r.campusId) || '',
+        campusName: campusLabel(campuses, r.campusId) || '',
         ageGroupId,
         ageGroupName: ageGroups.find((g) => String(g.id) === String(ageGroupId))?.name || '',
       };

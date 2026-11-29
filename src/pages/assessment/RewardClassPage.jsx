@@ -1,4 +1,5 @@
 import { useAuth } from '@/contexts/AuthContext';
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Download, History, Info, Save, Send, Sparkle, Undo2 } from '@/components/ui/icons';
@@ -7,6 +8,7 @@ import { useRewardList, useRewardLists } from '@/hooks/assessment/useAssessment'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { isLeader, isPrincipal, isVicePrincipal } from '@/utils/assessment/assessmentPermissions';
+import { rewardWaitsFor } from '@/utils/assessment/rewardActions';
 import { decideRewardList, reviewRewardList, saveRewardList } from '@/services/assessment/assessmentService';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -103,8 +105,9 @@ export default function RewardClassPage() {
   // PHT/HT: lớp kế tiếp đang chờ mình xem xét / phê duyệt (cùng điều kiện nút chính ở danh sách)
   const leader = isLeader(user);
   const { rows: lists } = useRewardLists({ enabled: leader });
-  const waitingForMe = (r) =>
-    (isVicePrincipal(user) && r.status === S.PENDING_VP) || (isPrincipal(user) && [S.PENDING_VP, S.PENDING_PRINCIPAL].includes(r.status));
+  const { schoolYear, activeYear } = useSchoolYear();
+  const yearActive = !!activeYear && String(activeYear.id) === String(schoolYear);
+  const waitingForMe = (r) => rewardWaitsFor(r, { yearActive, vicePrincipal: isVicePrincipal(user), principal: isPrincipal(user) });
   const nextWaiting = leader ? lists.find((r) => String(r.classId) !== String(classId) && waitingForMe(r)) : null;
 
   const crumbs = <Breadcrumb items={assessmentCrumbs(SECTIONS.rewards, d ? d.className : 'Danh sách lớp')} />;
@@ -307,10 +310,16 @@ export default function RewardClassPage() {
       {d.unrecordedDays?.length > 0 && (
         <div className="alert alert--warning mt-16" role="status">
           <AlertTriangle size={18} />
-          <div>
-            Lớp chưa điểm danh {d.unrecordedDays.length} ngày học: {d.unrecordedDays.map((x) => formatDate(x)).join(', ')}. Những ngày này
-            vẫn tính là ngày học (trẻ chưa có mặt) khi xét Bé chăm; giáo viên bổ sung qua mở lại điểm danh.
-          </div>
+          {/* Nhiều ngày thì danh sách rất dài: thu gọn, bấm mới xem từng ngày */}
+          <details className="dg-unrecorded">
+            <summary>
+              Lớp chưa điểm danh <b>{d.unrecordedDays.length} ngày học</b> (bấm để xem ngày)
+            </summary>
+            <div className="dg-unrecorded__days">{d.unrecordedDays.map((x) => formatDate(x)).join(', ')}</div>
+            <div className="text-sm mt-8">
+              Những ngày này vẫn tính là ngày học (trẻ chưa có mặt) khi xét Bé chăm; giáo viên bổ sung qua mở lại điểm danh.
+            </div>
+          </details>
         </div>
       )}
       {returnedBy && (
@@ -374,10 +383,21 @@ export default function RewardClassPage() {
                     <Fragment key={c.childId}>
                       <tr>
                         <td>
-                          <ChildNameCell
-                            child={{ childId: c.childId, fullName: c.fullName }}
-                            sub={c.dateOfBirth ? formatDate(c.dateOfBirth) : null}
-                          />
+                          {/* Người xét duyệt bấm tên trẻ để xem hồ sơ phát triển; còn thay đổi chưa lưu thì hỏi trước */}
+                          <Link
+                            className="dg-child-link"
+                            to={`/assessment/children/${c.childId}`}
+                            title={`Xem chi tiết ${c.fullName}`}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              guard.leave(`/assessment/children/${c.childId}`);
+                            }}
+                          >
+                            <ChildNameCell
+                              child={{ childId: c.childId, fullName: c.fullName }}
+                              sub={c.dateOfBirth ? formatDate(c.dateOfBirth) : null}
+                            />
+                          </Link>
                         </td>
                         <td className="num nowrap">
                           {c.attendanceRate == null ? '—' : `${c.attendanceRate}%`}

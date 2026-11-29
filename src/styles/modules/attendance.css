@@ -207,9 +207,42 @@
   min-height: var(--input-height);
   padding: var(--space-2);
 }
-.dd-reception__meal-select {
+/* ATT-02a: ô xổ xuống tích từng bữa */
+.dd-reception__meals {
   width: 100%;
   min-width: 0;
+}
+.dd-reception__meal-select {
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+.dd-reception__mealpanel {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: grid;
+  width: max-content;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.dd-reception__mealoption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--input-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.dd-reception__mealoption--none {
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.dd-reception__mealoption:hover {
+  background: var(--color-surface-hover);
 }
 .dd-reception__status-select {
   width: 100%;
@@ -334,6 +367,11 @@
   border-radius: var(--radius-sm);
   padding: var(--space-3);
   overflow-wrap: anywhere;
+}
+/* Lần ghi nhầm: giữ để đối chiếu, làm mờ để không nhầm với số liệu đúng */
+.dd-health__mistaken {
+  color: var(--color-text-muted);
+  background: var(--color-surface-hover);
 }
 /* Lần ghi nhận cũ: một dòng gọn, bấm để mở */
 .dd-health__timeline li.dd-health__compact {
@@ -889,7 +927,7 @@
   margin: 0;
 }
 .dd-reception__top > :last-child {
-  flex: 1 1 calc(var(--space-16) * 6);
+  flex: 1 1 calc(var(--space-16) * 10);
 }
 .dd-health .dd-health__identity {
   padding: var(--space-2) var(--space-3);
@@ -931,8 +969,38 @@
     z-index: var(--z-base);
   }
 }
+/* Rộng nhưng thấp (laptop 13–14 inch): mỗi khung cao bằng cả màn hình và tự cuộn; cuộn trang một đoạn là khuất phần đầu */
+@media (min-width: 1101px) and (max-height: 899px) {
+  .dd-reception-page {
+    padding-bottom: var(--space-2);
+  }
+  .dd-reception-page .dd-reception > section {
+    display: flex;
+    flex-direction: column;
+    /* Cuộn hết trang: khung nằm khít giữa thanh trên và chân trang */
+    height: calc(100dvh - var(--header-height) - var(--space-3) - var(--space-16) * 0.9);
+    min-height: calc(var(--space-16) * 6);
+    padding-bottom: 0;
+  }
+  .dd-reception-page .dd-reception > section > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page .dd-reception > section > :first-child {
+    padding: var(--space-3) 0;
+  }
+  .dd-reception-page .dd-reception > section > .dd-reception__table {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .dd-reception-page .dd-reception > section > .dd-health__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+}
 /* Rộng và đủ cao: hai khung vừa màn hình, mỗi khung cuộn bên trong, nút Lưu đứng yên */
-@media (min-width: 1101px) and (min-height: 560px) {
+@media (min-width: 1101px) and (min-height: 900px) {
   .dd-reception-page {
     display: flex;
     flex-direction: column;

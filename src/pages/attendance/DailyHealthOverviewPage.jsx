@@ -1,3 +1,4 @@
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { childNameWithHistory } from '@/utils/childHistory';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -240,7 +241,9 @@ function AttentionTable({ items, filtered, onClearFilter, onOpen }) {
 export default function DailyHealthOverviewPage() {
   const { user } = useAuth();
   // Ô điểm trường theo năm học đang chọn (BE V151): HT đủ điểm trường của năm, PHT theo phạm vi quyền được cấp
-  const baseMd = useMasterData();
+  // Tên điểm trường theo năm đang chọn
+  const { schoolYear } = useSchoolYear();
+  const baseMd = useMasterData(schoolYear);
   const yearCampuses = useYearCampuses(PERMISSIONS.ATTENDANCE_VIEW);
   const md = useMemo(() => (yearCampuses ? { ...baseMd, campuses: yearCampuses } : baseMd), [baseMd, yearCampuses]);
   const [params, setParams] = useSearchParams();

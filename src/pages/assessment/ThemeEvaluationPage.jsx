@@ -96,6 +96,8 @@ export default function ThemeEvaluationPage() {
       // Về đúng kết quả hệ thống: ô đã lưu sửa tay thì gửi null (bỏ sửa tay), ô chưa sửa thì không còn thay đổi
       return cell.manual ? { ...all, [key]: null } : rest;
     });
+  // Chưa ô nào Đạt: hỏi lại để cô không xác nhận nhầm một bảng toàn Chưa đạt
+  const nothingMet = !!ev?.rows.length && !ev.rows.some((r) => r.cells.some((c) => valueOf(r.childId, c) === true));
   const cellsBody = () =>
     Object.entries(edits).map(([key, met]) => {
       const [childId, goalId] = key.split(':').map(Number);
@@ -458,7 +460,13 @@ export default function ThemeEvaluationPage() {
                       className="btn btn--primary"
                       onClick={() => setConfirmOpen(true)}
                       disabled={!!busy || !canConfirm}
-                      title={ev.canConfirm ? '' : 'Xác nhận được từ ngày kết thúc chủ đề'}
+                      title={
+                        ev.canConfirm
+                          ? ''
+                          : ev.goals.length === 0
+                            ? 'Chủ đề chưa có mục tiêu, chưa xác nhận được'
+                            : 'Xác nhận được từ ngày kết thúc chủ đề'
+                      }
                     >
                       <CheckCircle2 size={16} /> {revising ? 'Xác nhận lại' : 'Xác nhận đánh giá'}
                     </button>
@@ -472,11 +480,11 @@ export default function ThemeEvaluationPage() {
       <ConfirmationModal
         open={confirmOpen}
         title="Xác nhận đánh giá cuối chủ đề?"
-        message={
+        message={`${nothingMet ? 'Chưa mục tiêu nào được ghi Đạt, trẻ sẽ không đạt mục tiêu nào của chủ đề. ' : ''}${
           revising
             ? 'Bản mới sẽ thay bản đã xác nhận, phụ huynh được thông báo. Bản cũ vẫn được lưu.'
             : 'Bảng sẽ được lưu cố định để in và cho tổ trưởng, Ban giám hiệu xem. Muốn sửa sau đó phải còn hạn hoặc được mở lại.'
-        }
+        }`}
         confirmLabel="Xác nhận đánh giá"
         onConfirm={() => run('confirm', confirmThemeEvaluation, 'Đã xác nhận đánh giá cuối chủ đề.')}
         onClose={() => setConfirmOpen(false)}

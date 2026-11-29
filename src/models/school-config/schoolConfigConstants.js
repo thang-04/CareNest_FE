@@ -161,6 +161,21 @@ export const MEAL_SESSION_SHORT = {
   AFTERNOON: 'Chiều (xế)',
 };
 export { MEAL_SESSION_LABELS };
+/*
+ * Khối theo độ tuổi (Chương trình GDMN): nhà trẻ dưới 36 tháng ăn 3 bữa, mẫu giáo ăn trưa và chiều.
+ * BE kiểm tra khi lưu; web chỉ chọn sẵn đúng bữa và gom bảng theo khối.
+ */
+export const AGE_BLOCKS = [
+  { key: 'NURSERY', label: 'Khối nhà trẻ', sessions: ['MORNING', 'LUNCH', 'AFTERNOON'] },
+  { key: 'KINDERGARTEN', label: 'Khối mẫu giáo', sessions: ['LUNCH', 'AFTERNOON'] },
+];
+export const ageBlockOf = (g) => (g?.ageFromMonths !== '' && Number(g?.ageFromMonths) < 36 ? AGE_BLOCKS[0] : AGE_BLOCKS[1]);
+/** Nhóm tuổi gom theo khối, bỏ khối không có nhóm; giữ thứ tự trong khối. */
+export const groupByAgeBlock = (groups) =>
+  AGE_BLOCKS.map((block) => ({ ...block, groups: groups.filter((g) => ageBlockOf(g).key === block.key) })).filter(
+    (block) => block.groups.length > 0,
+  );
+
 export const mealSessionsLabel = (g) =>
   (g?.mealSessions?.length ? SESSION_ORDER.filter((s) => g.mealSessions.includes(s)) : []).map((s) => MEAL_SESSION_SHORT[s]).join(' · ') ||
   '—';

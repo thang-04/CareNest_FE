@@ -833,31 +833,43 @@
     overflow: auto;
   }
 }
-.sc-plc-new__group + .sc-plc-new__group {
-  margin-top: var(--space-4);
+/* Trẻ mới tiếp nhận: một bảng, dòng nhóm tuổi chia khúc, thanh Lưu luôn ở đáy */
+.sc-plc-new__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
 }
-.sc-plc-new__group .sc-plc__group-name {
-  margin: 0 0 var(--space-2);
-}
-/* Mỗi nhóm tuổi một bảng: cùng tỉ lệ cột để các bảng thẳng hàng */
 .sc-plc-new__table {
   table-layout: fixed;
   width: 100%;
-  min-width: calc(var(--space-16) * 14);
+  min-width: calc(var(--space-16) * 10);
+}
+.sc-plc-new__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-base);
+  background: var(--color-surface-muted);
 }
 .sc-plc-new__c-child {
-  width: 24%;
-}
-.sc-plc-new__c-group,
-.sc-plc-new__c-campus,
-.sc-plc-new__c-date {
-  width: 16%;
-}
-.sc-plc-new__c-class {
   width: 28%;
 }
-.sc-plc-new__group td {
-  overflow-wrap: anywhere;
+.sc-plc-new__child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sc-plc-new__c-class {
+  width: 38%;
+}
+.sc-plc-new__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
 }
 .sc-plc__toolbar .select,
 .sc-plc__bulk .select {

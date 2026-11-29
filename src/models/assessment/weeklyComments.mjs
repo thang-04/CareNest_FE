@@ -1,3 +1,4 @@
+import { MEAL_SESSION_LABELS } from '../mealSessions.js';
 // Nhận xét tuần theo trẻ (BE OBS-29): kiểm nội dung, nhãn trạng thái, đếm để hiện trên màn GV
 
 export const WEEKLY_COMMENT_MAX = 2000;
@@ -29,6 +30,21 @@ export const boardCounts = (rows = []) => ({
   ready: rows.filter((r) => !r.historical && r.status === WEEKLY_STATUS.DRAFT && (r.content || '').trim()).length,
 });
 
+const mealTotal = (m) => m.finished + m.little + m.none;
+
+/** Bảng ăn uống tuần theo từng bữa của lớp (BE OBS-29); chưa chấm bữa nào thì rỗng. */
+export const weekMealRows = (data) => {
+  const meals = data?.meals || [];
+  return meals.some(mealTotal) ? meals.map((m) => ({ ...m, label: MEAL_SESSION_LABELS[m.session] || m.session })) : [];
+};
+
+const eatingText = (data) => {
+  const rows = weekMealRows(data);
+  if (!rows.length) return '—';
+  const sum = (key) => rows.reduce((n, r) => n + key(r), 0);
+  return `Ăn hết ${sum((r) => r.finished)}/${sum(mealTotal)} bữa`;
+};
+
 /** Ô số liệu tuần của một trẻ (bên trên ô nhận xét). */
 export const weekDataCells = (data) =>
   data
@@ -40,7 +56,7 @@ export const weekDataCells = (data) =>
           label: 'Cờ bé ngoan',
           value: data.weeklyTicket ? `${data.flagCount} · có phiếu tuần` : String(data.flagCount),
         },
-        { key: 'lunch', label: 'Ăn hết suất trưa', value: data.lunchDays ? `${data.lunchFinished}/${data.lunchDays} ngày` : '—' },
+        { key: 'meals', label: 'Ăn uống', value: eatingText(data) },
       ]
     : [];
 

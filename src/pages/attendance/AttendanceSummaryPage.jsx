@@ -1,3 +1,4 @@
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { childNameWithHistory } from '@/utils/childHistory';
 import { DonutChart } from '@/components/charts/MiniCharts';
 import { useEffect, useRef, useState } from 'react';
@@ -41,7 +42,9 @@ const mealCount = (counts, session) => (counts ? (counts[session] ?? 0) : '—')
  */
 export default function AttendanceSummaryPage() {
   const { user } = useAuth();
-  const md = useMasterData();
+  // Tên điểm trường theo năm đang chọn
+  const { schoolYear } = useSchoolYear();
+  const md = useMasterData(schoolYear);
   const [params, setParams] = useSearchParams();
   const { defaultDate: today } = useAttendanceYear();
   const { classes, loading: loadingClasses, error: classError, reload: reloadClasses } = useAttendanceClasses();

@@ -1,3 +1,4 @@
+import { isPrincipal } from '@/utils/school-config/schoolConfigPermissions';
 import { useState } from 'react';
 import { UserMinus } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,7 +46,10 @@ export function RemoveTeachersModal({ cls, nameOf, yearActive, teachers, classes
 
   const submit = async () => {
     if (!picked.length) return setErrors({ _form: 'Tích giáo viên cần gỡ khỏi lớp' });
-    if (removingAll && yearActive && !added.length) return setErrors({ teacherIds: 'Năm học đang hoạt động: chọn giáo viên thay thế' });
+    // Lớp không còn trẻ thì Hiệu trưởng gỡ hết được; BE kiểm lại cả trẻ chờ vào
+    const mayEmpty = isPrincipal(user) && cls.childCount === 0;
+    if (removingAll && yearActive && !added.length && !mayEmpty)
+      return setErrors({ teacherIds: 'Năm học đang hoạt động: chọn giáo viên thay thế' });
     const form = { teacherIds: result, homeroomTeacherId: homeroom };
     // Có người thay thế ⇒ bắt buộc chủ nhiệm như hộp phân công
     const e = validateClassTeachers(form, { requireHomeroom: added.length > 0 });

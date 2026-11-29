@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ChildAvatar } from '@/components/ChildAvatar';
 import { Save, Users } from '@/components/ui/icons';
 import { EmptyState } from '@/components/ui/States';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { SelectField } from '@/components/form/Field';
+import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { savePlacements } from '@/services/school-config/schoolConfigService';
 import { formatDate } from '@/utils/format';
+import { groupTargetsByAge } from '@/utils/school-config/placementOptions';
 
 const initialRows = (admissions) => Object.fromEntries(admissions.map((item) => [item.admissionId, item.targetClassId || '']));
 
@@ -22,6 +25,8 @@ export function NewAdmissionPlacementPanel({ yearId, admissions, targets, ageGro
   const [rows, setRows] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // Lọc theo trạng thái ĐÃ LƯU: trẻ vừa chọn lớp không biến mất khỏi danh sách đang xem
+  const [view, setView] = useState('ALL');
 
   useEffect(() => setRows(saved), [saved]);
   const dirty = admissions.some((item) => rows[item.admissionId] !== saved[item.admissionId]);
@@ -41,28 +46,17 @@ export function NewAdmissionPlacementPanel({ yearId, admissions, targets, ageGro
 
   // Xếp tay được khác nhóm tuổi, vẫn giữ điểm trường đăng ký và sĩ số theo BE.
   const optionsFor = (item) =>
-    targets
-      .filter((target) => target.ageGroupId && String(target.campusId) === String(item.campusId))
-      .sort(
-        (a, b) =>
-          Number(String(b.ageGroupId) === String(item.ageGroupId)) - Number(String(a.ageGroupId) === String(item.ageGroupId)) ||
-          a.name.localeCompare(b.name, 'vi'),
-      );
-  const sections = useMemo(() => {
+    targets.filter((target) => String(target.campusId) === String(item.campusId)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const sorted = useMemo(() => {
     const order = (id) => {
       const i = ageGroups.findIndex((g) => String(g.id) === String(id));
       return i < 0 ? ageGroups.length : i;
     };
-    const map = new Map();
-    [...admissions]
-      .sort((a, b) => order(a.ageGroupId) - order(b.ageGroupId) || a.fullName.localeCompare(b.fullName, 'vi'))
-      .forEach((item) => {
-        const key = item.ageGroupId ? String(item.ageGroupId) : '';
-        if (!map.has(key)) map.set(key, []);
-        map.get(key).push(item);
-      });
-    return [...map.entries()].map(([id, list]) => ({ id, list }));
+    return [...admissions].sort((a, b) => order(a.ageGroupId) - order(b.ageGroupId) || a.fullName.localeCompare(b.fullName, 'vi'));
   }, [admissions, ageGroups]);
+  const waiting = admissions.filter((item) => !saved[item.admissionId]);
+  const list = sorted.filter((item) => view === 'ALL' || (view === 'WAITING') === !saved[item.admissionId]);
+  const changes = admissions.filter((item) => rows[item.admissionId] !== saved[item.admissionId]).length;
 
   const submit = async () => {
     if (!dirty || over.length) return;
@@ -92,25 +86,18 @@ export function NewAdmissionPlacementPanel({ yearId, admissions, targets, ageGro
       className: 'sc-plc-new__c-child',
       header: 'Trẻ',
       render: (item) => (
-        <>
-          <b>{item.fullName}</b>
-          <div className="muted text-xs">Sinh ngày {formatDate(item.birthDate)}</div>
-        </>
+        <div className="sc-plc-new__child">
+          {/* Có ảnh hồ sơ thì hiện ảnh (đọc theo mã trẻ), chưa có thì chữ viết tắt */}
+          <ChildAvatar child={{ childId: item.childId, fullName: item.fullName }} />
+          <div>
+            <b>{item.fullName}</b>
+            <div className="muted text-xs">Sinh ngày {formatDate(item.birthDate)}</div>
+          </div>
+        </div>
       ),
     },
-    {
-      key: 'ageGroup',
-      className: 'sc-plc-new__c-group',
-      header: 'Nhóm tuổi gợi ý',
-      render: (item) =>
-        item.ageGroupId ? (
-          groupName(item.ageGroupId)
-        ) : (
-          <span className="text-danger">Không khớp nhóm tuổi nào tại ngày bắt đầu năm học</span>
-        ),
-    },
-    { key: 'campus', header: 'Điểm trường', className: 'sc-plc-new__c-campus', render: (item) => campusName(item.campusId) },
-    { key: 'startDate', header: 'Ngày bắt đầu', className: 'nowrap sc-plc-new__c-date', render: (item) => formatDate(item.startDate) },
+    { key: 'campus', header: 'Điểm trường', render: (item) => campusName(item.campusId) },
+    { key: 'startDate', header: 'Ngày bắt đầu', className: 'nowrap', render: (item) => formatDate(item.startDate) },
     {
       key: 'classroom',
       className: 'sc-plc-new__c-class',
@@ -118,56 +105,78 @@ export function NewAdmissionPlacementPanel({ yearId, admissions, targets, ageGro
       render: (item) => {
         const value = rows[item.admissionId] || '';
         const selected = targets.find((target) => String(target.id) === String(value));
+        const otherAge = selected && item.ageGroupId && String(selected.ageGroupId) !== String(item.ageGroupId);
+        const otherChip = otherAge && <span className="chip chip--orange">Khác độ tuổi</span>;
+        if (!editable)
+          return selected ? (
+            <>
+              <span>{selected.name}</span> {otherChip}
+            </>
+          ) : (
+            <span className="muted">Chờ xếp lớp</span>
+          );
         return (
           <>
             <SelectField
               aria-label={`Lớp năm học mới của ${item.fullName}`}
+              className={`select ${value ? '' : 'sc-plc__action is-changed'}`}
               value={value}
-              disabled={!editable}
               placeholder="Chờ xếp lớp"
               onChange={(event) => {
                 setRows((current) => ({ ...current, [item.admissionId]: event.target.value }));
                 setError('');
               }}
             >
-              {optionsFor(item).map((target) => (
-                <option
-                  key={target.id}
-                  value={target.id}
-                  disabled={String(target.id) !== String(value) && seats[target.id] >= target.capacity}
+              {groupTargetsByAge(optionsFor(item), ageGroups, item.ageGroupId).map((group) => (
+                <optgroup
+                  key={group.id}
+                  label={`${group.suggested ? 'Phù hợp độ tuổi' : 'Nhóm khác'}: ${groupName(group.list[0].ageGroupId)}`}
                 >
-                  {target.name} · {groupName(target.ageGroupId)} · {campusName(target.campusId)} · {seats[target.id]}/{target.capacity}
-                </option>
+                  {group.list.map((target) => {
+                    const left = target.capacity - (seats[target.id] || 0);
+                    return (
+                      <option key={target.id} value={target.id} disabled={String(target.id) !== String(value) && left <= 0}>
+                        {target.name} · {left > 0 ? `còn ${left} chỗ` : 'hết chỗ'}
+                      </option>
+                    );
+                  })}
+                </optgroup>
               ))}
             </SelectField>
+            {otherChip}
             {selected && seats[selected.id] > selected.capacity && <div className="field__error">Lớp đã vượt sĩ số tối đa</div>}
-            {selected && String(selected.ageGroupId) !== String(item.ageGroupId) && (
-              <div className="muted text-xs">Đang xếp khác nhóm tuổi gợi ý.</div>
-            )}
           </>
         );
       },
     },
   ];
 
+  const groupHeading = (key, items) => (
+    <>
+      {key ? groupName(key) : <span className="text-danger">Không khớp nhóm tuổi nào tại ngày bắt đầu năm học</span>}{' '}
+      <span className="muted text-xs">
+        {items.length} trẻ · chờ xếp {items.filter((item) => !rows[item.admissionId]).length}
+      </span>
+    </>
+  );
+
   return (
-    <section className="card card__body sc-plc-new" aria-labelledby="new-admission-title">
-      <div className="page__head mb-12">
-        <div>
-          <h2 id="new-admission-title" className="section-title">
-            Trẻ mới tiếp nhận
-          </h2>
-          <p className="muted text-sm">
-            Trẻ đăng ký trước cho năm học mới; có thể xếp lớp khác nhóm tuổi gợi ý trong điểm trường đăng ký hoặc để chờ xếp. Bữa ăn và mục
-            tiêu theo lớp được chọn.
-          </p>
+    <section className="card card__body sc-plc-new" aria-label="Trẻ mới tiếp nhận">
+      {admissions.length > 0 && (
+        <div className="sc-plc-new__bar">
+          <Tabs
+            ariaLabel="Lọc trẻ mới theo trạng thái xếp lớp"
+            value={view}
+            onChange={setView}
+            items={[
+              { key: 'ALL', label: 'Tất cả', count: admissions.length },
+              { key: 'WAITING', label: 'Chờ xếp', count: waiting.length },
+              { key: 'PLACED', label: 'Đã xếp', count: admissions.length - waiting.length },
+            ]}
+          />
+          <span className="muted text-sm">Chọn được lớp khác nhóm tuổi trong điểm trường đăng ký, hoặc để chờ xếp.</span>
         </div>
-        {admissions.length > 0 && (
-          <span className="chip chip--blue">
-            Đã xếp {Object.values(rows).filter(Boolean).length}/{admissions.length}
-          </span>
-        )}
-      </div>
+      )}
 
       {error && (
         <div className="alert alert--danger mb-12" role="alert">
@@ -185,25 +194,19 @@ export function NewAdmissionPlacementPanel({ yearId, admissions, targets, ageGro
       ) : (
         <>
           <div className="sc-plc-new__body">
-            {sections.map((section) => (
-              <div
-                key={section.id || 'none'}
-                className="sc-plc-new__group"
-                role="group"
-                aria-label={`Nhóm ${section.id ? groupName(section.id) : 'chưa khớp'}`}
-              >
-                <h3 className="sc-plc__group-name">
-                  {section.id ? groupName(section.id) : 'Chưa khớp nhóm tuổi'}{' '}
-                  <span className="muted text-xs">
-                    {section.list.length} trẻ · chưa xếp {section.list.filter((item) => !rows[item.admissionId]).length}
-                  </span>
-                </h3>
-                <DataTable columns={columns} rows={section.list} rowKey="admissionId" className="table--compact sc-plc-new__table" />
-              </div>
-            ))}
+            <DataTable
+              columns={columns}
+              rows={list}
+              rowKey="admissionId"
+              className="table--compact sc-plc-new__table"
+              groupBy={(item) => (item.ageGroupId ? String(item.ageGroupId) : '')}
+              groupLabel={groupHeading}
+              empty={{ icon: Users, title: view === 'WAITING' ? 'Không còn trẻ chờ xếp lớp' : 'Chưa có trẻ được xếp lớp' }}
+            />
           </div>
           {editable && (
-            <div className="form-actions mt-12">
+            <div className="sc-plc-new__footer">
+              {changes > 0 && <span className="chip chip--orange">{changes} thay đổi chưa lưu</span>}
               <Button disabled={!dirty || saving} onClick={() => setRows(saved)}>
                 Hoàn tác
               </Button>

@@ -24,6 +24,6 @@ export const getChildren = (filters, user) => repo.getChildren(filters, user);
 export const getChildById = (id, user) => repo.getChildById(id, user);
 
 /** Nhóm tuổi theo cấu hình trường (đọc chung cho mọi module, vd. chọn lớp theo nhóm tuổi). */
-export const getAgeGroups = () => getConfiguredAgeGroups();
+export const getAgeGroups = (schoolYearId) => getConfiguredAgeGroups(schoolYearId);
 /** Danh mục điểm trường (id, name, shortName) cho ô lọc ở các module khác. */
 export const getCampusList = (schoolYear, user) => getCampusesWithStats(schoolYear, user);
