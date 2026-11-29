@@ -192,21 +192,28 @@ export const isWholeWeekOff = (breaks, monday) => weekBreaks(breaks, monday).eve
  * Ngày gợi ý cho chủ đề thêm vào cuối (Tiền 12/11/2026): Thứ 2 sau chủ đề trước (hoặc tuần học đầu năm), bỏ tuần nghỉ trọn tuần,
  * kéo đủ `weeks` tuần học tới Thứ 6. Không có chỗ trong năm học hoặc chủ đề trước thiếu ngày ⇒ null (để người lập tự chọn, EDU-39).
  */
-export const nextThemeDates = (themes, breaks = [], yearRange = {}, weeks = 2) => {
+export const nextThemeDates = (themes, breaks = [], yearRange = {}, weeks = 4, today = '') => {
   const last = themes[themes.length - 1];
   if (last && !last.end) return null;
   if (!last && !yearRange.start) return null;
-  let start = last ? addDays(mondayOf(last.end), 7) : firstTeachingMonday(yearRange.start);
-  if (yearRange.start && start < yearRange.start) start = addDays(start, 7);
-  while (isWholeWeekOff(breaks, start)) start = addDays(start, 7);
-  let monday = start;
-  // ponytail: tối đa 60 tuần lịch để không lặp mãi khi đợt nghỉ phủ hết phần còn lại
-  for (let n = 0, guard = 0; guard < 60; monday = addDays(monday, 7), guard += 1) {
-    if (!isWholeWeekOff(breaks, monday)) n += 1;
-    if (n >= Math.max(1, weeks)) break;
+  const latestEnd = themes
+    .map((theme) => theme.end)
+    .sort()
+    .at(-1);
+  const earliest = [yearRange.start, today, latestEnd && addDays(mondayOf(latestEnd), 7)].filter(Boolean).sort().at(-1);
+  let monday = firstTeachingMonday(earliest);
+  if (monday < earliest) monday = addDays(monday, 7);
+  let start;
+  let teachingWeeks = 0;
+  for (let index = 0; index < 60; index += 1, monday = addDays(monday, 7)) {
+    const end = addDays(monday, 4);
+    if (yearRange.end && end > yearRange.end) return null;
+    if (isWholeWeekOff(breaks, monday)) continue;
+    start ||= monday;
+    teachingWeeks += 1;
+    if (teachingWeeks >= weeks) return { start, end };
   }
-  const end = addDays(monday, 4);
-  return yearRange.end && end > yearRange.end ? null : { start, end };
+  return null;
 };
 
 /** Số tuần học (Thứ 2 → Thứ 6) của chủ đề, bỏ các tuần nghỉ trọn tuần. */
@@ -219,7 +226,7 @@ export const weekCount = (theme, breaks = []) => {
   return n;
 };
 
-const weekdayOf = (iso) => toDate(iso).getUTCDay();
+export const weekdayOf = (iso) => toDate(iso).getUTCDay();
 
 /** BE:EDU-40 — chủ đề trọn tuần học: bắt đầu Thứ 2, kết thúc Thứ 6. */
 export const isWholeWeekTheme = (theme) => !theme.start || !theme.end || (weekdayOf(theme.start) === 1 && weekdayOf(theme.end) === 5);
@@ -246,6 +253,18 @@ export const overlappingThemes = (theme, themes) =>
   theme.start && theme.end
     ? themes.filter((x) => x.id !== theme.id && x.start && x.end && x.start <= theme.end && theme.start <= x.end)
     : [];
+
+export const overlappingBreaks = (item, breaks) => {
+  const end = item.end || item.start;
+  if (!item.start || end < item.start) return [];
+  return breaks.filter((other) => {
+    const otherEnd = other.end || other.start;
+    return other.id !== item.id && other.start && otherEnd >= other.start && other.start <= end && item.start <= otherEnd;
+  });
+};
+
+export const hasNewPastThemeStart = (theme, savedThemes, today) =>
+  Boolean(theme.start && theme.start < today && !savedThemes.some((saved) => saved.id === theme.id && saved.start === theme.start));
 
 /** Kiểm tra khoảng trống ngày học (Thứ 2 đến Thứ 6) giữa các chủ đề liên tiếp. */
 export const themeGapIssue = (themes, breaks = []) => {

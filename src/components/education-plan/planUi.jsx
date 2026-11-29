@@ -161,7 +161,7 @@ export function docReview(kind, doc, ctx, user, eduConfig) {
 export const classFilterPath = (base, classId, ageGroupId) =>
   classId ? `${base}/${classId}` : `${base}/no-class?ageGroup=${encodeURIComponent(ageGroupId)}`;
 
-export function ClassPicker({ classes, classId, onPick, showAllAges = false }) {
+export function ClassPicker({ classes, classId, onPick, showAllAges = false, fixedAgeGroups, showAllClasses = false }) {
   const [params] = useSearchParams();
   const id = useId();
   const current = classes.find((c) => c.id === classId);
@@ -170,11 +170,17 @@ export function ClassPicker({ classes, classId, onPick, showAllAges = false }) {
     { includeIncomplete: showAllAges },
   );
   const selectedAge = rangeOptionId(current?.ageGroupId ?? (showAllAges ? params.get('ageGroup') : null), groups);
-  const inGroup = selectedAge ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
+  const inGroup =
+    selectedAge && !fixedAgeGroups && !showAllClasses ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
   return (
     <>
       {/* Chỉ một nhóm tuổi: hiện dạng chữ, không ô chọn bị khóa (Tiền 12/11/2026) */}
-      {!showAllAges && groups.length < 2 ? (
+      {fixedAgeGroups ? (
+        <FilterText
+          label="Nhóm tuổi"
+          value={fixedAgeGroups.map((code) => AGE_GROUPS.find((group) => group.id === code)?.name || code).join(', ')}
+        />
+      ) : !showAllAges && groups.length < 2 ? (
         <FilterText label="Nhóm tuổi" value={groups[0]?.name} />
       ) : (
         <div className="field">
@@ -233,6 +239,8 @@ export function ClassPageEmpty({
   onPick,
   canPick = classes.length > 1,
   showAllAges = false,
+  fixedAgeGroups,
+  showAllClasses,
   emptyTitle,
   children,
 }) {
@@ -240,7 +248,15 @@ export function ClassPageEmpty({
     <div className="page ga-page">
       <div className="ga-sticky-head">
         <PageHead crumbs={crumbs} title={title} />
-        <ClassFilterBar classes={classes} classId={classId} canPick={canPick} showAllAges={showAllAges} onPick={onPick}>
+        <ClassFilterBar
+          classes={classes}
+          classId={classId}
+          canPick={canPick}
+          showAllAges={showAllAges}
+          fixedAgeGroups={fixedAgeGroups}
+          showAllClasses={showAllClasses}
+          onPick={onPick}
+        >
           {children}
         </ClassFilterBar>
       </div>
@@ -250,15 +266,33 @@ export function ClassPageEmpty({
 }
 
 /** Hàng lọc chung của các màn tài liệu lớp: Nhóm tuổi → Lớp rồi các ô lọc riêng của màn; ô chọn cùng cỡ (FR-022a). */
-export function ClassFilterBar({ classes, classId, onPick, canPick = true, showAllAges = false, children, footer = null, filters = true }) {
+export function ClassFilterBar({
+  classes,
+  classId,
+  onPick,
+  canPick = true,
+  showAllAges = false,
+  fixedAgeGroups,
+  showAllClasses,
+  children,
+  footer = null,
+  filters = true,
+}) {
   // Trang chi tiết không có hàng lọc (chỉ trang danh sách có); giữ phần footer (tên chủ đề, tab) nếu có
   if (!filters) return footer ? <div className="card mb-16">{footer}</div> : null;
   const current = classes.find((c) => c.id === classId);
   return (
     <div className="card mb-16">
       <div className="filter-bar">
-        {canPick || showAllAges ? (
-          <ClassPicker classes={classes} classId={classId} onPick={onPick} showAllAges={showAllAges} />
+        {canPick || showAllAges || fixedAgeGroups ? (
+          <ClassPicker
+            classes={classes}
+            classId={classId}
+            onPick={onPick}
+            showAllAges={showAllAges}
+            fixedAgeGroups={fixedAgeGroups}
+            showAllClasses={showAllClasses}
+          />
         ) : (
           // Không chọn được lớp (giáo viên một lớp): vẫn giữ hàng lọc, hiện lớp dạng chữ để các trang cùng khung (Tiền 12/11/2026)
           current && (

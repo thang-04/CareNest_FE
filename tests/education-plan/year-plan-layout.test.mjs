@@ -20,7 +20,7 @@ const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-s
 
 const RowMenu=({label,text,items})=><div data-import-menu={label}><button>{text}</button>{items.map(item=><button key={item.label} disabled={item.disabled}>{item.label}</button>)}</div>;
 const useParams=()=>({id:formContext.editId}), useLocation=()=>({state:null,search:''}), useSearchParams=()=>[new URLSearchParams()], useNavigate=()=>()=>{};
-const useAsync=()=>({data:null}), listGoalSources=async()=>[];
+const useAsync=(_loader,deps,{enabled}={})=>({data:enabled && deps.length===1 ? formContext.yearAgeGroups ?? null : null}), listGoalSources=async()=>[];
 const StatusPage=({title})=><p>{title}</p>, useMediaQuery=()=>false;
 const ROLE_LABELS={};
 const ROLES={VICE_PRINCIPAL:'vp',TEAM_LEADER:'leader'}, AGE_GROUPS=[{id:'ag-5',name:'Mẫu giáo lớn (5–6 tuổi)'},{id:'ag-4',name:'Mẫu giáo nhỡ (4–5 tuổi)'}], DOMAINS=[], SCHOOL_SCOPE='Toàn trường', EDU_STATUS={EDITING:'EDITING',DRAFT:'DRAFT',PENDING_VP:'PENDING_VP'}, EDU_ERROR_CODE={};
@@ -211,6 +211,19 @@ test('annual form imports annual plans instead of team plans', () => {
   assert.match(html, /id="author"[^>]*readonly=""/);
   assert.doesNotMatch(html, /id="title"[^>]*readonly=""/);
   assert.doesNotMatch(html, /id="desc"[^>]*readonly=""/);
+});
+
+test('annual creation only offers groups configured for the selected year', () => {
+  const before = { ...formContext };
+  try {
+    formContext.yearAgeGroups = [{ code: 'ag-5', name: 'Nhóm lớn của năm học' }];
+    const html = renderToStaticMarkup(React.createElement(GoalFormPage, { planLevel: 'SCHOOL_YEAR' }));
+    assert.match(html, /<option value="ag-5">Nhóm lớn của năm học/);
+    assert.doesNotMatch(html, /<option value="ag-4"/);
+  } finally {
+    delete formContext.yearAgeGroups;
+    Object.assign(formContext, before);
+  }
 });
 
 test('TEAM edit locks all general information and scopes fixed colors to edit tables', () => {

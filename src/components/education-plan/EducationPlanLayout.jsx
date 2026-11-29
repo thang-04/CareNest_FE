@@ -17,6 +17,7 @@ export default function EducationPlanLayout() {
   const themePlans = useMatch('/education/theme-plans/:classId');
   const dayPlans = useMatch('/education/day-plans/:classId');
   const branches = useMatch('/education/branches/:classId');
+  const branchIndex = useMatch('/education/branches');
   const classPage = useMatch('/education/class/:classId/*');
   const themeDetail = useMatch('/education/class/:classId/themes/:themeId');
   const classId = (themePlans || dayPlans || branches || classPage)?.params?.classId ?? null;
@@ -75,6 +76,7 @@ export default function EducationPlanLayout() {
       reviewView={reviewView}
       overdueView={overdueView}
       lightDocs={lightDocs}
+      branchView={!!(branches || branchIndex) && !overdueView}
       classId={classId}
       skipGoals={skipGoals}
     >
@@ -112,6 +114,7 @@ function OverdueClassDeadline({ kind, classId, params }) {
         key={JSON.stringify([user.id, schoolYearId, kind, classId, doc.yearPlanId, doc.id])}
         title={kind === 'semester' ? `Mở hạn: Gói học kỳ ${doc.semesterNo}` : 'Mở hạn: Hồ sơ chủ đề'}
         canExtend={doc.canExtend}
+        extensionBefore={doc.extensionBefore}
         onExtend={async ({ note, deadline }) => {
           let failure;
           const saved = await actOnClassDoc(kind, doc.id, { action: 'extend', note, deadline }, user, {

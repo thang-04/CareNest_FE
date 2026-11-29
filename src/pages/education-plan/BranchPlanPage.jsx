@@ -54,6 +54,9 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { ImportBranchFileModal } from '@/components/education-plan/ImportBranchFileModal';
 import { applyBranchFile, branchPayload } from '@/models/education-plan/importBranchFile.mjs';
 import { DocTable } from '@/components/ui/DocTable';
+import { useAuth } from '@/contexts/AuthContext';
+import { ROLES } from '@/models/User';
+import { hasBePermission } from '@/utils/bePermissions';
 
 /**
  * "Dự kiến chủ đề - chủ đề nhánh" theo mẫu MN Thái Dương.
@@ -65,7 +68,13 @@ export default function BranchPlanPage() {
   const navigate = useNavigate();
   const ctx = useClassPlanContext(classId);
   const { cls, classes, yearPlan } = ctx;
-  const { pollClassDocs } = useEducationPlan();
+  const { pollClassDocs, fixedBranchAgeGroups } = useEducationPlan();
+  const { user } = useAuth();
+  const classFilters = {
+    showAllAges: !fixedBranchAgeGroups,
+    fixedAgeGroups: fixedBranchAgeGroups,
+    showAllClasses: user?.role === ROLES.VICE_PRINCIPAL && hasBePermission(user, 'EDU_ACADEMIC_DUTY'),
+  };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ
   const [editing, setEditing] = useState(false);
   usePolling(() => pollClassDocs?.().catch(() => {}), { enabled: !editing });
@@ -73,7 +82,7 @@ export default function BranchPlanPage() {
   if (!cls || !yearPlan) {
     return (
       <ClassPageEmpty
-        showAllAges
+        {...classFilters}
         crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Dự kiến chủ đề - chủ đề nhánh' }]}
         title="Dự kiến chủ đề - chủ đề nhánh"
         classes={classes}
@@ -85,19 +94,20 @@ export default function BranchPlanPage() {
   }
   // Đổi lớp hoặc nguồn thì dựng lại vùng soạn của lớp mới.
   if (!ctx.canComposeClassDocs) {
-    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} />;
+    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} classFilters={classFilters} />;
   }
   return (
     <BranchPlanInner
       key={`${classId}:${yearPlan.id}:${yearPlan.curriculumSourcePlanId || 'legacy'}`}
       classId={classId}
       ctx={ctx}
+      classFilters={classFilters}
       onEditingChange={setEditing}
     />
   );
 }
 
-function PublishedBranches({ ctx, classId }) {
+function PublishedBranches({ ctx, classId, classFilters }) {
   const title = 'Dự kiến chủ đề - chủ đề nhánh';
   const navigate = useNavigate();
   const { semesterPackages, branchPlans } = useEducationPlan();
@@ -118,7 +128,7 @@ function PublishedBranches({ ctx, classId }) {
       <div className="ga-sticky-head">
         <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: title }]} title={title} />
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={ctx.classes}
           classId={classId}
           canPick={ctx.canPickClass}
@@ -206,7 +216,7 @@ export function BranchPlanLegacyRedirect() {
   return <Navigate to={`/education/branches/${classId}`} replace />;
 }
 
-function BranchPlanInner({ classId, ctx, onEditingChange }) {
+function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   const { user, branchPlans, semesterPackages, themeDossiers, semesterConfigMissing, saveClassDoc, toast, eduConfig, staff } =
     useEducationPlan();
   const [preview, setPreview] = useState(null);
@@ -533,7 +543,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
           </div>
         </ResponsiveToolbar>
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={classes}
           classId={classId}
           canPick={ctx.canPickClass}

@@ -11,7 +11,7 @@ import { ActionsMenu, ReviewActions } from '@/components/education-plan/reviewUi
 import { Download, FileDown, Save, Sparkles, X } from '@/components/ui/icons';
 import { AiThemeContentModal } from '@/components/education-plan/AiThemeContentModal';
 import { applyGoalContents, rememberShown, requestGoalContents, shownFor } from '@/models/education-plan/aiGoalContent.mjs';
-import { listGoalSources, matchGoalContents, sendAiFeedback } from '@/services/education-plan/educationPlanService';
+import { getPlanYearAgeGroups, listGoalSources, matchGoalContents, sendAiFeedback } from '@/services/education-plan/educationPlanService';
 import { yearPlanFile } from '@/utils/education-plan/yearPlanDoc';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
 import { ErrorState, LoadingState } from '@/components/ui/States';
@@ -29,8 +29,10 @@ import {
   durationRangeIssue,
   mixedSubDomains,
   goalIdsToTicks,
+  hasNewPastThemeStart,
   isBlankTheme,
   numberGoals,
+  overlappingBreaks,
   themeScheduleIssue,
   themeWithoutDates,
   toRows,
@@ -64,8 +66,8 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { Button } from '@/components';
 import { todayInput } from '@/utils/format';
 
-const suggestTitle = (year, ageGroupId) => {
-  const ag = AGE_GROUPS.find((a) => a.id === ageGroupId);
+const suggestTitle = (year, ageGroupId, ageGroups = AGE_GROUPS) => {
+  const ag = ageGroups.find((a) => a.id === ageGroupId);
   return ag ? `Kế hoạch giáo dục năm học ${year} nhóm tuổi ${ag.name.split(' (')[0]}` : '';
 };
 
@@ -177,7 +179,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const isLeader = user.role === ROLES.TEAM_LEADER;
   const annualPolicy = eduConfig?.workflowPolicy?.schoolYear || { creators: [ROLES.VICE_PRINCIPAL], reviewers: [ROLES.PRINCIPAL] };
   const annualCreator = annualPolicy.creators.includes(user.role) && !annualPolicy.reviewers.includes(user.role);
-  const allowedAgeGroupIds =
+  const creationScopes =
     eduConfig?.[annual ? 'schoolYearCreationScopes' : 'yearCreationScopes'] ??
     (annual ? (annualCreator ? AGE_GROUPS.map((a) => a.id) : []) : isLeader ? [user.ageGroupId] : AGE_GROUPS.map((a) => a.id));
 
@@ -194,6 +196,23 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
           id: `g-${uid()}`,
         },
   );
+  const savedThemes = useRef(existing?.themes || []);
+  const needsYearAgeGroups = annual && !existing;
+  const { data: yearAgeGroups, error: yearAgeGroupsError } = useAsync(() => getPlanYearAgeGroups(form.schoolYearId), [form.schoolYearId], {
+    enabled: needsYearAgeGroups && !!form.schoolYearId,
+  });
+  const ageGroupOptions = needsYearAgeGroups ? (yearAgeGroups || []).map((group) => ({ id: group.code, name: group.name })) : AGE_GROUPS;
+  const allowedAgeGroupIds = needsYearAgeGroups
+    ? ageGroupOptions.map((group) => group.id).filter((id) => creationScopes.includes(id))
+    : creationScopes;
+  const ageGroupIssue =
+    needsYearAgeGroups &&
+    ((yearAgeGroupsError && 'Không tải được nhóm tuổi của năm học.') ||
+      (yearAgeGroups?.length === 0 && 'Năm học này chưa được cấu hình nhóm tuổi.') ||
+      (yearAgeGroups &&
+        form.ageGroupId &&
+        !allowedAgeGroupIds.includes(form.ageGroupId) &&
+        'Nhóm tuổi này không áp dụng cho năm học đã chọn.'));
   const [preservedDraft, setPreservedDraft] = useState(null);
   const annualSources = allGoals.filter(
     (g) =>
@@ -267,12 +286,15 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     end: yearOption?.endDate || `${Number(form.schoolYear.slice(0, 4)) + 1}-05-31`,
   };
   // BE:EDU-109: đã tới hạn mà chưa ban hành thì khóa gửi, chỉ hiện thẻ Quá hạn
-  const overdue = planFormDeadline({ plan: existing, yearStart: yearOption?.startDate, today: deadlineToday() });
+  const calendarToday = deadlineToday();
+  const overdue = planFormDeadline({ plan: existing, yearStart: yearOption?.startDate, today: calendarToday });
   // Phó HT và tổ trưởng nhóm tuổi cùng soạn, mỗi lúc một người giữ khóa "Đang sửa" (BE:EDU-03, EDU-10);
   const isReviewStatus = existing?.status === 'REVIEW' || existing?.status === EDU_STATUS.PENDING_VP;
   const pendingEdit = false;
   const permitted = !existing
-    ? allowedAgeGroupIds.includes(form.ageGroupId) || (!form.ageGroupId && allowedAgeGroupIds.length > 0)
+    ? needsYearAgeGroups
+      ? creationScopes.length > 0
+      : creationScopes.includes(form.ageGroupId) || (!form.ageGroupId && creationScopes.length > 0)
     : existing?.permissions
       ? existing.permissions.canEdit
       : !isReviewStatus && editableStatus(existing?.status) && (isVp || (isLeader && form.ageGroupId === user.ageGroupId));
@@ -317,6 +339,12 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     .map((t) => durationRangeIssue(t, form.breaks, durationPolicy?.theme, `Chủ đề "${t.name || t.abbr}"`))
     .find(Boolean);
   const scheduleIssue =
+    (annual && form.breaks.some((item) => overlappingBreaks(item, form.breaks).length) && 'Các đợt nghỉ không được trùng ngày.') ||
+    (form.breaks.some((item) => item.start && item.end && item.end < item.start) &&
+      'Ngày kết thúc đợt nghỉ không được trước ngày bắt đầu.') ||
+    (annual &&
+      themes.some((theme) => hasNewPastThemeStart(theme, savedThemes.current, calendarToday)) &&
+      'Ngày bắt đầu chủ đề không được trước hôm nay.') ||
     themeScheduleIssue(themes, form.breaks) ||
     durationTheme ||
     branchScheduleIssue(form.branchTemplates || [], form.breaks, durationPolicy?.branch);
@@ -328,6 +356,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       if (!form.title.trim()) e.title = 'Nhập tên kế hoạch';
       if (!annual && !existing && levelsAvailable && !form.curriculumSourcePlanId) e.source = 'Chọn kế hoạch năm học đã ban hành';
       if (!form.ageGroupId) e.ageGroupId = 'Chọn nhóm tuổi áp dụng';
+      if (ageGroupIssue) e.ageGroupId = ageGroupIssue;
       if (form.ageGroupId && dupGoal) e.ageGroupId = `Nhóm tuổi này đã có ${pageLabel.toLowerCase()}. Mở kế hoạch đã có để chỉnh sửa.`;
     }
     if (s === 1) {
@@ -455,6 +484,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     (!annual || levelsAvailable) &&
     contentReady &&
     !!form.ageGroupId &&
+    (!needsYearAgeGroups || allowedAgeGroupIds.includes(form.ageGroupId)) &&
     !!form.schoolYear &&
     !dupGoal &&
     (annual || !!existing || annualSources.some((source) => source.id === form.curriculumSourcePlanId));
@@ -470,6 +500,10 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       setContentReady(false);
     },
     save: async (snapshot, requestId) => {
+      if (annual && snapshot.breaks.some((item) => overlappingBreaks(item, snapshot.breaks).length))
+        throw Object.assign(new Error('Các đợt nghỉ không được trùng ngày.'), { status: 400 });
+      if (annual && snapshot.themes.some((theme) => hasNewPastThemeStart(theme, savedThemes.current, deadlineToday())))
+        throw Object.assign(new Error('Ngày bắt đầu chủ đề không được trước hôm nay.'), { status: 400 });
       // BE:EDU-42 viết tắt chủ đề trùng: không lưu tới khi sửa
       if (duplicateAbbrThemeIds(snapshot.themes || []).size)
         throw Object.assign(new Error('Tên viết tắt của các chủ đề bị trùng.'), { status: 400 });
@@ -482,6 +516,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         snapshot,
       );
       const saved = await saveGoal(item, { silent: true, edit: { ...editRef.current, requestId } });
+      savedThemes.current = saved.themes || [];
       editRef.current.revision = saved.revision ?? editRef.current.revision;
       if (saved.id) savedId.current = saved.id;
       return formOf(saved);
@@ -607,6 +642,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       if (fresh) {
         editRef.current.revision = fresh.revision ?? 0;
         const value = formOf(fresh);
+        savedThemes.current = value.themes;
         setForm(value);
         saver.markClean(value);
       } else await refreshPlans();
@@ -1040,22 +1076,28 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                       Nhóm tuổi áp dụng <span className="req">*</span>
                     </label>
                   </th>
-                  <td className={isLeader || !!existing ? 'cell--fixed' : 'ga-cell-editable'}>
+                  <td className={(!annual && isLeader) || !!existing ? 'cell--fixed' : 'ga-cell-editable'}>
                     <select
                       id="ag"
                       className="ga-cell-input"
                       value={form.ageGroupId}
-                      disabled={isLeader || !!existing}
-                      aria-invalid={!!errors.ageGroupId}
-                      aria-describedby={errors.ageGroupId ? 'ag-error' : undefined}
+                      disabled={(!annual && isLeader) || !!existing || (needsYearAgeGroups && !yearAgeGroups)}
+                      aria-invalid={!!(errors.ageGroupId || ageGroupIssue)}
+                      aria-describedby={errors.ageGroupId || ageGroupIssue ? 'ag-error' : undefined}
                       onChange={(e) => {
                         const ageGroupId = e.target.value;
-                        const keep = form.title.trim() && form.title !== suggestTitle(form.schoolYear, form.ageGroupId);
-                        set(!annual || keep ? { ageGroupId } : { ageGroupId, title: suggestTitle(form.schoolYear, ageGroupId) });
+                        const keep = form.title.trim() && form.title !== suggestTitle(form.schoolYear, form.ageGroupId, ageGroupOptions);
+                        set(
+                          !annual || keep
+                            ? { ageGroupId }
+                            : { ageGroupId, title: suggestTitle(form.schoolYear, ageGroupId, ageGroupOptions) },
+                        );
                       }}
                     >
-                      <option value="">Chọn nhóm tuổi</option>
-                      {AGE_GROUPS.map((a) => {
+                      <option value="">
+                        {needsYearAgeGroups && !yearAgeGroups && !yearAgeGroupsError ? 'Đang tải nhóm tuổi…' : 'Chọn nhóm tuổi'}
+                      </option>
+                      {ageGroupOptions.map((a) => {
                         const taken =
                           !existing && goals.some((g) => sameSchoolYearId(g.schoolYearId, form.schoolYearId) && g.ageGroupId === a.id);
                         return (
@@ -1066,9 +1108,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                         );
                       })}
                     </select>
-                    {errors.ageGroupId && (
+                    {(errors.ageGroupId || ageGroupIssue) && (
                       <span id="ag-error" className="field__error" role="alert">
-                        {errors.ageGroupId}
+                        {errors.ageGroupId || ageGroupIssue}
                       </span>
                     )}
                   </td>
@@ -1325,6 +1367,8 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             fixedFields={!annual}
             branchEditable={!annual}
             yearRange={yearRange}
+            today={calendarToday}
+            savedThemes={savedThemes.current}
             themes={form.themes}
             breaks={form.breaks}
             domains={form.domains}

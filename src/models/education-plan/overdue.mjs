@@ -96,6 +96,11 @@ export function overdueRows({ semesterPackages = [], themeDossiers = [], yearPla
   return [...planRows, ...classRows].filter((row) => row.status !== 'APPROVED');
 }
 
+export function earliestExtensionBefore(rows) {
+  const dates = rows.map((row) => (row.planId ? row.doc?.timeLock?.extensionBefore : row.doc?.extensionBefore));
+  return dates.every(Boolean) ? dates.sort()[0] : null;
+}
+
 /** tab: 'overdue' (đang quá hạn, mở được) | 'extended' (đã mở hạn); các bộ lọc rỗng = tất cả. */
 export function filterOverdue(
   rows,
