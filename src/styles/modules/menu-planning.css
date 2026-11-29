@@ -4597,6 +4597,11 @@
   display: grid;
   gap: var(--space-1);
 }
+.td-bal__food-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 .td-bal__meals {
   margin: 0;
   padding-left: var(--space-4);
