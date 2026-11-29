@@ -53,6 +53,8 @@
 /* Same codes as the attendance module (meal counts); the SRS does not name the sessions. */
 // Attendance cũ dùng danh sách này riêng cho điều kiện bàn giao; không đổi contract ngầm.
 export const MEAL_SESSIONS = ['LUNCH', 'AFTERNOON'];
+// Giá trị ô Điểm trường khi xem gộp cả trường (Đi chợ theo ngày); gửi BE thì bỏ campusId
+export const ALL_CAMPUSES = 'all';
 export { MEAL_SESSIONS as ALL_MEAL_SESSIONS, MEAL_SESSION_LABELS } from '@/models/attendance/attendanceConstants';
 
 export const MENU_TYPE = { NORMAL: 'NORMAL', ALLERGY: 'ALLERGY' };

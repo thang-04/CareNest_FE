@@ -58,6 +58,33 @@ export const dayMarketCsvRows = (data) => {
     ['Chi xuất kho', '', '', data.totals.stockCost],
     ['Tổng chi', '', '', data.totals.cost],
     ...(data.totals.balance == null ? [] : [[data.totals.balance >= 0 ? 'Còn thừa' : 'Còn thiếu', '', '', Math.abs(data.totals.balance)]]),
+    // Cả trường: phần từng điểm trường do BE tính
+    ...(!data.campuses?.length
+      ? []
+      : [
+          [],
+          ['Theo điểm trường'],
+          [
+            'Điểm trường',
+            'Số suất theo',
+            'Số suất',
+            'Ngân sách thực phẩm',
+            'Chi mua chợ',
+            'Chi xuất kho',
+            'Tổng chi',
+            'Thừa (+) / thiếu (−)',
+          ],
+          ...data.campuses.map((c) => [
+            c.name,
+            c.basis === 'CONFIRMED' ? 'Đã chốt' : 'Sĩ số đang học',
+            c.servings,
+            c.foodBudget ?? '',
+            c.marketCost,
+            c.stockCost,
+            c.cost,
+            c.balance ?? '',
+          ]),
+        ]),
     [],
     ['Thực đơn trong ngày'],
     ['Bữa', ...data.groups.map((g) => g.name)],
