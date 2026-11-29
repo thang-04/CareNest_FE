@@ -1,5 +1,6 @@
 /* ATT-02a: lựa chọn ăn của một trẻ = một tổ hợp các bữa còn được ăn trong ngày. BE kiểm bữa hợp lệ. */
-const SHORT = { MORNING: 'Phụ sáng', LUNCH: 'Trưa', AFTERNOON: 'Xế' };
+export const MEAL_SHORT = { MORNING: 'Phụ sáng', LUNCH: 'Trưa', AFTERNOON: 'Xế' };
+const SHORT = MEAL_SHORT;
 const NONE = 'NONE';
 
 const subsets = (list) => list.reduce((all, item) => [...all, ...all.map((subset) => [...subset, item])], [[]]).filter((s) => s.length);
@@ -21,6 +22,14 @@ export const mealChoiceOptions = (sessions) => [
     .map((chosen) => ({ value: chosen.join('+'), label: labelOf(chosen, sessions) })),
   { value: NONE, label: 'Không ăn' },
 ];
+
+/** Bật / tắt một bữa trong các bữa còn được chọn; tắt hết là Không ăn. */
+export const toggleMeal = (meals, session, sessions, classSessions) =>
+  mealsOfChoice(mealChoiceOf({ ...meals, [session]: !meals?.[session] }, sessions), classSessions);
+
+/** Ô "Không ăn": đang ăn thì tắt hết; đang không ăn mà bỏ tích thì trở lại ăn mọi bữa còn được chọn. */
+export const toggleNone = (meals, sessions, classSessions) =>
+  mealsOfChoice(mealChoiceOf(meals, sessions) === NONE ? sessions.join('+') : NONE, classSessions);
 
 /** Ghi rõ true/false cho mọi bữa của lớp để BE không hiểu thiếu là ăn đủ. */
 export const mealsOfChoice = (value, classSessions) => {

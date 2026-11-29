@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml tại commit e71d38fb 2026-11-29
+Nguồn: CareNest_BE docs/api/openapi.yaml tại commit 3d0107ad 2026-11-30
 
-Tổng: 456 endpoint.
+Tổng: 469 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -16,6 +16,7 @@ POST /accounts · src/main/java/com/carenest/controller/account/AccountControlle
 GET /accounts/{userId} · src/main/java/com/carenest/controller/account/AccountController.java#getAccountDetail
 GET /accounts/{userId}/permission-overrides · src/main/java/com/carenest/controller/account/PermissionController.java#getPermissionOverrides
 PUT /accounts/{userId}/permission-overrides · src/main/java/com/carenest/controller/account/PermissionController.java#updatePermissionOverrides
+POST /accounts/{userId}/permission-overrides/carry-over · src/main/java/com/carenest/controller/account/PermissionController.java#carryOverPermissionOverrides
 PATCH /accounts/{userId}/profile · src/main/java/com/carenest/controller/account/AccountController.java#updateProfile
 PUT /accounts/{userId}/staff-role · src/main/java/com/carenest/controller/account/AccountController.java#changeStaffRole
 POST /accounts/{userId}/staff-role/revoke · src/main/java/com/carenest/controller/account/AccountController.java#revokeStaffRole
@@ -138,6 +139,7 @@ GET /children/{childId} · src/main/java/com/carenest/controller/child/ChildCont
 PUT /children/{childId} · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#update
 GET /children/{childId}/account-recipient · src/main/java/com/carenest/controller/child/SelectedParentAccountController.java#candidates
 PUT /children/{childId}/account-recipient · src/main/java/com/carenest/controller/child/SelectedParentAccountController.java#select
+GET /children/{childId}/activities · src/main/java/com/carenest/controller/observation/ParentActivityController.java#getDayActivities
 GET /children/{childId}/attendance · src/main/java/com/carenest/controller/attendance/ParentAttendanceController.java#getAttendance
 GET /children/{childId}/attendance/today · src/main/java/com/carenest/controller/attendance/ParentAttendanceController.java#getToday
 GET /children/{childId}/daily-assessments · src/main/java/com/carenest/controller/observation/ParentAssessmentController.java#getDailyAssessments
@@ -145,6 +147,7 @@ GET /children/{childId}/daily-health · src/main/java/com/carenest/controller/at
 GET /children/{childId}/daily-health/parent · src/main/java/com/carenest/controller/attendance/ParentAttendanceController.java#getDailyHealth
 GET /children/{childId}/evaluations · src/main/java/com/carenest/controller/observation/ParentAssessmentController.java#getEvaluations
 GET /children/{childId}/guardian-photos/{guardianId} · src/main/java/com/carenest/controller/child/ChildPhotoController.java#getGuardianPhoto
+PUT /children/{childId}/guardian-photos/{guardianId} · src/main/java/com/carenest/controller/child/ChildPhotoController.java#replaceGuardianPhoto
 GET /children/{childId}/guardian-photos/{guardianId}/url · src/main/java/com/carenest/controller/child/ChildPhotoController.java#getGuardianPhotoUrl
 GET /children/{childId}/guardians · src/main/java/com/carenest/controller/child/GuardianController.java#listGuardians
 POST /children/{childId}/guardians · src/main/java/com/carenest/controller/child/GuardianController.java#addGuardian
@@ -160,6 +163,7 @@ PUT /children/{childId}/health-declaration · src/main/java/com/carenest/control
 POST /children/{childId}/health/measurements · src/main/java/com/carenest/controller/health/HealthMeasurementController.java#createMeasurement
 PUT /children/{childId}/health/measurements/{measurementId} · src/main/java/com/carenest/controller/health/HealthMeasurementController.java#updateMeasurement
 GET /children/{childId}/health/published · src/main/java/com/carenest/controller/health/HealthMeasurementController.java#getPublishedHealth
+GET /children/{childId}/health/published/exams/{resultId} · src/main/java/com/carenest/controller/health/HealthMeasurementController.java#getPublishedExam
 GET /children/{childId}/health/trend-analysis · src/main/java/com/carenest/controller/health/HealthTrendController.java#latestTrend
 POST /children/{childId}/health/trend-analysis · src/main/java/com/carenest/controller/health/HealthTrendController.java#analyzeTrend
 POST /children/{childId}/health/trend-analysis/{interpretationId}/approve · src/main/java/com/carenest/controller/health/HealthTrendController.java#approveTrend
@@ -168,6 +172,7 @@ GET /children/{childId}/meal-photos/{photoId}/content · src/main/java/com/caren
 GET /children/{childId}/meal-photos/{photoId}/url · src/main/java/com/carenest/controller/meals/ParentMenuController.java#getPhotoUrl
 GET /children/{childId}/menu · src/main/java/com/carenest/controller/meals/ParentMenuController.java#getWeek
 GET /children/{childId}/photo · src/main/java/com/carenest/controller/child/ChildPhotoController.java#getChildPhoto
+PUT /children/{childId}/photo · src/main/java/com/carenest/controller/child/ChildPhotoController.java#replaceChildPhoto
 GET /children/{childId}/photo/url · src/main/java/com/carenest/controller/child/ChildPhotoController.java#getChildPhotoUrl
 POST /children/{childId}/placement · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#placeChild
 DELETE /children/{childId}/placement/scheduled · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#cancelScheduledPlacement
@@ -177,6 +182,8 @@ GET /children/{childId}/profile-change-requests/latest · src/main/java/com/care
 POST /children/{childId}/readmit · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#readmit
 GET /children/{childId}/rewards · src/main/java/com/carenest/controller/observation/ParentAssessmentController.java#getRewards
 DELETE /children/{childId}/scheduled-leave · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#cancelScheduledLeave
+GET /children/{childId}/school-years · src/main/java/com/carenest/controller/child/ChildSchoolYearController.java#getChildSchoolYears
+GET /children/{childId}/teachers · src/main/java/com/carenest/controller/account/ChildTeacherController.java#getTeachers
 GET /children/{childId}/weekly-comments · src/main/java/com/carenest/controller/observation/WeeklyCommentController.java#listForParent
 POST /children/{childId}/withdraw · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#withdraw
 GET /children/duplicate-check · src/main/java/com/carenest/controller/child/ChildEnrollmentController.java#checkDuplicate
@@ -207,12 +214,14 @@ PUT /classes/{classId}/daily-assessment/general · src/main/java/com/carenest/co
 PUT /classes/{classId}/daily-assessment/skills · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#saveSkills
 GET /classes/{classId}/menu · src/main/java/com/carenest/controller/meals/ClassMenuController.java#getWeek
 GET /classes/{classId}/pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#getBoard
+GET /classes/{classId}/substitute-unavailable · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#getUnavailableSubstitutes
 GET /classes/{classId}/teacher-assignments/history · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#getClassTeacherHistory
 PUT /classes/{classId}/teachers · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#assignClassTeachers
 GET /classes/{classId}/teaching-activities · src/main/java/com/carenest/controller/eduplan/ClassTeachingActivityController.java#getWeek
 GET /classes/{classId}/transferred-assessment-history · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#getTransferredHistory
 GET /classrooms · src/main/java/com/carenest/controller/organization/SchoolStructureController.java#listClassrooms
 POST /daily-health-entries · src/main/java/com/carenest/controller/attendance/DailyHealthController.java#addEntry
+POST /daily-health-entries/{entryId}/mistake · src/main/java/com/carenest/controller/attendance/DailyHealthController.java#markMistaken
 GET /daily-health/overview · src/main/java/com/carenest/controller/attendance/DailyHealthController.java#getOverview
 POST /education-plans/ai/activities · src/main/java/com/carenest/controller/eduplan/EduAiController.java#suggestActivities
 POST /education-plans/ai/class-contents · src/main/java/com/carenest/controller/eduplan/EduAiController.java#rewriteClassContents
@@ -324,6 +333,10 @@ GET /meal-counts · src/main/java/com/carenest/controller/meals/MealCountControl
 POST /meal-counts/{mealCountId}/confirm · src/main/java/com/carenest/controller/meals/MealCountController.java#confirm
 POST /meal-counts/adjustments · src/main/java/com/carenest/controller/meals/MealCountController.java#adjust
 GET /meal-counts/class · src/main/java/com/carenest/controller/meals/MealCountController.java#getClassMealCount
+POST /mobile/auth/login · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogin
+POST /mobile/auth/logout · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogout
+POST /mobile/auth/password/setup · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthSetupPassword
+POST /mobile/auth/refresh · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthRefresh
 GET /notification-rules · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#listRules
 PUT /notification-rules/{type} · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#updateRule
 GET /nutrition/age-group-configs · src/main/java/com/carenest/controller/meals/AgeGroupMealConfigController.java#getEffectiveConfigs

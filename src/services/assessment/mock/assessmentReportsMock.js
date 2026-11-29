@@ -376,6 +376,7 @@ export const createAssessmentReportsMock = (ensureReady) => ({
             weeklyTicket: false,
             lunchFinished: 0,
             lunchDays: 0,
+            meals: [],
           },
         };
       }),

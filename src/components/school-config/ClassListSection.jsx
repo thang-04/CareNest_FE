@@ -146,7 +146,12 @@ export function ClassListSection({
 
   // Tối thiểu hai ô giáo viên (mỗi lớp 2–3 GV); ô trống là khung nét đứt nhẹ, không dùng màu cảnh báo
   const teacherCell = (c) => {
-    const ids = [...c.teacherIds].sort((a, b) => (b === c.homeroomTeacherId) - (a === c.homeroomTeacherId));
+    // Người dạy thay không chiếm ô giáo viên của lớp, hiện dòng riêng (AUTH-24)
+    const substitutes = c.substituteTeacherIds || [];
+    const ids = c.teacherIds
+      .filter((id) => !substitutes.includes(id))
+      .sort((a, b) => (b === c.homeroomTeacherId) - (a === c.homeroomTeacherId));
+    const nameOf = (id) => c.teachers?.find((t) => t.id === id)?.fullName || md.userById(id)?.fullName || id;
     const slots = Array.from({ length: Math.max(TEACHERS_PER_CLASS, ids.length) }, (_, i) => ids[i] || null);
     return (
       <div className="sc-tslots">
@@ -154,7 +159,7 @@ export function ClassListSection({
           id ? (
             <span key={id} className="sc-tslot">
               <span className="sc-tslot__label">GV {i + 1}</span>
-              <span className="sc-tslot__name">{c.teachers?.find((t) => t.id === id)?.fullName || md.userById(id)?.fullName || id}</span>
+              <span className="sc-tslot__name">{nameOf(id)}</span>
               {id === c.homeroomTeacherId && <span className="chip chip--teal sc-tslot__tag">CN</span>}
             </span>
           ) : (
@@ -164,6 +169,12 @@ export function ClassListSection({
             </span>
           ),
         )}
+        {substitutes.map((id) => (
+          <span key={`sub-${id}`} className="sc-tslot">
+            <span className="sc-tslot__label">Dạy thay</span>
+            <span className="sc-tslot__name">{nameOf(id)}</span>
+          </span>
+        ))}
       </div>
     );
   };

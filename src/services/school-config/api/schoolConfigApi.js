@@ -24,7 +24,8 @@ export const createSchoolConfigApi = (axiosClient) => ({
   deleteSchoolYear: (id) => axiosClient.delete(`/school-years/${id}`),
 
   getStructure: (filters) => axiosClient.get('/school-structure', { params: filters }),
-  getAgeGroups: () => axiosClient.get('/age-groups'),
+  // Có năm: nhóm tuổi và tên của năm đó; không có: danh mục chung
+  getAgeGroups: (schoolYearId) => axiosClient.get('/age-groups', { params: { schoolYearId: schoolYearId || undefined } }),
   getAgeGroupCatalog: () => axiosClient.get('/age-groups/catalog'),
   // PENDING BE: nhóm tuổi gửi mealSessions (MORNING | LUNCH | AFTERNOON), mealsPerDay = số phần tử
   // Nhóm tuổi theo năm học (Cần chốt 22/10/2026): thêm / xóa chỉ ở năm đang chọn
@@ -107,6 +108,11 @@ export const createSchoolConfigApi = (axiosClient) => ({
   // GV dạy thay một lớp trong khoảng ngày cho một GV đứng lớp (BE AUTH-24, SCH-04: bắt buộc validTo, replacedTeacherId)
   assignSubstituteTeacher: ({ userId, classroomId, validFrom, validTo, replacedTeacherId }) =>
     axiosClient.post('/staff-assignments', { userId, classroomId, validFrom, validTo, substitute: true, replacedTeacherId }),
+  // Giáo viên không cử dạy thay được trong khoảng ngày (SCH-04), kèm lý do
+  getUnavailableSubstitutes: ({ classId, from, to }) =>
+    axiosClient.get(`/classes/${classId}/substitute-unavailable`, { params: { from, to } }),
+  // Kết thúc sớm đợt dạy thay; đợt chưa bắt đầu gửi ngày trước ngày bắt đầu thì BE hủy đợt
+  endSubstituteTeacher: ({ assignmentId, validTo }) => axiosClient.patch(`/staff-assignments/${assignmentId}/end`, { validTo }),
   // PENDING BE: tổ trưởng 1 người / nhóm tuổi / năm học cho cả trường (không còn campusId trong payload)
   saveTeamLeader: (payload) => axiosClient.put('/team-leader-assignments', payload),
   getTeamLeaders: (filters) => axiosClient.get('/team-leader-assignments', { params: filters }),

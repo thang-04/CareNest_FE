@@ -15,6 +15,8 @@ export const dailyHealthApi = {
   // referral { place, time, escort, escortPhone }. EARLY_PICKUP chỉ đánh dấu "chờ đón sớm"; giờ, người đón lấy từ bản ghi trả trẻ ở Đón trẻ
   addDailyHealth: (payload) => axiosClient.post('/daily-health-entries', payload),
   notifyDailyHealth: (entryId) => axiosClient.post(`/daily-health-entries/${entryId}/parent-notifications`),
+  // Đánh dấu ghi nhầm (HLT-22): chỉ trong ngày ghi, trước khi trả trẻ; BE kiểm quyền và thời điểm
+  markDailyHealthMistake: (entryId, reason) => axiosClient.post(`/daily-health-entries/${entryId}/mistake`, { reason: reason.trim() }),
 
   // PENDING BE: mỗi lần ghi nhận nên trả kèm mức thân nhiệt (level: LOW/NORMAL/WATCH/HIGH/VERY_HIGH, ngưỡng ở utils/attendance/temperatureLevels.js)
   // PENDING BE: tổng hợp sức khỏe trong ngày cho Ban giám hiệu; BE tự giới hạn điểm trường theo người gọi,
@@ -63,8 +65,9 @@ export const createDailyHealthBeApi = (client) => ({
       childId,
       date,
       canRecord: day.canRecord,
+      canMarkMistake: day.canMarkMistake,
       handedOverAt: day.handedOverAt,
-      healthSummary: dailyHealthSummary(entries),
+      healthSummary: dailyHealthSummary(entries.filter((entry) => !entry.mistake)),
       contacts: contactsOf(day),
       entries,
     };
@@ -86,6 +89,8 @@ export const createDailyHealthBeApi = (client) => ({
     });
     return toEntry(entry);
   },
+  markDailyHealthMistake: async (entryId, reason) =>
+    toEntry(await client.post(`/daily-health-entries/${entryId}/mistake`, { reason: reason.trim() })),
   // TODO(Cần): nối API gửi thông báo phụ huynh khi BE có module thông báo; tới lúc đó bỏ qua bước này
   notifyDailyHealth: async () => null,
   getDailyHealthOverview: async ({ date, schoolYear, campusId, ageGroupId, classId }) => {

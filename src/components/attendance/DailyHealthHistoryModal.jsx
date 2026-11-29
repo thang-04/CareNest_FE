@@ -18,7 +18,8 @@ const timeOf = (iso) => formatDateTime(iso).split(' ')[1] || '—';
 /** Một dòng trạng thái thông báo phụ huynh của lần ghi nhận gần nhất (mọi lần cập nhật đều báo phụ huynh). */
 function NotificationLine({ entries }) {
   const noted = entries.find((entry) => entry.notificationStatus !== 'NOT_REQUIRED');
-  if (!noted) return <p className="muted text-sm mb-8">Chưa có thông báo phụ huynh.</p>;
+  // BE không trả trạng thái thông báo ⇒ không hiện, tránh báo sai "chưa thông báo"
+  if (!noted) return null;
   const chip = NOTIFICATION_CHIPS[noted.notificationStatus] || NOTIFICATION_CHIPS.PENDING;
   const notice = noted.parentNotifications?.[0];
   return (
@@ -33,6 +34,8 @@ function NotificationLine({ entries }) {
 
 /** Chi tiết chỉ xem: các lần ghi nhận sức khỏe trong ngày của một trẻ và trạng thái thông báo phụ huynh. */
 export function DailyHealthHistoryModal({ open, child, date, history, loading, error, onRetry, onClose }) {
+  // "Mới nhất" tính trên các lần không bị đánh dấu ghi nhầm
+  const latest = history?.entries.find((entry) => !entry.mistake);
   return (
     <Modal
       open={open}
@@ -88,11 +91,12 @@ export function DailyHealthHistoryModal({ open, child, date, history, loading, e
                 </tr>
               </thead>
               <tbody>
-                {history.entries.map((entry, index) => (
-                  <tr key={entry.id} className={index === 0 ? 'dd-hist__latest' : ''}>
+                {history.entries.map((entry) => (
+                  <tr key={entry.id} className={entry.mistake ? 'dd-health__mistaken' : entry === latest ? 'dd-hist__latest' : ''}>
                     <td className="nowrap">
                       {timeOf(entry.recordedAt)}
-                      {index === 0 && history.entries.length > 1 && <span className="chip chip--blue dd-hist__tag">Mới nhất</span>}
+                      {entry === latest && history.entries.length > 1 && <span className="chip chip--blue dd-hist__tag">Mới nhất</span>}
+                      {entry.mistake && <span className="chip chip--orange dd-hist__tag">Ghi nhầm</span>}
                     </td>
                     <td className="num nowrap center">
                       <TemperatureBadge value={entry.temperature} />
@@ -101,7 +105,14 @@ export function DailyHealthHistoryModal({ open, child, date, history, loading, e
                       {entry.observation === 'NOTED' ? 'Có dấu hiệu' : 'Bình thường'}
                       {entry.symptoms?.length ? <div className="muted text-xs">{symptomLabels(entry.symptoms)}</div> : null}
                     </td>
-                    <td className="dd-hist__note">{entry.note || '—'}</td>
+                    <td className="dd-hist__note">
+                      {entry.note || '—'}
+                      {entry.mistake && (
+                        <div className="text-xs">
+                          Ghi nhầm ({entry.mistake.markedByName}, {timeOf(entry.mistake.markedAt)}): {entry.mistake.reason}
+                        </div>
+                      )}
+                    </td>
                     <td>
                       {actionSummary([entry]) || '—'}
                       {entry.earlyPickup && (

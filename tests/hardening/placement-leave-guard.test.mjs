@@ -4,14 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { transformWithOxc } from 'vite';
 import React from 'react';
 import * as constants from '@/models/school-config/schoolConfigConstants';
+import * as ageHelper from '@/utils/school-config/placementOptions';
 
 globalThis.placementGuardConstants = constants;
+globalThis.placementAgeHelper = ageHelper;
 const source = await readFile(new URL('../../src/components/school-config/PlacementClassPanel.jsx', import.meta.url), 'utf8');
 const stubs = `import React from ${JSON.stringify(import.meta.resolve('react'))};
 const useState=v=>{const i=globalThis.placementStateIndex++;return [i===0&&globalThis.placementGuardRows?globalThis.placementGuardRows:typeof v==='function'?v():v,()=>{}];};
 const useMemo=f=>f(),useEffect=f=>f(),useAuth=()=>({user:{id:'test'}}),useToast=()=>({});
 const ChildAvatar=()=>null,Save=()=>null,Spinner=()=>null,PlacementActionBadge=()=>null,savePlacements=()=>{};
 const {PLACEMENT_ACTION,PLACEMENT_ACTION_LABELS,PLACEMENT_ACTION_SHORT,PLACEMENT_IN_CLASS}=globalThis.placementGuardConstants;
+const {groupTargetsByAge}=globalThis.placementAgeHelper;
 `;
 const { code } = await transformWithOxc(stubs + source.replace(/^import[\s\S]*?;\r?\n/gm, ''), 'PlacementClassPanel.jsx', {
   lang: 'jsx',
@@ -78,14 +81,39 @@ test('xếp tay hiện lớp khác nhóm nhưng giữ gợi ý mặc định the
   });
   const select = walk(tree).find((node) => node.props?.['aria-label'] === 'Lớp năm mới của TEST child');
   assert.equal(select.props.value, 'next');
+  const [empty, ...groups] = React.Children.toArray(select.props.children);
+  assert.equal(empty.props.value, '');
   assert.deepEqual(
-    React.Children.toArray(select.props.children).map((option) => option.props.value),
-    ['', 'next', 'other'],
+    groups.map((g) => [g.props.label, React.Children.toArray(g.props.children).map((o) => o.props.value)]),
+    [
+      ['Phù hợp độ tuổi: b', ['next']],
+      ['Nhóm khác: a', ['other']],
+    ],
   );
-  assert.match(
-    React.Children.toArray(React.Children.toArray(select.props.children)[2].props.children).join(''),
-    /TEST other · a · TEST campus/,
-  );
+});
+
+test('lớp lẫn tuổi: mỗi trẻ có nhóm phù hợp và lớp điền sẵn riêng', () => {
+  globalThis.placementStateIndex = 0;
+  globalThis.placementGuardRows = null;
+  const tree = PlacementClassPanel({
+    ...props,
+    groupName: (id) => id,
+    onDirty: () => {},
+    from: {
+      ...props.from,
+      nextAgeGroupId: null,
+      suggestedTargetId: null,
+      children: [
+        { id: 'one', fullName: 'TEST one', suggestedAgeGroupId: 'b', suggestedTargetId: 'next' },
+        { id: 'two', fullName: 'TEST two', suggestedAgeGroupId: 'c', suggestedTargetId: 'older' },
+      ],
+    },
+    targets: [...props.targets, { id: 'older', ageGroupId: 'c', campusId: 'c', name: 'TEST older', capacity: 10, taken: 0 }],
+  });
+  const select = (name) => walk(tree).find((node) => node.props?.['aria-label'] === `Lớp năm mới của ${name}`);
+  assert.equal(select('TEST one').props.value, 'next');
+  assert.equal(select('TEST two').props.value, 'older');
+  assert.equal(React.Children.toArray(select('TEST two').props.children)[1].props.label, 'Phù hợp độ tuổi: c');
 });
 
 test('không có lớp đúng tuổi gợi ý thì không tự chọn bừa lớp khác nhóm', () => {

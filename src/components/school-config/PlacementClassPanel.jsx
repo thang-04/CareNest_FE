@@ -12,23 +12,22 @@ import {
   PLACEMENT_ACTION_SHORT,
   PLACEMENT_IN_CLASS,
 } from '@/models/school-config/schoolConfigConstants';
+import { groupTargetsByAge } from '@/utils/school-config/placementOptions';
 
 const { PROMOTE, STAY, LEAVE, GRADUATE } = PLACEMENT_ACTION;
 
-/** Xếp tay được khác nhóm; chỉ sắp lớp đúng nhóm gợi ý và cùng điểm trường lên trước. */
-const optionsFor = (targets, from, action) => {
-  const group = action === PROMOTE ? from.nextAgeGroupId : from.ageGroupId;
-  return targets
-    .filter((t) => t.ageGroupId)
-    .sort(
-      (a, b) =>
-        Number(b.ageGroupId === group) - Number(a.ageGroupId === group) ||
-        Number(b.campusId === from.campusId) - Number(a.campusId === from.campusId) ||
-        a.name.localeCompare(b.name, 'vi'),
-    );
+/** Nhóm tuổi phù hợp của một trẻ: ở lại thì giữ nhóm đang học; lên lớp thì theo tuổi từng trẻ BE tính. */
+const suggestedGroup = (from, ch, action) => (action === STAY ? from.ageGroupId : (ch?.suggestedAgeGroupId ?? from.nextAgeGroupId));
+/** Xếp tay được khác nhóm; trong mỗi nhóm tuổi, lớp cùng điểm trường đứng trước. */
+const sortTargets = (targets, from) =>
+  [...targets].sort(
+    (a, b) => Number(b.campusId === from.campusId) - Number(a.campusId === from.campusId) || a.name.localeCompare(b.name, 'vi'),
+  );
+const defaultTarget = (targets, from, action, ch) => {
+  if (action !== PROMOTE) return sortTargets(targets, from).find((t) => t.ageGroupId === from.ageGroupId)?.id || '';
+  // BE gợi ý lớp cho từng trẻ; bản cũ chưa trả thì dùng gợi ý chung của lớp
+  return (ch?.suggestedTargetId !== undefined ? ch.suggestedTargetId : from.suggestedTargetId) || '';
 };
-const defaultTarget = (targets, from, action) =>
-  (action === PROMOTE ? from.suggestedTargetId : optionsFor(targets, from, STAY).find((t) => t.ageGroupId === from.ageGroupId)?.id) || '';
 // BE CFG-YR-04: xét từng trẻ, lớp lẫn tuổi thì trẻ đủ tuổi vẫn được ra trường (graduationEligible)
 const mayGraduate = (from, ch) => from.graduating || ch.graduationEligible === true;
 const actionsFor = (from, ch) => [mayGraduate(from, ch) ? GRADUATE : PROMOTE, STAY, LEAVE];
@@ -39,7 +38,7 @@ const initialRows = (from, targets) =>
       const first = actionsFor(from, ch)[0];
       // Chỉ gợi ý "Ra trường" khi trẻ đã hoàn thành chương trình; còn lại HT tự chọn
       if (first === GRADUATE && ch.programCompleted !== true) return [ch.id, { action: '', toClassId: '' }];
-      return [ch.id, { action: first, toClassId: defaultTarget(targets, from, first) }];
+      return [ch.id, { action: first, toClassId: defaultTarget(targets, from, first, ch) }];
     }),
   );
 
@@ -47,7 +46,18 @@ const initialRows = (from, targets) =>
  * Xếp lớp năm mới cho các trẻ của một lớp cũ (bản dự kiến, áp dụng khi kích hoạt năm học).
  * Một dòng điều khiển "Cả lớp lên", chọn nhiều trẻ để đổi kết quả cùng lúc, thanh lưu luôn hiện ở cuối.
  */
-export function PlacementClassPanel({ yearId, from, targets, campusName, groupName = () => '', editable, onDirty, onSaved, heading }) {
+export function PlacementClassPanel({
+  yearId,
+  from,
+  targets,
+  ageGroups = [],
+  campusName,
+  groupName = () => '',
+  editable,
+  onDirty,
+  onSaved,
+  heading,
+}) {
   const { user } = useAuth();
   const toast = useToast();
   const [rows, setRows] = useState(() => initialRows(from, targets));
@@ -79,12 +89,26 @@ export function PlacementClassPanel({ yearId, from, targets, campusName, groupNa
   }, [rows, targets, from]);
   const over = targets.filter((t) => seats[t.id] > t.capacity);
   const count = (a) => Object.values(rows).filter((r) => r.action === a).length;
-  const promoteOptions = optionsFor(targets, from, PROMOTE);
   // Sĩ số hiện một chỗ: chỉ các lớp đang được chọn cho trẻ của lớp này
   const usedIds = new Set([wholeClass, ...Object.values(rows).map((r) => (PLACEMENT_IN_CLASS.includes(r.action) ? r.toClassId : ''))]);
   const used = targets.filter((t) => usedIds.has(t.id));
-  const classLabel = (t, group) =>
-    [t.name, t.ageGroupId === group ? '' : groupName(t.ageGroupId), campusName(t.campusId)].filter(Boolean).join(' · ');
+  const classLabel = (t) => `${t.name} · ${campusName(t.campusId)}`;
+  // Ô chọn lớp chia theo độ tuổi: nhóm phù hợp trước, các nhóm khác từ nhỏ đến lớn
+  const ageOptions = (group, suffix = () => '') =>
+    groupTargetsByAge(sortTargets(targets, from), ageGroups, group).map((g) => (
+      <optgroup key={g.id} label={`${g.suggested ? 'Phù hợp độ tuổi' : 'Nhóm khác'}: ${groupName(g.list[0].ageGroupId)}`}>
+        {g.list.map((t) => (
+          <option key={t.id} value={t.id}>
+            {classLabel(t)}
+            {suffix(t)}
+          </option>
+        ))}
+      </optgroup>
+    ));
+  const seatsLeft = (t) => {
+    const left = t.capacity - (seats[t.id] || 0);
+    return ` · ${left > 0 ? `còn ${left} chỗ` : 'hết chỗ'}`;
+  };
   // BE OBS-14: đánh giá cuối năm. Cả lớp giống nhau thì ghi một dòng, không lặp từng trẻ
   const unrated = (ch) => (mayGraduate(from, ch) ? ch.programCompleted == null : ch.yearEndConfirmed === false);
   const allUnrated = from.children.length > 0 && from.children.every(unrated);
@@ -101,7 +125,14 @@ export function PlacementClassPanel({ yearId, from, targets, campusName, groupNa
       ids.forEach((id) => {
         const row = { ...current[id], ...patch };
         if (patch.action && !patch.toClassId)
-          row.toClassId = PLACEMENT_IN_CLASS.includes(patch.action) ? defaultTarget(targets, from, patch.action) : '';
+          row.toClassId = PLACEMENT_IN_CLASS.includes(patch.action)
+            ? defaultTarget(
+                targets,
+                from,
+                patch.action,
+                from.children.find((ch) => ch.id === id),
+              )
+            : '';
         next[id] = row;
       });
       return next;
@@ -173,11 +204,7 @@ export function PlacementClassPanel({ yearId, from, targets, campusName, groupNa
               onChange={(e) => setWholeClass(e.target.value)}
             >
               <option value="">Chọn lớp năm mới…</option>
-              {promoteOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {classLabel(t, from.nextAgeGroupId)}
-                </option>
-              ))}
+              {ageOptions(from.nextAgeGroupId)}
             </select>
             <button className="btn" type="button" disabled={!wholeClass} onClick={applyWholeClass}>
               Áp dụng
@@ -247,8 +274,9 @@ export function PlacementClassPanel({ yearId, from, targets, campusName, groupNa
             {from.children.map((ch) => {
               const r = rows[ch.id] || {};
               const inClass = PLACEMENT_IN_CLASS.includes(r.action);
-              const group = r.action === PROMOTE ? from.nextAgeGroupId : from.ageGroupId;
+              const group = suggestedGroup(from, ch, r.action);
               const chosen = targets.find((t) => t.id === r.toClassId);
+              const otherAge = inClass && chosen && group && chosen.ageGroupId !== group;
               const own = actionsFor(from, ch);
               // Bản đã lưu có kết quả ngoài danh sách vẫn hiện đúng để sửa
               const options = r.action && !own.includes(r.action) ? [...own, r.action] : own;
@@ -308,18 +336,12 @@ export function PlacementClassPanel({ yearId, from, targets, campusName, groupNa
                         onChange={(e) => patchRows([ch.id], { toClassId: e.target.value })}
                       >
                         <option value="">Chọn lớp</option>
-                        {optionsFor(targets, from, r.action).map((t) => {
-                          const left = t.capacity - (seats[t.id] || 0);
-                          return (
-                            <option key={t.id} value={t.id}>
-                              {classLabel(t, group)} · {left > 0 ? `còn ${left} chỗ` : 'hết chỗ'}
-                            </option>
-                          );
-                        })}
+                        {ageOptions(group, seatsLeft)}
                       </select>
                     ) : (
-                      <span className={ch.placement ? '' : 'muted'}>{chosen ? classLabel(chosen, group) : 'Chưa chọn lớp'}</span>
+                      <span className={ch.placement ? '' : 'muted'}>{chosen ? classLabel(chosen) : 'Chưa chọn lớp'}</span>
                     )}
+                    {otherAge && <span className="chip chip--orange">Khác độ tuổi</span>}
                     {inClass && errors[ch.id] && <p className="field__error">{errors[ch.id]}</p>}
                   </td>
                 </tr>

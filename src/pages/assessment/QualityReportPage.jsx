@@ -72,7 +72,10 @@ export default function QualityReportPage() {
   const campusOptions = (leader && yearCampuses) || (leader && report?.allCampuses?.length ? report.allCampuses : report?.campuses || []);
   const multiCampus = leader && (campusOptions.length > 1 || (!yearCampuses && !!report?.allCampuses?.length));
   const showCampus = multiCampus && !campusId && (report?.campuses?.length || 0) > 1;
-  const campusName = (id) => campusOptions.find((c) => String(c.id) === String(id))?.name || id;
+  const campusName = (id) => {
+    const c = campusOptions.find((x) => String(x.id) === String(id));
+    return c?.shortName || c?.name || id;
+  };
   const totalLabel = (t) => LEVEL_LABELS[t.level] || (leader && !campusId ? 'Toàn trường' : 'Tổng cộng');
 
   // Mục 8 sổ chỉ đạo chuyên môn: trẻ lớp 5–6 tuổi hoàn thành chương trình (đánh giá cuối năm đã xác nhận)

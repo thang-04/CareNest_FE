@@ -467,6 +467,24 @@
 .dg-child-cell > .avatar {
   flex-shrink: 0;
 }
+/* Tên trẻ bấm được: mở hồ sơ phát triển */
+.dg-child-link {
+  display: block;
+  color: inherit;
+}
+.dg-child-link:hover .fw-600,
+.dg-child-link:focus-visible .fw-600 {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.dg-unrecorded summary {
+  cursor: pointer;
+}
+.dg-unrecorded__days {
+  max-height: calc(var(--space-16) * 2);
+  overflow: auto;
+  margin-top: var(--space-2);
+}
 /* Họ tên không xuống dòng giữa chừng ở bảng hẹp */
 .dg-child-cell .fw-600 {
   white-space: nowrap;

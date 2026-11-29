@@ -72,7 +72,7 @@ export default function NewYearClassPage() {
                   {!c.teaches && ' (chỉ xem)'}
                   <span className="muted text-sm">
                     {' '}
-                    · {md.campusById(c.campusId)?.name || ''} · {c.children.length} trẻ
+                    · {md.campusById(c.campusId)?.shortName || md.campusById(c.campusId)?.name || ''} · {c.children.length} trẻ
                   </span>
                 </h2>
                 {c.children.length === 0 ? (

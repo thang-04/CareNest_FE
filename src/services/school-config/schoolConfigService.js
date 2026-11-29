@@ -42,7 +42,7 @@ export const closeSchoolYear = (id, user) => repo.closeSchoolYear(id, user);
 export const deleteSchoolYear = (id, user) => repo.deleteSchoolYear(id, user);
 
 export const getStructure = (filters, user) => repo.getStructure(filters, user);
-export const getAgeGroups = () => repo.getAgeGroups();
+export const getAgeGroups = (schoolYearId) => repo.getAgeGroups(schoolYearId);
 export const getAgeGroupCatalog = () => repo.getAgeGroupCatalog();
 export const saveAgeGroup = (id, form, user, schoolYearId) => repo.saveAgeGroup(id, form, user, schoolYearId);
 export const deleteAgeGroup = (id, user, schoolYearId) => repo.deleteAgeGroup(id, user, schoolYearId);
@@ -119,6 +119,8 @@ export const saveViceAssignment = (schoolYear, userId, form, user) => repo.saveV
 export const getVicePermissions = (userId, user) => repo.getVicePermissions(userId, user);
 
 export const getTeacherAssignments = (filters, user) => repo.getTeacherAssignments(filters, user);
+export const endSubstituteTeacher = (payload, user) => repo.endSubstituteTeacher(payload, user);
+export const getUnavailableSubstitutes = (query, user) => repo.getUnavailableSubstitutes(query, user);
 export const saveClassTeachers = (classId, form, user) => repo.saveClassTeachers(classId, form, user);
 /** GV dạy thay lớp trong khoảng ngày { userId, classroomId, validFrom, validTo }. */
 export const assignSubstituteTeacher = (body, user) => repo.assignSubstituteTeacher(body, user);

@@ -16,6 +16,7 @@ const ChildNameCell=({child})=>React.createElement('span',{},childNameWithHistor
 const TicketBadge=({status,detail})=>React.createElement('span',{},status,' ',detail);
 const canViewTicketOverview=()=>false,isTeamLeader=()=>false,assessmentCrumbs=()=>[],SECTIONS={},TICKET_TYPE={WEEKLY:'WEEKLY',MONTHLY:'MONTHLY'},TICKET_TYPE_LABELS={WEEKLY:'Phiếu tuần'};
 const formatDateTime=x=>x,periodLabel=(_type,start,end)=>start+' - '+end,issueTickets=()=>[];
+const pendingPeriods=()=>[],periodNote=()=>'',Button=()=>null;
 `;
 const { code } = await transformWithOxc(
   stubs + source.replace(/^import .*;\r?\n/gm, '') + '\nexport {TeacherTicketsPage};',

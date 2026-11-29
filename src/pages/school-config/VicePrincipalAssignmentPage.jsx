@@ -83,7 +83,7 @@ function AssignModal({ row, rows, year, campuses, sharedHolder, onClose }) {
         const current = String(c.id) === String(oldCampusId);
         return {
           id: c.id,
-          name: !c.shortName || c.name.startsWith(c.shortName) ? c.name : `${c.shortName} – ${c.name}`,
+          name: c.shortName || c.name,
           current,
           holderName: current ? row.user.fullName : other?.user.fullName,
           effect: current

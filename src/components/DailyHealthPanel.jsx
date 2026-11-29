@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HeartPulse, Save, ArrowRight, Clock, CheckCircle2, Phone, ChevronDown, ChevronUp } from '@/components/ui/icons';
 import { FormField } from '@/components/form/FormField';
-import { TextField } from '@/components/form/Field';
+import { TextAreaField, TextField } from '@/components/form/Field';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, SubmitOverlay } from '@/components/ui/States';
 import { useAsync } from '@/hooks/useAsync';
-import { getDailyHealth, notifyDailyHealth, PARENT_NOTIFY_ENABLED } from '@/services/dailyHealthService';
+import { getDailyHealth, markDailyHealthMistake, notifyDailyHealth, PARENT_NOTIFY_ENABLED } from '@/services/dailyHealthService';
 import {
   HEALTH_ACTIONS,
   HEALTH_SYMPTOMS,
@@ -49,6 +50,7 @@ export function DailyHealthPanel({
   onDirty,
   onBusy,
   onNext,
+  onHealthChanged,
 }) {
   const toast = useToast();
   const [form, setForm] = useState(blank);
@@ -64,12 +66,17 @@ export function DailyHealthPanel({
   const [contactOpen, setContactOpen] = useState(false);
   useEffect(() => setContactOpen(false), [child.id]);
   const [saveError, setSaveError] = useState('');
+  // Lần ghi nhận đang được đánh dấu ghi nhầm (HLT-22)
+  const [mistake, setMistake] = useState(null);
   const submitRef = useRef(false);
   const requestId = useRef(crypto.randomUUID());
   const { data, loading, error, reload } = useAsync(
     () => getDailyHealth({ classId, childId: child.id, date }, user),
     [classId, child.id, date, user.id, presentSaved],
   );
+  // Lưu kèm điểm danh làm presentSaved đổi giữa chừng: reload của lần vẽ cũ sẽ ghi dữ liệu vào phạm vi cũ, khung kẹt "đang tải"
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
   useEffect(() => {
     if (busy || parentBusy) return undefined;
     const refresh = () => reload({ silent: true });
@@ -102,6 +109,18 @@ export function DailyHealthPanel({
   const editable = !handedOverAt && presentDraft && ((canDraft && !error) || (presentSaved && data?.canRecord)) && !loading && !error;
   const blockedDraft = dirty && !presentDraft;
   const showForm = (editable || blockedDraft) && (adding || dirty || !data?.entries.length || attendanceDirty);
+  const validEntries = (data?.entries || []).filter((entry) => !entry.mistake);
+  const confirmMistake = async () => {
+    try {
+      await markDailyHealthMistake(mistake.entry.id, mistake.reason);
+      setMistake(null);
+      toast.success('Đã đánh dấu ghi nhầm.');
+      onHealthChanged?.();
+    } catch (err) {
+      setMistake((current) => current && { ...current, error: err.message });
+    }
+    await reloadRef.current({ silent: true });
+  };
   const save = async (next) => {
     if (submitRef.current || parentBusy || !editable) return;
     const invalid = validateDailyHealth(form);
@@ -126,7 +145,7 @@ export function DailyHealthPanel({
             ? 'Đã lưu điểm danh và sức khỏe.'
             : 'Đã lưu lần ghi nhận sức khỏe.',
       );
-      await reload({ silent: true });
+      await reloadRef.current({ silent: true });
       if (next) onNext();
     } catch (err) {
       setErrors(['attendance', 'notification'].includes(err.receptionStage) ? {} : err.details || {});
@@ -144,7 +163,7 @@ export function DailyHealthPanel({
             : `Chưa lưu sức khỏe: ${err.message} Thông tin đang nhập được giữ lại.`,
       );
       toast.error(err, err.healthSaved ? 'Chưa tạo được thông báo' : 'Chưa lưu được sức khỏe');
-      await reload({ silent: true });
+      await reloadRef.current({ silent: true });
     } finally {
       submitRef.current = false;
       setBusy(false);
@@ -160,7 +179,7 @@ export function DailyHealthPanel({
       await notifyDailyHealth(entry.id, user);
       setSaveError('');
       toast.success('Đã tạo thông báo phụ huynh trong demo, không thêm lần ghi nhận sức khỏe.');
-      await reload({ silent: true });
+      await reloadRef.current({ silent: true });
     } catch (err) {
       setSaveError(`Sức khỏe vẫn đã lưu. Chưa tạo được thông báo: ${err.message}`);
     } finally {
@@ -177,7 +196,7 @@ export function DailyHealthPanel({
           <HeartPulse size={20} /> Sức khỏe trong ngày
         </h2>
         <span className="chip chip--gray">
-          <Clock size={14} /> {data?.entries.length || 0} lần ghi nhận
+          <Clock size={14} /> {validEntries.length} lần ghi nhận
         </span>
       </div>
       <div className="dd-health__identity">
@@ -417,14 +436,37 @@ export function DailyHealthPanel({
                 setDiscardOpen(false);
               }}
             />
+            <ConfirmationModal
+              open={!!mistake}
+              title="Đánh dấu ghi nhầm?"
+              message="Lần ghi nhận vẫn được giữ trong lịch sử, không gỡ đánh dấu được. Phụ huynh không còn thấy lần này."
+              confirmLabel="Đánh dấu ghi nhầm"
+              confirmDisabled={!mistake?.reason.trim()}
+              error={mistake?.error}
+              onClose={() => setMistake(null)}
+              onConfirm={confirmMistake}
+            >
+              <TextAreaField
+                label="Lý do"
+                required
+                rows={2}
+                maxLength={300}
+                value={mistake?.reason || ''}
+                placeholder="Ví dụ: Ghi nhầm trẻ"
+                onChange={(event) => {
+                  const reason = event.target.value;
+                  setMistake((current) => current && { ...current, reason, error: '' });
+                }}
+              />
+            </ConfirmationModal>
             <section className="dd-health__history" aria-labelledby="health-history-heading">
               <h3 id="health-history-heading" className="dd-health__name">
                 Các lần ghi nhận trong ngày đã chọn
               </h3>
-              {data?.entries.filter((e) => Number.isFinite(e.temperature)).length > 1 && (
+              {validEntries.filter((e) => Number.isFinite(e.temperature)).length > 1 && (
                 <p className="text-sm">
                   Thân nhiệt hôm nay:{' '}
-                  {data.entries
+                  {validEntries
                     .filter((e) => Number.isFinite(e.temperature))
                     .map((e) => e.temperature.toLocaleString('vi-VN'))
                     .reverse()
@@ -440,7 +482,13 @@ export function DailyHealthPanel({
                     {/* Lần mới nhất hiện đầy đủ; các lần trước gọn 1 dòng, bấm để mở — danh sách không kéo dài */}
                     {data.entries.slice(0, showAll ? undefined : 4).map((entry, index) =>
                       index === 0 || expanded === entry.id ? (
-                        <li key={entry.id}>
+                        <li key={entry.id} className={entry.mistake ? 'dd-health__mistaken' : undefined}>
+                          {entry.mistake && (
+                            <p className="text-sm">
+                              <span className="chip chip--orange">Ghi nhầm</span> {entry.mistake.markedByName} đánh dấu lúc{' '}
+                              {formatDateTime(entry.mistake.markedAt)}: {entry.mistake.reason}
+                            </p>
+                          )}
                           {index === 0 ? (
                             <div className="row row--wrap">
                               <CheckCircle2 size={16} />
@@ -493,6 +541,16 @@ export function DailyHealthPanel({
                                 ` · chuyển ${entry.referral.place} lúc ${entry.referral.time}${entry.referral.escort ? `, đi cùng ${entry.referral.escort}` : ''}${entry.referral.escortPhone ? ` (${entry.referral.escortPhone})` : ''}`}
                             </p>
                           )}
+                          {data?.canMarkMistake && !entry.mistake && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy || parentBusy}
+                              onClick={() => setMistake({ entry, reason: '', error: '' })}
+                            >
+                              Đánh dấu ghi nhầm
+                            </Button>
+                          )}
                           {entry.notificationStatus !== 'NOT_REQUIRED' && (
                             <div className="dd-health__actions">
                               <ParentNotifyBadge status={entry.notificationStatus === 'DEMO_QUEUED' ? 'DEMO_QUEUED' : 'PENDING'} />
@@ -508,7 +566,7 @@ export function DailyHealthPanel({
                           )}
                         </li>
                       ) : (
-                        <li key={entry.id} className="dd-health__compact">
+                        <li key={entry.id} className={`dd-health__compact${entry.mistake ? ' dd-health__mistaken' : ''}`}>
                           <button
                             type="button"
                             className="dd-health__compact-btn"
@@ -517,6 +575,7 @@ export function DailyHealthPanel({
                             title="Xem chi tiết lần ghi nhận"
                           >
                             <span className="nowrap">{formatDateTime(entry.recordedAt).split(' ')[1]}</span>
+                            {entry.mistake && <span className="chip chip--orange">Ghi nhầm</span>}
                             {entry.temperature === null ? (
                               <span className="muted">Chưa đo</span>
                             ) : (

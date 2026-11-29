@@ -59,7 +59,7 @@ import { TransferredHistoryPanel } from '@/components/TransferredHistoryPanel';
 import { hasBePermission } from '@/utils/bePermissions';
 import { PERMISSIONS } from '@/models/bePermissions';
 import '@/styles/modules/attendance.css';
-import { MealChoiceSelect } from '@/components/attendance/MealChoiceSelect';
+import { MealDropdown } from '@/components/attendance/MealDropdown';
 import { mealChoiceOf, mealChoiceOptions } from '@/utils/attendance/mealChoice';
 import { mealRowState } from '@/utils/attendance/mealRowState';
 import { useDevClockMarks } from '@/hooks/useDevClockMarks';
@@ -889,7 +889,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                             sessions.includes(MEAL_SESSION.AFTERNOON) ? (
                               editable && !day?.baseLocked ? (
                                 // Trước giờ chốt: chỉ chọn bữa xế; sau giờ chốt khóa như mọi trẻ
-                                <MealChoiceSelect
+                                <MealDropdown
                                   aria-label={`Ăn bữa xế: ${row.child.fullName}`}
                                   disabled={busy}
                                   meals={entry.meals}
@@ -905,7 +905,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                             ) : mealState === 'SAVED' ? (
                               <span className="text-xs">{mealText(row.record.meals, rowSessions(row))}</span>
                             ) : editable && !day?.baseLocked && !leaveLocked(row) ? (
-                              <MealChoiceSelect
+                              <MealDropdown
                                 aria-label={`Tham gia ăn: ${row.child.fullName}`}
                                 disabled={busy}
                                 meals={entry.meals}
@@ -914,7 +914,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                 onChange={(meals) => update(row, { meals })}
                               />
                             ) : editable && day?.baseLocked && date === day?.today && !leaveLocked(row) ? (
-                              <MealChoiceSelect
+                              <MealDropdown
                                 aria-label={`Sửa tham gia ăn: ${row.child.fullName}`}
                                 disabled={busy || hasConfirmedMeal(row)}
                                 meals={entry.meals}
@@ -976,6 +976,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
             onDirty={reportDirty}
             onBusy={reportBusy}
             onNext={nextChild}
+            onHealthChanged={() => reconciliation.current?.refresh({ force: true }).catch(() => null)}
           />
         ) : (
           <section className="card">
