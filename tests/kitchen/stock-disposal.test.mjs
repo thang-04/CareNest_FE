@@ -24,7 +24,7 @@ const rejects = (promise, status) => assert.rejects(promise, (err) => err.status
 const stockOf = (campusId, foodId) => readDb().foodStock.find((s) => s.campusId === campusId && s.foodId === foodId)?.quantity || 0;
 const today = todayInput();
 
-test('validateStockDisposal: trả NCC chặn lô hết hạn và lô NCC khác; xuất hủy chặn lô còn hạn; bắt lý do và số lượng', () => {
+test('validateStockDisposal: trả NCC chặn lô hết hạn và lô NCC khác; xuất hủy nhận cả lô còn hạn hư hỏng; bắt lý do và số lượng', () => {
   const lotById = {
     fresh: { qty: 5, expiryDate: '2999-01-01', supplierName: 'NCC A' },
     old: { qty: 5, expiryDate: '2000-01-01', supplierName: 'NCC A' },
@@ -36,11 +36,12 @@ test('validateStockDisposal: trả NCC chặn lô hết hạn và lô NCC khác;
   assert.deepEqual(ok(RETURN, 'fresh'), {});
   assert.deepEqual(ok(WRITE_OFF, 'old'), {});
   assert.ok(ok(RETURN, 'old')['lines.0.lotId'], 'lô hết hạn không trả NCC');
-  assert.ok(ok(WRITE_OFF, 'fresh')['lines.0.lotId'], 'lô còn hạn không xuất hủy');
+  assert.deepEqual(ok(WRITE_OFF, 'fresh'), {}, 'lô còn hạn hư hỏng xuất hủy được');
   assert.ok(
-    validateStockDisposal({ kind: RETURN, supplierId: 's1', reason: 'Giao thừa', lines: [{ lotId: 'fresh', qty: 1 }] }, { ...ctx, supplierName: 'NCC B' })[
-      'lines.0.lotId'
-    ],
+    validateStockDisposal(
+      { kind: RETURN, supplierId: 's1', reason: 'Giao thừa', lines: [{ lotId: 'fresh', qty: 1 }] },
+      { ...ctx, supplierName: 'NCC B' },
+    )['lines.0.lotId'],
     'lô không do NCC đã chọn giao',
   );
   assert.ok(ok(RETURN, 'fresh', { supplierId: '' }).supplierId, 'trả NCC bắt chọn NCC');
@@ -48,11 +49,19 @@ test('validateStockDisposal: trả NCC chặn lô hết hạn và lô NCC khác;
   assert.ok(ok(WRITE_OFF, 'old', { reason: ' a ' }).reason, 'lý do ngắn bị chặn');
   assert.ok(ok(RETURN, 'fresh', { lines: [{ lotId: 'fresh', qty: 6 }] })['lines.0.qty'], 'không vượt tồn lô');
   assert.ok(ok(RETURN, 'fresh', { lines: [{ lotId: 'fresh', qty: 0 }] })['lines.0.qty'], 'số lượng phải lớn hơn 0');
-  assert.ok(ok(RETURN, 'fresh', { lines: [{ lotId: 'fresh', qty: 1 }, { lotId: 'fresh', qty: 1 }] })['lines.1.lotId'], 'không chọn trùng lô');
+  assert.ok(
+    ok(RETURN, 'fresh', {
+      lines: [
+        { lotId: 'fresh', qty: 1 },
+        { lotId: 'fresh', qty: 1 },
+      ],
+    })['lines.1.lotId'],
+    'không chọn trùng lô',
+  );
   assert.ok(ok(RETURN, 'fresh', { lines: [] }).lines, 'cần ít nhất một lô');
 });
 
-test('xuất kho khô: trả NCC trừ lô còn hạn đúng NCC, xuất hủy trừ lô hết hạn; ghi lịch sử riêng, không lẫn hoàn kho', async () => {
+test('xuất kho khô: trả NCC trừ lô còn hạn đúng NCC, xuất hủy trừ lô hết hạn và lô còn hạn hư hỏng; ghi lịch sử riêng, không lẫn hoàn kho', async () => {
   const food = (await repo.getDryStock(VP)).foods[2];
   const line = { foodId: food.foodId, receivedQty: 8, rejectedQty: 0, mfgDate: '2026-09-01', expiryDate: '2027-06-30', unitPrice: 20000 };
   const base = { campusId: 'c1', date: today, supplierId: 'sup_01', note: '' };
@@ -70,7 +79,13 @@ test('xuất kho khô: trả NCC trừ lô còn hạn đúng NCC, xuất hủy t
   });
   assert.equal((await lotsNow()).find((l) => l.id === lotB.id).expired, true);
 
-  const ret = { kind: RETURN, campusId: 'c1', supplierId: 'sup_01', reason: 'Giao thừa so với đơn đặt', lines: [{ lotId: lotA.id, qty: 3 }] };
+  const ret = {
+    kind: RETURN,
+    campusId: 'c1',
+    supplierId: 'sup_01',
+    reason: 'Giao thừa so với đơn đặt',
+    lines: [{ lotId: lotA.id, qty: 3 }],
+  };
   await rejects(repo.createStockDisposal({ ...ret, lines: [{ lotId: lotB.id, qty: 1 }] }, VP), 422); // lô hết hạn
   await rejects(repo.createStockDisposal({ ...ret, reason: '' }, VP), 422);
   await rejects(repo.createStockDisposal({ ...ret, supplierId: '' }, VP), 422);
@@ -86,24 +101,44 @@ test('xuất kho khô: trả NCC trừ lô còn hạn đúng NCC, xuất hủy t
   const afterA = (await lotsNow()).find((l) => l.id === lotA.id);
   assert.ok(Math.abs(afterA.qty - (lotA.qty - 3)) < 1e-6, 'trừ lô');
 
-  await rejects(repo.createStockDisposal({ kind: WRITE_OFF, campusId: 'c1', reason: 'Hết hạn sử dụng', lines: [{ lotId: lotA.id, qty: 1 }] }, VP), 422); // lô còn hạn
+  const damagedBefore = (await lotsNow()).find((l) => l.id === lotA.id).qty;
+  await repo.createStockDisposal(
+    { kind: WRITE_OFF, campusId: 'c1', reason: 'Bao bì rách, đổ vỡ', lines: [{ lotId: lotA.id, qty: 1 }] },
+    VP,
+  );
+  assert.ok(Math.abs((await lotsNow()).find((l) => l.id === lotA.id).qty - (damagedBefore - 1)) < 1e-6, 'lô còn hạn hư hỏng bị trừ');
   const midStock = stockOf('c1', food.foodId);
-  const off = await repo.createStockDisposal({ kind: WRITE_OFF, campusId: 'c1', reason: 'Hết hạn sử dụng', lines: [{ lotId: lotB.id, qty: lotB.qty }] }, VP);
+  const off = await repo.createStockDisposal(
+    { kind: WRITE_OFF, campusId: 'c1', reason: 'Hết hạn sử dụng', lines: [{ lotId: lotB.id, qty: lotB.qty }] },
+    VP,
+  );
   assert.match(off.code, /^XH-/);
   assert.equal(off.supplierName, '');
   assert.ok(Math.abs(stockOf('c1', food.foodId) - (midStock - lotB.qty)) < 1e-6);
   assert.ok(!(await lotsNow()).some((l) => l.id === lotB.id), 'lô đã xuất hết không còn trong danh sách');
 
   const item = await repo.getDryStockItem({ foodId: food.foodId }, VP);
-  assert.ok(item.transactions.some((t) => t.type === RETURN && t.code === record.code && t.quantity < 0), 'trả NCC ghi là xuất');
-  assert.ok(item.transactions.some((t) => t.type === WRITE_OFF && t.code === off.code && t.quantity < 0), 'xuất hủy ghi là xuất');
+  assert.ok(
+    item.transactions.some((t) => t.type === RETURN && t.code === record.code && t.quantity < 0),
+    'trả NCC ghi là xuất',
+  );
+  assert.ok(
+    item.transactions.some((t) => t.type === WRITE_OFF && t.code === off.code && t.quantity < 0),
+    'xuất hủy ghi là xuất',
+  );
 });
 
 test('điểm trường có mã lạ (mã BE thật) vẫn có lô demo cả hết hạn lẫn còn hạn để lập phiếu xuất kho; tồn tổng khớp để trừ không âm', async () => {
   const VP2 = { ...VP, campusId: '2' };
   const lots = await repo.getStockLots({ campusId: '2' }, VP2);
-  assert.ok(lots.some((l) => l.expired), 'có lô hết hạn để xuất hủy');
-  assert.ok(lots.some((l) => !l.expired), 'có lô còn hạn để trả NCC');
+  assert.ok(
+    lots.some((l) => l.expired),
+    'có lô hết hạn để xuất hủy',
+  );
+  assert.ok(
+    lots.some((l) => !l.expired),
+    'có lô còn hạn để trả NCC',
+  );
   assert.equal((await repo.getStockLots({ campusId: '2' }, VP2)).length, lots.length, 'gọi lại không dựng thêm lô');
 
   const expired = lots.find((l) => l.expired);

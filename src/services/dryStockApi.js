@@ -116,7 +116,7 @@ export const createDryStockApi = ({ client = beClient } = {}) => ({
     return (rows || []).map(toShortfall);
   },
 
-  /** Phiếu xuất kho: trả NCC (lô còn hạn) hoặc xuất hủy (lô hết hạn); BE kiểm hạn, NCC, tồn và quyền. */
+  /** Phiếu xuất kho: trả NCC (lô còn hạn) hoặc xuất hủy (lô hết hạn hoặc hư hỏng); BE kiểm hạn, NCC, tồn và quyền. */
   async createDisposal(kind, form, lotById) {
     const body = toDisposalRequest(kind, form, lotById);
     return kind === DISPOSAL_KIND.SUPPLIER_RETURN
