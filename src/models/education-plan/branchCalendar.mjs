@@ -237,8 +237,9 @@ export function takeTemplate(doc, plan, template) {
   );
 }
 
+// BE:EDU-14 (Tiền 30/11/2026): chỉ lớp chưa lưu lịch nhánh riêng mới lấy mẫu tổ; đã lưu (có version) thì giữ cả tuần GV bỏ tên
 export function seedTeamBranchTemplates(doc, plan) {
-  if (doc.branches?.length) return doc;
+  if (doc.version != null || doc.branches?.length) return doc;
   return (plan.branchTemplates || []).filter((template) => template.startDate && template.endDate)
     .reduce((calendar, template) => takeTemplate(calendar, plan, template), doc);
 }

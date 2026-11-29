@@ -40,6 +40,31 @@ test('EDU-111 (5): GV phụ trách chính chưa lưu ⇒ người xem thấy ch�
   );
 });
 
+test('EDU-14 (Tiền 30/11/2026): lớp đã lưu lịch nhánh (kể cả bỏ hết nhánh) thì không chèn lại mẫu tổ', async () => {
+  const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
+  const plan = {
+    id: 'p1',
+    themes: [{ id: 't1', name: 'Gia đình', start: '2026-09-07', end: '2026-09-18' }],
+    breaks: [],
+    branchTemplates: [{ id: 'bt1', themeId: 't1', name: 'Bé và gia đình', startDate: '2026-09-07', endDate: '2026-09-11' }],
+  };
+  const cleared = { id: 'bp_c2_p1', classId: 'c2', yearPlanId: 'p1', version: 3, schemaVersion: 2, themeSchedules: [], branches: [] };
+  const out = seedTeamBranchTemplates(adaptCalendar(cleared, plan), plan);
+  assert.deepEqual(out.branches, []);
+  assert.equal(out.names['2026-09-07'], undefined);
+});
+
+test('EDU-118: lý do chưa soạn được giáo án ngày mới theo dayComposeBlocked của BE', async () => {
+  const { dayComposeText } = await import('@/models/education-plan/deadline.mjs');
+  assert.equal(dayComposeText(null), null);
+  assert.equal(dayComposeText({ dayComposeBlocked: null, themeSemesterNo: 1 }), null);
+  assert.equal(
+    dayComposeText({ dayComposeBlocked: 'SEMESTER_NOT_RELEASED', themeSemesterNo: 2 }),
+    'Kế hoạch giáo dục chủ đề của học kỳ 2 chưa được duyệt.',
+  );
+  assert.equal(dayComposeText({ dayComposeBlocked: 'SEMESTER_UNKNOWN' }), 'Chưa xác định được học kỳ của chủ đề.');
+});
+
 test('publishedBranchCalendar: chỉ gói học kỳ đã ban hành', async () => {
   const { publishedBranchCalendar } = await import('@/models/education-plan/branchCalendar.mjs');
   const plan = { themes: [{ id: 't1', startDate: '2026-09-07', endDate: '2026-09-18' }], breaks: [] };
@@ -86,14 +111,23 @@ test('EDU-98 ngoại lệ Tổ trưởng: chưa chọn lớp ⇒ mở lớp đan
   ];
   const leader = { id: 7, role: 'TEAM_LEADER', ageGroupId: 'MG_4_5' };
   const scope = fixedAgeScope(leader, classes);
-  assert.deepEqual(scope.ageGroups, ['MG_4_5']);
+  // Tiền 30/11/2026: Tổ trưởng dạy lớp c0 ở nhóm khác vẫn thấy lớp đó; nhóm cố định gồm nhóm được giao + nhóm lớp mình dạy
+  assert.deepEqual(scope.ageGroups, ['MG_4_5', 'MG_3_4']);
   assert.deepEqual(
     scope.classes.map((c) => c.id),
-    ['c1', 'c2'],
+    ['c0', 'c1', 'c2'],
   );
   assert.equal(scope.home.id, 'c2');
-  assert.equal(fixedAgeScope({ ...leader, id: 9 }, classes).home.id, 'c1');
-  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home, null);
+  const other = fixedAgeScope({ ...leader, id: 9 }, classes);
+  assert.deepEqual(other.ageGroups, ['MG_4_5']);
+  assert.deepEqual(
+    other.classes.map((c) => c.id),
+    ['c1', 'c2'],
+  );
+  assert.equal(other.home.id, 'c1');
+  // Nhóm được giao không có lớp: vào lớp mình dạy ở nhóm khác; không dạy lớp nào thì không có lớp mặc định
+  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home.id, 'c0');
+  assert.equal(fixedAgeScope({ ...leader, id: 9, ageGroupId: 'NT' }, classes).home, null);
   assert.equal(fixedAgeScope({ id: 1, role: 'VICE_PRINCIPAL' }, classes), null);
   // Giáo viên: nhóm tuổi của các lớp đang dạy, mở lớp đầu tiên; chưa có lớp ⇒ giữ ô chọn
   const teacher = fixedAgeScope({ id: 7, role: 'TEACHER' }, classes);

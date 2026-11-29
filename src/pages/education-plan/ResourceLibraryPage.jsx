@@ -171,11 +171,7 @@ function ResourceLibraryForYear({ schoolYearId }) {
   return (
     <div className="page ga-page">
       <div className="ga-sticky-head">
-        <PageHead
-          crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Kho học liệu' }]}
-          title="Kho học liệu của tôi"
-          desc="Học liệu bạn đã thêm ở mục III của kế hoạch giáo dục ngày, xếp theo chủ đề đã dạy để dùng lại ở ngày khác, năm sau. Chỉ bạn thấy kho này."
-        />
+        <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Kho học liệu' }]} title="Kho học liệu của tôi" />
         <div className="card mb-16">
           <div className="filter-bar">
             <div className="field">

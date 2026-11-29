@@ -76,7 +76,10 @@ export default function ClassDocListPage({ kind }) {
             {fixed ? (
               <FilterText
                 label="Nhóm tuổi"
-                value={fixed.ageGroups.map((id) => AGE_GROUPS.find((g) => String(g.id) === String(id))?.name || id).join(', ')}
+                // Tiền 30/11/2026: đã chọn lớp ⇒ chỉ nhóm tuổi của lớp đó
+                value={(scopedClassId && classOf(scopedClassId)?.ageGroupId != null ? [classOf(scopedClassId).ageGroupId] : fixed.ageGroups)
+                  .map((id) => AGE_GROUPS.find((g) => String(g.id) === String(id))?.name || id)
+                  .join(', ')}
               />
             ) : (
               <FilterSelect

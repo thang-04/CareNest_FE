@@ -93,24 +93,12 @@ const approvalBox = (doc, week, leaderName) => {
 <table class="plain sign-block"><tr>${creators || '<td style="width:50%"></td>'}${cells}</tr></table>`;
 };
 
-/** Bảng góc chi tiết của tuần (spec 005 FR-015). */
-const cornerTable = (doc) =>
-  doc.corners?.length
-    ? `<table class="grid"><colgroup><col style="width:14%"/><col style="width:18%"/><col style="width:22%"/><col style="width:20%"/><col style="width:26%"/></colgroup>
-<thead><tr><th>Góc</th><th>Nội dung</th><th>Mục đích, yêu cầu</th><th>Chuẩn bị</th><th>Cách tiến hành</th></tr></thead><tbody>${doc.corners
-        .map(
-          (c) =>
-            `<tr><td><b>${esc(c.name || '')}</b></td><td>${text(c.content)}</td><td>${text(c.aims)}</td><td>${text(c.prep)}</td><td>${text(c.steps)}</td></tr>`,
-        )
-        .join('')}</tbody></table>`
-    : '';
-
 const prepPart = (doc) => {
   const prep = normalizeWeek(doc).prep;
   return PREP_TARGETS.map((t) => `<p><b>${esc(t.label)}</b><br/>${text(prep[t.key])}</p>`).join('');
 };
 
-/** Kế hoạch tuần: mục đích (bỏ khi trống cả 3 ô — FR-017), chuẩn bị 3 đối tượng, bảng Thứ 2–6, bảng góc. */
+/** Kế hoạch tuần: mục đích (bỏ khi trống cả 3 ô — FR-017), chuẩn bị 3 đối tượng, bảng Thứ 2–6 (BE:EDU-119 bỏ bảng góc). */
 const weekPlanPart = ({ doc, week, branchNo, branchName }) => {
   const grid = weekRows()
     .map((r) => {
@@ -127,7 +115,6 @@ const weekPlanPart = ({ doc, week, branchNo, branchName }) => {
   const aims = doc.aims || {};
   const hasAims = ['knowledge', 'skills', 'attitude'].some((k) => aims[k]?.trim());
   const n = (k) => (hasAims ? k + 1 : k);
-  const corners = cornerTable(doc);
   return `<div style="page-break-before:always"></div>
 <h1>KẾ HOẠCH TUẦN</h1>
 <p class="c"><b>Chủ đề nhánh ${branchNo}: ${esc(branchName || '…')}</b></p>
@@ -143,8 +130,7 @@ ${
 <h2>${ROMAN[n(0)]}. Chuẩn bị</h2>${prepPart(doc)}
 <h2>${ROMAN[n(1)]}. Tổ chức hoạt động</h2>
 <table class="grid"><colgroup><col style="width:14%"/>${WEEKDAY_LABELS.map(() => '<col style="width:17.2%"/>').join('')}</colgroup>
-<thead><tr><th>Thứ</th>${WEEKDAY_LABELS.map((l, i) => `<th>${l}<br/>${fmt(addDays(week.start, i))}${week.offDays?.[i] ? `<br/>Nghỉ: ${esc(week.offDays[i])}` : ''}</th>`).join('')}</tr></thead><tbody>${grid}</tbody></table>
-${corners ? `<h2>${ROMAN[n(2)]}. Hoạt động góc</h2>${corners}` : ''}`;
+<thead><tr><th>Thứ</th>${WEEKDAY_LABELS.map((l, i) => `<th>${l}<br/>${fmt(addDays(week.start, i))}${week.offDays?.[i] ? `<br/>Nghỉ: ${esc(week.offDays[i])}` : ''}</th>`).join('')}</tr></thead><tbody>${grid}</tbody></table>`;
 };
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
@@ -349,20 +335,8 @@ const weekRowText = (doc, key) => {
     .join('<br/>');
 };
 
-const filledCorners = (doc) => (doc.corners || []).filter((c) => ['name', 'content', 'aims', 'prep', 'steps'].some((f) => c[f]?.trim()));
-
 export const dayPlansFileHtml = ({ doc, week, branchNo, branchName, cls, leaderName, theme }) => {
   const prep = normalizeWeek(doc).prep;
-  const corners = filledCorners(doc);
-  const cornerHtml = corners.length
-    ? `<table class="grid"><colgroup><col style="width:14%"/><col style="width:20%"/><col style="width:24%"/><col style="width:18%"/><col style="width:24%"/></colgroup>
-<thead><tr><th>HĐ</th><th>Nội dung</th><th>Mục đích - yêu cầu</th><th>Chuẩn bị</th><th>Cách tiến hành</th></tr></thead><tbody>${corners
-        .map(
-          (c, i) =>
-            `<tr><td><b>${i + 1}. ${esc(c.name || '')}</b></td><td>${text(c.content)}</td><td>${text(c.aims)}</td><td>${text(c.prep)}</td><td>${text(c.steps)}</td></tr>`,
-        )
-        .join('')}</tbody></table>`
-    : `<p>${DOTS}</p>`;
   const morning = [weekRowText(doc, 'don'), weekRowText(doc, 'tro_chuyen')].filter(Boolean).join('<br/>');
   const days = doc.days
     .map((raw, i) => {
@@ -398,7 +372,7 @@ ${off.includes('rows') ? '' : `<p><b>${stepsLabel}</b></p>${stepTable(sec.rows, 
 <h2>II. Tiến hành:</h2>
 <p><b>1. Đón trẻ - trò chuyện sáng:</b><br/>${morning || DOTS}</p>
 <p><b>2. Thể dục sáng:</b><br/>${weekRowText(doc, 'the_duc') || DOTS}</p>
-<p><b>3. Hoạt động góc:</b></p>${cornerHtml}
+<p><b>3. Hoạt động góc:</b><br/>${weekRowText(doc, 'goc') || DOTS}</p>
 ${days}
 ${approvalBox(doc, week, leaderName)}`,
   );

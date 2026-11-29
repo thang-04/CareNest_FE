@@ -21,7 +21,8 @@ import {
   todayIso,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
-import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
+import { BLOCKED_TEXT, dayComposeText } from '@/models/education-plan/deadline.mjs';
+import { Button } from '@/components/ui/Button';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import { WeekPlanInner } from '@/pages/education-plan/WeekPlanPage';
 
@@ -186,6 +187,8 @@ function DayPlansList({ classId }) {
         const savedWeek = (ws) => !!dayDoc(ws);
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
         const showActions = !viewer || themeRows.some((r) => r.type !== 'break' && savedWeek(r.start));
+        // BE:EDU-118: gói học kỳ chưa ban hành ⇒ khóa Soạn giáo án ngày mới, bản đã lưu vẫn mở
+        const composeBlocked = viewer ? null : dayComposeText(dossier);
         return (
           <Card
             key={t.id}
@@ -226,6 +229,11 @@ function DayPlansList({ classId }) {
             }
           >
             <div className="card__body">
+              {composeBlocked && themeRows.some((r) => r.type !== 'break' && !savedWeek(r.start)) && (
+                <p className="muted text-sm" role="status">
+                  {composeBlocked} Giáo án ngày mới soạn được sau khi kế hoạch giáo dục chủ đề của học kỳ được duyệt.
+                </p>
+              )}
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
                   MT chưa được dạy ngày nào: {goalErrs.map((g) => `MT${g.goalNo}`).join(', ')}
@@ -293,10 +301,16 @@ function DayPlansList({ classId }) {
                         {showActions && (
                           <td className="center cell--actions">
                             <div className="ga-goal-table__pad">
-                              {(saved || !viewer) && (
-                                <Link className="btn btn--outline-primary btn--sm" to={dayUrl(r.start)}>
-                                  <Icon size={16} aria-hidden /> {label}
-                                </Link>
+                              {!saved && composeBlocked ? (
+                                <Button variant="outline-primary" size="sm" icon={Plus} disabledReason={composeBlocked}>
+                                  Soạn
+                                </Button>
+                              ) : (
+                                (saved || !viewer) && (
+                                  <Link className="btn btn--outline-primary btn--sm" to={dayUrl(r.start)}>
+                                    <Icon size={16} aria-hidden /> {label}
+                                  </Link>
+                                )
                               )}
                             </div>
                           </td>

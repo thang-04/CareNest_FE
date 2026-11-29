@@ -62,7 +62,7 @@ import { FinishedThemeNote, SupersededNote, VersionCopyOffer, VersionFlagsPanel 
 import { useDocVersion } from '@/hooks/education-plan/useDocVersion';
 import { checkFlag, classPlanVersionPath, dropReference, versionOf } from '@/models/education-plan/planVersions.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
-import { BLOCKED_TEXT, dayKeyOf } from '@/models/education-plan/deadline.mjs';
+import { BLOCKED_TEXT, dayComposeText, dayKeyOf } from '@/models/education-plan/deadline.mjs';
 import { Button } from '@/components';
 
 const DAY_FIELDS = ['days', 'dayGoals', 'dossierCards'];
@@ -396,13 +396,17 @@ export function WeekPlanInner({
   const dayFilter = (footer = null) => <ClassFilterBar filters={false} footer={footer} />;
   const dayPicker = dayFilter();
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
+  // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
+  const namedBranches = !branch && ctx.branchPlan ? [ctx.branchPlan] : branchPlans;
+  const composeBlocked = dayPage && !saved ? dayComposeText(dossier) : null;
   const lock =
     !saved &&
-    createBlocker(
+    (createBlocker(
       'week',
       { classId, yearPlanId: yearPlan.id, themeId: week.theme.id, weekStart: week.start },
-      { branchPlans, classThemePlans, yearPlan },
-    );
+      { branchPlans: namedBranches, classThemePlans, yearPlan },
+    ) ||
+      (composeBlocked && { need: 'semester', message: composeBlocked }));
   if (lock) {
     return (
       <div className="page ga-page">
@@ -413,7 +417,7 @@ export function WeekPlanInner({
         </div>
         <EmptyCard
           title={dayPage ? 'Chưa có kế hoạch giáo dục ngày của tuần này' : 'Chưa có kế hoạch tuần này'}
-          desc={lock.need === 'branch' ? lock.message : undefined}
+          desc={lock.need === 'theme' ? undefined : lock.message}
           action={
             lock.need === 'branch' && (
               <Link className="btn btn--outline-primary btn--sm" to={`/education/branches/${classId}`}>
