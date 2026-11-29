@@ -4,7 +4,7 @@ import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 005 (BE thật): giáo án ngày theo mẫu chung — 4 mục a/b/c, dòng gợi ý xóa được, không còn phần Đánh giá trẻ trên ngày (bỏ 25/11/2026),
 // bỏ ô "Kế hoạch điều chỉnh và bổ sung", gửi kế hoạch giáo dục ngày thiếu mục ⇒ chữ đỏ, xuất file cả tuần.
-// teamlead34 = GVCN lớp 3–4 tuổi; chạy sau edu-semester-flow-ui (kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành).
+// teamlead34 = GV phụ trách chính lớp 3–4 tuổi; chạy sau edu-semester-flow-ui (kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành).
 test.describe.configure({ mode: 'serial' });
 
 const U = { tl: 'teacher1' };
@@ -20,7 +20,7 @@ test.beforeAll(async () => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const docs = (await api(U.tl, 'GET', DOCS)).data;
   cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
-  test.skip(!cls, 'teamlead34 không có lớp chủ nhiệm');
+  test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const pkg = docs.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
   const themes = (pkg?.themeIds || []).map(String);
   const dossierOk = (themeId) => {

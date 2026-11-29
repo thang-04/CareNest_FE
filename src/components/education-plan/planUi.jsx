@@ -46,8 +46,8 @@ export function useClassPlanContext(classId) {
   const waiting = (!!raw && raw.summary) || (!!rawPrevious && rawPrevious.summary);
   const isClassTeacher = !!cls && (cls.teacherIds || []).some((id) => String(id) === String(user.id));
   const isHomeroomTeacher = isClassTeacher && String(cls.homeroomTeacherId) === String(user.id);
-  // BE EDU-110 (12): người soạn hồ sơ lớp theo vai trò soạn đã cấu hình (GV chủ nhiệm / tổ trưởng / PHT / HT) — dùng cờ
-  // BE trả (năm chỉ xem vẫn là người soạn để thấy bản đang soạn); chưa có cờ (mock) thì coi GV chủ nhiệm là người soạn
+  // BE EDU-110 (12): người soạn hồ sơ lớp theo vai trò soạn đã cấu hình (GV phụ trách chính / tổ trưởng / PHT / HT) — dùng cờ
+  // BE trả (năm chỉ xem vẫn là người soạn để thấy bản đang soạn); chưa có cờ (mock) thì coi GV phụ trách chính là người soạn
   const capOf = (kind) => creationCapabilities.find((cap) => String(cap.classId) === String(classId) && cap.kind === kind);
   const authorOf = (kind) => (capOf(kind) ? capOf(kind).reasonCode !== 'AUTHOR_FORBIDDEN' : isHomeroomTeacher);
   const branchAuthor = authorOf('branch');

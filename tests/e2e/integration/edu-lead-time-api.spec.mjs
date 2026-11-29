@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { api, beReachable, sql } from '../support/realBe.mjs';
 
 // Integration spec 003 (mốc duyệt theo thời gian dạy) trên BE thật + dữ liệu dev (E2E_PG_DB=carenest_merge):
-// teamlead34 = GVCN lớp 3–4 tuổi (cơ sở A), teacher6 = GV thứ hai, viceprincipal = PHT.
+// teamlead34 = GV phụ trách chính lớp 3–4 tuổi (cơ sở A), teacher6 = GV thứ hai, viceprincipal = PHT.
 // Bộ test đặt ngày học kỳ của năm học đang chạy và lùi ngày mở lớp về trước học kỳ để có tình huống quá hạn.
 test.describe.configure({ mode: 'serial' });
 
@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const docs = await api(U.tl, 'GET', DOCS);
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
-  test.skip(!cls, 'teamlead34 không có lớp chủ nhiệm');
+  test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const year = sql(`select school_year_id from classrooms where id = ${cls.id}`);
   yearId = year;
   sql(
@@ -71,7 +71,7 @@ test('IT-003-01 kế hoạch giáo dục chủ đề có hạn = ngày bắt đ�
 });
 
 // Spec 005 FR-021: chỉ Hiệu trưởng mở hạn (PHT bị từ chối 403)
-test('IT-003-02 chỉ HT mở hạn, bắt buộc lý do + hạn mới sau hôm nay; GVCN nhận thông báo có đường dẫn', async () => {
+test('IT-003-02 chỉ HT mở hạn, bắt buộc lý do + hạn mới sau hôm nay; GV phụ trách chính nhận thông báo có đường dẫn', async () => {
   const current = await packageOf(U.ht);
   test.skip(current?.status !== 'DRAFT' || current.deadlineState !== 'OVERDUE', 'gói không còn quá hạn');
   expect(current.canExtend).toBe(true);
@@ -94,7 +94,7 @@ test('IT-003-02 chỉ HT mở hạn, bắt buộc lý do + hạn mới sau hôm 
   expect(ok.data.deadlineState).toBe('NEAR');
   const notes = await api(U.tl, 'GET', '/me/notifications');
   const extended = notes.data.items.find((n) => n.type === 'EDU_DEADLINE_EXTENDED' && n.link === `/education/class/${cls.id}/semesters/1`);
-  expect(extended, 'thông báo mở hạn cho GVCN').toBeTruthy();
+  expect(extended, 'thông báo mở hạn cho GV phụ trách chính').toBeTruthy();
 });
 
 test('IT-003-03 sau mở hạn, lần gửi không còn bị chặn vì quá hạn', async () => {

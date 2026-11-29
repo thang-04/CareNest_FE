@@ -4,7 +4,7 @@ import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 003/004 qua giao diện (BE thật, E2E_PG_DB=carenest_merge): kế hoạch giáo dục chủ đề (nhánh + kế hoạch chủ đề + tuần) gửi/duyệt/
 // trả lại/mở khóa ở trang Kế hoạch giáo dục chủ đề; trang Dự kiến chủ đề - chủ đề nhánh chỉ để sửa; HT lọc nhóm tuổi → lớp (EDU-73/74).
-// teamlead34 = GVCN lớp 3–4 tuổi cơ sở A (kiêm Tổ trưởng ⇒ chuỗi nhánh bỏ bước Tổ trưởng, gửi thẳng PHT).
+// teamlead34 = GV phụ trách chính lớp 3–4 tuổi cơ sở A (kiêm Tổ trưởng ⇒ chuỗi nhánh bỏ bước Tổ trưởng, gửi thẳng PHT).
 test.describe.configure({ mode: 'serial' });
 
 const U = { vp: 'viceprincipal', ht: 'principal', tl: 'teacher1', tl2: 'teacher2' };
@@ -106,7 +106,7 @@ test.beforeAll(async () => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const docs = await api(U.tl, 'GET', DOCS);
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
-  test.skip(!cls, 'teamlead34 không có lớp chủ nhiệm');
+  test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');
   // Chạy lại được: đưa hai kế hoạch giáo dục chủ đề về Nháp, bỏ lần gửi/mở hạn của lần chạy trước (dữ liệu dev do bộ test tạo)
@@ -313,7 +313,7 @@ test('ST-002-07 HT lọc nhóm tuổi rồi lớp; xem đủ lịch nhánh dự 
   await expect(page.getByText('Chưa có lịch chủ đề nhánh đã ban hành')).toHaveCount(0);
 });
 
-test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề học kỳ 1 quá hạn ở màn Kế hoạch quá hạn; GVCN gửi được; PHT trả lại phải ghi lý do', async ({
+test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề học kỳ 1 quá hạn ở màn Kế hoạch quá hạn; GV phụ trách chính gửi được; PHT trả lại phải ghi lý do', async ({
   page,
   browser,
 }) => {
@@ -347,7 +347,7 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   // Đóng các phiên trình duyệt trước: mỗi trang tải toàn bộ chi tiết kế hoạch năm/tổ, ba trang cùng lúc làm nghẽn kết nối
   await tl.context().close();
   await page.close();
-  // PHT mở lại trang (dữ liệu trang cũ tải trước lúc GVCN gửi)
+  // PHT mở lại trang (dữ liệu trang cũ tải trước lúc GV phụ trách chính gửi)
   const vp = await (await browser.newContext()).newPage();
   await login(vp, U.vp);
   await spaGo(vp, `/education/theme-plans/${cls.id}?hk=1`);

@@ -17,7 +17,7 @@ test('EDU-111 (5): người chỉ xem đọc lịch nhánh hiện tại của l�
   assert.match(page, /adaptCalendar\(saved \|\| emptyBranchPlan\(\{ classId, yearPlanId: ctx\.yearPlan\.id \}\), ctx\.yearPlan\)/);
 });
 
-test('EDU-111 (5): GVCN chưa lưu ⇒ người xem thấy chủ đề nhánh lấy từ kế hoạch tổ như người soạn', async () => {
+test('EDU-111 (5): GV phụ trách chính chưa lưu ⇒ người xem thấy chủ đề nhánh lấy từ kế hoạch tổ như người soạn', async () => {
   const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
   const { emptyBranchPlan } = await import('@/models/education-plan/classPlan');
   const plan = {
