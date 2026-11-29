@@ -194,7 +194,7 @@ export function WeekGrid({
             <tr className="td-week__allergy-row">
               <th scope="row" className="td-week__label">
                 <span className="td-week__allergy-label">
-                  <AlertTriangle size={14} aria-hidden="true" /> Suất dị ứng
+                  <AlertTriangle size={14} aria-hidden="true" /> Lưu ý về dị ứng
                 </span>
               </th>
               {wm.days.map((d) => {
