@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { mealChoiceOf, mealChoiceOptions, mealsOfChoice } from '../../src/utils/attendance/mealChoice.js';
+import { mealChoiceOf, mealChoiceOptions, mealsOfChoice, toggleMeal, toggleNone } from '../../src/utils/attendance/mealChoice.js';
 
 // ATT-02a (Cần chốt 27/11/2026): cô chọn trẻ ăn bữa nào trong các bữa của nhóm tuổi
 const TWO = ['LUNCH', 'AFTERNOON'];
@@ -47,9 +47,22 @@ test('chọn xong ghi rõ true/false cho mọi bữa của lớp', () => {
   assert.deepEqual(mealsOfChoice(mealChoiceOf({}, TWO), TWO), { LUNCH: false, AFTERNOON: false });
 });
 
+test('bấm một bữa chỉ đổi bữa đó, tắt hết là không ăn', () => {
+  const all = { MORNING: true, LUNCH: true, AFTERNOON: true };
+  assert.deepEqual(toggleMeal(all, 'LUNCH', THREE, THREE), { MORNING: true, LUNCH: false, AFTERNOON: true });
+  assert.deepEqual(toggleMeal({ AFTERNOON: true }, 'AFTERNOON', ['AFTERNOON'], TWO), { LUNCH: false, AFTERNOON: false });
+  assert.deepEqual(toggleMeal({}, 'AFTERNOON', ['AFTERNOON'], TWO), { LUNCH: false, AFTERNOON: true });
+});
+
+test('ô Không ăn tắt hết các bữa, bỏ tích thì ăn lại đủ', () => {
+  assert.deepEqual(toggleNone({ LUNCH: true }, TWO, TWO), { LUNCH: false, AFTERNOON: false });
+  assert.deepEqual(toggleNone({}, TWO, TWO), { LUNCH: true, AFTERNOON: true });
+  assert.deepEqual(toggleNone({}, ['AFTERNOON'], TWO), { LUNCH: false, AFTERNOON: true });
+});
+
 test('màn điểm danh dùng ô chọn bữa, không còn công tắc ăn cả ngày', () => {
   const page = readFileSync('src/pages/attendance/AttendancePage.jsx', 'utf8');
-  assert.match(page, /<MealChoiceSelect/);
+  assert.match(page, /<MealDropdown/);
   assert.doesNotMatch(page, /<Switch/);
 });
 

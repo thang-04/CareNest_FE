@@ -207,9 +207,42 @@
   min-height: var(--input-height);
   padding: var(--space-2);
 }
-.dd-reception__meal-select {
+/* ATT-02a: ô xổ xuống tích từng bữa */
+.dd-reception__meals {
   width: 100%;
   min-width: 0;
+}
+.dd-reception__meal-select {
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+.dd-reception__mealpanel {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: grid;
+  width: max-content;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.dd-reception__mealoption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--input-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.dd-reception__mealoption--none {
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.dd-reception__mealoption:hover {
+  background: var(--color-surface-hover);
 }
 .dd-reception__status-select {
   width: 100%;
