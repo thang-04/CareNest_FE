@@ -9,7 +9,6 @@
  */
 import {
   cellKey,
-  cornersToGrid,
   dayDraftFromWeek,
   dayGoalsOf,
   emptyBranchPlan,
@@ -454,7 +453,9 @@ const buildCurrentWeekDemo = (plan, weeks) => {
       steps: 'Cô gợi ý trẻ thảo luận cách xây, cùng trẻ nhận xét công trình.',
     },
   ];
-  cornersToGrid(week);
+  // BE:EDU-119: dòng Góc soạn trực tiếp; bảng góc cũ chỉ giữ làm dữ liệu
+  week.grid.goc.allWeek = true;
+  week.grid.goc.common = week.corners.map((c) => `${c.name}: ${c.content}`).join(String.fromCharCode(10));
   week.grid.don.common = 'Cô đón trẻ, nhắc trẻ chào ông bà, bố mẹ; trao đổi với phụ huynh về tình hình của trẻ.';
   week.grid.tro_chuyen.common = 'Trò chuyện về gia đình bé: có những ai, mọi người làm gì, bé yêu ai nhất.';
   const tds = of('the_duc')[0];

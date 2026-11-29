@@ -202,7 +202,7 @@ test('ST-005-04 xuất file ở trang Giáo án ngày: một file cả tuần th
   await expect(root.getByText(/Kế hoạch điều chỉnh/)).toHaveCount(0);
 });
 
-test('ST-005-05 kế hoạch tuần (chỉ xem trên trang ngày): Chuẩn bị 3 đối tượng và bảng Hoạt động góc', async ({ page }) => {
+test('ST-005-05 kế hoạch tuần (chỉ xem trên trang ngày): Chuẩn bị 3 đối tượng, không còn bảng Hoạt động góc riêng', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
   await openDay(page);
   // Kế hoạch tuần là tab đầu cùng cấp với Thứ 2–6, không còn thẻ riêng phía trên (Tiền 12/11/2026)
@@ -211,7 +211,8 @@ test('ST-005-05 kế hoạch tuần (chỉ xem trên trang ngày): Chuẩn bị 
   await expect(tabs.nth(1)).toContainText('Thứ 2');
   await tabs.first().click();
   for (const t of ['1. Đối với cô', '2. Đối với trẻ', '3. Đối với phụ huynh']) await expect(page.getByText(t).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'IV. Hoạt động góc' })).toBeVisible();
+  // BE:EDU-119 (Tiền 30/11/2026): Hoạt động góc soạn ở dòng Góc của bảng Thứ 2–6, không còn mục IV riêng
+  await expect(page.getByRole('button', { name: 'IV. Hoạt động góc' })).toHaveCount(0);
 });
 
 // Tiền 12/11/2026: trang ngoài Kế hoạch giáo dục ngày như trang chủ đề nhưng chỉ có giáo án ngày

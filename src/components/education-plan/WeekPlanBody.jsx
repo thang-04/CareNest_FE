@@ -21,8 +21,6 @@ import {
   activitiesForRow,
   activityBody,
   copyMergedRows,
-  copyPrevCorners,
-  cornersToGrid,
   addDays,
   cellKey,
   dayDraftFromWeek,
@@ -30,7 +28,6 @@ import {
   droppedFromWeek,
   copyLessonSteps,
   emptyRow,
-  newCorner,
   rowsFromDraft,
   rowsSig,
   sectionHasContent,
@@ -233,7 +230,6 @@ export function WeekTab({
   onCreateCard = null,
   changedCells = null,
 }) {
-  const [askDelete, setAskDelete] = useState(null);
   // Mỗi lần sửa bảng tuần: ô gõ tay trùng tên thẻ của kế hoạch chủ đề thì tự nhớ thẻ (một thẻ xếp được nhiều ô — FR-009)
   const update = (fn) =>
     rawUpdate((d) => linkTypedActivities(fn(d), activities, (day) => (typeof day === 'number' ? dayEditable(day) : editable)));
@@ -246,105 +242,6 @@ export function WeekTab({
     const id = window.location.hash.slice(1);
     if (id.startsWith('cov-day-')) document.getElementById(id)?.scrollIntoView({ block: 'center', inline: 'center' });
   }, []);
-  // Bảng góc là nguồn của dòng Góc trong bảng Thứ 2–6 (FR-015b)
-  const editCorners = (fn) => rawUpdate((d) => cornersToGrid(fn(d)));
-  const setCorner = (id, field, v) => editCorners((d) => ((d.corners.find((c) => c.id === id)[field] = v), d));
-  // Thêm góc như bảng kế hoạch năm học: gõ tên ở dòng trống cuối bảng, hoặc Enter ở ô tên góc (Tiền 11/11/2026).
-  // Dòng trống giữ sẵn id nên ô đang gõ không mất con trỏ khi thành góc thật
-  const cornerTrail = useRef(null);
-  const corners0 = draft.corners || [];
-  if (!cornerTrail.current || corners0.some((c) => c.id === cornerTrail.current)) cornerTrail.current = newCorner().id;
-  const [focusCorner, setFocusCorner] = useState(null);
-  const [showEmptyCorners, setShowEmptyCorners] = useState(false);
-  useEffect(() => {
-    if (!focusCorner) return;
-    document.querySelector(`[data-corner-id="${CSS.escape(focusCorner)}"] textarea`)?.focus();
-    setFocusCorner(null);
-  }, [focusCorner]);
-  // Bộ gõ tiếng Việt đang ghép chữ (Telex của Windows…) để trình duyệt chèn "\n" vào ô khi Enter: nhớ Enter thường rồi
-  // đổi "\n" đó thành thao tác Enter của bảng ở onChange (cornerInput). Shift+Enter vẫn xuống dòng trong ô nhiều dòng.
-  const plainEnter = useRef(false);
-  const cornerKeys = (i) => (e) => {
-    if (e.key !== 'Enter') {
-      plainEnter.current = false;
-      return;
-    }
-    plainEnter.current = !e.shiftKey;
-    if (e.shiftKey || e.isComposing || e.nativeEvent?.isComposing) return;
-    e.preventDefault();
-    plainEnter.current = false;
-    cornerEnter(i);
-  };
-  // fields: giá trị mới nhất của dòng (onChange chưa kịp vào draft) để Enter ngay sau khi gõ vẫn tạo dòng
-  const cornerEnter = (i, fields = corners0[i]) => {
-    const current = fields;
-    if (!current) return;
-    if (!['name', 'content', 'aims', 'prep', 'steps'].some((field) => current[field]?.trim())) return;
-    const next = corners0[i + 1];
-    if (next && !['name', 'content', 'aims', 'prep', 'steps'].some((field) => next[field]?.trim())) {
-      setFocusCorner(next.id);
-      return;
-    }
-    const corner = newCorner();
-    editCorners((d) => (d.corners.splice(i + 1, 0, corner), d));
-    setFocusCorner(corner.id);
-  };
-  /** onChange của ô bảng góc: bỏ "\n" do Enter qua bộ gõ (tên góc không bao giờ có xuống dòng) rồi xử lý như Enter. */
-  const cornerInput = (i, c, field, max) => (v) => {
-    const prev = c?.[field] || '';
-    let next = v;
-    let enter = false;
-    if (field === 'name' ? v.includes('\n') : plainEnter.current && v.split('\n').length > prev.split('\n').length) {
-      let at = 0;
-      while (at < prev.length && v[at] === prev[at]) at += 1;
-      next = field === 'name' ? v.replace(/\r?\n/g, '') : v.slice(0, at) + v.slice(at + 1);
-      enter = plainEnter.current || field === 'name';
-    }
-    plainEnter.current = false;
-    if (max) next = next.slice(0, max);
-    if (c) setCorner(c.id, field, next);
-    if (enter) cornerEnter(i, { ...c, [field]: next });
-  };
-  const moveCorner = (i, to) =>
-    editCorners((d) => {
-      d.corners = moveItem(d.corners, i, to);
-      return d;
-    });
-  const removeCorner = (id) =>
-    editCorners((d) => {
-      d.corners = d.corners.filter((c) => c.id !== id);
-      if (d.picks?.['goc.all']) d.picks['goc.all'] = d.picks['goc.all'].filter((p) => p.cornerId !== id);
-      return d;
-    });
-  const pickCorner = (id, a) =>
-    rawUpdate((d) => {
-      const list = ((d.picks ||= {})['goc.all'] ||= []);
-      if (!list.some((p) => (p.cardId ?? p.id) === a.id && p.cornerId === id)) list.push(pickOf(a, id));
-      const c = d.corners.find((x) => x.id === id);
-      // Chọn thêm hoạt động thì xuống dòng ghi tiếp, như ô bảng hoạt động (trước đây chỉ ghi khi ô trống)
-      const body = activityBody(a.text);
-      if (c && dropLine(c.content, body) == null) c.content = c.content?.trim() ? `${c.content}\n${body}` : body;
-      return cornersToGrid(d);
-    });
-  const unpickCorner = (id, actId) =>
-    rawUpdate((d) => {
-      const list = d.picks?.['goc.all'] || [];
-      const p = list.find((x) => (x.cardId ?? x.id) === actId && x.cornerId === id);
-      d.picks['goc.all'] = list.filter((x) => x !== p);
-      // Bỏ MT thì bỏ luôn dòng hoạt động đã ghi khi chọn (dòng cô đã sửa thì giữ)
-      const c = d.corners.find((x) => x.id === id);
-      const next = p && c ? dropLine(c.content, activityBody(p.text)) : null;
-      if (next != null) c.content = next;
-      return cornersToGrid(d);
-    });
-  const corners = draft.corners || [];
-  // Chỉ xem: ẩn góc chưa có nội dung (cả bảng toàn "—"), bấm nút để hiện lại
-  const cornerFilled = (c) =>
-    ['content', 'aims', 'prep', 'steps'].some((f) => c[f]?.trim()) || (draft.picks?.['goc.all'] || []).some((p) => p.cornerId === c.id);
-  const emptyCorners = editable ? 0 : corners.filter((c) => !cornerFilled(c)).length;
-  const shownCorners = editable || showEmptyCorners ? corners : corners.filter(cornerFilled);
-  const goalIds = new Set(goals.map((g) => g.id));
-  const prevCorners = prevWeek?.corners?.length ? prevWeek : null;
   // Chọn gợi ý: ghi nội dung vào ô (dòng mới) và nhớ MT của hoạt động cho ô đó
   const pick = (r, day, a) =>
     update((d) => {
@@ -531,7 +428,7 @@ export function WeekTab({
                       <td className={editable ? 'cell--fixed' : ''}>
                         <div className="ga-goal-table__pad stack">
                           <span className="fw-600">{r.label}</span>
-                          {r.canMerge && editable && r.key !== 'goc' && (
+                          {r.canMerge && editable && (
                             <label className="row gap-2 text-xs">
                               <input
                                 type="checkbox"
@@ -543,12 +440,7 @@ export function WeekTab({
                           )}
                         </div>
                       </td>
-                      {r.key === 'goc' ? (
-                        <td colSpan={5}>
-                          <Cell editable={false} value={g.common} label={r.label} />
-                          {editable && <div className="ga-goal-table__pad text-xs muted">Sửa ở bảng Hoạt động góc</div>}
-                        </td>
-                      ) : merged ? (
+                      {merged ? (
                         <td colSpan={5} className={editable ? 'ga-cell-editable' : ''}>
                           <ActivityCell {...cellProps(r, 'all')}>
                             <Cell
@@ -619,173 +511,6 @@ export function WeekTab({
           </table>
         </div>
       </Section>
-      <Section title="IV. Hoạt động góc">
-        {editable && corners.length === 0 && (
-          <div className="row row--wrap gap-2">
-            <button
-              type="button"
-              className="btn btn--outline-primary btn--sm"
-              disabled={!prevCorners}
-              title={prevCorners ? undefined : 'Tuần trước chưa có bảng góc'}
-              onClick={() => rawUpdate((d) => copyPrevCorners(d, prevCorners, goalIds))}
-            >
-              <Copy size={16} aria-hidden /> Chép bảng góc tuần trước
-            </button>
-          </div>
-        )}
-        <div className="table-wrap">
-          <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
-            {/* Bảng chia đều cột; cột Thao tác (3 nút lên / xuống / xóa) cần độ rộng riêng, không bị ép thành chữ dọc */}
-            <colgroup>
-              <col />
-              <col />
-              <col />
-              <col />
-              <col />
-              {editable && <col className="ga-col-row-actions" />}
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Góc</th>
-                <th>Nội dung</th>
-                <th>Mục đích, yêu cầu</th>
-                <th>Chuẩn bị</th>
-                <th>Cách tiến hành</th>
-                {editable && <th className="cell--actions">Thao tác</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {!editable && corners.length === 0 && (
-                <tr>
-                  <td colSpan={editable ? 6 : 5}>
-                    <div className="ga-goal-table__pad muted">Chưa có góc nào</div>
-                  </td>
-                </tr>
-              )}
-              {/* Dòng trống cuối nằm chung danh sách với các góc để ô tên đang gõ giữ con trỏ khi thành góc thật */}
-              {/* Đổi thứ tự góc chỉ bằng kéo thả tay nắm (bàn phím: Space rồi mũi tên) — Tiền 14/11/2026 */}
-              <SortableList
-                ids={corners.map((c) => c.id)}
-                onMove={moveCorner}
-                labelOf={(i) => corners[i]?.name || `góc ${i + 1}`}
-                disabled={!editable}
-              >
-                {(editable ? [...corners, { id: cornerTrail.current, trail: true }] : shownCorners).map((c, i) => {
-                  if (c.trail)
-                    return (
-                      <tr key={c.id} data-corner-id={c.id}>
-                        <td className="ga-cell-editable">
-                          <Cell
-                            editable
-                            value=""
-                            label="Tên góc mới"
-                            placeholder="Nhập tên góc mới"
-                            onChange={(v) => {
-                              const name = v.replace(/\r?\n/g, '').slice(0, NAME_MAX);
-                              plainEnter.current = false;
-                              if (name.trim())
-                                editCorners((d) => ((d.corners = [...(d.corners || []), { ...newCorner(), id: c.id, name }]), d));
-                            }}
-                            onKeyDown={cornerKeys(i)}
-                          />
-                        </td>
-                        <td colSpan={5} />
-                      </tr>
-                    );
-                  const picks = (draft.picks?.['goc.all'] || []).filter((p) => p.cornerId === c.id);
-                  return (
-                    <SortableRow key={c.id} id={c.id} data-corner-id={c.id}>
-                      <td className={editable ? 'ga-cell-editable' : ''}>
-                        <Cell
-                          editable={editable}
-                          value={c.name}
-                          label={`Tên góc ${i + 1}`}
-                          placeholder="Tên góc"
-                          onChange={cornerInput(i, c, 'name', NAME_MAX)}
-                          onKeyDown={cornerKeys(i)}
-                        />
-                      </td>
-                      <td className={editable ? 'ga-cell-editable' : ''}>
-                        <ActivityCell
-                          editable={editable}
-                          suggestions={activitiesForRow(activities, 'goc')}
-                          picks={picks}
-                          goalsOfPick={goalsOfPick}
-                          text={c.content}
-                          onPick={(a) => pickCorner(c.id, a)}
-                          onUnpick={(id) => unpickCorner(c.id, id)}
-                          flagOf={flagOf}
-                        >
-                          <Cell
-                            editable={editable}
-                            value={c.content}
-                            label={`Nội dung ${c.name || `góc ${i + 1}`}`}
-                            onChange={cornerInput(i, c, 'content')}
-                            onKeyDown={cornerKeys(i)}
-                          />
-                        </ActivityCell>
-                      </td>
-                      {[
-                        ['aims', 'Mục đích, yêu cầu'],
-                        ['prep', 'Chuẩn bị'],
-                        ['steps', 'Cách tiến hành'],
-                      ].map(([f, name]) => (
-                        <td key={f} className={editable ? 'ga-cell-editable' : ''}>
-                          <Cell
-                            editable={editable}
-                            value={c[f]}
-                            label={`${name} ${c.name || `góc ${i + 1}`}`}
-                            onChange={cornerInput(i, c, f)}
-                            onKeyDown={cornerKeys(i)}
-                          />
-                          {(c[f] || '').length > TEXT_MAX && <p className="field__error ga-goal-table__pad">Tối đa {TEXT_MAX} ký tự.</p>}
-                        </td>
-                      ))}
-                      {editable && (
-                        <td className="cell--actions">
-                          <div className="row gap-1 ga-goal-table__pad">
-                            <SortHandle label={c.name || `góc ${i + 1}`} />
-                            <button
-                              type="button"
-                              className="icon-btn icon-btn--danger"
-                              aria-label={`Xóa góc ${c.name || i + 1}`}
-                              title="Xóa góc"
-                              onClick={() => setAskDelete(c)}
-                            >
-                              <Trash2 size={16} aria-hidden />
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </SortableRow>
-                  );
-                })}
-              </SortableList>
-            </tbody>
-          </table>
-        </div>
-        {emptyCorners > 0 && (
-          <div>
-            <button type="button" className="btn btn--sm" onClick={() => setShowEmptyCorners((v) => !v)}>
-              {showEmptyCorners ? 'Ẩn' : 'Hiện'} {emptyCorners} góc chưa có nội dung
-            </button>
-          </div>
-        )}
-      </Section>
-      <ConfirmationModal
-        open={!!askDelete}
-        danger
-        title="Xóa góc"
-        message={
-          askDelete ? `Xóa ${askDelete.name?.trim() ? `"${askDelete.name.trim()}"` : 'góc này'}? Nội dung và MT đã gắn của góc sẽ mất.` : ''
-        }
-        confirmLabel="Xóa"
-        onConfirm={() => {
-          removeCorner(askDelete.id);
-          setAskDelete(null);
-        }}
-        onClose={() => setAskDelete(null)}
-      />
     </>
   );
 }
