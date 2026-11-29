@@ -17,7 +17,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { resourceLibraryService as api } from '@/services/education-plan/resourceLibraryService';
 import { AGE_GROUPS, EDU_STATUS_LABELS, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
-import { ROLES } from '@/models/User';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { mondayOf } from '@/models/education-plan/classPlan';
 import { sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
 import {
@@ -49,12 +49,13 @@ export default function ResourceLibraryPage() {
 }
 
 function ResourceLibraryForYear({ schoolYearId }) {
-  const { user, toast } = useEducationPlan();
+  const { user, toast, classes } = useEducationPlan();
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
   const [pickedAge, setAgeGroupId] = useState('');
-  // BE:EDU-98 ngoại lệ Tổ trưởng (Tiền 29/11/2026): nhóm tuổi cố định theo nhóm được giao, chỉ đọc
-  const leaderAge = user.role === ROLES.TEAM_LEADER ? user.ageGroupId : null;
+  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): một nhóm tuổi ⇒ cố định, chỉ đọc; GV dạy nhiều nhóm chỉ chọn trong các nhóm đó
+  const fixed = fixedAgeScope(user, classes || []);
+  const leaderAge = fixed?.ageGroups.length === 1 ? fixed.ageGroups[0] : null;
   const ageGroupId = leaderAge ? String(leaderAge) : pickedAge;
   const [theme, setTheme] = useState('');
   const [themes, setThemes] = useState([]);
@@ -193,7 +194,12 @@ function ResourceLibraryForYear({ schoolYearId }) {
                 label="Nhóm tuổi"
                 value={ageGroupId}
                 onChange={setAgeGroupId}
-                options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...ageRangeOptions()
+                    .filter((g) => !fixed || fixed.ageGroups.some((id) => String(id) === String(g.id)))
+                    .map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
               />
             )}
           </div>

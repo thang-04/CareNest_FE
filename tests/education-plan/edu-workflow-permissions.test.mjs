@@ -78,25 +78,34 @@ test('Không ban hành thẳng khi người soạn không phải HT, còn chuỗ
 });
 
 test('EDU-98 ngoại lệ Tổ trưởng: chưa chọn lớp ⇒ mở lớp đang dạy trong nhóm, không có thì lớp đầu tiên', async () => {
-  const { teamLeaderClasses, teamLeaderHomePath } = await import('@/models/education-plan/teamLeaderScope.mjs');
+  const { fixedAgeScope, fixedAgeHomePath } = await import('@/models/education-plan/fixedAgeScope.mjs');
   const classes = [
     { id: 'c0', ageGroupId: 'MG_3_4', teacherIds: ['7'] },
     { id: 'c1', ageGroupId: 'MG_4_5', teacherIds: [] },
     { id: 'c2', ageGroupId: 'MG_4_5', teacherIds: [7] },
   ];
   const leader = { id: 7, role: 'TEAM_LEADER', ageGroupId: 'MG_4_5' };
-  const scope = teamLeaderClasses(leader, classes);
+  const scope = fixedAgeScope(leader, classes);
   assert.deepEqual(scope.ageGroups, ['MG_4_5']);
   assert.deepEqual(
     scope.classes.map((c) => c.id),
     ['c1', 'c2'],
   );
   assert.equal(scope.home.id, 'c2');
-  assert.equal(teamLeaderClasses({ ...leader, id: 9 }, classes).home.id, 'c1');
-  assert.equal(teamLeaderClasses({ ...leader, ageGroupId: 'NT' }, classes).home, null);
-  assert.equal(teamLeaderClasses({ id: 1, role: 'VICE_PRINCIPAL' }, classes), null);
+  assert.equal(fixedAgeScope({ ...leader, id: 9 }, classes).home.id, 'c1');
+  assert.equal(fixedAgeScope({ ...leader, ageGroupId: 'NT' }, classes).home, null);
+  assert.equal(fixedAgeScope({ id: 1, role: 'VICE_PRINCIPAL' }, classes), null);
+  // Giáo viên: nhóm tuổi của các lớp đang dạy, mở lớp đầu tiên; chưa có lớp ⇒ giữ ô chọn
+  const teacher = fixedAgeScope({ id: 7, role: 'TEACHER' }, classes);
+  assert.deepEqual(teacher.ageGroups, ['MG_3_4', 'MG_4_5']);
+  assert.deepEqual(
+    teacher.classes.map((c) => c.id),
+    ['c0', 'c2'],
+  );
+  assert.equal(teacher.home.id, 'c0');
+  assert.equal(fixedAgeScope({ id: 99, role: 'TEACHER' }, classes), null);
   assert.equal(
-    teamLeaderHomePath('/education/day-plans', scope.home, new URLSearchParams('ageGroup=MG_3_4&week=2026-09-07')),
+    fixedAgeHomePath('/education/day-plans', scope.home, new URLSearchParams('ageGroup=MG_3_4&week=2026-09-07')),
     '/education/day-plans/c2?week=2026-09-07',
   );
 });

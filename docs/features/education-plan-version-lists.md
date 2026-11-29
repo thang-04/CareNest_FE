@@ -8,7 +8,7 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
   trang danh sách trước (`ClassDocListPage`, kind `semester` / `dossier`), bấm dòng mới vào trang chi tiết của lớp.
 - Mỗi dòng là một hồ sơ: Lớp · Nội dung (học kỳ / chủ đề, theo kế hoạch tổ phiên bản mấy) · Phiên bản ("Đang hiệu lực"
   hoặc "Bản cũ") · Các lần ban hành · Trạng thái · Hạn. Lọc nhóm tuổi, lớp; 10 hồ sơ/trang (phân trang ở BE).
-  Tổ trưởng: nhóm tuổi cố định theo nhóm được giao (dạng chữ), ô Lớp chỉ lớp của nhóm đó (BE:EDU-98, Tiền 29/11/2026).
+  Tổ trưởng: nhóm tuổi cố định theo nhóm được giao (dạng chữ), ô Lớp chỉ lớp của nhóm đó; giáo viên: nhóm tuổi theo lớp đang dạy (BE:EDU-98, Tiền 29/11/2026).
 - Mặc định chỉ bản đang hiệu lực (`currentOnly=true`); tích "Xem cả bản cũ" thì hiện cả hồ sơ theo kế hoạch tổ đã bị
   thay thế.
 - "Lần n" trong cột Các lần ban hành mở trang kế hoạch chủ đề kèm `?release=<id>`, trang tự mở bản xem chỉ đọc của lần

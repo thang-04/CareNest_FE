@@ -1,7 +1,7 @@
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyCard, EmptyState, Notice, PageHead, YearPlanStatusBadge } from '@/components/education-plan/eduUi';
 import { classFilterPath, ClassPageEmpty, useClassPlanContext } from '@/components/education-plan/planUi';
-import { teamLeaderClasses, teamLeaderHomePath } from '@/models/education-plan/teamLeaderScope.mjs';
+import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { LoadingState } from '@/components/ui/States';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
@@ -39,8 +39,8 @@ export default function ClassPlanPage() {
   const overdueView = params.get('overdue') === '1';
   if (ctx.loading) return <LoadingState />;
   const crumbs = [{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục chủ đề' }];
-  const leader = cls ? null : teamLeaderClasses(user, classes);
-  if (leader?.home) return <Navigate to={teamLeaderHomePath('/education/theme-plans', leader.home, params)} replace />;
+  const leader = cls ? null : fixedAgeScope(user, classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/theme-plans', leader.home, params)} replace />;
   if (!cls)
     return (
       <ClassPageEmpty

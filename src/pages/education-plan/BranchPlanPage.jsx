@@ -56,6 +56,7 @@ import { applyBranchFile, branchPayload } from '@/models/education-plan/importBr
 import { DocTable } from '@/components/ui/DocTable';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLES } from '@/models/User';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { hasBePermission } from '@/utils/bePermissions';
 
 /**
@@ -68,11 +69,14 @@ export default function BranchPlanPage() {
   const navigate = useNavigate();
   const ctx = useClassPlanContext(classId);
   const { cls, classes, yearPlan } = ctx;
-  const { pollClassDocs, fixedBranchAgeGroups } = useEducationPlan();
+  const { pollClassDocs, fixedBranchAgeGroups, user: eduUser } = useEducationPlan();
   const { user } = useAuth();
+  // BE:EDU-98 ngoại lệ Giáo viên (Tiền 29/11/2026): nhóm tuổi theo lớp đang dạy, chỉ đọc; tổ trưởng theo BE (EDU-111 (5))
+  const teacherScope = user?.role === ROLES.TEACHER ? fixedAgeScope(eduUser, classes) : null;
+  const fixedAgeGroups = fixedBranchAgeGroups || teacherScope?.ageGroups;
   const classFilters = {
-    showAllAges: !fixedBranchAgeGroups,
-    fixedAgeGroups: fixedBranchAgeGroups,
+    showAllAges: !fixedAgeGroups,
+    fixedAgeGroups,
     showAllClasses: user?.role === ROLES.VICE_PRINCIPAL && hasBePermission(user, 'EDU_ACADEMIC_DUTY'),
   };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ

@@ -2,7 +2,7 @@ import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { classFilterPath, ClassPageEmpty, docReview, useClassPlanContext } from '@/components/education-plan/planUi';
-import { teamLeaderClasses, teamLeaderHomePath } from '@/models/education-plan/teamLeaderScope.mjs';
+import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { Card, DocAvailabilityBadge, EduStatusBadge, EmptyCard, FoldAllButton, PageHead } from '@/components/education-plan/eduUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
@@ -51,8 +51,8 @@ function DayPlansWeek({ classId, params }) {
   const [issue, setIssue] = useState(null);
   if (ctx.loading) return <LoadingState />;
   const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
-  const leader = ctx.cls ? null : teamLeaderClasses(user, ctx.classes);
-  if (leader?.home) return <Navigate to={teamLeaderHomePath('/education/day-plans', leader.home, params)} replace />;
+  const leader = ctx.cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   if (!weeks.length)
     return (
       <ClassPageEmpty
@@ -103,8 +103,8 @@ function DayPlansList({ classId }) {
   // Người khác gửi/duyệt/trả lại kế hoạch giáo dục ngày thì trang tự cập nhật
   usePolling(() => pollClassDocs?.().catch(() => {}));
   if (ctx.loading) return <LoadingState />;
-  const leader = cls ? null : teamLeaderClasses(user, ctx.classes);
-  if (leader?.home) return <Navigate to={teamLeaderHomePath('/education/day-plans', leader.home, params)} replace />;
+  const leader = cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   const head = (extra = null) => (
     <div className="ga-sticky-head">
       <PageHead

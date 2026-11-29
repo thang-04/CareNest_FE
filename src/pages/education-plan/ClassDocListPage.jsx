@@ -8,7 +8,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { clearDocEditing } from '@/hooks/education-plan/useDocEditMode';
 import { getClassDocSummaries } from '@/services/education-plan/educationPlanService';
 import { AGE_GROUPS, ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
-import { ROLES } from '@/models/User';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { Checkbox } from '@/components/form/Checkbox';
@@ -44,16 +44,16 @@ export default function ClassDocListPage({ kind }) {
   const [showOld, setShowOld] = useState(false);
   // Mở hồ sơ từ danh sách luôn bắt đầu ở chế độ xem
   useEffect(clearDocEditing, []);
-  // BE:EDU-98 ngoại lệ Tổ trưởng (Tiền 29/11/2026): nhóm tuổi cố định theo nhóm được giao, chỉ đọc (như trang duyệt)
-  const leaderAge = user.role === ROLES.TEAM_LEADER ? user.ageGroupId : null;
-  const age = leaderAge || ageGroupId;
-  const groupClasses = classes.filter((c) => !age || sameAgeRange(c.ageGroupId, age));
+  // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): nhóm tuổi cố định, chỉ đọc (như trang duyệt)
+  const fixed = fixedAgeScope(user, classes);
+  const age = fixed ? null : ageGroupId;
+  const groupClasses = fixed ? fixed.classes : classes.filter((c) => !age || sameAgeRange(c.ageGroupId, age));
   const scopedClassId = groupClasses.some((c) => c.id === classId) ? classId : '';
-  const classIds = scopedClassId ? [scopedClassId] : age ? groupClasses.map((c) => c.id) : [];
+  const classIds = scopedClassId ? [scopedClassId] : fixed || age ? groupClasses.map((c) => c.id) : [];
   const docs = useAsync(
     () => getClassDocSummaries(schoolYearId, user, { kinds: [kind], classIds, currentOnly: !showOld, page: page - 1, size: PAGE_SIZE }),
     [user.id, schoolYearId, kind, page, showOld, classIds.join(',')],
-    { enabled: !!schoolYearId && !(age && !classIds.length), refreshOnDataChange: true },
+    { enabled: !!schoolYearId && !((fixed || age) && !classIds.length), refreshOnDataChange: true },
   );
   const items = docs.data?.items || [];
   const total = docs.data?.totalElements || 0;
@@ -69,8 +69,11 @@ export default function ClassDocListPage({ kind }) {
         <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: meta.title }]} title={meta.title} />
         <div className="card mb-16">
           <div className="filter-bar">
-            {leaderAge ? (
-              <FilterText label="Nhóm tuổi" value={AGE_GROUPS.find((g) => String(g.id) === String(leaderAge))?.name} />
+            {fixed ? (
+              <FilterText
+                label="Nhóm tuổi"
+                value={fixed.ageGroups.map((id) => AGE_GROUPS.find((g) => String(g.id) === String(id))?.name || id).join(', ')}
+              />
             ) : (
               <FilterSelect
                 label="Nhóm tuổi"

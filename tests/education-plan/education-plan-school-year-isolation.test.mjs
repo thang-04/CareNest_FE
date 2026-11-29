@@ -278,7 +278,8 @@ const useEducationPlan=()=>state, ageRangeOptions=()=>[];
 const api={list:(_user,query)=>state.requests.push(query)};
 const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
 const PageHead='header', FilterSelect='select', FilterText='filter-text', SearchSubmit='search-box', FilterChips='div', Card='section', EmptyState='div';
-const ROLES={TEAM_LEADER:'TEAM_LEADER'}, AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
+const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
+const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
 `);
   const render = () => {
     const wrapper = app.render(app.default, app.componentState());
@@ -363,7 +364,8 @@ export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEA
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
 const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{};
 const sameAgeRange=(a,b)=>String(a)===String(b), ageRangeOptions=()=>[];
-const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}], ROLES={TEAM_LEADER:'TEAM_LEADER'};
+const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
+const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
 const getClassDocSummaries=(_y,_u,query)=>state.requests.push(query);
 const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
 const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='section', EmptyState='div', LoadingState='div',
