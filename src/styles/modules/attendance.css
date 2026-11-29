@@ -335,6 +335,11 @@
   padding: var(--space-3);
   overflow-wrap: anywhere;
 }
+/* Lần ghi nhầm: giữ để đối chiếu, làm mờ để không nhầm với số liệu đúng */
+.dd-health__mistaken {
+  color: var(--color-text-muted);
+  background: var(--color-surface-hover);
+}
 /* Lần ghi nhận cũ: một dòng gọn, bấm để mở */
 .dd-health__timeline li.dd-health__compact {
   padding: 0;

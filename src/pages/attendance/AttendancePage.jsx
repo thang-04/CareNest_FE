@@ -976,6 +976,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
             onDirty={reportDirty}
             onBusy={reportBusy}
             onNext={nextChild}
+            onHealthChanged={() => reconciliation.current?.refresh({ force: true }).catch(() => null)}
           />
         ) : (
           <section className="card">
