@@ -16,11 +16,11 @@ export const PASSWORD_TOKEN_PURPOSE = {
   FIRST_LOGIN: 'FIRST_LOGIN',
 };
 
-export const GENDER = { MALE: 'MALE', FEMALE: 'FEMALE', OTHER: 'OTHER' };
-export const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
+export const GENDER = { MALE: 'MALE', FEMALE: 'FEMALE' };
+export const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ' };
 
-/** Profile fields a signed-in user may change; the rest is managed by the school (assumption, SRS silent). */
-export const EDITABLE_PROFILE_FIELDS = ['phone', 'dateOfBirth', 'gender', 'address'];
+/** Ô người dùng tự sửa ở Hồ sơ cá nhân (BE AUTH-29); họ tên, email, SĐT đăng nhập do nhà trường quản lý. */
+export const EDITABLE_PROFILE_FIELDS = ['dateOfBirth', 'gender', 'address'];
 
 export { NOTIFICATION_GROUPS, notificationTypeLabel as notificationGroupLabel } from '@/utils/notificationLabel.mjs';
 

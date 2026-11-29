@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml (Git blob 22ed9ff3a675883ac435187e6d5db5baefc6a21b)
+Nguồn: CareNest_BE docs/api/openapi.yaml tại commit e71d38fb 2026-11-29
 
-Tổng: 455 endpoint.
+Tổng: 456 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -27,6 +27,7 @@ DELETE /accounts/me/photo · src/main/java/com/carenest/controller/account/Accou
 GET /accounts/me/photo · src/main/java/com/carenest/controller/account/AccountPhotoController.java#getMyPhoto
 PUT /accounts/me/photo · src/main/java/com/carenest/controller/account/AccountPhotoController.java#updateMyPhoto
 GET /accounts/me/photo/url · src/main/java/com/carenest/controller/account/AccountPhotoController.java#getMyPhotoUrl
+PATCH /accounts/me/profile · src/main/java/com/carenest/controller/account/AccountController.java#updateMyProfile
 POST /accounts/photos/urls · src/main/java/com/carenest/controller/account/AccountPhotoController.java#findPhotoUrls
 GET /age-groups · src/main/java/com/carenest/controller/organization/AgeGroupController.java#getAgeGroups
 POST /age-groups · src/main/java/com/carenest/controller/organization/AgeGroupController.java#createAgeGroup

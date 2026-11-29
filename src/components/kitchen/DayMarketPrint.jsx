@@ -29,6 +29,14 @@ export const DayMarketPrint = forwardRef(function DayMarketPrint({ data }, ref) 
         Tổng số suất ăn: {totals.servings}
         {groups.map((g) => ` · ${g.name}: ${g.servings} suất${g.price == null ? '' : ` × ${num(g.price)} đ`}`)}
       </p>
+      {/* Cả trường: mỗi điểm trường một dòng để đối chiếu với phiếu đi chợ của từng bếp */}
+      {(data.campuses || []).map((c) => (
+        <p key={c.campusId}>
+          {c.name}: {c.servings} suất{c.basis === 'FORECAST' ? ' (theo số trẻ đang học)' : ''} · chi mua chợ {num(c.marketCost)} đ · chi
+          xuất kho {num(c.stockCost)} đ · tổng chi {num(c.cost)} đ
+          {c.balance == null ? '' : ` · ${c.balance >= 0 ? 'còn thừa' : 'còn thiếu'} ${num(Math.abs(c.balance))} đ`}
+        </p>
+      ))}
       <table className="ps-table">
         <thead>
           <tr>

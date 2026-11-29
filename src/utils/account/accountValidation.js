@@ -2,7 +2,6 @@ import { AUTH_USE_MOCK } from '@/config/env';
 import { OTP_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, GENDER } from '@/models/account/accountConstants';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^0\d{9}$/;
 
 export const normalizePhone = (phone) => String(phone || '').replace(/[\s.-]/g, '');
 
@@ -63,17 +62,10 @@ export const validatePasswordChange = ({ currentPassword, newPassword, confirmPa
   return e;
 };
 
-export const validateProfile = ({ phone, dateOfBirth, gender, address }) => {
+// Chỉ kiểm định dạng; ngày sinh sau hôm nay do BE chặn theo đồng hồ hệ thống (AUTH-29)
+export const validateProfile = ({ dateOfBirth, gender, address }) => {
   const e = {};
-  const p = normalizePhone(phone);
-  if (!p) e.phone = 'Vui lòng nhập số điện thoại';
-  else if (!PHONE_RE.test(p)) e.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0 (ví dụ: 0912 345 678)';
-  if (dateOfBirth) {
-    const d = new Date(dateOfBirth);
-    const age = (Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000);
-    if (Number.isNaN(d.getTime())) e.dateOfBirth = 'Ngày sinh không hợp lệ';
-    else if (age < 18 || age > 80) e.dateOfBirth = 'Ngày sinh chưa hợp lệ, vui lòng kiểm tra lại năm sinh';
-  }
+  if (dateOfBirth && Number.isNaN(new Date(dateOfBirth).getTime())) e.dateOfBirth = 'Ngày sinh không hợp lệ';
   if (gender && !Object.values(GENDER).includes(gender)) e.gender = 'Giới tính không hợp lệ';
   if (address && String(address).length > 255) e.address = 'Địa chỉ tối đa 255 ký tự';
   return e;
