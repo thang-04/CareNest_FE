@@ -1037,6 +1037,32 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   margin-top: auto;
   padding: var(--space-2);
 }
+/* Ô chọn hoạt động: chữ gốc trong suốt, nhãn đè cắt "…" khi cột hẹp; danh sách khi mở vẫn đủ chữ */
+.ga-act-pick {
+  position: relative;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.ga-act-pick .select {
+  color: transparent;
+}
+.ga-act-pick .select option,
+.ga-act-pick .select optgroup {
+  color: var(--color-text);
+}
+.ga-act-pick__label {
+  position: absolute;
+  inset: 0 var(--space-8) 0 calc(var(--space-3) + 1px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ga-act-pick__label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Cột Thứ 2–6 hẹp: nút được xuống dòng trong ô thay vì tràn sang ô bên */
 .ga-act-cell__foot .btn {
   max-width: 100%;

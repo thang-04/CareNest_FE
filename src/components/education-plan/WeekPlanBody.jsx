@@ -130,31 +130,37 @@ function ActivityCell({
           Thẻ khác loại giờ của dòng (cả thẻ "chưa rõ") ở nhóm "Khác" (FR-019) */}
       {editable && suggestions.length > 0 && (
         <div className="ga-act-cell__foot">
-          <SelectField
-            value=""
-            aria-label="Chọn hoạt động từ kế hoạch chủ đề cho ô"
-            onChange={(e) => {
-              const a = suggestions.find((x) => String(x.id) === e.target.value);
-              if (a && !pickedIds.has(a.id)) onPick(a);
-            }}
-          >
-            <option value="">+ Chọn hoạt động từ kế hoạch chủ đề…</option>
-            {[
-              ['Cùng loại giờ', suggestions.filter((a) => !a.other)],
-              ['Khác', suggestions.filter((a) => a.other)],
-            ]
-              .filter(([, list]) => list.length)
-              .map(([group, list]) => (
-                <optgroup key={group} label={group}>
-                  {list.map((a) => (
-                    <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)}>
-                      {pickedIds.has(a.id) ? '✓ ' : ''}
-                      {a.goalNos?.length ? a.goalNos.map((n) => `MT${n}`).join(', ') : 'Chưa gắn MT'} · {a.text}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-          </SelectField>
+          {/* Chữ gợi ý hiện bằng nhãn đè có "…" vì ô chọn gốc không cắt chữ bằng dấu ba chấm khi cột Thứ 2–6 hẹp */}
+          <div className="ga-act-pick">
+            <SelectField
+              value=""
+              aria-label="Chọn hoạt động từ kế hoạch chủ đề cho ô"
+              onChange={(e) => {
+                const a = suggestions.find((x) => String(x.id) === e.target.value);
+                if (a && !pickedIds.has(a.id)) onPick(a);
+              }}
+            >
+              <option value="">+ Chọn hoạt động từ kế hoạch chủ đề…</option>
+              {[
+                ['Cùng loại giờ', suggestions.filter((a) => !a.other)],
+                ['Khác', suggestions.filter((a) => a.other)],
+              ]
+                .filter(([, list]) => list.length)
+                .map(([group, list]) => (
+                  <optgroup key={group} label={group}>
+                    {list.map((a) => (
+                      <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)}>
+                        {pickedIds.has(a.id) ? '✓ ' : ''}
+                        {a.goalNos?.length ? a.goalNos.map((n) => `MT${n}`).join(', ') : 'Chưa gắn MT'} · {a.text}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+            </SelectField>
+            <span className="ga-act-pick__label" aria-hidden="true">
+              <span>+ Chọn hoạt động từ kế hoạch chủ đề…</span>
+            </span>
+          </div>
         </div>
       )}
     </div>
