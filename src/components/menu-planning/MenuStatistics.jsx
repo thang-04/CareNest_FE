@@ -14,7 +14,7 @@ const cellTone = (row) => CELL_TONES[row?.status] || '';
 
 const GRAM_KEYS = ['animalProteinG', 'plantProteinG', 'animalLipidG', 'plantLipidG', 'glucidG'];
 
-/** Bảng dinh dưỡng: tổng, định mức gam/ngày (hàm lượng quy đổi, BE NUT-34), tỷ lệ đạt, cơ cấu P:L:G áp dụng và thực tế. */
+/** Bảng dinh dưỡng: tổng, định mức gam/ngày (hàm lượng quy đổi, BE NUT-34), tỷ lệ đạt, cơ cấu P:L:G áp dụng, khoảng chuẩn và thực tế. */
 export function StatisticsNutrition({ stats }) {
   const ev = stats.evaluation || {};
   const t = ev.totals || {};
@@ -101,6 +101,18 @@ export function StatisticsNutrition({ stats }) {
               {appliedLabel(row.lipid)}
             </td>
             <td className="num nowrap">{appliedLabel(row.glucid)}</td>
+            <td colSpan={2} />
+          </tr>
+          {/* NUT-24, NUT-33: màu tỷ lệ thực tế chấm theo khoảng chuẩn này (Thông tư 28/2016), không theo cơ cấu áp dụng */}
+          <tr>
+            <td>Khoảng chuẩn P : L : G (%)</td>
+            <td colSpan={2} className="center nowrap">
+              {range(row.protein, '', 0)}
+            </td>
+            <td colSpan={2} className="center nowrap">
+              {range(row.lipid, '', 0)}
+            </td>
+            <td className="num nowrap">{range(row.glucid, '', 0)}</td>
             <td colSpan={2} />
           </tr>
           <tr>
