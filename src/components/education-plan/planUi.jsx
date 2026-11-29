@@ -163,7 +163,7 @@ export function docReview(kind, doc, ctx, user, eduConfig) {
 export const classFilterPath = (base, classId, ageGroupId) =>
   classId ? `${base}/${classId}` : `${base}/no-class?ageGroup=${encodeURIComponent(ageGroupId)}`;
 
-export function ClassPicker({ classes, classId, onPick, showAllAges = false, fixedAgeGroups, showAllClasses = false }) {
+export function ClassPicker({ classes, classId, onPick, showAllAges = false, fixedAgeGroups }) {
   const [params] = useSearchParams();
   const id = useId();
   const current = classes.find((c) => c.id === classId);
@@ -174,8 +174,7 @@ export function ClassPicker({ classes, classId, onPick, showAllAges = false, fix
     includeIncomplete: showAllAges,
   });
   const selectedAge = rangeOptionId(current?.ageGroupId ?? (showAllAges ? params.get('ageGroup') : null), groups);
-  const inGroup =
-    selectedAge && !fixedAgeGroups && !showAllClasses ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
+  const inGroup = selectedAge && !fixedAgeGroups ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
   return (
     <>
       {/* Chỉ một nhóm tuổi: hiện dạng chữ, không ô chọn bị khóa (Tiền 12/11/2026) */}
@@ -244,7 +243,6 @@ export function ClassPageEmpty({
   canPick = classes.length > 1,
   showAllAges = false,
   fixedAgeGroups,
-  showAllClasses,
   emptyTitle,
   children,
 }) {
@@ -258,7 +256,6 @@ export function ClassPageEmpty({
           canPick={canPick}
           showAllAges={showAllAges}
           fixedAgeGroups={fixedAgeGroups}
-          showAllClasses={showAllClasses}
           onPick={onPick}
         >
           {children}
@@ -277,7 +274,6 @@ export function ClassFilterBar({
   canPick = true,
   showAllAges = false,
   fixedAgeGroups,
-  showAllClasses,
   children,
   footer = null,
   filters = true,
@@ -289,14 +285,7 @@ export function ClassFilterBar({
     <div className="card mb-16">
       <div className="filter-bar">
         {canPick || showAllAges || fixedAgeGroups ? (
-          <ClassPicker
-            classes={classes}
-            classId={classId}
-            onPick={onPick}
-            showAllAges={showAllAges}
-            fixedAgeGroups={fixedAgeGroups}
-            showAllClasses={showAllClasses}
-          />
+          <ClassPicker classes={classes} classId={classId} onPick={onPick} showAllAges={showAllAges} fixedAgeGroups={fixedAgeGroups} />
         ) : (
           // Không chọn được lớp (giáo viên một lớp): vẫn giữ hàng lọc, hiện lớp dạng chữ để các trang cùng khung (Tiền 12/11/2026)
           current && (

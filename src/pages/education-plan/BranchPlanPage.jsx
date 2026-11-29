@@ -57,7 +57,6 @@ import { DocTable } from '@/components/ui/DocTable';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLES } from '@/models/User';
 import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
-import { hasBePermission } from '@/utils/bePermissions';
 
 /**
  * "Dự kiến chủ đề - chủ đề nhánh" theo mẫu MN Thái Dương.
@@ -77,7 +76,6 @@ export default function BranchPlanPage() {
   const classFilters = {
     showAllAges: !fixedAgeGroups,
     fixedAgeGroups,
-    showAllClasses: user?.role === ROLES.VICE_PRINCIPAL && hasBePermission(user, 'EDU_ACADEMIC_DUTY'),
   };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ
   const [editing, setEditing] = useState(false);
