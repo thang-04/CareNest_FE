@@ -33,7 +33,9 @@ const getGoalStats=(u,f)=>{ const lv=levelGoals(f); return {total:lv.length,issu
 const submitEntryOf=(d)=>[...(d?.history||[])].reverse().find((h)=>h.code==='SUBMIT'||h.action==='submit')||null;
 const paginate=(items,page,size)=>items.slice((page-1)*size,page*size), Pagination=()=>null;
 `;
-const { code } = await transformWithOxc(stubs + isolated, 'GoalListPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
+const { code } = await transformWithOxc(stubs + `
+const useYearAgeGroups = () => ({ groups: null, error: null }), withSelected = (groups) => [...(groups || [])];
+` + isolated, 'GoalListPage.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
 const { default: GoalListPage, context } = await import(
   `data:text/javascript;base64,${Buffer.from(code.replace('from "react"', `from ${JSON.stringify(import.meta.resolve('react'))}`)).toString('base64')}`
 );
@@ -268,6 +270,7 @@ const queueStubs =
     ) +
   `
 const LoadingState=()=>null, getClassDocSummaries=async()=>({items:[],totalElements:0});
+const useYearAgeGroups=()=>({groups:null,error:null}), withSelected=(groups)=>[...(groups||[])];
 import { mixedPage } from ${JSON.stringify(new URL('../../src/models/education-plan/classDocSummary.mjs', import.meta.url).href)};
 const EduStatusBadge=YearPlanStatusBadge, fmtDateTime=(value)=>value, DeadlineBadge=()=>null, Eye=()=>null, FilterText=()=>null;
 const PENDING_OF={}, CLASS_DOC_LABELS={year:'Kế hoạch tổ', branch:'Nhánh', theme:'Chủ đề'};

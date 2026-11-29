@@ -5,7 +5,10 @@ import { Card, PageHead } from '@/components/education-plan/eduUi';
 import { GoalPicker } from '@/components/education-plan/GoalPicker';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { useCurriculum } from '@/hooks/education-plan/useCurriculum';
+import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { ageRangeOptions, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { curriculumPickTree, curriculumTree } from '@/models/education-plan/curriculum.mjs';
 
 const fmtIso = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
@@ -17,7 +20,10 @@ const fmtIso = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 export default function CurriculumSourcesPage() {
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
-  const ageGroupId = rangeOptionId(params.get('ageGroup')) || ageRangeOptions()[0]?.id;
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { yearOption } = useEducationPlan();
+  const ageOptions = ageRangeOptions(withSelected(useYearAgeGroups(yearOption?.id).groups, params.get('ageGroup')));
+  const ageGroupId = rangeOptionId(params.get('ageGroup'), ageOptions) || ageOptions[0]?.id;
   const tab = params.get('tab') === 'contents' ? 'contents' : 'goals';
   const data = useCurriculum(ageGroupId);
   const tree = useMemo(() => curriculumTree(data.goals), [data.goals]);
@@ -60,7 +66,7 @@ export default function CurriculumSourcesPage() {
                   setSubFilter('');
                 }}
               >
-                {ageRangeOptions().map((a) => (
+                {ageOptions.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>

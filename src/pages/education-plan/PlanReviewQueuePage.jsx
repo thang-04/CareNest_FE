@@ -5,6 +5,8 @@ import { Card, EduStatusBadge, EmptyState, PageHead, YearPlanStatusBadge, fmtDat
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { ROLES } from '@/models/User';
 import { AGE_GROUPS, ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { useAsync } from '@/hooks/useAsync';
 import { usePolling } from '@/hooks/usePolling';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
@@ -32,6 +34,8 @@ export default function PlanReviewQueuePage() {
   const navigate = useNavigate();
   const filterId = useId();
   const [ageGroupId, setAgeGroupId] = useState('');
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const [classId, setClassId] = useState('');
   const [page, setPage] = useState(1);
   // Kế hoạch năm/tổ chờ duyệt: BE trả riêng (danh sách thường chỉ có bản đã ban hành), tự làm mới không cần tải lại trang
@@ -44,7 +48,7 @@ export default function PlanReviewQueuePage() {
 
   // Lọc nhóm tuổi trước rồi lớp (spec 005 FR-022); kế hoạch năm/tổ không theo lớp
   // Hiệu trưởng lọc theo nhóm tuổi; Phó hiệu trưởng lọc thêm theo lớp của năm học đang chọn (Tiền 12/11/2026)
-  const groups = ageRangeOptions();
+  const groups = ageRangeOptions(withSelected(yearGroups, ageGroupId));
   // Tổ trưởng chỉ duyệt nhóm tuổi của mình: nhóm tuổi hiện dạng chữ, chỉ chọn lớp
   const isLeader = user.role === ROLES.TEAM_LEADER;
   const canFilterClass = isEduVicePrincipal(user) || isLeader;

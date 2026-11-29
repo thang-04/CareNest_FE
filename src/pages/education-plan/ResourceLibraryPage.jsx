@@ -17,6 +17,8 @@ import { useAsync } from '@/hooks/useAsync';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { resourceLibraryService as api } from '@/services/education-plan/resourceLibraryService';
 import { AGE_GROUPS, EDU_STATUS_LABELS, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { mondayOf } from '@/models/education-plan/classPlan';
 import { sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
@@ -50,6 +52,8 @@ export default function ResourceLibraryPage() {
 
 function ResourceLibraryForYear({ schoolYearId }) {
   const { user, toast, classes } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
   const [pickedAge, setAgeGroupId] = useState('');
@@ -194,7 +198,10 @@ function ResourceLibraryForYear({ schoolYearId }) {
                 label="Nhóm tuổi"
                 value={ageGroupId}
                 onChange={setAgeGroupId}
-                options={[{ value: '', label: 'Tất cả' }, ...ageRangeOptions().map((g) => ({ value: String(g.id), label: g.name }))]}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...ageRangeOptions(withSelected(yearGroups, pickedAge)).map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
               />
             )}
           </div>

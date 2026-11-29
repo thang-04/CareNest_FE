@@ -7,6 +7,8 @@ import { SIGNER_SHORT } from '@/components/education-plan/reviewUi';
 import { ROLES } from '@/models/User';
 import { AGE_GROUPS, EDU_STATUS, ageRangeOptions, sameAgeRange, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { toRows } from '@/models/education-plan/goalTable';
 import { ddmm, emptyBranchPlan, themeBranchGroups, yearWeeks } from '@/models/education-plan/classPlan';
 import { PENDING_OF } from '@/models/education-plan/eduConfig';
@@ -165,10 +167,12 @@ export function ClassPicker({ classes, classId, onPick, showAllAges = false, fix
   const [params] = useSearchParams();
   const id = useId();
   const current = classes.find((c) => c.id === classId);
-  const groups = ageRangeOptions(
-    showAllAges ? AGE_GROUPS : AGE_GROUPS.filter((g) => classes.some((c) => sameAgeRange(c.ageGroupId, g.id))),
-    { includeIncomplete: showAllAges },
-  );
+  // BE:EDU-98: chỉ nhóm tuổi đã cấu hình cho năm học đang chọn (giữ nhóm của lớp / đường dẫn đang mở)
+  const { yearOption } = useEducationPlan();
+  const pool = withSelected(useYearAgeGroups(yearOption?.id).groups, current?.ageGroupId, showAllAges ? params.get('ageGroup') : null);
+  const groups = ageRangeOptions(showAllAges ? pool : pool.filter((g) => classes.some((c) => sameAgeRange(c.ageGroupId, g.id))), {
+    includeIncomplete: showAllAges,
+  });
   const selectedAge = rangeOptionId(current?.ageGroupId ?? (showAllAges ? params.get('ageGroup') : null), groups);
   const inGroup =
     selectedAge && !fixedAgeGroups && !showAllClasses ? classes.filter((c) => sameAgeRange(c.ageGroupId, selectedAge)) : classes;
