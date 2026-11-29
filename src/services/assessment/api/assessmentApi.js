@@ -246,7 +246,7 @@ export const createAssessmentBeApi = (client) => ({
       const ageGroupId = classOf.get(String(r.classId))?.ageGroupId ?? null;
       return {
         ...r,
-        campusName: campusFull(campuses, r.campusId) || '',
+        campusName: campusLabel(campuses, r.campusId) || '',
         ageGroupId,
         ageGroupName: ageGroups.find((g) => String(g.id) === String(ageGroupId))?.name || '',
       };

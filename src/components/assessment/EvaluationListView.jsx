@@ -70,7 +70,10 @@ export function EvaluationListView({ kind }) {
   // HT: điểm trường của năm đang chọn; PHT: theo phạm vi quyền được cấp
   const yearCampuses = useYearCampuses(PERMISSIONS.ASSESSMENT_VIEW);
   const campusOptions = yearCampuses || (campuses || []).filter((c) => scopedClasses.some((cls) => String(cls.campusId) === String(c.id)));
-  const campusName = (id) => campusOptions.find((c) => String(c.id) === String(id))?.name;
+  const campusName = (id) => {
+    const c = campusOptions.find((x) => String(x.id) === String(id));
+    return c?.shortName || c?.name;
+  };
   const campusClasses = scopedClasses.filter((c) => !campusId || String(c.campusId) === campusId);
   const groupOptions = (ageGroups || []).filter((g) => campusClasses.some((c) => String(c.ageGroupId) === String(g.id)));
   const classOptions = campusClasses.filter((c) => !ageGroupId || String(c.ageGroupId) === ageGroupId);

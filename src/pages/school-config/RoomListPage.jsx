@@ -243,7 +243,7 @@ export default function RoomListPage() {
       [
         ROOM_LIST_COLUMNS.map((c) => (c === 'Lớp' ? `Lớp (${schoolYear})` : c)),
         ...shown.map((r) => [
-          md.campusById(r.campusId)?.name || campusShort(r),
+          campusShort(r) || md.campusById(r.campusId)?.name || '',
           r.room || '',
           r.name || '',
           LOCATION_TYPE_LABELS[r.type] || '',
