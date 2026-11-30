@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from '@/components/ui/icons';
 import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '@/components';
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
@@ -10,10 +10,12 @@ import { canManageForecastAt } from '@/utils/kitchen/kitchenPermissions';
 import { useFreshForecasts } from '@/hooks/kitchen/useFreshGoods';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, formatDateTime } from '@/utils/format';
+import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 
 /** Các bản dự trù đã lưu của một điểm trường, mới nhất trước; mở một bản để xem, in hoặc xóa. */
 export function FreshForecastList({ campus, autoOpen = false }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const canManage = canManageForecastAt(user, campus.campusId);
   const { reason: viewOnlyReason } = usePageReadOnly();
@@ -80,7 +82,13 @@ export function FreshForecastList({ campus, autoOpen = false }) {
     <div className="page">
       <PageHeader crumbs={kitchenCrumbs(KITCHEN_PAGES.forecast)} title="Bản dự trù" readOnly={!canManage} />
       <div className="kb-toolbar">
-        <KbCampusFilter campusId={campus.campusId} onChange={campus.setCampusId} canPick={campus.canPick} />
+        <KbCampusFilter
+          campusId={campus.campusId}
+          canPick={campus.canPick}
+          campuses={campus.campuses}
+          allLabel="Cả trường"
+          onChange={(campusId) => navigate(forecastScopePath(campusId, { week: params.get('week'), date: params.get('date') }))}
+        />
         <div className="kb-toolbar__end">{create}</div>
       </div>
       <section className="card">{body}</section>
