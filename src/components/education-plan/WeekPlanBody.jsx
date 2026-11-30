@@ -146,9 +146,9 @@ function ActivityCell({
                 .map(([group, list]) => (
                   <optgroup key={group} label={group}>
                     {list.map((a) => (
-                      <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)}>
+                      <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)} title={a.text}>
                         {pickedIds.has(a.id) ? '✓ ' : ''}
-                        {a.goalNos?.length ? a.goalNos.map((n) => `MT${n}`).join(', ') : 'Chưa gắn MT'} · {a.text}
+                        {a.goalNos?.length ? a.goalNos.map((n) => `MT${n}`).join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
                       </option>
                     ))}
                   </optgroup>
@@ -163,6 +163,15 @@ function ActivityCell({
     </div>
   );
 }
+
+// Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
+const OPTION_MAX = 60;
+const shortText = (text) => {
+  const s = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s.length > OPTION_MAX ? `${s.slice(0, OPTION_MAX - 1).trimEnd()}…` : s;
+};
 
 /** Bỏ dòng đầu tiên trùng `line` (bỏ khoảng trắng hai đầu) khỏi ô chữ; không có dòng đó ⇒ null. */
 const dropLine = (text, line) => {

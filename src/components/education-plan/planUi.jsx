@@ -311,18 +311,25 @@ export function ClassFilterBar({
  * "Tuần a+b: tên" (Tiền 12/11/2026 bỏ chữ "Nhánh n"). current = 'theme' hoặc ngày bắt đầu tuần đang mở; nhánh nhiều tuần có thêm hàng chọn tuần.
  * onGo(to) đi qua guard của trang để hỏi khi còn thay đổi chưa lưu.
  */
-export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo, weeksDisabledReason = '' }) {
+export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo, weeksDisabledReason = '', onBlocked }) {
   const groups = themeBranchGroups(yearPlan, branchDoc, themeId);
   const base = `/education/class/${classId}`;
   const active = groups.find((g) => g.weeks.some((w) => w.start === current));
-  const item = (key, label, to, disabled = false) => ({
+  // Tab tuần bị khóa vẫn bấm được để báo lý do (onBlocked), không im lặng
+  const item = (key, label, to, blocked = false) => ({
     key,
     to,
-    disabled,
-    title: disabled ? weeksDisabledReason : label,
+    blocked,
+    disabled: blocked && !onBlocked,
+    title: blocked ? weeksDisabledReason : label,
     label: <span className="ga-theme-tabs__label">{label}</span>,
   });
-  const go = (items, value) => (key) => key !== value && onGo(items.find((t) => t.key === key).to);
+  const go = (items, value) => (key) => {
+    if (key === value) return;
+    const target = items.find((t) => t.key === key);
+    if (target.blocked) onBlocked?.(weeksDisabledReason);
+    else onGo(target.to);
+  };
   const branchItems = [
     item('theme', 'Kế hoạch chủ đề', `${base}/themes/${themeId}`),
     ...groups.map((g) =>

@@ -183,3 +183,22 @@ test('EDU-98 (Tiền 29/11/2026): ô nhóm tuổi theo năm học, giữ giá tr
     setAgeGroups(saved);
   }
 });
+
+test('EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh ⇒ tab tuần trang chủ đề/tuần có tên nhánh của mẫu tổ, tạo được tuần', async () => {
+  const { adaptCalendar, seedTeamBranchTemplates } = await import('@/models/education-plan/branchCalendar.mjs');
+  const { createBlocker, emptyBranchPlan, themeBranchGroups } = await import('@/models/education-plan/classPlan');
+  const plan = {
+    id: 'p1',
+    themes: [{ id: 't1', name: 'Gia đình', start: '2026-09-07', end: '2026-09-18' }],
+    breaks: [],
+    branchTemplates: [{ id: 'bt1', themeId: 't1', name: 'Bé và gia đình', startDate: '2026-09-07', endDate: '2026-09-11' }],
+  };
+  const branch = seedTeamBranchTemplates(adaptCalendar(emptyBranchPlan({ classId: 'c2', yearPlanId: 'p1' }), plan), plan);
+  assert.deepEqual(
+    themeBranchGroups(plan, branch, 't1').map((g) => g.name),
+    ['Bé và gia đình', ''],
+  );
+  const ctxs = { branchPlans: [branch], classThemePlans: [{ classId: 'c2', yearPlanId: 'p1', themeId: 't1' }], yearPlan: plan };
+  assert.equal(createBlocker('week', { classId: 'c2', yearPlanId: 'p1', themeId: 't1', weekStart: '2026-09-07' }, ctxs), null);
+  assert.equal(createBlocker('week', { classId: 'c2', yearPlanId: 'p1', themeId: 't1', weekStart: '2026-09-14' }, ctxs).need, 'branch');
+});

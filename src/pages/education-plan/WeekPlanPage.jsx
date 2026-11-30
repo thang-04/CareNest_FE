@@ -316,7 +316,8 @@ export function WeekPlanInner({
   const containerKey = saved?.containerKey || savedWeek?.containerKey;
   const container =
     [...semesterPackages, ...themeDossiers].find((d) => d.id === (days ? `ds_${classId}_${week.theme.id}` : containerKey)) || null;
-  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id);
+  // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
+  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || ctx.branchPlan;
   const branchName = branch?.names?.[weekStart] || '';
   // BE EDU-111 (9): ghi chú tuần nhập ở trang Dự kiến, chỉ đọc ở đây, không vào bản in
   const weekNote = (branch ? adaptCalendar(branch, yearPlan).notes?.[weekStart] : '')?.trim() || '';
@@ -396,8 +397,7 @@ export function WeekPlanInner({
   const dayFilter = (footer = null) => <ClassFilterBar filters={false} footer={footer} />;
   const dayPicker = dayFilter();
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
-  // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
-  const namedBranches = !branch && ctx.branchPlan ? [ctx.branchPlan] : branchPlans;
+  const namedBranches = branch ? [branch] : branchPlans;
   const composeBlocked = dayPage && !saved ? dayComposeText(dossier) : null;
   const lock =
     !saved &&
@@ -417,12 +417,18 @@ export function WeekPlanInner({
         </div>
         <EmptyCard
           title={dayPage ? 'Chưa có kế hoạch giáo dục ngày của tuần này' : 'Chưa có kế hoạch tuần này'}
-          desc={lock.need === 'theme' ? undefined : lock.message}
+          desc={lock.message}
           action={
-            lock.need === 'branch' && (
+            lock.need === 'branch' ? (
               <Link className="btn btn--outline-primary btn--sm" to={`/education/branches/${classId}`}>
                 Đặt tên nhánh
               </Link>
+            ) : (
+              lock.need === 'theme' && (
+                <Link className="btn btn--outline-primary btn--sm" to={`/education/class/${classId}/themes/${week.theme.id}`}>
+                  Mở kế hoạch chủ đề
+                </Link>
+              )
             )
           }
         />
