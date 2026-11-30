@@ -73,7 +73,7 @@ export const deleteMealPrice = (id, user) => repo.deleteMealPrice(id, user);
 
 /* Sample daily menus. filters: { keyword, ageGroupId, status } */
 /** [{ ageGroupId, enabled, basis, meals: [{ code, name, unitPrice, countAs }], norms, prices }] – một bản ghi mỗi nhóm tuổi. */
-export const getNutritionSetups = (user) => catalogRepo.listNutritionSetups(user);
+export const getNutritionSetups = (user, schoolYearId) => catalogRepo.listNutritionSetups(user, schoolYearId);
 /** { effectiveFrom, reason, basis, groups } – mock: giá mới từ effectiveFrom, định mức ngay; BE: bản cấu hình mới từ effectiveFrom. */
 export const saveNutritionSetups = (payload, user) => catalogRepo.saveNutritionSetups(payload, user);
 

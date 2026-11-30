@@ -104,7 +104,20 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     };
   };
   const allergens = cached(() => client.get('/nutrition/allergens'));
-  const ageGroups = cached(() => client.get('/age-groups'));
+  // Cấu hình trường có thể đổi trong phiên: đọc lại tên, bữa và danh sách nhóm khi tải dữ liệu.
+  const ageGroups = () => client.get('/age-groups');
+  // Nhóm tuổi của một năm học (tên, độ tuổi, bữa riêng của năm; BE đã xếp theo độ tuổi); không có năm ⇒ cả danh mục
+  const yearAgeGroups = (schoolYearId) => (schoolYearId ? client.get('/age-groups', { params: { schoolYearId } }) : ageGroups());
+  // Nhóm tuổi của năm học chứa `date`; không xác định được năm thì dùng cả danh mục để các kiểm tra thực đơn vẫn chạy
+  const ageGroupsOn = async (date) => {
+    let year;
+    try {
+      year = ((await client.get('/school-years')) || []).find((y) => y.startDate <= date && date <= y.endDate);
+    } catch {
+      // Bếp không xem được danh sách năm học (403), năm chưa mở chuẩn bị bị ẩn: rơi về danh mục chung
+    }
+    return year ? yearAgeGroups(year.id) : ageGroups();
+  };
 
   const readFavorites = () => {
     try {
@@ -596,8 +609,9 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
      * Form lấy bản mới nhất; `versions` (mới trước) có `editable` = chưa tới ngày hiệu lực. Giá chỉ theo ngày (NUT-19);
      * bữa ăn lấy từ mealSessions của nhóm tuổi (Cấu hình trường), chỉ đọc.
      */
-    async listNutritionSetups() {
-      const groups = [...(await ageGroups())].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    async listNutritionSetups(_user, schoolYearId) {
+      const list = await yearAgeGroups(schoolYearId);
+      const groups = schoolYearId ? list : [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
       const [all, statuses] = await Promise.all([
         Promise.all(groups.map((g) => versionsOf(g.id))),
         client.get('/nutrition/age-group-configs/statuses'),
@@ -675,7 +689,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
      */
     async getEffectiveSetups(date) {
       const [groups, configs, statuses] = await Promise.all([
-        ageGroups(),
+        ageGroupsOn(date),
         client.get('/nutrition/age-group-configs', { params: params({ date }) }),
         client.get('/nutrition/age-group-configs/statuses'),
       ]);

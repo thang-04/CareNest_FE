@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Question, Save, X } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
+import { AGE_BLOCKS } from '@/models/ageGroupDisplay';
 import { useToast } from '@/contexts/ToastContext';
 import { useCatalogAccess, useNutritionSetups } from '@/hooks/menu-planning/useMenuPlanning';
 import { catalogUsesApi, saveNutritionSetups } from '@/services/menu-planning/menuPlanningService';
@@ -60,12 +62,19 @@ function VersionHistory({ versions, today }) {
 
 /** Bước 1 của luồng dinh dưỡng: bữa ăn, đơn giá từng bữa và khoảng định mức một ngày cho mỗi nhóm tuổi. */
 export default function NutritionSetupPage() {
+  const { schoolYear } = useSchoolYear();
+  // Đổi năm phải bỏ cả form, nhóm đang xem và hộp xác nhận của năm trước.
+  return <NutritionSetupForYear key={schoolYear} schoolYear={schoolYear} />;
+}
+
+function NutritionSetupForYear({ schoolYear }) {
   const { user } = useAuth();
   const toast = useToast();
   // Nối BE ⇒ quyền sửa theo MEAL_CONFIG_MANAGE (chỉ HT, NUT-17); PHT chỉ xem
   const access = useCatalogAccess();
   const { reason: viewOnlyReason } = usePageReadOnly();
-  const { items, loading, error, reload } = useNutritionSetups();
+  // Nhóm tuổi theo năm học chọn ở header, khớp màn Nhóm tuổi & lớp
+  const { items, loading, error, reload } = useNutritionSetups({ schoolYearId: schoolYear });
   const today = todayInput();
   const [tab, setTab] = useState('overview');
   const [form, setForm] = useState(null);
@@ -87,7 +96,7 @@ export default function NutritionSetupPage() {
 
   // Dữ liệu tải lại nền không ghi đè khi đang sửa dở
   useEffect(() => {
-    if (items.length && !dirty) setForm(toSetupForm(items, today));
+    if (!dirty) setForm(items.length ? toSetupForm(items, today) : null);
   }, [items, dirty, today]);
 
   if (loading || access.loading) return <LoadingState />;
@@ -214,6 +223,10 @@ export default function NutritionSetupPage() {
   const historyGroup = historyOf && setupOf(historyOf);
   const childCountOf = (ageGroupId) => setupOf(ageGroupId)?.childCount;
   const activeGroup = form.groups.find((g) => g.ageGroupId === groupKey) || form.groups[0];
+  const blocks = AGE_BLOCKS.map((block) => ({
+    ...block,
+    groups: form.groups.filter((g) => groupInfo(g.ageGroupId).nursery === (block.key === 'NURSERY')),
+  })).filter((block) => block.groups.length);
   return (
     <div className="page">
       {header}
@@ -247,48 +260,57 @@ export default function NutritionSetupPage() {
                 </tr>
               </thead>
               <tbody>
-                {form.groups.map((g) => {
-                  const info = groupInfo(g.ageGroupId);
-                  const { upcoming } = priceStatus(setupOf(g.ageGroupId)?.prices, g.ageGroupId, today);
-                  return (
-                    <tr key={g.ageGroupId} className="row-click" {...clickableRowProps(() => openGroup(g.ageGroupId))}>
-                      <td className="td-sticky-first">
-                        <strong>{info.short}</strong>
-                      </td>
-                      <td className="nowrap text-2">{info.range || '—'}</td>
-                      <td className="nowrap">{appliedLabel(g.applied)}</td>
-                      <td className="num nowrap">{isSet(g.dailyKcal) ? `${rangeLabel(g.dailyKcal)} kcal` : '—'}</td>
-                      <td className="num nowrap">{isSet(g.norms.kcal) ? `${rangeLabel(g.norms.kcal)} kcal` : '—'}</td>
-                      <td className="money">
-                        <div className="td-overview__price">
-                          <strong>{g.price ? formatMoney(Number(g.price)) : 'Chưa thiết lập'}</strong>
-                          {upcoming && (
-                            <span className="text-xs text-2">
-                              Giá mới {formatMoney(upcoming.price)} từ {formatDate(upcoming.effectiveFrom)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="center">
-                        <StatusBadge {...groupStatus(g)} />
-                      </td>
-                      {canEdit && (
-                        <td className="cell--actions">
-                          <RowActions
-                            edit={{ onClick: () => openGroup(g.ageGroupId) }}
-                            name={info.short}
-                            menu={[
-                              {
-                                label: g.enabled ? 'Ngừng áp dụng' : 'Áp dụng',
-                                onClick: () => setGroup(g.ageGroupId, (x) => (x.enabled = !x.enabled)),
-                              },
-                            ]}
-                          />
-                        </td>
-                      )}
+                {blocks.map((block) => (
+                  <Fragment key={block.key}>
+                    <tr className="td-nutrient-table__group">
+                      <th scope="colgroup" colSpan={canEdit ? 8 : 7}>
+                        {block.label}
+                      </th>
                     </tr>
-                  );
-                })}
+                    {block.groups.map((g) => {
+                      const info = groupInfo(g.ageGroupId);
+                      const { upcoming } = priceStatus(setupOf(g.ageGroupId)?.prices, g.ageGroupId, today);
+                      return (
+                        <tr key={g.ageGroupId} className="row-click" {...clickableRowProps(() => openGroup(g.ageGroupId))}>
+                          <td className="td-sticky-first">
+                            <strong>{info.name}</strong>
+                          </td>
+                          <td className="nowrap text-2">{info.range || '—'}</td>
+                          <td className="nowrap">{appliedLabel(g.applied)}</td>
+                          <td className="num nowrap">{isSet(g.dailyKcal) ? `${rangeLabel(g.dailyKcal)} kcal` : '—'}</td>
+                          <td className="num nowrap">{isSet(g.norms.kcal) ? `${rangeLabel(g.norms.kcal)} kcal` : '—'}</td>
+                          <td className="money">
+                            <div className="td-overview__price">
+                              <strong>{g.price ? formatMoney(Number(g.price)) : 'Chưa thiết lập'}</strong>
+                              {upcoming && (
+                                <span className="text-xs text-2">
+                                  Giá mới {formatMoney(upcoming.price)} từ {formatDate(upcoming.effectiveFrom)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="center">
+                            <StatusBadge {...groupStatus(g)} />
+                          </td>
+                          {canEdit && (
+                            <td className="cell--actions">
+                              <RowActions
+                                edit={{ onClick: () => openGroup(g.ageGroupId) }}
+                                name={info.short}
+                                menu={[
+                                  {
+                                    label: g.enabled ? 'Ngừng áp dụng' : 'Áp dụng',
+                                    onClick: () => setGroup(g.ageGroupId, (x) => (x.enabled = !x.enabled)),
+                                  },
+                                ]}
+                              />
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </tbody>
             </table>
           </div>
@@ -305,6 +327,7 @@ export default function NutritionSetupPage() {
                 key: g.ageGroupId,
                 name: info.short,
                 range: info.range,
+                nursery: info.nursery,
                 price: g.enabled && g.price ? `${formatMoney(Number(g.price))} / ngày` : '',
                 status: groupStatus(g),
                 hasError: groupHasError(g.ageGroupId),
