@@ -10,16 +10,16 @@ const isoWeekday = (date) => new Date(`${date}T00:00:00`).getDay() || 7;
  * Món của mẫu dùng cho một ngày kế hoạch. Mẫu một ngày: toàn bộ món. Bộ 4 tuần (BE `main`): các món của Tuần 1,
  * cùng thứ với ngày kế hoạch (user chốt 2026-11-06); thứ chưa có món ⇒ mảng rỗng.
  */
-export const templateItemsForDate = (template, date) => {
+export const templateItemsForDate = (template, date, weekNo = 1) => {
   const items = template?.items || [];
-  // Mẫu ngày dùng được cho mọi thứ trong tuần; mẫu tuần, tháng lấy đúng thứ của Tuần 1
+  // Mẫu ngày dùng được cho mọi thứ trong tuần; mẫu tuần, tháng lấy đúng thứ của tuần `weekNo` trong bộ (mặc định Tuần 1)
   if (templateKind(items) === TEMPLATE_KIND.DAY) return items;
-  return items.filter((item) => item.weekNo === 1 && item.weekday === isoWeekday(date));
+  return items.filter((item) => item.weekNo === weekNo && item.weekday === isoWeekday(date));
 };
 
 /** Món của mẫu → dạng món trong bản nháp kế hoạch tuần (khối của mẫu). */
-export const templatePlanItems = (template, date) =>
-  templateItemsForDate(template, date).map((item) => ({
+export const templatePlanItems = (template, date, weekNo = 1) =>
+  templateItemsForDate(template, date, weekNo).map((item) => ({
     session: item.session,
     block: template.block,
     dishId: String(item.dishId),
@@ -32,14 +32,40 @@ export const dayBlockItemCount = (planDraft, date, block) =>
   (planDraft?.days.find((day) => day.date === date)?.items || []).filter((item) => item.block === block).length;
 
 /** Thay món của khối mẫu trong một ngày bằng món của mẫu; khối khác, ngày nghỉ giữ nguyên. BE kiểm khi lưu. */
-export const applyTemplateDay = (planDraft, date, template) => ({
+export const applyTemplateDay = (planDraft, date, template, weekNo = 1) => ({
   ...planDraft,
   days: planDraft.days.map((day) =>
     day.date !== date || day.off
       ? day
-      : { ...day, items: [...day.items.filter((item) => item.block !== template.block), ...templatePlanItems(template, date)] },
+      : { ...day, items: [...day.items.filter((item) => item.block !== template.block), ...templatePlanItems(template, date, weekNo)] },
   ),
 });
+
+/** Các tuần có món trong mẫu tuần/tháng, tăng dần: mẫu tuần [1], mẫu tháng [1, 2, 3, 4]. */
+export const templateWeekNos = (template) =>
+  [...new Set((template?.items || []).map((item) => item.weekNo).filter((n) => n != null))].sort((a, b) => a - b);
+
+/**
+ * Điền cả tuần kế hoạch từ mẫu tuần/tháng (tuần `weekNo` của bộ): mỗi ngày không nghỉ lấy món cùng thứ, thay món của khối mẫu.
+ * Thứ mà mẫu chưa có món thì giữ nguyên ngày đó, không xóa món đang có. Khối khác và ngày nghỉ giữ nguyên.
+ */
+export const applyTemplateWeek = (planDraft, template, weekNo = 1) => ({
+  ...planDraft,
+  days: planDraft.days.map((day) =>
+    day.off || templateItemsForDate(template, day.date, weekNo).length === 0
+      ? day
+      : applyTemplateDay({ days: [day] }, day.date, template, weekNo).days[0],
+  ),
+});
+
+/** Điền cả tuần sẽ đụng bao nhiêu ngày và thay bao nhiêu món đang có: { days, replaced } — để hỏi xác nhận. */
+export const templateWeekImpact = (planDraft, template, weekNo, block) =>
+  planDraft.days
+    .filter((day) => !day.off && templateItemsForDate(template, day.date, weekNo).length > 0)
+    .reduce((acc, day) => ({ days: acc.days + 1, replaced: acc.replaced + dayBlockItemCount(planDraft, day.date, block) }), {
+      days: 0,
+      replaced: 0,
+    });
 
 /** Món của mẫu theo bữa: { [session]: items[] }. */
 export const itemsBySession = (items = []) =>
