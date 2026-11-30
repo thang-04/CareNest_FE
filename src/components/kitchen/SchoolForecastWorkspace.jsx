@@ -1,0 +1,270 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Breadcrumb, Button, DataTable, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
+import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
+import { Tabs } from '@/components/ui/Tabs';
+import { ForecastCountsTable, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
+import { useAuth } from '@/contexts/AuthContext';
+import { freshGoodsApi } from '@/services/freshGoodsApi';
+import { createMissingSchoolForecasts } from '@/utils/kitchen/schoolForecast';
+import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
+import { formatDate } from '@/utils/format';
+import { addDays } from '@/utils/week';
+
+/** Cùng một nội dung cho modal từ cân đối và trang dự trù cả trường. */
+export function SchoolForecastWorkspace({ date, week, onClose }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState('all');
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [results, setResults] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const lock = useRef(false);
+  const mounted = useRef(true);
+  const request = { date, periodFrom: week, periodTo: addDays(week, 4) };
+  const title = `Dự trù cả trường · ${formatDate(week)} – ${formatDate(request.periodTo)}`;
+  const pagePath = `/kitchen/forecast?scope=school&week=${week}&date=${date}`;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    freshGoodsApi
+      .getSchoolForecast({ date, periodFrom: week, periodTo: addDays(week, 4) })
+      .then((next) => {
+        if (active) setData(next);
+      })
+      .catch((err) => {
+        if (active) setError(err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, week, revision, user?.id]);
+
+  const missing = data?.campuses.filter((campus) => !campus.saved) || [];
+  const creatable = missing.filter((campus) => campus.canCreate);
+  const create = async () => {
+    if (lock.current || !data) return;
+    lock.current = true;
+    setSaving(true);
+    try {
+      const next = await createMissingSchoolForecasts({ api: freshGoodsApi, request, campuses: data.campuses });
+      if (!mounted.current) return;
+      setResults(next);
+      setConfirming(false);
+      // Ghi nhận từng kết quả ngay cả khi lần nạp tổng hợp sau đó mất kết nối.
+      setData((previous) => ({
+        ...previous,
+        campuses: previous.campuses.map((campus) => {
+          const result = next.find((item) => String(item.campusId) === String(campus.campusId));
+          return result?.forecast ? { ...campus, saved: true, canCreate: false, reason: null, forecast: result.forecast } : campus;
+        }),
+      }));
+      setRevision((value) => value + 1);
+    } finally {
+      lock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const actions = (
+    <>
+      {onClose && (
+        <Button disabled={saving} onClick={onClose}>
+          Đóng
+        </Button>
+      )}
+      {data && !loading && !error && (
+        <>
+          {onClose && (
+            <Button variant={missing.length ? undefined : 'primary'} disabled={saving} onClick={() => navigate(pagePath)}>
+              Mở dự trù
+            </Button>
+          )}
+          {missing.length > 0 && (
+            <Button
+              variant="primary"
+              loading={saving}
+              disabledReason={!creatable.length ? 'Các cơ sở còn thiếu chưa đủ điều kiện lập dự trù. Xem lý do bên dưới.' : undefined}
+              onClick={() => setConfirming(true)}
+            >
+              Lập dự trù cả trường
+            </Button>
+          )}
+        </>
+      )}
+    </>
+  );
+
+  const statusTable = data && (
+    <DataTable
+      rows={data.campuses}
+      rowKey="campusId"
+      columns={[
+        { key: 'name', header: 'Cơ sở' },
+        {
+          key: 'status',
+          header: 'Trạng thái',
+          render: (campus) => <StatusBadge tone={campus.saved ? 'green' : 'orange'} label={campus.saved ? 'Đã có dự trù' : 'Chưa lập'} />,
+        },
+        {
+          key: 'period',
+          header: 'Kỳ dự trù',
+          render: (campus) =>
+            campus.forecast ? `${formatDate(campus.forecast.periodFrom)} – ${formatDate(campus.forecast.periodTo)}` : '—',
+        },
+        { key: 'reason', header: 'Thông tin', render: (campus) => campus.reason || (campus.saved ? 'Giữ bản đang dùng' : 'Sẵn sàng lập') },
+      ]}
+    />
+  );
+
+  const selected = data?.campuses.find((campus) => String(campus.campusId) === view);
+  const body = loading ? (
+    <LoadingState text={saving ? 'Đang lập dự trù…' : 'Đang tìm dự trù theo ngày cân đối…'} />
+  ) : error ? (
+    <ErrorState error={error} onRetry={() => setRevision((value) => value + 1)} />
+  ) : !data?.campuses.length ? (
+    <EmptyState title="Chưa có cơ sở đang hoạt động" />
+  ) : (
+    <>
+      <p>
+        Ngày cân đối: <strong>{formatDate(date)}</strong>. Dự trù được lưu riêng từng cơ sở để kiểm nhận hàng.
+      </p>
+      {statusTable}
+      {missing.length > 0 && (
+        <div className="alert alert--warning mt-16" role="status">
+          Còn {missing.length} cơ sở chưa có dự trù. Số của cơ sở chưa lập là xem trước, chưa lưu. Lập bổ sung chỉ xử lý cơ sở còn thiếu và
+          đủ điều kiện.
+        </div>
+      )}
+      <Tabs
+        className="mt-16"
+        ariaLabel="Phạm vi dự trù"
+        value={view}
+        onChange={setView}
+        items={[
+          { key: 'all', label: 'Cả trường' },
+          ...data.campuses.map((campus) => ({ key: String(campus.campusId), label: campus.name })),
+        ]}
+      />
+      {view === 'all' ? (
+        <section className="card mt-16">
+          <div className="card__header">
+            <div>
+              <div className="card__title">Hàng tươi cả trường</div>
+              <div className="text-sm muted">
+                Tổng trong kỳ đang xem{missing.length ? ', gồm số xem trước của cơ sở chưa lập' : ''}. Xem nhà cung cấp và hàng khô trong
+                từng cơ sở.
+              </div>
+            </div>
+          </div>
+          <DataTable
+            rows={data.lines}
+            rowKey={(line) => line.food.id}
+            columns={[
+              { key: 'food', header: 'Thực phẩm', render: (line) => line.food.name },
+              { key: 'total', header: 'Tổng lượng', className: 'num', render: (line) => line.purchaseTotal },
+              { key: 'unit', header: 'Đơn vị', render: (line) => line.food.purchaseUnit },
+              ...data.days.map((day) => ({
+                key: day.date,
+                header: formatDate(day.date),
+                className: 'num',
+                render: (line) => line.byDate.find((cell) => cell.date === day.date)?.purchaseQuantity ?? '—',
+              })),
+            ]}
+          />
+        </section>
+      ) : selected?.forecast ? (
+        <div className="mt-16">
+          <p>
+            <strong>{selected.name}</strong> · {formatDate(selected.forecast.periodFrom)} – {formatDate(selected.forecast.periodTo)}
+            {!selected.saved && ' · Xem trước, chưa lưu'}
+          </p>
+          <ForecastCountsTable counts={selected.forecast.counts} />
+          <h3 className="mt-16">Hàng tươi cần đặt</h3>
+          <ForecastLinesTable forecast={selected.forecast} />
+          <h3 className="mt-16">Hàng khô đặt cho kỳ của cơ sở</h3>
+          <ForecastDryOrderTable lines={selected.forecast.dryOrder} />
+          {selected.saved && (
+            <Link className="btn mt-16" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
+              Mở bản gốc để in phiếu
+            </Link>
+          )}
+        </div>
+      ) : (
+        <EmptyState title="Chưa có dự trù" description={selected?.reason} />
+      )}
+    </>
+  );
+
+  const dialogs = (
+    <>
+      <ConfirmationModal
+        open={confirming}
+        title="Lập dự trù cả trường?"
+        message={`Lập bổ sung cho: ${creatable.map((campus) => campus.name).join(', ')}. Giữ nguyên các bản đã có. Mỗi cơ sở có kết quả riêng.`}
+        confirmLabel="Xác nhận lập"
+        onConfirm={create}
+        onClose={() => setConfirming(false)}
+      />
+      <Modal
+        open={!!results}
+        title="Kết quả lập dự trù"
+        onClose={() => setResults(null)}
+        footer={
+          <Button variant="primary" onClick={() => setResults(null)}>
+            Đã hiểu
+          </Button>
+        }
+      >
+        {results?.map((result) => (
+          <div
+            key={result.campusId}
+            className={`alert alert--${['saved', 'existing'].includes(result.status) ? 'success' : 'danger'} mb-12`}
+            role="status"
+          >
+            <strong>{result.name}: </strong>
+            {result.message}
+          </div>
+        ))}
+        {results?.some((result) => result.status === 'error') && (
+          <p>Có thể bấm Lập dự trù cả trường để thử lại phần chưa thành công. Hệ thống kiểm tra bản đã có trước khi lập.</p>
+        )}
+      </Modal>
+    </>
+  );
+
+  return onClose ? (
+    <Modal open title={title} size="xl" closeOnBackdrop={false} onClose={saving ? undefined : onClose} footer={actions}>
+      {body}
+      {dialogs}
+    </Modal>
+  ) : (
+    <div className="page">
+      <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, title)} />
+      <div className="page-actions">
+        <Link className="btn" to={`/menu/nutrition?week=${week}&date=${date}&round=1`}>
+          Về cân đối khẩu phần
+        </Link>
+        {actions}
+      </div>
+      {body}
+      {dialogs}
+    </div>
+  );
+}

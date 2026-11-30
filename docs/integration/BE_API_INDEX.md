@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml tại commit 3d0107ad 2026-11-30
+Nguồn: CareNest_BE-school-forecast docs/api/openapi.yaml, worktree chưa commit từ 70e11eda, 2026-11-30
 
-Tổng: 469 endpoint.
+Tổng: 473 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -212,6 +212,7 @@ GET /classes/{classId}/children/{childId}/daily-health · src/main/java/com/care
 GET /classes/{classId}/daily-assessment · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#getDailySheet
 PUT /classes/{classId}/daily-assessment/general · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#saveGeneral
 PUT /classes/{classId}/daily-assessment/skills · src/main/java/com/carenest/controller/observation/DailyAssessmentController.java#saveSkills
+GET /classes/{classId}/meal-photos/{photoId}/content · src/main/java/com/carenest/controller/meals/ClassMenuController.java#getClassMealPhotoContent
 GET /classes/{classId}/menu · src/main/java/com/carenest/controller/meals/ClassMenuController.java#getWeek
 GET /classes/{classId}/pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#getBoard
 GET /classes/{classId}/substitute-unavailable · src/main/java/com/carenest/controller/organization/TeacherAssignmentController.java#getUnavailableSubstitutes
@@ -383,11 +384,14 @@ POST /nutrition/fresh-forecasts · src/main/java/com/carenest/controller/meals/F
 DELETE /nutrition/fresh-forecasts/{forecastId} · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#deleteForecast
 GET /nutrition/fresh-forecasts/{forecastId} · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#getForecast
 POST /nutrition/fresh-forecasts/preview · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#previewForecast
+GET /nutrition/fresh-forecasts/school · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#getSchoolForecast
+POST /nutrition/fresh-forecasts/school/ensure · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#ensureSchoolForecast
 GET /nutrition/kitchen/day · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getKitchenDay
 GET /nutrition/meal-photo-windows · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getWindows
 PUT /nutrition/meal-photo-windows · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#updateWindows
 GET /nutrition/meal-photos · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getPhotos
 POST /nutrition/meal-photos · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#uploadPhoto
+DELETE /nutrition/meal-photos/{photoId} · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#deletePhoto
 GET /nutrition/meal-photos/{photoId}/content · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getPhotoContent
 GET /nutrition/meal-photos/{photoId}/url · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getPhotoUrl
 GET /nutrition/meal-photos/week · src/main/java/com/carenest/controller/meals/KitchenRecordsController.java#getPhotoWeek

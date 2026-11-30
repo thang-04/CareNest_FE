@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from '@/components/ui/icons';
 import { useToast } from '@/contexts/ToastContext';
-import { Breadcrumb, EmptyState, ErrorState, LoadingState } from '@/components';
+import { Breadcrumb, Button, EmptyState, ErrorState, LoadingState } from '@/components';
 import { WeekPicker } from '@/components/form/WeekPicker';
 import { Tabs } from '@/components/ui/Tabs';
 import { MealPlanStatusBadge } from '@/components/menu-planning/MenuBadges';
@@ -31,6 +31,7 @@ const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
  */
 export default function DayBalancePage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const toast = useToast();
   const today = todayInput();
   const week = resolveWeekStart(params.get('week'), today);
@@ -133,9 +134,18 @@ export default function DayBalancePage() {
         </Link>
         {/* Bản dự trù lấy số từ cân đối lần 1 nên mở tiếp từ đây */}
         {round === 1 && (
-          <Link className="btn btn--sm" to="/kitchen/forecast">
+          <Button
+            size="sm"
+            disabled={!date}
+            onClick={() => {
+              if (guardRef.current?.busy) return;
+              const target = `/kitchen/forecast?scope=school&week=${week}&date=${date}&review=1`;
+              if (guardRef.current) guardRef.current.leave(target);
+              else navigate(target);
+            }}
+          >
             Sang bản dự trù
-          </Link>
+          </Button>
         )}
       </div>
       {offDays.length > 0 && (
