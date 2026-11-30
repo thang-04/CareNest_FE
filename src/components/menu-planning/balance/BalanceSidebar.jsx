@@ -121,10 +121,10 @@ export function BalanceSidebar({ meals, dishes, evaluation, groupName, busy, loc
                       Về công thức món
                     </Button>
                   )}
-                  {/* Cách làm tròn theo BE NUT-31; nói rõ để người dùng không tưởng số lẻ ở tab nhóm tuổi là chưa làm tròn */}
+                  {/* Cách làm tròn theo BE NUT-31: từng nhóm tuổi, gần nhất theo bước */}
                   <p className="td-bal__round-note text-sm muted">
-                    Làm tròn lên lượng mua toàn trường của hàng tươi (xem tab Tổng hợp mua hàng); hàng khô giữ số lẻ. Lượng mua ở từng nhóm
-                    tuổi là phần chia nên vẫn còn số lẻ.
+                    Làm tròn gần nhất theo bước cho lượng mua của từng nhóm tuổi (hàng tươi có lượng tối thiểu 1 bước); hàng khô giữ số lẻ.
+                    Nếu dinh dưỡng chưa đạt, sửa lại ô "Mua theo ĐVT" của nhóm tuổi.
                   </p>
                 </div>
               )}
