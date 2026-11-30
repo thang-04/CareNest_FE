@@ -1403,6 +1403,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         {ministryOpen && (
           <CurriculumGoalsModal
             ageGroupId={form.ageGroupId}
+            schoolYearId={form.schoolYearId}
             form={form}
             onClose={() => setMinistryOpen(false)}
             onImportGoals={importMinistryGoals}
