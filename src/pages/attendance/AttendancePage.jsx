@@ -236,6 +236,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
   const toast = useToast();
   const { sheet, setSheet, loading, error, reload } = useClassAttendance(classId, date, { live: false });
   const meal = useClassMealCount(classId, date);
+  const reloadMealCounts = meal.reload;
   const [draft, setDraft] = useState({});
   const [selectedId, setSelectedId] = useState('');
   // Lớp đông: trẻ đang chọn (vd. sau "Lưu & trẻ tiếp theo") luôn nằm trong khung nhìn của bảng
@@ -315,16 +316,24 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     });
     reconciliation.current = controller;
     const refresh = () => {
-      controller.refresh().catch(() => null);
+      if (document.visibilityState === 'hidden') return;
+      controller
+        .refresh()
+        .then((fresh) => {
+          if (fresh) reloadMealCounts({ silent: true });
+        })
+        .catch(() => null);
     };
-    const timer = setInterval(refresh, 30000);
+    const timer = setInterval(refresh, 15000);
     window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       controller.dispose();
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
-  }, [classId, date, user?.id, setSheet]);
+  }, [classId, date, user?.id, setSheet, reloadMealCounts]);
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
