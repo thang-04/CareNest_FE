@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const { toCheckRequest, createFreshGoodsApi } = await import('@/services/freshGoodsApi');
-const { handlingToForm, validateHandlingForm, handlingSlipRows, differenceOf } = await import('@/utils/kitchen/freshHandling');
+const { handlingToForm, validateHandlingForm, handlingSlipRows, differenceOf, roundHandlingForm } = await import(
+  '@/utils/kitchen/freshHandling'
+);
 
 const PORK = { id: '7', name: 'Thịt', unit: 'g', purchaseUnit: 'kg', purchaseUnitSize: 1000 };
 const MILK = { id: '8', name: 'Sữa', unit: 'g', purchaseUnit: 'kg', purchaseUnitSize: 1000 };
@@ -78,4 +80,33 @@ test('phiếu chênh lệch chỉ gồm dòng gọi thêm và trả lại', asyn
       ['Sữa', 'ORDER_MORE', 0.5, ''],
     ],
   );
+});
+
+test('làm tròn SL: gọi thêm gần nhất tối thiểu 1 bước, trả lại không quá lần 1 hoặc chuyển giữ dùng, hàng đếm giữ nguyên', () => {
+  const EGG = { id: '10', name: 'Trứng', unit: 'quả', purchaseUnit: 'quả', purchaseUnitSize: 1 };
+  const lines = [
+    { food: PORK, purchaseExpectedQty: 0.3, purchaseRound1Qty: 0.259 },
+    { food: MILK, purchaseExpectedQty: 9.3, purchaseRound1Qty: 8.984 },
+    { food: RICE, purchaseExpectedQty: 0.7, purchaseRound1Qty: 0.718 },
+    { food: EGG, purchaseExpectedQty: 86, purchaseRound1Qty: 84 },
+  ];
+  const form = {
+    note: '',
+    lines: [
+      { handlingAction: 'ORDER_MORE', handlingQty: '0.041' },
+      { handlingAction: 'ORDER_MORE', handlingQty: '0.316' },
+      { handlingAction: 'RETURN', handlingQty: '0.018' },
+      { handlingAction: 'ORDER_MORE', handlingQty: '2' },
+    ],
+  };
+  const pick = (step) => roundHandlingForm(form, lines, step).lines.map((l) => [l.handlingAction, l.handlingQty]);
+  assert.deepEqual(pick(0.1), [
+    ['ORDER_MORE', '0.1'],
+    ['ORDER_MORE', '0.3'],
+    ['KEEP', ''],
+    ['ORDER_MORE', '2'],
+  ]);
+  const bigReturn = { ...form, lines: form.lines.map((l, i) => (i === 2 ? { ...l, handlingQty: '0.7' } : l)) };
+  assert.equal(roundHandlingForm(bigReturn, lines, 1).lines[2].handlingQty, '0.718');
+  assert.equal(roundHandlingForm(form, lines, 1).lines[0].handlingQty, '1');
 });
