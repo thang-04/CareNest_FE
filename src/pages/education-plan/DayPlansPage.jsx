@@ -95,7 +95,8 @@ function DayPlansWeek({ classId, params }) {
  */
 function DayPlansList({ classId }) {
   const [params] = useSearchParams();
-  const { user, dayPlans, themeDossiers, semesterPackages, actOnClassDoc, eduConfig, pollClassDocs, yearOption } = useEducationPlan();
+  const { user, dayPlans, themeDossiers, semesterPackages, classThemePlans, actOnClassDoc, eduConfig, pollClassDocs, yearOption } =
+    useEducationPlan();
   const [folded, setFolded] = useState(() => new Set());
   // Lỗi BE trả khi gửi kế hoạch giáo dục ngày (7390 mục trống, 7396/7397 MT chưa dạy), theo từng chủ đề
   const [sendErr, setSendErr] = useState({});
@@ -188,7 +189,13 @@ function DayPlansList({ classId }) {
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
         const showActions = !viewer || themeRows.some((r) => r.type !== 'break' && savedWeek(r.start));
         // BE:EDU-118: gói học kỳ chưa ban hành ⇒ khóa Soạn giáo án ngày mới, bản đã lưu vẫn mở
-        const composeBlocked = viewer ? null : dayComposeText(dossier);
+        // EDU-13: chưa lưu kế hoạch giáo dục chủ đề thì chưa soạn được giáo án tuần/ngày của chủ đề
+        const themeSaved = classThemePlans.some((p) => p.classId === classId && p.yearPlanId === yearPlan.id && p.themeId === t.id);
+        const composeBlocked = viewer
+          ? null
+          : themeSaved
+            ? dayComposeText(dossier)
+            : 'Cần lưu kế hoạch giáo dục chủ đề trước khi soạn kế hoạch ngày.';
         return (
           <Card
             key={t.id}

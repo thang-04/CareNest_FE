@@ -174,7 +174,8 @@ function ThemePlanInner() {
   }
   const numbers = numberGoals(yearPlan.domains);
   const blocks = themeGoalBlocks(yearPlan.domains, numbers, themeId, draft?.customTicks);
-  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id);
+  // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
+  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || ctx.branchPlan;
   const weeks = yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId);
   // Nội dung lấy nguyên từ kế hoạch năm (không sửa); giáo viên viết hoạt động giáo dục
   const rowOf = (g) => themeRowOf(draft, g);
@@ -333,7 +334,8 @@ function ThemePlanInner() {
                 classId={classId}
                 current={coverageTab ? 'coverage' : 'theme'}
                 onGo={guard.leave}
-                weeksDisabledReason={saved ? '' : 'Lưu kế hoạch chủ đề trước'}
+                weeksDisabledReason={saved ? '' : 'Cần lưu kế hoạch giáo dục chủ đề trước khi mở kế hoạch tuần.'}
+                onBlocked={(message) => toast(message, 'warn')}
               />
             </>
           }
