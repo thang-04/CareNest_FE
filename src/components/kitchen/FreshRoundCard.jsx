@@ -42,7 +42,7 @@ function ResultSeg({ value, onChange, label }) {
  * Ghi nhận phải qua hộp xác nhận; lần đã ghi bị khóa, muốn kiểm lại bấm "Sửa kiểm nhận" và nêu lý do. Lần chưa mở được hiện lý
  * do BE trả; không có quyền ghi (`canManage` sai) thì chỉ xem. Lưu xong nạp lại cả hai lần từ kết quả BE.
  */
-export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, onSaved, onStale }) {
+export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, onSaved, onStale, blockedAction }) {
   const toast = useToast();
   const [form, setForm] = useState(() => roundToForm(round));
   const [errors, setErrors] = useState({});
@@ -165,9 +165,10 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
           .
         </p>
       )}
-      {!round.available && !round.recorded && (
+      {!round.available && (!round.recorded || blockedAction) && (
         <div className="card__body">
           <LockNote kind="notYet">{round.unavailableReason || 'Lần kiểm này chưa mở.'}</LockNote>
+          {blockedAction && <div className="mt-12">{blockedAction}</div>}
         </div>
       )}
       {round.available && !round.lines.length && <p className="card__body muted">Ngày này không có hàng tươi cần nhận.</p>}
