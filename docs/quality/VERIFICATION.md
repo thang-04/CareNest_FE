@@ -1,5 +1,15 @@
 # Verification — bằng chứng trước khi báo xong (FE)
 
+## Đồng bộ nhóm tuổi/khối ở định mức — 30/11/2026
+
+- `npm test`: 2.132/2.132 đạt trên 11 suite; 2 test render danh sách thêm sau lượt suite menu được chạy riêng và đều đạt.
+- Trước PR, fast-forward lên `dev` tại `3b125777`; chạy lại 5 file test API/định mức/render/khối/độ tuổi: 38/38 đạt, build đạt.
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/menu/nutrition-catalog-api.test.mjs tests/menu/nutrition-setup.test.mjs`: 31/31 đạt; có ca thất bại trước bản vá.
+- `npm run test:menu`: 305/305 đạt (trước khi thêm 2 test render danh sách).
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/menu/nutrition-group-list.test.mjs tests/children/age-block-meals.test.mjs tests/children/age-range-class-actions.test.mjs`: 7/7 đạt.
+- ESLint các source sửa và `npm run build`: đạt; còn cảnh báo annotation của mock có sẵn.
+- Phạm vi: source, fixture HTTP và render React; chưa UAT với BE/live, chưa commit/push/deploy. Chi tiết: [incident](../knowledge/incidents/FE-BUG-261130-nutrition-year-groups.md).
+
 ## BR bổ sung GEN-01/CP-22/CP-21 — 27/11/2026
 
 - `node --import ./scripts/register-auth-test-loader.mjs --test tests/children/*.test.mjs tests/health/*.test.mjs tests/auth/guardian-api.test.mjs tests/auth/vp-children-permissions.test.mjs`: **588/588**, không fail/skip.

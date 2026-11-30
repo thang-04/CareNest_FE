@@ -377,7 +377,7 @@ test('nhóm tuổi Hiệu trưởng thêm (code ngoài danh sách tĩnh): Thiế
   AGE_GROUPS.push(added);
   try {
     const setup = (await api.listNutritionSetups()).find((x) => x.ageGroupId === 'ag-5-1');
-    assert.deepEqual(setupGroupInfo(setup), { short: 'a', name: 'a', range: '1–2 tháng', nursery: true });
+    assert.deepEqual(setupGroupInfo(setup), { short: 'a', name: 'a', range: 'Từ 1 đến dưới 2 tháng', nursery: true });
     assert.equal(toSetupForm([setup], '2026-11-13').groups[0].name, 'a');
     assert.deepEqual(
       setup.meals.map((m) => m.name),
@@ -722,4 +722,147 @@ test('nutrition ON/OFF maps status and saves without creating a dated config', a
 test('thực phẩm BE đã nhập kho: cờ unitsLocked chuyển cho form để khóa ô đơn vị, quy đổi', async () => {
   const [food] = await api.listFoods({});
   assert.equal(food.unitsLocked, false, 'BE không báo khóa thì không khóa');
+});
+
+// Nhóm tuổi theo năm học: BE trả riêng cho năm (tên, độ tuổi của năm), đã xếp theo độ tuổi
+const YEAR_GROUPS = [
+  {
+    id: '12',
+    code: 'ag-3',
+    name: 'Nhà trẻ (24–36 tháng)',
+    shortName: 'Nhà trẻ',
+    sortOrder: 2,
+    ageFromMonths: 24,
+    ageToMonths: 36,
+    mealSessions: ['LUNCH', 'AFTERNOON'],
+  },
+  {
+    id: '13',
+    code: 'ag-4',
+    name: 'Mẫu giáo bé (3–4 tuổi)',
+    shortName: 'MG bé',
+    sortOrder: 3,
+    ageFromMonths: 36,
+    ageToMonths: 48,
+    mealSessions: ['LUNCH', 'AFTERNOON'],
+  },
+];
+const SCHOOL_YEARS = [
+  { id: '2025-2026', startDate: '2025-09-01', endDate: '2026-05-31' },
+  { id: '2026-2027', startDate: '2026-09-01', endDate: '2027-05-31' },
+];
+const yearClient = ({ yearsFail = false } = {}) => {
+  const yearCalls = [];
+  return {
+    yearCalls,
+    client: {
+      ...client,
+      get: async (url, args) => {
+        if (url === '/school-years') {
+          if (yearsFail) throw Object.assign(new Error('forbidden'), { status: 403 });
+          return SCHOOL_YEARS;
+        }
+        if (url === '/age-groups' && args?.params?.schoolYearId) {
+          yearCalls.push(args.params.schoolYearId);
+          return YEAR_GROUPS;
+        }
+        return client.get(url, args);
+      },
+    },
+  };
+};
+
+test('Định mức theo năm học: chỉ nhóm tuổi của năm, tên và độ tuổi riêng của năm, giữ thứ tự BE', async () => {
+  const { client: scoped, yearCalls } = yearClient();
+  const adapter = createNutritionCatalogApi({ client: scoped, storage });
+  const rows = await adapter.listNutritionSetups(null, '2026-2027');
+  assert.deepEqual(yearCalls, ['2026-2027']);
+  assert.deepEqual(
+    rows.map((x) => x.ageGroupId),
+    ['ag-3', 'ag-4'],
+  );
+  assert.deepEqual(setupGroupInfo(rows[0]), {
+    short: 'Nhà trẻ',
+    name: 'Nhà trẻ (24–36 tháng)',
+    range: 'Từ 24 đến dưới 36 tháng',
+    nursery: true,
+  });
+  // Không có năm ⇒ cả danh mục như trước
+  assert.equal((await createNutritionCatalogApi({ client: scoped, storage }).listNutritionSetups()).length, AGE_GROUPS.length);
+});
+
+test('kiểm tra thực đơn: nhóm tuổi của năm học chứa ngày, không xác định được năm thì dùng cả danh mục', async () => {
+  const scoped = yearClient();
+  const inYear = await createNutritionCatalogApi({ client: scoped.client, storage }).getEffectiveSetups('2026-11-23');
+  assert.deepEqual(
+    inYear.nutritionSetups.map((x) => x.ageGroupId),
+    ['ag-3', 'ag-4'],
+  );
+  assert.deepEqual(scoped.yearCalls, ['2026-2027']);
+
+  const earlier = yearClient();
+  await createNutritionCatalogApi({ client: earlier.client, storage }).getEffectiveSetups('2026-01-10');
+  assert.deepEqual(earlier.yearCalls, ['2025-2026']);
+
+  for (const [label, scopedClient, date] of [
+    ['ngày ngoài mọi năm', yearClient(), '2030-01-01'],
+    ['bếp không xem được danh sách năm (403)', yearClient({ yearsFail: true }), '2026-11-23'],
+  ]) {
+    const fallback = await createNutritionCatalogApi({ client: scopedClient.client, storage }).getEffectiveSetups(date);
+    assert.equal(fallback.nutritionSetups.length, AGE_GROUPS.length, label);
+    assert.deepEqual(scopedClient.yearCalls, [], label);
+  }
+});
+
+test('tải lại định mức nhận tên và bữa mới sau khi cấu hình nhóm tuổi đổi', async () => {
+  let groups = structuredClone(YEAR_GROUPS);
+  const adapter = createNutritionCatalogApi({
+    client: { ...client, get: async (url, args) => (url === '/age-groups' ? structuredClone(groups) : client.get(url, args)) },
+    storage,
+  });
+  await adapter.listNutritionSetups();
+  groups[0].name = 'Nhà trẻ năm mới';
+  groups[0].mealSessions = ['MORNING', 'LUNCH', 'AFTERNOON'];
+  const rows = await adapter.listNutritionSetups();
+  assert.equal(rows[0].groupName, 'Nhà trẻ năm mới');
+  assert.deepEqual(
+    rows[0].meals.map((m) => m.code),
+    ['MORNING', 'LUNCH', 'AFTERNOON'],
+  );
+});
+
+test('chuyển năm và tải lại không giữ nhóm tuổi của năm trước, kể cả năm trống', async () => {
+  let groups = structuredClone(YEAR_GROUPS);
+  const adapter = createNutritionCatalogApi({
+    client: {
+      ...client,
+      get: async (url, args) => {
+        if (url === '/age-groups') return args?.params?.schoolYearId === '2026-2027' ? structuredClone(groups) : [];
+        return client.get(url, args);
+      },
+    },
+    storage,
+  });
+  assert.equal((await adapter.listNutritionSetups(null, '2026-2027')).length, 2);
+  assert.deepEqual(await adapter.listNutritionSetups(null, '2027-2028'), []);
+  groups = [{ ...groups[1], name: 'Tên đã sửa trong năm' }];
+  const rows = await adapter.listNutritionSetups(null, '2026-2027');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].groupName, 'Tên đã sửa trong năm');
+});
+
+test('lỗi đọc nhóm tuổi theo năm không bị thay bằng danh mục chung khi đánh giá thực đơn', async () => {
+  const denied = Object.assign(new Error('year groups denied'), { status: 403 });
+  const adapter = createNutritionCatalogApi({
+    client: {
+      ...client,
+      get: async (url, args) => {
+        if (url === '/school-years') return SCHOOL_YEARS;
+        if (url === '/age-groups' && args?.params?.schoolYearId) throw denied;
+        return client.get(url, args);
+      },
+    },
+    storage,
+  });
+  await assert.rejects(adapter.getEffectiveSetups('2026-11-23'), (error) => error === denied);
 });

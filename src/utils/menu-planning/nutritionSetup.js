@@ -1,4 +1,5 @@
 import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ageBlockOf, ageRangeLabel } from '@/models/ageGroupDisplay';
 import {
   MEAL_SESSION_LABELS,
   MICRONUTRIENT_GROUPS,
@@ -98,8 +99,6 @@ export const migrateNormKeys = (norms = {}) =>
 /** Tên viết tắt nhóm tuổi dùng trong bảng (Nhà trẻ, MG bé, MG nhỡ, MG lớn). */
 export const ageAbbr = (ageGroupId) => (ageGroupById(ageGroupId)?.shortName || ageGroupId).replace('Mẫu giáo', 'MG');
 
-const NURSERY_BEFORE_MONTHS = 36;
-
 /**
  * Tên, độ tuổi, khối của nhóm tuổi trên màn Thiết lập. Bản nối BE có sẵn trong bản ghi thiết lập (nhóm do Hiệu trưởng
  * thêm không nằm trong danh sách tĩnh); bản mock tra danh sách tĩnh theo id.
@@ -110,11 +109,8 @@ export const setupGroupInfo = (setup, ageGroupId = setup?.ageGroupId) => {
   return {
     short: setup?.groupShortName || setup?.groupName || fixed?.shortName || ageGroupId,
     name: setup?.groupName || fixed?.name || ageGroupId,
-    range:
-      setup?.ageFromMonths != null && setup?.ageToMonths != null
-        ? `${setup.ageFromMonths}–${setup.ageToMonths} tháng`
-        : fixed?.name.match(/\((.+)\)/)?.[1] || '',
-    nursery: from != null ? from < NURSERY_BEFORE_MONTHS : false,
+    range: setup?.ageFromMonths != null && setup?.ageToMonths != null ? ageRangeLabel(setup) : fixed?.name.match(/\((.+)\)/)?.[1] || '',
+    nursery: ageBlockOf({ ageFromMonths: from ?? '' }).key === 'NURSERY',
   };
 };
 

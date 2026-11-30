@@ -1,4 +1,5 @@
 import { History } from '@/components/ui/icons';
+import { AGE_BLOCKS } from '@/models/ageGroupDisplay';
 import { Switch } from '@/components/ui/Switch';
 import { NutritionAppliedStructure } from '@/components/menu-planning/NutritionAppliedStructure';
 import { NutritionConvertedTable } from '@/components/menu-planning/NutritionConvertedTable';
@@ -124,6 +125,10 @@ function NormTable({ norms, readOnly, errorOf, onChange }) {
  * Danh sách nhóm tuổi bên trái (như danh sách Mẫu thực đơn ngày): tên, độ tuổi, giá suất, trạng thái; nhóm có ô lỗi hiện chấm đỏ.
  */
 export function NutritionGroupList({ items, value, onChange }) {
+  const blocks = AGE_BLOCKS.map((block) => ({
+    ...block,
+    items: items.filter((it) => !!it.nursery === (block.key === 'NURSERY')),
+  })).filter((block) => block.items.length);
   return (
     <section className="card td-tpl-list td-age-list" aria-label="Nhóm tuổi">
       <div className="card__header">
@@ -133,28 +138,35 @@ export function NutritionGroupList({ items, value, onChange }) {
         </span>
       </div>
       <ul className="td-tpl-rows">
-        {items.map((it) => (
-          <li key={it.key}>
-            <button
-              type="button"
-              className="td-tpl-row td-setup-row"
-              aria-current={it.key === value ? 'true' : undefined}
-              onClick={() => onChange(it.key)}
-            >
-              <span className="td-age-list__heading">
-                <span className="td-tpl-row__name">
-                  {it.name} {it.hasError && <ErrorDot />}
-                </span>
-                <span
-                  className={`td-age-list__status-dot ${it.status.tone === 'green' ? 'td-age-list__status-dot--on' : 'td-age-list__status-dot--off'}`}
-                  role="img"
-                  aria-label={it.status.label}
-                  title={it.status.label}
-                />
-              </span>
-              {it.range && <span className="td-age-list__range">{it.range}</span>}
-              {it.price && <span className="td-age-list__price">{it.price}</span>}
-            </button>
+        {blocks.map((block) => (
+          <li key={block.key}>
+            <h3 className="card__header text-sm">{block.label}</h3>
+            <ul className="td-tpl-rows">
+              {block.items.map((it) => (
+                <li key={it.key}>
+                  <button
+                    type="button"
+                    className="td-tpl-row td-setup-row"
+                    aria-current={it.key === value ? 'true' : undefined}
+                    onClick={() => onChange(it.key)}
+                  >
+                    <span className="td-age-list__heading">
+                      <span className="td-tpl-row__name">
+                        {it.name} {it.hasError && <ErrorDot />}
+                      </span>
+                      <span
+                        className={`td-age-list__status-dot ${it.status.tone === 'green' ? 'td-age-list__status-dot--on' : 'td-age-list__status-dot--off'}`}
+                        role="img"
+                        aria-label={it.status.label}
+                        title={it.status.label}
+                      />
+                    </span>
+                    {it.range && <span className="td-age-list__range">{it.range}</span>}
+                    {it.price && <span className="td-age-list__price">{it.price}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
