@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Button, EmptyState, ErrorState, LoadingState, StatusBadge } from '@/components';
+import { useEffect, useRef, useState } from 'react';
+import { Button, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
 import { Save } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/Tabs';
-import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
+import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { BalanceCounts } from '@/components/menu-planning/balance/BalanceCounts';
 import { BalanceFoodTable } from '@/components/menu-planning/balance/BalanceFoodTable';
 import { BalanceNutrition } from '@/components/menu-planning/balance/BalanceNutrition';
@@ -11,7 +11,6 @@ import { BalanceSummaryTable } from '@/components/menu-planning/balance/BalanceS
 import { BalanceStatusBar } from '@/components/menu-planning/balance/BalanceVerdict';
 import { useDayBalance } from '@/hooks/menu-planning/useDayBalance';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
-import { useToast } from '@/contexts/ToastContext';
 import { dayBalanceApi } from '@/services/dayBalanceApi';
 import { mealGroupsOf, toBalanceRequest } from '@/utils/menu-planning/dayBalance';
 
@@ -22,7 +21,6 @@ const SUMMARY = 'summary';
  * bản cân đối của ngày. `guardRef` nhận bộ chặn rời màn để trang hỏi trước khi đổi tuần, ngày.
  */
 export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef, onChangeDishes, onSaved }) {
-  const toast = useToast();
   const query = useDayBalance(date, round);
   const [view, setView] = useState(null);
   // Bản trước lần tính thử gần nhất, để thanh trạng thái báo lần sửa vừa rồi đổi calo, tiền bao nhiêu
@@ -30,6 +28,23 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('');
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const operation = useRef(false);
+  const noticeDone = useRef(null);
+  const mounted = useRef(true);
+  const acknowledge = () => {
+    setNotice(null);
+    noticeDone.current?.(true);
+    noticeDone.current = null;
+  };
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      noticeDone.current?.(false);
+    };
+  }, []);
   useEffect(() => {
     setView(query.data || null);
     setPrevious(null);
@@ -37,40 +52,49 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
   }, [query.data]);
 
   const recalculate = async (options) => {
+    if (operation.current) return;
+    operation.current = true;
     setBusy(true);
     try {
       const next = await dayBalanceApi.preview(date, round, toBalanceRequest(view, options));
+      if (!mounted.current) return;
       setPrevious(view);
       setView(next);
       setDirty(true);
     } catch (err) {
-      toast.error(err, 'Chưa tính được khẩu phần');
+      if (mounted.current) setNotice({ title: 'Chưa tính được khẩu phần', message: err.message, error: true });
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
+      operation.current = false;
     }
   };
 
   const save = async () => {
+    if (operation.current) return false;
+    operation.current = true;
+    setConfirmSave(false);
     setBusy(true);
     try {
       const saved = await dayBalanceApi.save(date, round, toBalanceRequest(view));
+      if (!mounted.current) return false;
       query.setData(saved);
-      toast.success('Đã lưu bản cân đối.');
       onSaved?.();
-      return true;
+      return await new Promise((resolve) => {
+        noticeDone.current = resolve;
+        setNotice({ title: 'Đã lưu bản cân đối', message: 'Bản cân đối đã được lưu thành công.' });
+      });
     } catch (err) {
-      toast.error(err, 'Chưa lưu được bản cân đối');
-      // Người khác vừa lưu hoặc ngày đã khóa: nạp lại bản mới nhất
-      if (err.status === 409) query.reload({ silent: true });
+      if (mounted.current) setNotice({ title: 'Chưa lưu được bản cân đối', message: err.message, error: true });
       return false;
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
+      operation.current = false;
     }
   };
   const guard = useLeaveGuard({ when: dirty, onSave: save });
   useEffect(() => {
     if (!guardRef) return undefined;
-    guardRef.current = guard;
+    guardRef.current = { ...guard, busy };
     return () => {
       guardRef.current = null;
     };
@@ -102,7 +126,13 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
         </div>
         {editable && (
           <div className="row td-week-toolbar__actions">
-            <Button variant="primary" icon={Save} loading={busy} disabled={!dirty && view.saved && !view.stale} onClick={save}>
+            <Button
+              variant="primary"
+              icon={Save}
+              loading={busy}
+              disabled={!dirty && view.saved && !view.stale}
+              onClick={() => setConfirmSave(true)}
+            >
               Lưu
             </Button>
           </div>
@@ -171,7 +201,64 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
           )}
         </div>
       </div>
-      <LeaveConfirmModal {...guard.modal} />
+      <ConfirmationModal
+        open={confirmSave}
+        title="Lưu bản cân đối?"
+        message="Lưu các lượng thực phẩm và số trẻ đã cân đối cho ngày đang xem."
+        confirmLabel="Lưu bản cân đối"
+        onConfirm={save}
+        onClose={() => setConfirmSave(false)}
+      />
+      <Modal
+        open={guard.modal.open}
+        title="Có thay đổi chưa lưu"
+        size="sm"
+        closeOnBackdrop={false}
+        onClose={guard.modal.busy ? undefined : guard.modal.onStay}
+        footer={
+          <>
+            <Button disabled={guard.modal.busy} onClick={guard.modal.onStay}>
+              Ở lại
+            </Button>
+            <Button
+              disabled={guard.modal.busy}
+              onClick={() => {
+                setView(query.data);
+                setPrevious(null);
+                setDirty(false);
+                guard.modal.onDiscard();
+              }}
+            >
+              Không lưu và tiếp tục
+            </Button>
+            <Button variant="primary" loading={guard.modal.busy} onClick={guard.modal.onSaveAndLeave}>
+              Lưu và tiếp tục
+            </Button>
+          </>
+        }
+      >
+        {guard.modal.busy ? (
+          <LoadingState text="Đang lưu bản cân đối…" />
+        ) : (
+          <p>Lưu thay đổi trước khi tiếp tục? Nếu không lưu, phần vừa sửa sẽ bị bỏ.</p>
+        )}
+      </Modal>
+      <Modal open={busy && !guard.modal.busy && !notice} title="Đang xử lý" size="sm" closeOnBackdrop={false}>
+        <LoadingState text="Đang xử lý bản cân đối…" />
+      </Modal>
+      <Modal
+        open={!!notice}
+        title={notice?.title}
+        size="sm"
+        onClose={acknowledge}
+        footer={
+          <Button variant="primary" onClick={acknowledge}>
+            Đã hiểu
+          </Button>
+        }
+      >
+        <p role={notice?.error ? 'alert' : 'status'}>{notice?.message}</p>
+      </Modal>
     </div>
   );
 }

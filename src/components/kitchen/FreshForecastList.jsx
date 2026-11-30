@@ -5,7 +5,8 @@ import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, St
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { FreshForecastCreateModal } from '@/components/kitchen/FreshForecastCreateModal';
 import { KbCampusFilter } from '@/components/kitchen/KitchenFilters';
-import { useCanManageStock } from '@/hooks/kitchen/useDryStock';
+import { useAuth } from '@/contexts/AuthContext';
+import { canManageForecastAt } from '@/utils/kitchen/kitchenPermissions';
 import { useFreshForecasts } from '@/hooks/kitchen/useFreshGoods';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, formatDateTime } from '@/utils/format';
@@ -13,7 +14,8 @@ import { formatDate, formatDateTime } from '@/utils/format';
 /** Các bản dự trù đã lưu của một điểm trường, mới nhất trước; mở một bản để xem, in hoặc xóa. */
 export function FreshForecastList({ campus, autoOpen = false }) {
   const navigate = useNavigate();
-  const canManage = useCanManageStock(campus.campusId);
+  const { user } = useAuth();
+  const canManage = canManageForecastAt(user, campus.campusId);
   const { reason: viewOnlyReason } = usePageReadOnly();
   const forecasts = useFreshForecasts(campus.campusId);
   // autoOpen: vào từ đường dẫn /forecast/new ⇒ mở sẵn hộp lập bản dự trù

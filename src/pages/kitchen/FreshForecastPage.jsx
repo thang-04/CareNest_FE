@@ -1,4 +1,8 @@
 import { Breadcrumb, EmptyState, ErrorState, LoadingState } from '@/components';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { SchoolForecastWorkspace } from '@/components/kitchen/SchoolForecastWorkspace';
+import { isIsoDate } from '@/utils/format';
+import { addDays, mondayOf } from '@/utils/week';
 import { FreshForecastDetail } from '@/components/kitchen/FreshForecastDetail';
 import { FreshForecastList } from '@/components/kitchen/FreshForecastList';
 import { useStockCampus } from '@/hooks/kitchen/useDryStock';
@@ -14,6 +18,27 @@ const VIEWS = { list: FreshForecastList, new: NewForecast, detail: FreshForecast
  * Điểm trường chọn trên URL (?campusId=). Số lượng do BE tính; trang chỉ gom kỳ và số trẻ dự kiến.
  */
 export default function FreshForecastPage({ mode = 'list' }) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  if (mode === 'list' && params.get('scope') === 'school') {
+    const date = params.get('date');
+    const week = params.get('week');
+    if (!isIsoDate(date) || !isIsoDate(week) || mondayOf(week) !== week || date < week || date > addDays(week, 4)) {
+      return <EmptyState title="Ngày dự trù không hợp lệ" description="Mở lại dự trù từ ngày đang xem trên màn Cân đối khẩu phần." />;
+    }
+    return (
+      <SchoolForecastWorkspace
+        key={`${date}|${week}`}
+        date={date}
+        week={week}
+        onClose={params.get('review') === '1' ? () => navigate(`/menu/nutrition?week=${week}&date=${date}&round=1`) : undefined}
+      />
+    );
+  }
+  return <CampusForecastPage mode={mode} />;
+}
+
+function CampusForecastPage({ mode }) {
   const campus = useStockCampus();
   const View = VIEWS[mode] || FreshForecastList;
 

@@ -10,7 +10,8 @@ const READ_ONLY_PAGES = [
   // NUT-17: định mức, bữa, giá suất chỉ HT sửa; PHT dinh dưỡng có NUTRITION_MANAGE vẫn chỉ xem
   [/^\/menu\/setup(\/|$)/, ['MEAL_CONFIG_MANAGE']],
   [/^\/menu\/(weekly|templates)(\/|$)/, ['MENU_MANAGE']],
-  [/^\/kitchen\/(dry-stock|stock-receipts|forecast|fresh-receipts)(\/|$)/, ['STOCK_MANAGE']],
+  [/^\/kitchen\/forecast(\/|$)/, ['MENU_MANAGE', 'STOCK_MANAGE']],
+  [/^\/kitchen\/(dry-stock|stock-receipts|fresh-receipts)(\/|$)/, ['STOCK_MANAGE']],
   [/^\/kitchen\/food-samples(\/|$)/, ['FOOD_SAFETY_APPROVE']],
 ];
 

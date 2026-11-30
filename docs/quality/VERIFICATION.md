@@ -1,5 +1,15 @@
 # Verification — bằng chứng trước khi báo xong (FE)
 
+## Dự trù cả trường từ cân đối — 30/11/2026
+
+- Kiểm chứng local từ base `45bc8899`, sau đó chuyển sang nhánh PR #230; chưa deploy/UAT live.
+- `npm test`: 2.140 test đạt, 0 lỗi/skip; đã chạy lại trên nhánh PR #230 sau khi đưa thay đổi lên trên commit `5f877533`. Ca mới kiểm tra adapter tổng do BE trả, quyền MENU_MANAGE không mở quyền kho/kiểm nhận, giữ bản đã có, lỗi từng cơ sở và chỉ thử lại phần thiếu.
+- ESLint và Prettier trên 9 source sửa/thêm đạt; `npm run build` đạt. Build còn cảnh báo thư viện Lottie/Vite có sẵn.
+- Lượt full suite đầu phát hiện thiếu hai endpoint mới trong snapshot contract FE; đã đồng bộ đúng endpoint với OpenAPI BE rồi chạy lại toàn bộ đạt. Không sửa hoặc bỏ test.
+- Review độc lập phát hiện callback xác nhận lưu tiếp tục điều hướng sau khi component đã unmount; đã sửa cleanup trả false và chặn cập nhật sau unmount, reviewer kiểm tra lại không còn finding trong phạm vi sửa.
+- Chưa xác nhận UI/runtime trên trình duyệt: Computer Use dừng do Windows browser chưa hỗ trợ URL policy enforcement. Không dùng công cụ khác để vượt chặn; UAT live và in phiếu còn chờ.
+- Thiết kế: [luồng được duyệt](../features/school-forecast-navigation.md). Hai endpoint mới cần BE đi kèm; FE không tự tính tổng nghiệp vụ.
+
 ## Đồng bộ nhóm tuổi/khối ở định mức — 30/11/2026
 
 - `npm test`: 2.132/2.132 đạt trên 11 suite; 2 test render danh sách thêm sau lượt suite menu được chạy riêng và đều đạt.
