@@ -256,8 +256,12 @@ function TeacherTicketsPage() {
               ) : !loading && board && !board.period ? (
                 <EmptyState
                   icon={CalendarRange}
-                  title="Chưa tới ngày phát phiếu"
-                  description="Phiếu tuần phát từ thứ Sáu của tuần, phiếu toàn diện từ thứ Sáu cuối cùng của tháng (thứ Sáu nghỉ thì ngày học cuối của tuần đó)."
+                  title="Chưa tới kỳ phát phiếu"
+                  description={
+                    weekly
+                      ? 'Phiếu tuần mở từ đầu buổi chiều của ngày học cuối tuần theo kế hoạch giáo dục.'
+                      : 'Phiếu toàn diện mở từ thứ Sáu cuối cùng của tháng, hoặc ngày học cuối tuần đó nếu thứ Sáu nghỉ.'
+                  }
                 />
               ) : (
                 <div className="table-wrap dg-roll-wrap">
