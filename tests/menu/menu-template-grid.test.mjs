@@ -153,3 +153,29 @@ test('tên gợi ý của bản sao thêm hậu tố và cắt vừa 100 ký t�
   assert.equal(long.length, 100);
   assert.ok(long.endsWith('(bản sao)'));
 });
+
+test('mẫu tuần/tháng điền cả tuần: đúng thứ của tuần chọn, bỏ ngày nghỉ, giữ ngày mẫu không có món và khối khác', async () => {
+  const { applyTemplateWeek, templateWeekImpact, templateWeekNos } = await import('@/utils/menu-planning/menuTemplateGrid');
+  const month = {
+    block: 'KINDERGARTEN',
+    items: [
+      { weekNo: 1, weekday: 1, session: 'LUNCH', dishId: 1, dishName: 'A1' },
+      { weekNo: 1, weekday: 2, session: 'LUNCH', dishId: 2, dishName: 'A2' },
+      { weekNo: 2, weekday: 1, session: 'LUNCH', dishId: 3, dishName: 'B1' },
+      { weekNo: 2, weekday: 3, session: 'LUNCH', dishId: 4, dishName: 'B3' },
+    ],
+  };
+  assert.deepEqual(templateWeekNos(month), [1, 2]);
+  const old = { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '99', dishName: 'Cũ', dishType: '' };
+  const other = { session: 'LUNCH', block: 'NURSERY', dishId: '88', dishName: 'Cháo', dishType: '' };
+  // 2026-11-16 là Thứ Hai
+  const plan = {
+    days: ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19'].map((date, i) => ({ date, off: i === 3, note: '', items: [old, other] })),
+  };
+  const out = applyTemplateWeek(plan, month, 2);
+  assert.deepEqual(out.days[0].items.map((i) => i.dishName), ['Cháo', 'B1']);
+  assert.deepEqual(out.days[1].items, plan.days[1].items); // Thứ Ba: Tuần 2 không có món ⇒ giữ nguyên
+  assert.deepEqual(out.days[2].items.map((i) => i.dishName), ['Cháo', 'B3']);
+  assert.deepEqual(out.days[3], plan.days[3]); // ngày nghỉ
+  assert.deepEqual(templateWeekImpact(plan, month, 2, 'KINDERGARTEN'), { days: 2, replaced: 2 });
+});
