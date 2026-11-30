@@ -828,7 +828,8 @@
   min-width: 0;
 }
 .user-box__name,
-.user-box__role {
+.user-box__role,
+.user-box__duty {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -857,6 +858,11 @@
 .user-box__role {
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
+}
+.user-box__duty {
+  color: var(--color-primary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
 }
 
 /* Dropdowns */

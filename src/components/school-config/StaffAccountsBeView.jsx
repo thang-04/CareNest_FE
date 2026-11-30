@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Download,
@@ -501,6 +501,12 @@ function StaffCreateModal({ campuses, onClose }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
+  // Nút Tạo ở cuối hộp: lỗi chung hiện ở đầu hộp nên cuộn tới lỗi đầu tiên, tránh tưởng bấm không ăn (FP-NO-SILENT-ACTION)
+  const showFirstError = () =>
+    requestAnimationFrame(() =>
+      formRef.current?.querySelector('[role="alert"], [aria-invalid="true"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
   const set = (patch) => {
     setForm((f) => ({ ...f, ...patch }));
     // Đổi vai trò làm đổi luật bắt buộc email ⇒ bỏ cả lỗi email đang hiện
@@ -513,7 +519,7 @@ function StaffCreateModal({ campuses, onClose }) {
   const save = async () => {
     const e = validateStaffAccount(form, { campuses });
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) return showFirstError();
     setSaving(true);
     try {
       const res = await createStaffAccount(toCreatePayload(form));
@@ -525,6 +531,7 @@ function StaffCreateModal({ campuses, onClose }) {
     } catch (err) {
       setErrors(err.details || { _form: err.message });
       setSaving(false);
+      showFirstError();
     }
   };
   return (
@@ -545,7 +552,7 @@ function StaffCreateModal({ campuses, onClose }) {
         </>
       }
     >
-      <div className="sc-account-form">
+      <div className="sc-account-form" ref={formRef}>
         {errors._form && (
           <div className="alert alert--danger" role="alert">
             {errors._form}

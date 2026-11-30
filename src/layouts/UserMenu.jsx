@@ -64,12 +64,15 @@ export function UserMenu({ collapsed = false }) {
         <Avatar user={user} />
         <div className="user-box__text">
           <div className="user-box__name">{user.fullName}</div>
-          <div
-            className="user-box__role"
-            title={[ROLE_LABELS[user.role], ...duties.map((d) => d.label), scope.campusFull].filter(Boolean).join(' · ')}
-          >
-            {[ROLE_LABELS[user.role], ...duties.map((d) => d.short), scope.campus].filter(Boolean).join(' · ')}
+          <div className="user-box__role" title={[ROLE_LABELS[user.role], scope.campusFull].filter(Boolean).join(' · ')}>
+            {[ROLE_LABELS[user.role], scope.campus].filter(Boolean).join(' · ')}
           </div>
+          {/* Mảng phụ trách dòng riêng: ghép chung dòng vai trò thì bị cắt mất tên cơ sở khi PHT giữ hai mảng */}
+          {duties.length > 0 && (
+            <div className="user-box__duty" title={duties.map((d) => d.label).join(' · ')}>
+              {duties.map((d) => d.short).join(' · ')}
+            </div>
+          )}
         </div>
         <CaretUpDown size={16} className="user-box__caret" />
       </button>
