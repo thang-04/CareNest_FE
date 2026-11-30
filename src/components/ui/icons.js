@@ -42,6 +42,8 @@ export {
   IconCalendarX as CalendarX,
   IconCamera as Camera,
   IconCaretDown as CaretDown,
+  IconCaretDownFilled as CaretDownFilled,
+  IconCaretUpFilled as CaretUpFilled,
   IconCaretUpDown as CaretUpDown,
   IconCarrot as Carrot,
   IconChalkboard as ChalkboardTeacher,

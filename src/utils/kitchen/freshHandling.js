@@ -46,6 +46,35 @@ export const validateHandlingForm = (form, lines) => {
   return errors;
 };
 
+const WEIGHT_UNITS = new Set(['kg', 'lít', 'lit', 'l']);
+/** Bước làm tròn kg / lít, cùng các bước của làm tròn ở cân đối khẩu phần. */
+export const ROUNDING_STEPS = [0.1, 0.5, 1];
+
+/**
+ * Làm tròn số gọi thêm / trả lại của hàng mua theo kg, lít về gần nhất theo bước, như làm tròn ở cân đối. Gọi thêm tối thiểu 1
+ * bước; trả lại không quá số đã nhận lần 1, phần thừa nhỏ hơn nửa bước thì chuyển giữ dùng. Hàng mua theo quả, hộp… giữ nguyên.
+ */
+export const roundHandlingForm = (form, lines, step) => ({
+  ...form,
+  lines: form.lines.map((row, i) => {
+    const line = lines[i];
+    const quantity = Number(row.handlingQty);
+    if (!NEEDS_QUANTITY.has(row.handlingAction) || row.handlingQty === '' || !Number.isFinite(quantity) || quantity <= 0) return row;
+    if (
+      !WEIGHT_UNITS.has(
+        String(line.food.purchaseUnit || '')
+          .trim()
+          .toLowerCase(),
+      )
+    )
+      return row;
+    const nearest = round3(Math.round(quantity / step) * step);
+    if (row.handlingAction === 'ORDER_MORE') return { ...row, handlingQty: String(Math.max(step, nearest)) };
+    if (nearest === 0) return { ...row, handlingAction: 'KEEP', handlingQty: '' };
+    return { ...row, handlingQty: String(Math.min(nearest, Number(line.purchaseRound1Qty || 0))) };
+  }),
+});
+
 /** Dòng phiếu chênh lệch gửi nhà cung cấp: chỉ dòng gọi thêm hoặc trả lại. */
 export const handlingSlipRows = (form, lines) =>
   form.lines.flatMap((row, i) =>

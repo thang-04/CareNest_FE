@@ -116,6 +116,16 @@ export default function DayBalancePage() {
       </div>
     );
 
+  // Rời màn qua bộ chặn của bản cân đối để hỏi lưu phần đang sửa
+  const goNext = (target) => {
+    if (guardRef.current?.busy) return;
+    if (guardRef.current) guardRef.current.leave(target);
+    else navigate(target);
+  };
+  const nextStep =
+    round === 1
+      ? { label: 'Sang bản dự trù', target: `/kitchen/forecast?scope=school&week=${week}&date=${date}&review=1` }
+      : { label: 'Sang kiểm nhận lần 2', target: `/kitchen/fresh-receipts?date=${date}` };
   const statusOf = (d) => statusQ.statuses.find((s) => s.date === d);
   const offReasonOf = (d) => dayOffOf(d, statusOf(d.date)).reason;
   const offDays = days.filter(isOff);
@@ -132,21 +142,10 @@ export default function DayBalancePage() {
         <Link className="text-sm" to={`/menu/weekly?week=${week}`}>
           Xem cả tuần
         </Link>
-        {/* Bản dự trù lấy số từ cân đối lần 1 nên mở tiếp từ đây */}
-        {round === 1 && (
-          <Button
-            size="sm"
-            disabled={!date}
-            onClick={() => {
-              if (guardRef.current?.busy) return;
-              const target = `/kitchen/forecast?scope=school&week=${week}&date=${date}&review=1`;
-              if (guardRef.current) guardRef.current.leave(target);
-              else navigate(target);
-            }}
-          >
-            Sang bản dự trù
-          </Button>
-        )}
+        {/* Lần 1 mở tiếp bản dự trù (lấy số từ cân đối lần 1); lần 2 mở tiếp kiểm nhận hàng tươi lần 2 của ngày */}
+        <Button size="sm" disabled={!date} onClick={() => goNext(nextStep.target)}>
+          {nextStep.label}
+        </Button>
       </div>
       {offDays.length > 0 && (
         <div className="alert alert--info" role="status">

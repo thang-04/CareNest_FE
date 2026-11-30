@@ -110,6 +110,7 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
   const sessions = group?.sessions || [...new Set(groups.flatMap((g) => g.sessions))];
   const editable = view.canEdit;
   const confirmedRound = round === 2;
+  const pending = dirty || !view.saved || view.stale;
   const staleLabel = confirmedRound ? 'Suất hoặc thực đơn đã đổi, cần cân đối lại' : 'Thực đơn đã đổi, cần cân đối lại';
 
   return (
@@ -121,18 +122,14 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
             label={view.passed ? 'Ngày đạt cân đối' : confirmedRound ? 'Chưa đạt (vẫn lưu được)' : 'Ngày chưa đạt'}
           />
           {!view.saved && <StatusBadge tone="gray" label="Chưa lưu cân đối" />}
+          {!pending && <StatusBadge tone="green" label="Đã lưu cân đối" />}
           {view.stale && <StatusBadge tone="red" label={staleLabel} />}
           {view.roundingStep == null && <span className="text-sm muted">Số chưa làm tròn</span>}
         </div>
-        {editable && (
+        {/* Đã lưu và không còn gì đổi thì ẩn nút Lưu; sửa số hoặc suất đổi thì hiện lại */}
+        {editable && pending && (
           <div className="row td-week-toolbar__actions">
-            <Button
-              variant="primary"
-              icon={Save}
-              loading={busy}
-              disabled={!dirty && view.saved && !view.stale}
-              onClick={() => setConfirmSave(true)}
-            >
+            <Button variant="primary" icon={Save} loading={busy} onClick={() => setConfirmSave(true)}>
               Lưu
             </Button>
           </div>

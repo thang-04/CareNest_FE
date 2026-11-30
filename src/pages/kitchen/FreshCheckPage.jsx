@@ -100,6 +100,7 @@ export default function FreshCheckPage() {
               <FreshHandlingCard
                 key={round.round}
                 {...common}
+                groupOfFood={foodGroups}
                 campusName={campus.campuses?.find((c) => String(c.id) === String(campus.campusId))?.name}
               />
             ) : (
