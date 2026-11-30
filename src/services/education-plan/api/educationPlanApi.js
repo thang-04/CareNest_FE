@@ -125,7 +125,8 @@ const runSteps = async (goal, refs, edit, forceSave = false, action) => {
 const curriculumOf = async (path, ageGroupCode, options = {}) => {
   const ageGroupId = buildRefs(await loadConfig()).ageGroupId(ageGroupCode);
   if (ageGroupId == null) throw sourceError(400, 'Nhóm tuổi đã chọn không hợp lệ.');
-  return axiosClient.get(`/education-plans/curriculum/${path}`, { params: { ageGroupId }, signal: options.signal });
+  const params = options.schoolYearId == null ? { ageGroupId } : { ageGroupId, ...yearParam(options.schoolYearId) };
+  return axiosClient.get(`/education-plans/curriculum/${path}`, { params, signal: options.signal });
 };
 
 export const educationPlanApi = {
@@ -153,7 +154,7 @@ export const educationPlanApi = {
   getCurriculumSources: (options = {}) => axiosClient.get('/education-plans/curriculum/sources', { signal: options.signal }),
   getCurriculumGoals: (ageGroupCode, options) => curriculumOf('goals', ageGroupCode, options),
   getCurriculumContents: (ageGroupCode, options) => curriculumOf('contents', ageGroupCode, options),
-  listGoalSources: async ({ schoolYear, schoolYearId, ageGroupId, excludeId, planLevel } = {}, actor, options = {}) => {
+  listGoalSources: async ({ schoolYear, schoolYearId, ageGroupId, ageRange, excludeId, planLevel } = {}, actor, options = {}) => {
     const group = ageGroupId;
     const refs = buildRefs(await loadConfig());
     const params = planLevel ? { planLevel } : {};
@@ -161,7 +162,14 @@ export const educationPlanApi = {
       params.schoolYearId = schoolYearId == null ? refs.schoolYearId(schoolYear) : serverId(schoolYearId);
       if (params.schoolYearId == null) throw sourceError(400, 'Năm học đã chọn không hợp lệ.');
     }
-    if (group) {
+    let matchingAgeGroups;
+    if (ageRange) {
+      const yearGroups = await educationPlanApi.getPlanYearAgeGroups(params.schoolYearId, options);
+      const matches = yearGroups.filter((entry) => ageRangeKey(entry) === ageRange);
+      if (!matches.length) return [];
+      matchingAgeGroups = new Set(matches.map(({ id }) => String(id)));
+      if (matches.length === 1) params.ageGroupId = matches[0].id;
+    } else if (group) {
       params.ageGroupId = refs.ageGroupId(group);
       if (params.ageGroupId == null) throw sourceError(400, 'Nhóm tuổi đã chọn không hợp lệ.');
     }
@@ -171,6 +179,11 @@ export const educationPlanApi = {
     do {
       const result = await axiosClient.get(GOALS, { params: { ...params, page, size: 200 }, signal: options.signal });
       for (const item of result.items) {
+        if (
+          matchingAgeGroups &&
+          (!sameSchoolYearId(item.schoolYearId, params.schoolYearId) || !matchingAgeGroups.has(String(item.ageGroupId)))
+        )
+          continue;
         const summary = sourceSummary(item, refs);
         if (summary.id !== String(excludeId) && !sources.has(summary.id)) sources.set(summary.id, summary);
       }
@@ -391,7 +404,7 @@ export const educationPlanApi = {
   getOverdueClassPlans: (schoolYearId) =>
     axiosClient.get('/education-plans/class-docs/overdue', { params: yearParam(schoolYearId), timeout: LIST_TIMEOUT }),
   getEduConfig: () => loadEduConfig(),
-  getPlanYearAgeGroups: (schoolYearId) => axiosClient.get('/age-groups', { params: yearParam(schoolYearId) }),
+  getPlanYearAgeGroups: (schoolYearId, { signal } = {}) => axiosClient.get('/age-groups', { params: yearParam(schoolYearId), signal }),
   // Provider mọi trang: cấu hình + luồng duyệt + chính sách thời lượng tải một lần mỗi phiên trang (lưu cấu hình thì tải lại)
   getEduConfigCached: () => {
     eduConfigCache ||= loadEduConfig().catch((err) => {

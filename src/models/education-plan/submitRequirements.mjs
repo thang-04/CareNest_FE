@@ -1,6 +1,6 @@
 import { themeGapIssue } from './goalTable.js';
 
-// EDU-66/69/71: hỗ trợ người soạn; backend vẫn quyết định gửi duyệt.
+// EDU-66/69/71/120: hỗ trợ người soạn; backend vẫn quyết định gửi duyệt.
 export function submissionRequirementsIssue(plan) {
   const annual = (plan.planType || plan.planLevel) === 'SCHOOL_YEAR';
   const themes = plan.themes || [];
@@ -19,19 +19,39 @@ export function submissionRequirementsIssue(plan) {
       return empty.length === 1
         ? `Mục tiêu "${empty[0].text}" cần ít nhất một nội dung.`
         : `Còn ${empty.length} mục tiêu chưa có nội dung, đầu tiên: "${empty[0].text}".`;
-    const hasChain = (plan.domains || []).some((domain) => {
-      let group = false;
-      return (domain.rows || []).some((row) => {
-        if (row.kind === 'sub') group = false;
-        if (row.kind === 'group') group = !!row.text?.trim();
-        return group && row.kind === 'goal' && row.text?.trim() && (row.contents || []).some((content) => content.text?.trim());
-      });
-    });
+    const missingGoal = (group) => `Nhóm kết quả mong đợi "${group}" cần ít nhất một mục tiêu.`;
+    let hasChain = false;
+    for (const domain of plan.domains || []) {
+      let groupWithoutGoal = null;
+      for (const row of domain.rows || []) {
+        const text = row.text?.trim();
+        if (!text) continue;
+        if (row.kind === 'sub' || row.kind === 'group') {
+          if (groupWithoutGoal) return missingGoal(groupWithoutGoal);
+          groupWithoutGoal = row.kind === 'group' ? text : null;
+        } else if (row.kind === 'goal' && groupWithoutGoal) {
+          hasChain = true;
+          groupWithoutGoal = null;
+        }
+      }
+      if (groupWithoutGoal) return missingGoal(groupWithoutGoal);
+    }
     if (!hasChain) return 'Cần ít nhất một nhóm kết quả có mục tiêu và nội dung.';
   } else {
-    const valid = new Set(themes.filter((theme) => theme.name?.trim() && theme.start && theme.end && theme.end >= theme.start).map((theme) => String(theme.id)));
-    const missing = goals.find((goal) => !(goal.contents || []).some((content) => (content.themes || []).some((id) => valid.has(String(id)))));
-    if (missing) return `Mục tiêu "${missing.text}" cần chọn nội dung vào ít nhất một chủ đề.`;
+    const validThemes = themes.filter((theme) => theme.name?.trim() && theme.start && theme.end && theme.end >= theme.start);
+    const validIds = new Set(validThemes.map((theme) => String(theme.id)));
+    const allocated = new Set();
+    for (const goal of goals) {
+      const ticks = (goal.contents || [])
+        .filter((content) => content.text?.trim())
+        .flatMap((content) => content.themes || [])
+        .map(String)
+        .filter((id) => validIds.has(id));
+      if (!ticks.length) return `Mục tiêu "${goal.text}" cần chọn nội dung vào ít nhất một chủ đề.`;
+      ticks.forEach((id) => allocated.add(id));
+    }
+    const missing = validThemes.find((theme) => !allocated.has(String(theme.id)));
+    if (missing) return `Chủ đề "${missing.name}" cần được tích ít nhất một nội dung.`;
   }
   return null;
 }

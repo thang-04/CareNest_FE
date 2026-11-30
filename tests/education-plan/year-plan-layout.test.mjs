@@ -13,6 +13,7 @@ const devNow=()=>new Date(), todayInput=()=>'2026-11-28';
 import {planLevel as levelOf, planRoute, inheritAnnual} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};
 import {branchScheduleIssue} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/branchTemplateSchedule.mjs'))};
 import {previousSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
+import {ageRangeKey} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/educationPlanConstants.js'))};
 const BranchTemplateEditor=()=>null;
 const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
 import {BLOCKED_TEXT, planFormDeadline} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
@@ -364,6 +365,7 @@ test('annual failed submit provides actionable error links while import actions 
       ['Lấy kế hoạch năm', 'Lấy từ Chương trình của Bộ', 'Nhập file'],
     );
     menu.props.items.forEach((item) => assert.equal(typeof item.onClick, 'function'));
+    assert.equal(menu.props.items[0].disabled, true);
     assert.equal(menu.props.items[1].disabled, true);
     const review = annualNodes(tree).find((node) => typeof node.props.beforeOpen === 'function');
     assert.equal(review.props.beforeOpen('submit'), false);

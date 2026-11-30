@@ -10,6 +10,11 @@ test('year requires nine topics, dates, and content for every goal', () => {
   assert.match(submissionRequirementsIssue({ planLevel: 'SCHOOL_YEAR', themes, domains: [{ rows: [...domains[0].rows, { kind: 'goal', text: 'Chưa đủ', contents: [] }] }] }), /Chưa đủ/);
   const twoEmpty = [...domains[0].rows, { kind: 'goal', text: 'Thiếu A', contents: [] }, { kind: 'goal', text: 'Thiếu B', contents: [{ text: ' ' }] }];
   assert.match(submissionRequirementsIssue({ planLevel: 'SCHOOL_YEAR', themes, domains: [{ rows: twoEmpty }] }), /Còn 2 mục tiêu chưa có nội dung, đầu tiên: "Thiếu A"/);
+  const afterDelete = [...domains[0].rows, { kind: 'group', text: 'Nhóm vừa xóa mục tiêu' }, { kind: 'goal', text: '  ' }];
+  assert.match(
+    submissionRequirementsIssue({ planLevel: 'SCHOOL_YEAR', themes, domains: [{ rows: afterDelete }] }),
+    /Nhóm kết quả mong đợi "Nhóm vừa xóa mục tiêu" cần ít nhất một mục tiêu/,
+  );
 });
 
 test('team requires one ticked content for each goal', () => {
@@ -17,6 +22,24 @@ test('team requires one ticked content for each goal', () => {
   const goal = { kind: 'goal', text: 'Mục tiêu', contents: [{ text: 'Nội dung', themes: [] }] };
   assert.match(submissionRequirementsIssue({ planLevel: 'TEAM', themes, domains: [{ rows: [goal] }] }), /Mục tiêu/);
   assert.equal(submissionRequirementsIssue({ planLevel: 'TEAM', themes, domains: [{ rows: [{ ...goal, contents: [{ ...goal.contents[0], themes: ['t'] }] }] }] }), null);
+});
+
+test('team requires non-blank content in every theme even when each goal has a tick', () => {
+  const themes = [
+    { id: 'a', name: 'Chủ đề A', start: '2026-09-07', end: '2026-09-18' },
+    { id: 'b', name: 'Chủ đề B', start: '2026-09-21', end: '2026-10-02' },
+  ];
+  const plan = (contents) => ({
+    planLevel: 'TEAM',
+    themes,
+    domains: [{ rows: [{ kind: 'goal', text: 'Mục tiêu', contents }] }],
+  });
+  const content = { text: 'Nội dung', themes: ['a'] };
+  assert.match(
+    submissionRequirementsIssue(plan([content, { text: ' ', themes: ['b'] }])),
+    /Chủ đề "Chủ đề B" cần được tích ít nhất một nội dung/,
+  );
+  assert.equal(submissionRequirementsIssue(plan([{ ...content, themes: ['a', 'b'] }])), null);
 });
 
 test('year requires continuous theme dates without gaps on weekdays', () => {

@@ -222,6 +222,26 @@ test('lưu kế hoạch mới: POST rồi trả bản BE (id thật), bóc envel
   await assert.rejects(axiosClient.get('/education-plans/goals/999'), { status: 404, message: 'Year plan not found' });
 });
 
+test('ministry catalog sends the selected year for both lists and supports calls without a year', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    calls.push([config.url, config.params]);
+    return respond(config, []);
+  };
+
+  await educationPlanApi.getCurriculumGoals('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '6' });
+  await educationPlanApi.getCurriculumGoals('ag-3');
+  assert.deepEqual(calls, [
+    ['/education-plans/curriculum/goals', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 6 }],
+    ['/education-plans/curriculum/goals', { ageGroupId: 3 }],
+  ]);
+});
+
 test('EDU-70 — dữ liệu EDITING cũ hiển thị nháp, không giữ khóa sửa', () => {
   const goal = toUiGoal(
     detail({ status: 'EDITING', editing: { userId: 7, name: 'Demo leader', title: null, at: '2026-10-22T03:05:00Z' } }),
@@ -314,6 +334,35 @@ test('BE:EDU-11 — cấu hình: lĩnh vực thêm là lĩnh vực không chuẩ
 
 const sourceActor = { id: 'vp-demo', role: 'VICE_PRINCIPAL' };
 const respond = (config, data) => ({ status: 200, statusText: 'OK', headers: {}, config, data: { code: 200, desc: 'ok', data } });
+
+test('annual import sources match both ends of the configured source-year age range', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    if (config.url === '/age-groups') {
+      const start = config.params.schoolYearId === 7 ? 24 : 25;
+      return respond(config, [
+        { id: 3, ageFromMonths: start, ageToMonths: 36 },
+        { id: 4, ageFromMonths: 24, ageToMonths: 35 },
+      ]);
+    }
+    return respond(config, {
+      items: [
+        { id: 51, schoolYearId: 7, ageGroupId: 4 },
+        { id: 52, schoolYearId: 7, ageGroupId: 3 },
+        { id: 53, schoolYearId: 8, ageGroupId: 3 },
+      ],
+      totalPages: 1,
+    });
+  };
+  const scope = { planLevel: 'SCHOOL_YEAR', ageRange: '24:36' };
+  const sources = await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 7 }, { role: 'VICE_PRINCIPAL' });
+  assert.deepEqual(sources.map(({ id }) => id), ['52']);
+  assert.equal(calls.find(({ url }) => url === '/education-plans/goals').params.ageGroupId, 3);
+  assert.deepEqual(await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 8 }, { role: 'VICE_PRINCIPAL' }), []);
+  assert.deepEqual(calls.filter(({ url }) => url === '/education-plans/goals').map(({ params }) => params.schoolYearId), [7]);
+});
 
 test('import sources maps filters, traverses pages, dedupes/excludes and never eagerly loads details', async () => {
   const calls = [];
