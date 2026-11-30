@@ -27,7 +27,7 @@ const signed = (value) => `${value > 0 ? '+' : ''}${fmtQty(value)}`;
  * Kiểm nhận lần 2 theo cân đối: lượng cần của bản lần 2 so với hàng đã nhận lần 1, chọn gọi thêm / trả lại / giữ dùng cho
  * dòng lệch, in phiếu chênh lệch gửi nhà cung cấp. Liên hệ nhà cung cấp làm ngoài hệ thống.
  */
-export function FreshHandlingCard({ round, campusId, campusName, date, canManage, onSaved, onStale }) {
+export function FreshHandlingCard({ round, campusId, campusName, date, canManage, onSaved, onStale, blockedAction }) {
   const toast = useToast();
   const [form, setForm] = useState(() => handlingToForm(round));
   const [errors, setErrors] = useState({});
@@ -187,9 +187,10 @@ export function FreshHandlingCard({ round, campusId, campusName, date, canManage
         <h2 className="card__title">{FRESH_ROUND_LABELS[round.round]}</h2>
         <FreshRoundStateBadge status={roundState(round)} />
       </div>
-      {!round.available && !round.recorded && (
+      {!round.available && (!round.recorded || blockedAction) && (
         <div className="card__body">
           <LockNote kind="notYet">{round.unavailableReason || 'Lần kiểm này chưa mở.'}</LockNote>
+          {blockedAction && <div className="mt-12">{blockedAction}</div>}
         </div>
       )}
       {round.lines.length > 0 && (

@@ -1,5 +1,13 @@
 # Verification — bằng chứng trước khi báo xong (FE)
 
+## Kiểm nhận lần 2 → cân đối lần 2 — 30/11/2026
+
+- Thêm nút Cân đối lần 2 cạnh lý do BE trả: thiếu cân đối lần 2 hoặc cân đối đã cũ. Hiện cả ở thẻ từng lần và trạng thái cả hai lần chưa mở.
+- Modal xác nhận nêu ngày đang kiểm và cảnh báo nội dung kiểm nhận chưa lưu; xác nhận mở `/menu/nutrition` với đúng `week`, `date`, `round=2`. Chỉ HT/PHT có MENU_MANAGE thấy hành động; không đổi điều kiện kiểm nhận ở BE.
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/kitchen/*.test.mjs tests/menu/day-balance*.test.mjs`: 260/260 đạt, không skip. Bốn ca mới kiểm đúng ngày/tuần/lần, cân đối cũ, blocker khác, quyền và ngày không hợp lệ.
+- ESLint bốn source, Prettier và `npm run build` đạt; `git diff --check` đạt. Chưa xác nhận trình duyệt/live.
+- PR #230 đã merge; phần nút mới được tách từ `dev` tại `e2d542dd` trên nhánh `fix/G94-529-FE-FIX-196-round2-balance-navigation`. Đã chạy lại 260 test trên nhánh này; chưa deploy/UAT live.
+
 ## Dự trù cả trường từ cân đối — 30/11/2026
 
 - Kiểm chứng local từ base `45bc8899`, sau đó chuyển sang nhánh PR #230; chưa deploy/UAT live.
