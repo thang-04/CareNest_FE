@@ -1640,10 +1640,16 @@
 }
 
 .td-week__allergy-label {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-1);
   color: var(--color-warning-fg);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.td-week__allergy-label > svg {
+  flex-shrink: 0;
 }
 
 .td-week__notes {
