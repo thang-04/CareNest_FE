@@ -1,5 +1,12 @@
 # Verification — bằng chứng trước khi báo xong (FE)
 
+## Bộ lọc dự trù cả trường — 30/11/2026
+
+- Nguyên nhân: lối từ cân đối dùng `scope=school`, còn danh sách theo cơ sở chưa truyền `allLabel` cho bộ lọc và màn cả trường thiếu điều khiển đổi phạm vi.
+- Bổ sung Cả trường ở bộ lọc danh sách; màn cả trường có cùng lựa chọn cơ sở, tuần và ngày. Chuyển phạm vi giữ ngữ cảnh ngày/tuần, vào trực tiếp dùng tuần học hiện tại. Tái sử dụng API/tổng BE có sẵn, không đổi quyền hoặc API.
+- 251 test bếp đạt trước khi thêm 2 test render; 7 test scope/navigation/render chạy riêng đều đạt. Render React với fixture kiểm có option Cả trường tại cả hai màn, đúng giá trị đang chọn. Đây không phải UAT browser/live.
+- ESLint source thay đổi, Prettier, Vite build và diff check đạt. Phần sửa này được tách lên nhánh `fix/G94-529-FE-FIX-196-forecast-school-filter` từ `dev` sau khi PR #231 đã merge; live/UAT chưa làm.
+
 ## Kiểm nhận lần 2 → cân đối lần 2 — 30/11/2026
 
 - Thêm nút Cân đối lần 2 cạnh lý do BE trả: thiếu cân đối lần 2 hoặc cân đối đã cũ. Hiện cả ở thẻ từng lần và trạng thái cả hai lần chưa mở.

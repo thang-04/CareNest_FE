@@ -3,18 +3,24 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Breadcrumb, Button, DataTable, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { Tabs } from '@/components/ui/Tabs';
+import { WeekPicker } from '@/components/form/WeekPicker';
+import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
+import { useStockCampus } from '@/hooks/kitchen/useDryStock';
+import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
+import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 import { ForecastCountsTable, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useAuth } from '@/contexts/AuthContext';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
 import { createMissingSchoolForecasts } from '@/utils/kitchen/schoolForecast';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
-import { formatDate } from '@/utils/format';
-import { addDays } from '@/utils/week';
+import { formatDate, todayInput } from '@/utils/format';
+import { addDays, schoolWeekStart } from '@/utils/week';
 
 /** Cùng một nội dung cho modal từ cân đối và trang dự trù cả trường. */
 export function SchoolForecastWorkspace({ date, week, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const campus = useStockCampus();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -257,6 +263,22 @@ export function SchoolForecastWorkspace({ date, week, onClose }) {
   ) : (
     <div className="page">
       <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, title)} />
+      <div className="kb-toolbar">
+        <KbCampusFilter
+          campusId={ALL_CAMPUSES}
+          canPick={campus.canPick}
+          campuses={campus.campuses}
+          allLabel="Cả trường"
+          onChange={(campusId) => !saving && navigate(forecastScopePath(campusId, { week, date }))}
+        />
+        <WeekPicker
+          value={week}
+          thisWeek={schoolWeekStart(todayInput())}
+          disabled={saving}
+          onChange={(next) => navigate(forecastScopePath(ALL_CAMPUSES, { week: next, date }))}
+        />
+        <KbDateFilter value={date} onChange={(next) => !saving && navigate(forecastScopePath(ALL_CAMPUSES, { date: next }))} />
+      </div>
       <div className="page-actions">
         <Link className="btn" to={`/menu/nutrition?week=${week}&date=${date}&round=1`}>
           Về cân đối khẩu phần
