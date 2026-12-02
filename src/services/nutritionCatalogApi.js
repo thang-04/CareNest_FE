@@ -48,8 +48,12 @@ export const NORM_STEMS = {
   // Vi chất (BE NUT-26): tên trường BE trùng khóa FE (calciumMin, vitaminAMax…)
   ...Object.fromEntries(MICRONUTRIENTS.map((k) => [k, k])),
 };
+// Giá theo bữa (BE NUT-38): trường BE ↔ khóa bữa của form
+const SESSION_PRICE_FIELDS = { MORNING: 'morningPrice', LUNCH: 'lunchPrice', AFTERNOON: 'afternoonPrice' };
 const configFieldOf = (key) => {
   if (key === 'mealPrice') return 'price';
+  const session = Object.keys(SESSION_PRICE_FIELDS).find((s) => SESSION_PRICE_FIELDS[s] === key);
+  if (session) return `sessionPrices.${session}`;
   if (key === 'serviceFee') return 'serviceFee';
   if (key === 'budgetTolerancePct') return 'budgetTolerancePct';
   if (key === 'dailyKcalMin' || key === 'dailyKcalMax') return 'dailyKcal';
@@ -333,6 +337,9 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     id: v.id,
     effectiveFrom: v.effectiveFrom,
     price: v.mealPrice ?? null,
+    sessionPrices: Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [s, v[f] ?? ''])),
+    // Khoảng % năng lượng mặc định của bữa theo khối do BE trả (NUT-37): ô để trống thì BE chấm theo khoảng này
+    sessionKcalDefaults: Object.fromEntries((v.sessionKcalDefaults || []).map((d) => [d.session, [d.min, d.max]])),
     serviceFee: v.serviceFee ?? 0,
     budgetTolerancePct: v.budgetTolerancePct ?? 5,
     basis: v.normBasis || '',
@@ -369,6 +376,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ageGroupId,
     effectiveFrom,
     mealPrice: Number(g.price),
+    ...Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [f, numOrNull(g.sessionPrices?.[s])])),
     serviceFee: numOrNull(g.serviceFee) ?? 0,
     budgetTolerancePct: numOrNull(g.budgetTolerancePct) ?? 5,
     normBasis: text(basis),
@@ -395,6 +403,13 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
   const COMPARED_FIELDS = new Set([
     'ageGroupId',
     'mealPrice',
+    ...Object.values(SESSION_PRICE_FIELDS),
+    'morningKcalPctMin',
+    'morningKcalPctMax',
+    'lunchKcalPctMin',
+    'lunchKcalPctMax',
+    'afternoonKcalPctMin',
+    'afternoonKcalPctMax',
     'budgetTolerancePct',
     'normBasis',
     'dailyKcalMin',
@@ -627,6 +642,8 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
           mealsReadOnly: true,
           basis: latest?.basis || '',
           price: latest?.price ?? '',
+          sessionPrices: latest?.sessionPrices ?? {},
+          sessionKcalDefaults: latest?.sessionKcalDefaults ?? {},
           serviceFee: latest?.serviceFee ?? 0,
           budgetTolerancePct: latest?.budgetTolerancePct ?? 5,
           meals: (g.mealSessions || []).map((code) => ({ code, name: MEAL_SESSION_LABELS[code] || code, countAs: code })),

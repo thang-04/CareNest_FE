@@ -136,11 +136,14 @@ test('adapter: đúng đường dẫn và tham số lần cân đối', async ()
   await api.getBalance('2026-11-23', 1);
   await api.preview('2026-11-23', 1, { a: 1 });
   await api.save('2026-11-23', 1, { a: 2 });
+  // NUT-38: tick một số bữa ⇒ gửi `sessions` dạng LUNCH,AFTERNOON cho Spring đọc thành danh sách
+  await api.preview('2026-11-23', 2, { a: 3 }, ['LUNCH', 'AFTERNOON']);
   assert.deepEqual(calls, [
     ['get', '/nutrition/day-balances', { from: '2026-11-23', to: '2026-11-27' }],
     ['get', '/nutrition/day-balances/2026-11-23', { round: 1 }],
     ['post', '/nutrition/day-balances/2026-11-23/preview', { round: 1 }, { a: 1 }],
     ['put', '/nutrition/day-balances/2026-11-23', { round: 1 }, { a: 2 }],
+    ['post', '/nutrition/day-balances/2026-11-23/preview', { round: 2, sessions: 'LUNCH,AFTERNOON' }, { a: 3 }],
   ]);
 });
 

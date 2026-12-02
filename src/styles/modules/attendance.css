@@ -1058,3 +1058,18 @@
   padding-top: 0;
   padding-bottom: 0;
 }
+
+/* NUT-39: suất lệch số trẻ có mặt đúng buổi — chip cam có nền + icon */
+.dd-gap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: help;
+}

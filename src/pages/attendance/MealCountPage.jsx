@@ -76,7 +76,8 @@ function DayOverview({ counts }) {
         <StatCard tone="orange" label="Vắng" value={d.absent} />
         <StatCard tone={d.missing ? 'red' : 'gray'} label="Chưa điểm danh" value={d.missing} />
         <StatCard tone="teal" label="Tổng suất cả ngày" value={d.meals} />
-        <StatCard tone="blue" label="Bữa trong ngày" value={counts.length} />
+        {/* Số bữa khác nhau trong ngày, không phải số sổ (mỗi điểm trường một sổ mỗi bữa) */}
+        <StatCard tone="blue" label="Bữa trong ngày" value={new Set(counts.map((c) => c.session)).size} />
       </div>
     </div>
   );

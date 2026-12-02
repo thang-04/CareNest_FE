@@ -1,46 +1,81 @@
-import { useState } from 'react';
-import { DataTable, StatusBadge } from '@/components';
-import { Tabs } from '@/components/ui/Tabs';
+import { useEffect, useState } from 'react';
+import { DataTable } from '@/components';
+import { ErrorState } from '@/components/ui/States';
 import { NormStatusChip } from '@/components/menu-planning/MenuBadges';
-import { StatisticsNutrition } from '@/components/menu-planning/MenuStatistics';
-import { MEAL_SESSION_LABELS, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
-import { formatAmount, verdictOf } from '@/utils/menu-planning/dayBalance';
-
-const TABS = [
-  { key: 'origin', label: 'Động vật – thực vật' },
-  { key: 'meal', label: 'Theo bữa' },
-];
-
-const SESSION_COLUMNS = [
-  { key: 'session', header: 'Bữa ăn', render: (r) => MEAL_SESSION_LABELS[r.session] || r.session },
-  { key: 'kcal', header: 'Calo (kcal)', className: 'num', render: (r) => formatAmount(r.kcal, 1) },
-  { key: 'percent', header: 'Tỷ lệ đạt (%)', className: 'num', render: (r) => formatAmount(r.percent, 1) },
-  {
-    key: 'norm',
-    header: 'Định mức (%)',
-    className: 'num',
-    render: (r) => (r.min == null ? '—' : `${formatAmount(r.min)} – ${formatAmount(r.max)}`),
-  },
-  {
-    key: 'status',
-    header: 'Kết quả',
-    className: 'center',
-    render: (r) => (r.status === 'NA' ? '—' : <StatusBadge {...verdictOf(r.status)} />),
-  },
-];
+import { NormLegend, NormSummary, SessionFilter, SessionKcalTable, StatisticsNutrition } from '@/components/menu-planning/MenuStatistics';
+import { formatMoney } from '@/models/menu-planning/menuPlanningConstants';
+import { formatAmount } from '@/utils/menu-planning/dayBalance';
 
 /**
- * Thẻ "Thông tin dinh dưỡng 1 trẻ / ngày" của bản cân đối, cùng bố cục thẻ ở chi tiết thực đơn mẫu: tab cách xem, bảng,
- * chú giải màu và dòng cân đối tiền ăn. Mọi số do BE tính (evaluation của nhóm tuổi).
+ * Thẻ "Thông tin dinh dưỡng 1 trẻ / ngày" của bản cân đối: tóm tắt đạt/cần sửa, tick chọn bữa, bảng như PMS, calo từng
+ * bữa và cân đối tiền ăn. Mọi số do BE tính; tick bỏ bữa thì `loadSessions(sessions)` xin BE chấm lại bản đang sửa
+ * theo các bữa còn tick (NUT-38), phần còn lại của màn vẫn theo cả ngày.
  */
-export function BalanceNutrition({ evaluation }) {
-  const [tab, setTab] = useState('origin');
+export function BalanceNutrition({ evaluation, loadSessions }) {
+  const [chosen, setChosen] = useState(null);
+  const [filtered, setFiltered] = useState({ data: null, error: null, loading: false });
+  const served = (evaluation?.sessions || []).map((s) => s.session);
+
+  useEffect(() => {
+    if (!chosen || !loadSessions) {
+      setFiltered({ data: null, error: null, loading: false });
+      return undefined;
+    }
+    let alive = true;
+    setFiltered((f) => ({ ...f, error: null, loading: true }));
+    loadSessions(chosen)
+      .then((data) => alive && setFiltered({ data, error: null, loading: false }))
+      .catch((error) => alive && setFiltered({ data: null, error, loading: false }));
+    return () => {
+      alive = false;
+    };
+    // Bản đang sửa đổi (evaluation mới) thì chấm lại theo bữa đã tick
+  }, [chosen, evaluation, loadSessions]);
+
   if (!evaluation) return null;
+  const shown = chosen ? filtered.data : evaluation;
   const money = (v) => (v == null ? '—' : formatMoney(Number(v)));
+
+  return (
+    <section className="card td-daynut" aria-label="Thông tin dinh dưỡng 1 trẻ một ngày">
+      <div className="card__header td-daynut__head">
+        <h2 className="card__title">Thông tin dinh dưỡng 1 trẻ / ngày</h2>
+        {shown?.status && <NormStatusChip status={shown.status} />}
+      </div>
+      <div className={`card__body td-bal__nut ${filtered.loading ? 'td-busy' : ''}`}>
+        <div className="td-daynut__tabs">
+          <NormSummary evaluation={shown} />
+          {loadSessions && <SessionFilter sessions={served} value={chosen} onChange={setChosen} disabled={filtered.loading} />}
+        </div>
+        {chosen && filtered.error ? (
+          <ErrorState error={filtered.error} onRetry={() => setChosen([...chosen])} />
+        ) : shown ? (
+          <>
+            <StatisticsNutrition
+              stats={{
+                evaluation: shown,
+                // Bản cân đối luôn có định lượng
+                ingredients: [true],
+                costPerChild: shown.cost,
+                foodBudget: shown.foodBudget,
+                mealPrice: shown.mealPrice,
+              }}
+            />
+            <SessionKcalTable evaluation={shown} />
+            <NormLegend />
+            {shown.mealPrice != null && <BudgetTable evaluation={shown} money={money} />}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function BudgetTable({ evaluation, money }) {
   const budget = evaluation.foodBudget ?? evaluation.mealPrice ?? null;
   const cost = Number(evaluation.cost || 0);
   const over = budget != null && cost > Number(budget);
-  const budgetColumns = [
+  const columns = [
     { key: 'mealPrice', header: 'Giá suất ăn', className: 'money', render: () => money(evaluation.mealPrice) },
     { key: 'serviceFee', header: 'Phí dịch vụ', className: 'money', render: () => money(evaluation.serviceFee ?? 0) },
     {
@@ -61,43 +96,5 @@ export function BalanceNutrition({ evaluation }) {
       render: () => <b>{money(Math.abs(Number(budget) - cost))}</b>,
     },
   ];
-  // StatisticsNutrition đọc dạng của thống kê thực đơn; bản cân đối luôn có định lượng
-  const stats = {
-    evaluation,
-    ingredients: [true],
-    costPerChild: evaluation.cost,
-    foodBudget: evaluation.foodBudget,
-    mealPrice: evaluation.mealPrice,
-  };
-
-  return (
-    <section className="card td-daynut" aria-label="Thông tin dinh dưỡng 1 trẻ một ngày">
-      <div className="card__header td-daynut__head">
-        <h2 className="card__title">Thông tin dinh dưỡng 1 trẻ / ngày</h2>
-        {evaluation.status && <NormStatusChip status={evaluation.status} />}
-        <Tabs variant="pill" ariaLabel="Cách xem" items={TABS} value={tab} onChange={setTab} />
-      </div>
-      <div className="card__body td-bal__nut">
-        {tab === 'origin' ? (
-          <StatisticsNutrition stats={stats} />
-        ) : (
-          <DataTable columns={SESSION_COLUMNS} rows={evaluation.sessions || []} rowKey="session" empty={{ title: 'Chưa có số liệu' }} />
-        )}
-        <p className="td-daynut__legend text-sm">
-          <span>
-            <i className="td-eval__dot td-eval__dot--ok" /> Đạt chuẩn
-          </span>
-          <span>
-            <i className="td-eval__dot td-eval__dot--low" /> Thấp so với chuẩn
-          </span>
-          <span>
-            <i className="td-eval__dot td-eval__dot--high" /> Cao so với chuẩn
-          </span>
-        </p>
-        {evaluation.mealPrice != null && (
-          <DataTable columns={budgetColumns} rows={[{ id: 'budget' }]} empty={{ title: 'Chưa có số liệu' }} />
-        )}
-      </div>
-    </section>
-  );
+  return <DataTable columns={columns} rows={[{ id: 'budget' }]} empty={{ title: 'Chưa có số liệu' }} />;
 }

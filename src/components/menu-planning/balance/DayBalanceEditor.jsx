@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
 import { Save } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/Tabs';
@@ -100,11 +100,21 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
     };
   });
 
+  const groups = (view?.ageGroups || []).filter((g) => g.block === block);
+  const group = groups.find((g) => String(g.ageGroupId) === tab) || (tab === SUMMARY ? null : groups[0]);
+  const groupKey = group ? String(group.ageGroupId) : null;
+  // Tick lọc bữa ở thẻ dinh dưỡng: BE chấm lại bản đang sửa theo các bữa đã chọn, không đổi bản đang xem
+  const loadSessions = useCallback(
+    async (sessions) => {
+      const next = await dayBalanceApi.preview(date, round, toBalanceRequest(view), sessions);
+      return next.groups.find((g) => String(g.ageGroupId) === groupKey)?.evaluation ?? null;
+    },
+    [date, round, view, groupKey],
+  );
+
   if (query.error) return <ErrorState error={query.error} onRetry={query.reload} />;
   if (query.loading || !view) return <LoadingState />;
 
-  const groups = view.ageGroups.filter((g) => g.block === block);
-  const group = groups.find((g) => String(g.ageGroupId) === tab) || (tab === SUMMARY ? null : groups[0]);
   const evaluationOf = (v) => group && v?.groups.find((g) => String(g.ageGroupId) === String(group.ageGroupId))?.evaluation;
   const evaluation = evaluationOf(view);
   const sessions = group?.sessions || [...new Set(groups.flatMap((g) => g.sessions))];
@@ -186,7 +196,7 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
                 onEdit={editable ? (edit) => recalculate({ edits: [edit] }) : undefined}
               />
               {evaluation ? (
-                <BalanceNutrition evaluation={evaluation} />
+                <BalanceNutrition evaluation={evaluation} loadSessions={loadSessions} />
               ) : (
                 <section className="card">
                   <EmptyState title="Chưa có số liệu dinh dưỡng" />

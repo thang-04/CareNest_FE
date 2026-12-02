@@ -477,6 +477,10 @@ test('lưu Thiết lập lên BE: một POST /batch chứa mọi nhóm đổi; k
     ageGroupId: '13',
     effectiveFrom: '2099-01-01',
     mealPrice: 32000,
+    // NUT-38: chưa tách giá theo bữa ⇒ gửi null, BE giữ giá ngày
+    morningPrice: null,
+    lunchPrice: null,
+    afternoonPrice: null,
     // NUT-19: phí dịch vụ để trống gửi 0, biên tiền để trống gửi 5%
     serviceFee: 0,
     budgetTolerancePct: 5,

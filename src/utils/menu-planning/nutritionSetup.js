@@ -50,10 +50,10 @@ export const DEFAULT_CONVERSION_FACTORS = {
   lipidKcalPerG: 9.3,
   glucidKcalPerG: 4.1,
   animalProteinShare: 0.6,
-  animalLipidShare: 0.6,
+  animalLipidShare: 0.7,
 };
 /** Khóa định mức đi cùng payload (mock dùng); BE thật tự tính năng lượng khuyến nghị và khoảng P:L:G nên API bỏ qua các khóa này. */
-const SUBMITTED_NORM_KEYS = [KCAL_NORM.key, ...STRUCTURE_NORM_COLUMNS.map((c) => c.key)];
+const SUBMITTED_NORM_KEYS = [KCAL_NORM.key, ...STRUCTURE_NORM_COLUMNS.map((c) => c.key), ...Object.values(SESSION_NORM_KEYS)];
 
 const toNum = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
@@ -164,6 +164,9 @@ export const toSetupForm = (setups, today) => ({
     enabled: s.enabled,
     originalEnabled: s.enabled,
     price: String(s.price ?? ''),
+    sessionPrices: Object.fromEntries(Object.keys(SESSION_NORM_KEYS).map((k) => [k, String(s.sessionPrices?.[k] ?? '')])),
+    sessionKcalDefaults: s.sessionKcalDefaults || {},
+    serviceFee: String(s.serviceFee ?? 0),
     budgetTolerancePct: String(s.budgetTolerancePct ?? 5),
     meals: s.meals.map((m) => ({ code: m.code, name: m.name, countAs: m.countAs })),
     // Số sau của vi chất có thể null (chỉ cần đạt tối thiểu) ⇒ ô trống, không thành chữ "null"
@@ -185,6 +188,8 @@ export const toSetupPayload = (form) => ({
     enabled: g.enabled,
     originalEnabled: g.originalEnabled,
     price: g.price,
+    sessionPrices: g.sessionPrices,
+    serviceFee: g.serviceFee,
     budgetTolerancePct: g.budgetTolerancePct,
     meals: g.meals.map(({ code, name, countAs }) => ({ code, name: name.trim(), countAs })),
     norms: Object.fromEntries(SUBMITTED_NORM_KEYS.map((key) => [key, g.norms[key]])),
