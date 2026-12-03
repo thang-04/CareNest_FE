@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
-import { NormRowBadge, NormStatusChip } from '@/components/menu-planning/MenuBadges';
-import { NormLegend, NormSummary, NormValue, SessionFilter, StatisticsNutrition } from '@/components/menu-planning/MenuStatistics';
+import { NormRowBadge } from '@/components/menu-planning/MenuBadges';
+import {
+  EvaluationChip,
+  NormLegend,
+  NormSummary,
+  NormValue,
+  SessionFilter,
+  StatisticsNutrition,
+} from '@/components/menu-planning/MenuStatistics';
 import { useMenuStatistics } from '@/hooks/menu-planning/useMealPlan';
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 
@@ -41,7 +48,7 @@ export function MealNutritionCard({
     <section className="card td-daynut" aria-label="Thông tin dinh dưỡng 1 trẻ một ngày">
       <div className="card__header td-daynut__head">
         <h2 className="card__title">Thông tin dinh dưỡng 1 trẻ / ngày</h2>
-        {ev.status && <NormStatusChip status={ev.status} />}
+        <EvaluationChip evaluation={ev} />
       </div>
       <div className={`card__body ${statsQ.loading && stats ? 'td-busy' : ''}`}>
         {/* Một hàng công cụ: nhóm tuổi bên trái, cách xem bên phải; chú giải màu nằm dưới bảng */}

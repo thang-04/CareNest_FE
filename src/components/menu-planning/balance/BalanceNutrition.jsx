@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { DataTable } from '@/components';
 import { ErrorState } from '@/components/ui/States';
-import { NormStatusChip } from '@/components/menu-planning/MenuBadges';
-import { NormLegend, NormSummary, SessionFilter, SessionKcalTable, StatisticsNutrition } from '@/components/menu-planning/MenuStatistics';
+import {
+  EvaluationChip,
+  NormLegend,
+  NormSummary,
+  SessionFilter,
+  SessionKcalTable,
+  StatisticsNutrition,
+} from '@/components/menu-planning/MenuStatistics';
 import { formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { formatAmount } from '@/utils/menu-planning/dayBalance';
 
@@ -40,7 +46,7 @@ export function BalanceNutrition({ evaluation, loadSessions }) {
     <section className="card td-daynut" aria-label="Thông tin dinh dưỡng 1 trẻ một ngày">
       <div className="card__header td-daynut__head">
         <h2 className="card__title">Thông tin dinh dưỡng 1 trẻ / ngày</h2>
-        {shown?.status && <NormStatusChip status={shown.status} />}
+        <EvaluationChip evaluation={shown} />
       </div>
       <div className={`card__body td-bal__nut ${filtered.loading ? 'td-busy' : ''}`}>
         <div className="td-daynut__tabs">

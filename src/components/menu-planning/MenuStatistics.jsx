@@ -1,5 +1,7 @@
 import { DataTable } from '@/components';
 import { Checkbox } from '@/components/form/Checkbox';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { NormStatusChip } from '@/components/menu-planning/MenuBadges';
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 
 /*
@@ -62,14 +64,30 @@ const SUMMARY_LABELS = {
   animalLipidShare: 'Béo ĐV/tổng béo',
 };
 
-/** Dòng tóm tắt đầu bảng: "Đạt x/y chỉ tiêu · Cần sửa: …" — đếm các chỉ tiêu BE đã chấm (kể cả calo từng bữa). */
-export function NormSummary({ evaluation }) {
+// Các chỉ tiêu BE đã chấm (kể cả calo từng bữa) cho dòng tóm tắt và chip đầu thẻ
+const summaryItems = (evaluation) => {
   const rows = (evaluation?.rows || []).filter((r) => SUMMARY_LABELS[r.key] && CHIP[r.status]);
   const sessions = (evaluation?.sessions || []).filter((s) => CHIP[s.status]);
-  const items = [
+  return [
     ...rows.map((r) => ({ key: r.key, label: SUMMARY_LABELS[r.key], status: r.status })),
     ...sessions.map((s) => ({ key: `s-${s.session}`, label: `Calo ${MEAL_SESSION_LABELS[s.session] || s.session}`, status: s.status })),
   ];
+};
+
+/**
+ * Chip đầu thẻ theo `status` BE. BE chỉ xét chỉ tiêu chính; tỷ lệ ĐV/TV, tỷ lệ từng loại, calo từng bữa chỉ cảnh báo
+ * ⇒ status OK mà còn mục chưa đạt thì ghi rõ "Đạt chỉ tiêu chính", không để chip "Trong định mức" cạnh dòng "Cần sửa".
+ */
+export function EvaluationChip({ evaluation }) {
+  if (!evaluation?.status) return null;
+  const pending = summaryItems(evaluation).filter((i) => i.status !== 'OK').length;
+  if (evaluation.status === 'OK' && pending > 0) return <StatusBadge tone="orange" label={`Đạt chỉ tiêu chính · ${pending} mục cần xem`} />;
+  return <NormStatusChip status={evaluation.status} />;
+}
+
+/** Dòng tóm tắt đầu bảng: "Đạt x/y chỉ tiêu · Cần sửa: …". */
+export function NormSummary({ evaluation }) {
+  const items = summaryItems(evaluation);
   if (!items.length) return null;
   const failed = items.filter((i) => i.status !== 'OK');
   return (
@@ -112,12 +130,16 @@ export function SessionFilter({ sessions, value, onChange, disabled }) {
   return (
     <fieldset className="td-sfilter" disabled={disabled}>
       <legend className="td-sfilter__legend text-sm">Tính theo bữa</legend>
-      {served.map((s) => (
-        <label key={s} className="checkbox td-sfilter__item">
-          <Checkbox checked={chosen.includes(s)} onChange={() => toggle(s)} />
-          {MEAL_SESSION_LABELS[s] || s}
-        </label>
-      ))}
+      {served.map((s) => {
+        // Bữa duy nhất còn tick thì khóa, không để bấm mà không có phản hồi
+        const only = chosen.length === 1 && chosen[0] === s;
+        return (
+          <label key={s} className="checkbox td-sfilter__item" title={only ? 'Phải chọn ít nhất một bữa' : undefined}>
+            <Checkbox checked={chosen.includes(s)} disabled={only} onChange={() => toggle(s)} />
+            {MEAL_SESSION_LABELS[s] || s}
+          </label>
+        );
+      })}
     </fieldset>
   );
 }

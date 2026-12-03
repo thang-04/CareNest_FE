@@ -3427,6 +3427,7 @@
 }
 .td-setup-input-table th[scope='row'] {
   width: 36%;
+  white-space: normal;
 }
 .td-setup-input-table th:nth-child(2),
 .td-setup-input-table td:nth-child(2),
@@ -3436,8 +3437,10 @@
 }
 .td-setup-table-input {
   display: block;
-  width: 120px;
-  max-width: 100%;
+  /* Co theo ô: lưới định mức hai cột hẹp ở màn 1280–1440 */
+  width: 100%;
+  min-width: 64px;
+  max-width: 120px;
   margin-inline: auto;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -3460,7 +3463,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 900px) {
+/* Dưới 1500px hai cột chỉ còn ~290–370px: ô nhập định mức bị bóp, nên xếp một cột */
+@media (max-width: 1499px) {
   .td-setup-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4675,6 +4679,17 @@
   margin: 0 0 var(--space-2);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
+}
+/* Hai cột Từ/Đến rộng bằng nhau (bỏ độ rộng cột đơn vị của bảng mục 01) */
+.td-skcal__table th:nth-child(n + 2),
+.td-skcal__table td:nth-child(n + 2) {
+  width: 30%;
+}
+.td-setup-sub__hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
 }
 .td-setup-input-table th.td-setup-sub {
   padding-left: var(--space-6);

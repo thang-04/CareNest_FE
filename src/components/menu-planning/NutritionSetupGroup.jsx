@@ -428,12 +428,24 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
         description="% nhu cầu năng lượng cả ngày của mỗi bữa. Để trống thì dùng mặc định theo khối tuổi."
       />
       <DataTable
-        className="td-setup-input-table"
+        className="td-setup-input-table td-skcal__table"
         rowKey="session"
         rows={sessions.map((s) => ({ session: s }))}
         empty={{ title: 'Nhóm chưa có bữa' }}
         columns={[
-          { key: 'session', header: 'Bữa', render: ({ session }) => MEAL_SESSION_LABELS[session] || session },
+          {
+            key: 'session',
+            header: 'Bữa',
+            render: ({ session }) => {
+              const [dMin, dMax] = defaults[session] || [];
+              return (
+                <>
+                  {MEAL_SESSION_LABELS[session] || session}
+                  <span className="td-setup-sub__hint">{dMin == null ? 'Không có mặc định' : `Mặc định ${dMin}–${dMax}%`}</span>
+                </>
+              );
+            },
+          },
           ...[0, 1].map((i) => ({
             key: i ? 'max' : 'min',
             header: i ? 'Đến (%)' : 'Từ (%)',
@@ -470,15 +482,6 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
               );
             },
           })),
-          {
-            key: 'default',
-            header: 'Mặc định',
-            className: 'center muted nowrap',
-            render: ({ session }) => {
-              const [dMin, dMax] = defaults[session] || [];
-              return dMin == null ? 'Không có' : `${dMin}–${dMax}%`;
-            },
-          },
         ]}
       />
       {canEdit && customised && (
