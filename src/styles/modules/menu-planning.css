@@ -2196,21 +2196,6 @@
   white-space: nowrap;
 }
 
-.td-stat-table td.td-stat--ok {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-}
-
-.td-stat-table td.td-stat--low {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-fg);
-}
-
-.td-stat-table td.td-stat--high {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-fg);
-}
-
 .td-stat-table tfoot td {
   border-top: 1px solid var(--border-strong);
 }
@@ -2861,17 +2846,6 @@
   gap: var(--space-2);
   white-space: nowrap;
 }
-.td-daynut__legend .td-eval__dot {
-  margin-left: 0;
-}
-.td-daynut--ok {
-  color: var(--color-success-fg);
-  font-weight: var(--fw-semibold);
-}
-.td-daynut--low {
-  color: var(--color-danger-fg);
-  font-weight: var(--fw-semibold);
-}
 .td-daynut--high {
   color: var(--color-warning-fg);
   font-weight: var(--fw-semibold);
@@ -3453,6 +3427,7 @@
 }
 .td-setup-input-table th[scope='row'] {
   width: 36%;
+  white-space: normal;
 }
 .td-setup-input-table th:nth-child(2),
 .td-setup-input-table td:nth-child(2),
@@ -3462,8 +3437,10 @@
 }
 .td-setup-table-input {
   display: block;
-  width: 120px;
-  max-width: 100%;
+  /* Co theo ô: lưới định mức hai cột hẹp ở màn 1280–1440 */
+  width: 100%;
+  min-width: 64px;
+  max-width: 120px;
   margin-inline: auto;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -3486,7 +3463,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 900px) {
+/* Dưới 1500px hai cột chỉ còn ~290–370px: ô nhập định mức bị bóp, nên xếp một cột */
+@media (max-width: 1499px) {
   .td-setup-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4639,4 +4617,81 @@
 }
 .td-bal__tabs {
   justify-content: space-between;
+}
+
+/* Chỉ tiêu có đánh giá: chip có nền + icon thay cho chỉ đổi màu chữ (DESIGN.md §3.2) */
+.td-nchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.td-nchip--ok {
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+.td-nchip--low {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+.td-nchip--high {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+.td-nchip__icon {
+  font-size: var(--fs-xs);
+}
+.td-nsum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.td-nsum__sep {
+  color: var(--color-text-secondary);
+}
+.td-sfilter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.td-sfilter__legend {
+  float: left;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+.td-stat-hint {
+  display: block;
+  font-weight: var(--fw-regular);
+}
+.td-skcal,
+.td-daynut__meals {
+  margin-top: var(--space-4);
+}
+.td-skcal__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+/* Hai cột Từ/Đến rộng bằng nhau (bỏ độ rộng cột đơn vị của bảng mục 01) */
+.td-skcal__table th:nth-child(n + 2),
+.td-skcal__table td:nth-child(n + 2) {
+  width: 30%;
+}
+.td-setup-sub__hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+.td-setup-input-table th.td-setup-sub {
+  padding-left: var(--space-6);
+  font-weight: var(--fw-regular);
 }

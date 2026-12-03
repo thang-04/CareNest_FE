@@ -477,6 +477,10 @@ test('lưu Thiết lập lên BE: một POST /batch chứa mọi nhóm đổi; k
     ageGroupId: '13',
     effectiveFrom: '2099-01-01',
     mealPrice: 32000,
+    // NUT-38: chưa tách giá theo bữa ⇒ gửi null, BE giữ giá ngày
+    morningPrice: null,
+    lunchPrice: null,
+    afternoonPrice: null,
     // NUT-19: phí dịch vụ để trống gửi 0, biên tiền để trống gửi 5%
     serviceFee: 0,
     budgetTolerancePct: 5,
@@ -560,6 +564,40 @@ test('lưu Thiết lập lên BE: một POST /batch chứa mọi nhóm đổi; k
     ['12 2099-02-01'],
     'chỉ gửi nhóm đổi',
   );
+
+  // Căn cứ chung khác căn cứ riêng của nhóm, nhưng nhóm giữ căn cứ của mình (chưa sửa ô chung) ⇒ không sinh bản mới
+  calls = [];
+  const ownBasis = await api.saveNutritionSetups({
+    effectiveFrom: '2099-02-01',
+    basis: 'Căn cứ của nhóm khác',
+    groups: [group('ag-4', { norms: unchanged, basis: 'TT 28/2016' })],
+  });
+  assert.equal(ownBasis.saved, 0);
+  assert.ok(!calls.some((c) => c.method !== 'get'));
+});
+
+test('lưu Thiết lập lên BE: định mức không nhập ở màn này (gam, vi chất) giữ số của bản gần nhất, không gửi null', async () => {
+  calls = [];
+  await api.saveNutritionSetups({
+    effectiveFrom: '2099-03-01',
+    basis: 'TT 28/2016',
+    groups: [
+      {
+        ageGroupId: 'ag-4',
+        enabled: true,
+        price: '35000',
+        meals: [],
+        dailyKcal: ['1230', '1320'],
+        norms: { kcal: ['615', '726'], lunchKcalPct: ['30', '35'] },
+      },
+    ],
+  });
+  const [item] = calls.find((c) => c.url === '/nutrition/age-group-configs/batch').body.items;
+  assert.equal(item.mealPrice, 35000);
+  assert.deepEqual([item.animalLipidGMin, item.animalLipidGMax], [10, 14], 'gam lấy từ bản gần nhất');
+  assert.deepEqual([item.lunchKcalPctMin, item.lunchKcalPctMax], [30, 35], 'ô đã nhập thắng bản cũ');
+  assert.equal(item.calciumMin, null, 'bản cũ không có thì vẫn null');
+  assert.ok(!('kcalMin' in item), 'năng lượng khuyến nghị do BE tính, không gửi lên (NUT-33)');
 });
 
 test('lưu Thiết lập lên BE: lỗi items[i].x của /batch → ô của đúng nhóm tuổi; lỗi chung giữ nguyên', async () => {

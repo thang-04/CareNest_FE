@@ -97,7 +97,8 @@ export default function MenuTemplateEditorPage() {
   const shownItems = useMemo(() => dayItems(form.items, currentDay), [form.items, currentDay]);
   const bySession = itemsBySession(shownItems);
   const statsItems = useMemo(() => toStatisticsItems(shownItems).map((i) => ({ ...i, dishId: Number(i.dishId) })), [shownItems]);
-  const statsQ = useMenuStatistics(currentGroup && statsItems.length ? { ageGroupId: Number(currentGroup), items: statsItems } : null);
+  const statsQuery = currentGroup && statsItems.length ? { ageGroupId: Number(currentGroup), items: statsItems } : null;
+  const statsQ = useMenuStatistics(statsQuery);
   // Đổi ngày/nhóm tuổi: giữ số liệu lần trước (làm mờ) tới khi BE trả số mới, không nhấp nháy khung chờ
   const shownStats = statsQ.data ?? statsQ.stale;
   const dirty = JSON.stringify(toTemplateRequest(form)) !== JSON.stringify(toTemplateRequest(data ? toForm(data) : EMPTY));
@@ -256,6 +257,7 @@ export default function MenuTemplateEditorPage() {
           ageGroups={groups}
           ageGroupId={currentGroup}
           onAgeGroup={setAgeGroupId}
+          query={statsQuery}
           statsQ={{ ...statsQ, data: shownStats }}
           hasItems={shownItems.length > 0}
         />

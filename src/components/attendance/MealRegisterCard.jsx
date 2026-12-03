@@ -4,6 +4,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { FormField } from '@/components/form/FormField';
 import { MealCountStatusBadge } from '@/components/attendance/AttendanceBadges';
 import { unlockAttendanceDay } from '@/services/attendance/attendanceService';
@@ -52,6 +53,28 @@ function ReturnButton({ line, onReturn }) {
   );
 }
 
+const partOf = (session) => (session === 'AFTERNOON' ? 'chiều' : 'sáng');
+
+/**
+ * NUT-39: suất của bữa khác số trẻ có mặt đúng buổi đó (BE `sessionPresent`) ⇒ chip cam "Lệch n" kèm lý do thường gặp.
+ * Chỉ để soát, không đổi số suất.
+ */
+function PresenceGap({ servings, sessionPresent, session }) {
+  if (sessionPresent == null || servings === sessionPresent) return null;
+  const gap = servings - sessionPresent;
+  const reason =
+    gap > 0
+      ? `Suất nhiều hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: trẻ nghỉ nửa buổi vẫn giữ bữa theo công tắc ăn hoặc chưa đến lớp.`
+      : `Suất ít hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: có trẻ tắt bữa này hoặc nghỉ nửa buổi.`;
+  return (
+    <Tooltip content={reason}>
+      <span className="dd-gap" tabIndex={0}>
+        <AlertTriangle size={12} aria-hidden="true" /> Lệch {gap > 0 ? `+${gap}` : gap}
+      </span>
+    </Tooltip>
+  );
+}
+
 function PastUnconfirmedBadge() {
   return <StatusBadge tone="gray" label="Ngày đã qua, chưa xác nhận" />;
 }
@@ -83,6 +106,7 @@ function MealPanel({ count, md, onReturn, pastUnconfirmed }) {
             <tr>
               <th>Lớp</th>
               <th className="num">Có mặt</th>
+              <th className="num">Có mặt buổi {partOf(count.session)}</th>
               <th className="num">Vắng</th>
               <th className="num">Chưa ĐD</th>
               <th className="num">Số suất</th>
@@ -94,9 +118,13 @@ function MealPanel({ count, md, onReturn, pastUnconfirmed }) {
               <tr key={l.classId}>
                 <ClassNameCell line={l} />
                 <td className="num">{l.present}</td>
+                <td className="num">{l.sessionPresent ?? '—'}</td>
                 <td className="num">{l.absent}</td>
                 <td className={`num ${l.missing ? 'text-danger' : 'muted'}`}>{l.missing || '—'}</td>
-                <td className="num fw-600">{l.normal + l.substitute}</td>
+                <td className="num fw-600">
+                  {l.normal + l.substitute}{' '}
+                  <PresenceGap servings={l.normal + l.substitute} sessionPresent={l.sessionPresent} session={count.session} />
+                </td>
                 {actions && (
                   <td className="cell--actions">
                     <ReturnButton line={l} onReturn={onReturn} />
@@ -247,7 +275,18 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                     <td className={`num ${l.missing ? 'text-danger' : 'muted'}`}>{l.missing || '—'}</td>
                     {day.sessions.map((sKey) => (
                       <td key={sKey} className={`num ${l.meals[sKey] ? '' : 'muted'}`}>
-                        {l.meals[sKey] ? <ServingCell meal={l.meals[sKey]} /> : '—'}
+                        {l.meals[sKey] ? (
+                          <>
+                            <ServingCell meal={l.meals[sKey]} />{' '}
+                            <PresenceGap
+                              servings={l.meals[sKey].normal + l.meals[sKey].substitute}
+                              sessionPresent={l.meals[sKey].sessionPresent}
+                              session={sKey}
+                            />
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     ))}
                     <td className="num fw-600">{l.normal + l.substitute}</td>

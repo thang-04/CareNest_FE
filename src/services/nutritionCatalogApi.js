@@ -48,8 +48,12 @@ export const NORM_STEMS = {
   // Vi chất (BE NUT-26): tên trường BE trùng khóa FE (calciumMin, vitaminAMax…)
   ...Object.fromEntries(MICRONUTRIENTS.map((k) => [k, k])),
 };
+// Giá theo bữa (BE NUT-38): trường BE ↔ khóa bữa của form
+const SESSION_PRICE_FIELDS = { MORNING: 'morningPrice', LUNCH: 'lunchPrice', AFTERNOON: 'afternoonPrice' };
 const configFieldOf = (key) => {
   if (key === 'mealPrice') return 'price';
+  const session = Object.keys(SESSION_PRICE_FIELDS).find((s) => SESSION_PRICE_FIELDS[s] === key);
+  if (session) return `sessionPrices.${session}`;
   if (key === 'serviceFee') return 'serviceFee';
   if (key === 'budgetTolerancePct') return 'budgetTolerancePct';
   if (key === 'dailyKcalMin' || key === 'dailyKcalMax') return 'dailyKcal';
@@ -333,6 +337,9 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     id: v.id,
     effectiveFrom: v.effectiveFrom,
     price: v.mealPrice ?? null,
+    sessionPrices: Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [s, v[f] ?? ''])),
+    // Khoảng % năng lượng mặc định của bữa theo khối do BE trả (NUT-37): ô để trống thì BE chấm theo khoảng này
+    sessionKcalDefaults: Object.fromEntries((v.sessionKcalDefaults || []).map((d) => [d.session, [d.min, d.max]])),
     serviceFee: v.serviceFee ?? 0,
     budgetTolerancePct: v.budgetTolerancePct ?? 5,
     basis: v.normBasis || '',
@@ -365,10 +372,20 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ageToMonths: g.ageToMonths ?? null,
   });
 
-  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId) => ({
+  // Định mức không nhập trên màn này (vi chất, gam…) lấy lại từ bản gần nhất, không gửi null làm mất số cũ
+  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId, latest = null) => ({
+    ...Object.fromEntries(
+      Object.entries(NORM_STEMS)
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .flatMap(([, stem]) => [
+          [`${stem}Min`, latest?.[`${stem}Min`] ?? null],
+          [`${stem}Max`, latest?.[`${stem}Max`] ?? null],
+        ]),
+    ),
     ageGroupId,
     effectiveFrom,
     mealPrice: Number(g.price),
+    ...Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [f, numOrNull(g.sessionPrices?.[s])])),
     serviceFee: numOrNull(g.serviceFee) ?? 0,
     budgetTolerancePct: numOrNull(g.budgetTolerancePct) ?? 5,
     normBasis: text(basis),
@@ -380,7 +397,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ...Object.fromEntries(
       // Năng lượng khuyến nghị và khoảng đạm/béo/đường do BE đặt (NUT-33), không gửi lên
       Object.entries(NORM_STEMS)
-        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key) && g.norms && key in g.norms)
         .flatMap(([key, stem]) => {
           const [min, max] = g.norms?.[key] || [];
           return [
@@ -395,6 +412,13 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
   const COMPARED_FIELDS = new Set([
     'ageGroupId',
     'mealPrice',
+    ...Object.values(SESSION_PRICE_FIELDS),
+    'morningKcalPctMin',
+    'morningKcalPctMax',
+    'lunchKcalPctMin',
+    'lunchKcalPctMax',
+    'afternoonKcalPctMin',
+    'afternoonKcalPctMax',
     'budgetTolerancePct',
     'normBasis',
     'dailyKcalMin',
@@ -627,6 +651,8 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
           mealsReadOnly: true,
           basis: latest?.basis || '',
           price: latest?.price ?? '',
+          sessionPrices: latest?.sessionPrices ?? {},
+          sessionKcalDefaults: latest?.sessionKcalDefaults ?? {},
           serviceFee: latest?.serviceFee ?? 0,
           budgetTolerancePct: latest?.budgetTolerancePct ?? 5,
           meals: (g.mealSessions || []).map((code) => ({ code, name: MEAL_SESSION_LABELS[code] || code, countAs: code })),
@@ -656,9 +682,10 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
         if (g.originalEnabled !== undefined && g.enabled !== g.originalEnabled) {
           statuses.push({ ageGroupId: beId, enabled: g.enabled });
         }
-        if (payload.statusOnly) continue;
-        const body = toConfigRequest(g, payload.effectiveFrom, payload.basis, beId);
+        // Nhóm đang tắt chỉ gửi trạng thái: ô nhập bị ẩn nên không có gì để lưu
+        if (payload.statusOnly || g.enabled === false) continue;
         const latest = (await versionsOf(beId))[0];
+        const body = toConfigRequest(g, payload.effectiveFrom, g.basis ?? payload.basis, beId, latest);
         if (latest && sameConfig(body, { serviceFee: 0, budgetTolerancePct: 5, ...latest, ageGroupId: beId })) continue;
         changed.push({ ageGroupId: g.ageGroupId, body });
       }
