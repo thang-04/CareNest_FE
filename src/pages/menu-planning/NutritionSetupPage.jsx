@@ -204,7 +204,7 @@ function NutritionSetupForYear({ schoolYear }) {
   const save = async () => {
     if (!statusOnly && hasErrors(validateNutritionSetup(form, today, validateOpts))) return;
     try {
-      await saveNutritionSetups({ ...toSetupPayload(form), statusOnly }, user);
+      await saveNutritionSetups({ ...toSetupPayload(form, baseline.basis), statusOnly }, user);
       toast.success('Đã lưu thiết lập dinh dưỡng.');
       setDirty(false);
       setSubmitted(false);

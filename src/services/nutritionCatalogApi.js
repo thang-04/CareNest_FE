@@ -372,7 +372,16 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ageToMonths: g.ageToMonths ?? null,
   });
 
-  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId) => ({
+  // Định mức không nhập trên màn này (vi chất, gam…) lấy lại từ bản gần nhất, không gửi null làm mất số cũ
+  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId, latest = null) => ({
+    ...Object.fromEntries(
+      Object.entries(NORM_STEMS)
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .flatMap(([, stem]) => [
+          [`${stem}Min`, latest?.[`${stem}Min`] ?? null],
+          [`${stem}Max`, latest?.[`${stem}Max`] ?? null],
+        ]),
+    ),
     ageGroupId,
     effectiveFrom,
     mealPrice: Number(g.price),
@@ -388,7 +397,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ...Object.fromEntries(
       // Năng lượng khuyến nghị và khoảng đạm/béo/đường do BE đặt (NUT-33), không gửi lên
       Object.entries(NORM_STEMS)
-        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key) && g.norms && key in g.norms)
         .flatMap(([key, stem]) => {
           const [min, max] = g.norms?.[key] || [];
           return [
@@ -673,9 +682,10 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
         if (g.originalEnabled !== undefined && g.enabled !== g.originalEnabled) {
           statuses.push({ ageGroupId: beId, enabled: g.enabled });
         }
-        if (payload.statusOnly) continue;
-        const body = toConfigRequest(g, payload.effectiveFrom, payload.basis, beId);
+        // Nhóm đang tắt chỉ gửi trạng thái: ô nhập bị ẩn nên không có gì để lưu
+        if (payload.statusOnly || g.enabled === false) continue;
         const latest = (await versionsOf(beId))[0];
+        const body = toConfigRequest(g, payload.effectiveFrom, g.basis ?? payload.basis, beId, latest);
         if (latest && sameConfig(body, { serviceFee: 0, budgetTolerancePct: 5, ...latest, ageGroupId: beId })) continue;
         changed.push({ ageGroupId: g.ageGroupId, body });
       }

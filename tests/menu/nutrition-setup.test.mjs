@@ -65,6 +65,33 @@ test('dữ liệu hợp lệ không có lỗi', () => {
   assert.deepEqual(validateNutritionSetup({ effectiveFrom: TODAY, groups: [group()] }, TODAY), {});
 });
 
+test('nhóm đang tắt chưa có giá không chặn lưu các nhóm khác', () => {
+  const off = group({ ageGroupId: 'ag-1', enabled: false, price: '', meals: [], norms: {} });
+  assert.deepEqual(validateNutritionSetup({ effectiveFrom: TODAY, groups: [off, group()] }, TODAY), {});
+  // Bật lại thì phải nhập giá như thường
+  const on = validateNutritionSetup({ effectiveFrom: TODAY, groups: [{ ...off, enabled: true }] }, TODAY);
+  assert.ok(on['ag-1.price']);
+});
+
+test('căn cứ: chưa sửa ô chung thì mỗi nhóm giữ căn cứ riêng; sửa thì áp cho mọi nhóm', () => {
+  const form = {
+    effectiveFrom: TODAY,
+    reason: '',
+    basis: 'Nhà trẻ 600–770 kcal',
+    groups: [group({ ageGroupId: 'ag-1', basis: 'Nhà trẻ 600–770 kcal' }), group({ ageGroupId: 'ag-4', basis: 'Mẫu giáo 615–726 kcal' })],
+  };
+  const kept = toSetupPayload(form, 'Nhà trẻ 600–770 kcal');
+  assert.deepEqual(
+    kept.groups.map((g) => g.basis),
+    ['Nhà trẻ 600–770 kcal', 'Mẫu giáo 615–726 kcal'],
+  );
+  const edited = toSetupPayload({ ...form, basis: ' TT 28/2016 ' }, 'Nhà trẻ 600–770 kcal');
+  assert.deepEqual(
+    edited.groups.map((g) => g.basis),
+    ['TT 28/2016', 'TT 28/2016'],
+  );
+});
+
 test('nhu cầu năng lượng cả ngày: đủ hai đầu, tối thiểu ≤ tối đa, chỉ báo tại ô dailyKcal', () => {
   const check = (dailyKcal) => validateNutritionSetup({ effectiveFrom: TODAY, groups: [group({ dailyKcal })] }, TODAY);
 

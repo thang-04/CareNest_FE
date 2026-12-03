@@ -160,6 +160,7 @@ export const toSetupForm = (setups, today) => ({
   basis: setups.find((s) => s.basis)?.basis || '',
   groups: setups.map((s) => ({
     ageGroupId: s.ageGroupId,
+    basis: s.basis || '',
     name: setupGroupInfo(s).name,
     enabled: s.enabled,
     originalEnabled: s.enabled,
@@ -178,22 +179,30 @@ export const toSetupForm = (setups, today) => ({
   })),
 });
 
-/** Form → payload gửi BE. */
-export const toSetupPayload = (form) => ({
-  effectiveFrom: form.effectiveFrom,
-  reason: form.reason.trim(),
-  basis: form.basis.trim(),
-  groups: form.groups.map((g) => ({
-    ageGroupId: g.ageGroupId,
-    enabled: g.enabled,
-    originalEnabled: g.originalEnabled,
-    price: g.price,
-    sessionPrices: g.sessionPrices,
-    serviceFee: g.serviceFee,
-    budgetTolerancePct: g.budgetTolerancePct,
-    meals: g.meals.map(({ code, name, countAs }) => ({ code, name: name.trim(), countAs })),
-    norms: Object.fromEntries(SUBMITTED_NORM_KEYS.map((key) => [key, g.norms[key]])),
-    dailyKcal: g.dailyKcal,
-    applied: g.applied,
-  })),
-});
+/**
+ * Form → payload gửi BE. Ô "Căn cứ" là một ô chung nhưng BE lưu theo từng nhóm: chưa sửa ô đó thì mỗi nhóm giữ căn cứ của
+ * mình (không ghi đè, không sinh bản mới cho nhóm không đổi); đã sửa thì áp căn cứ mới cho mọi nhóm.
+ */
+export const toSetupPayload = (form, originalBasis = form.basis) => {
+  const basis = form.basis.trim();
+  const edited = basis !== String(originalBasis || '').trim();
+  return {
+    effectiveFrom: form.effectiveFrom,
+    reason: form.reason.trim(),
+    basis,
+    groups: form.groups.map((g) => ({
+      ageGroupId: g.ageGroupId,
+      basis: edited ? basis : (g.basis ?? basis).trim(),
+      enabled: g.enabled,
+      originalEnabled: g.originalEnabled,
+      price: g.price,
+      sessionPrices: g.sessionPrices,
+      serviceFee: g.serviceFee,
+      budgetTolerancePct: g.budgetTolerancePct,
+      meals: g.meals.map(({ code, name, countAs }) => ({ code, name: name.trim(), countAs })),
+      norms: Object.fromEntries(SUBMITTED_NORM_KEYS.map((key) => [key, g.norms[key]])),
+      dailyKcal: g.dailyKcal,
+      applied: g.applied,
+    })),
+  };
+};
