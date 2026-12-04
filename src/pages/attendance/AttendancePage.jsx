@@ -274,6 +274,11 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
   // bấm nhầm; backend vẫn kiểm tra lại cả xác nhận và chữ ký phiếu bếp.
   const hasConfirmedMeal = (row) =>
     rowSessions(row).some((session) => meal.data?.meals?.some((count) => count.session === session && count.status === 'CONFIRMED'));
+  // ATT-07: suất đã xác nhận thì khóa; cô vẫn sửa Có mặt / Vắng, BE giữ nguyên suất đã xác nhận
+  const mealsConfirmed = !!meal.data?.meals?.some((count) => count.status === 'CONFIRMED');
+  const mealsFrozen = mealsConfirmed;
+  const frozenMeals = (row, present) =>
+    present && row.record?.status === ATTENDANCE_STATUS.PRESENT ? mealsIn(row.record.meals, sessions) : noneIn;
   const presentMeals = (row) => ({
     ...noneIn,
     ...(row.leaveRequest?.eats === false ? {} : mealsWhenPresent(row.child, rowSessions(row))),
@@ -401,7 +406,13 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     update(row, {
       status: present ? ATTENDANCE_STATUS.PRESENT : absentStatus,
       presentPart: undefined,
-      meals: present ? (current?.status === ATTENDANCE_STATUS.PRESENT ? current.meals : presentMeals(row)) : noneIn,
+      meals: mealsFrozen
+        ? frozenMeals(row, present)
+        : present
+          ? current?.status === ATTENDANCE_STATUS.PRESENT
+            ? current.meals
+            : presentMeals(row)
+          : noneIn,
     });
   };
   // Ngày mở lại: Có mặt Cả ngày / Chỉ sáng / Chỉ chiều; bữa mặc định theo buổi có mặt
@@ -412,7 +423,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
       status: ATTENDANCE_STATUS.PRESENT,
       presentPart: part,
       // Ngày đã mở lại chỉ sửa chuyên cần; suất ăn đã chốt giữ nguyên.
-      meals: current?.meals || noneIn,
+      meals: mealsFrozen ? frozenMeals(row, true) : current?.meals || noneIn,
     });
   };
   // Sau giờ chốt chỉ được sửa nhầm công tắc ăn của hôm nay. API kiểm tra lại
@@ -595,6 +606,12 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
         </div>
       ) : (
         (!sheet.schoolDay || day.locked || day.unlock) && <DayLockAlert sheet={{ ...sheet, ...day }} />
+      )}
+      {editable && mealsConfirmed && (
+        <div className="alert alert--info mb-12" role="status">
+          Suất ăn ngày này đã được xác nhận. Cô vẫn sửa được Có mặt / Vắng, số suất giữ nguyên. Nếu thiếu hoặc thừa suất, báo Phó hiệu
+          trưởng.
+        </div>
       )}
       {/* Sĩ số và số suất chung một hàng để hai khung bên dưới đủ cao */}
       <div className="dd-reception__top">
@@ -892,10 +909,15 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                             {/* ATT-02a: chỉ trẻ có mặt mới có nút Tham gia ăn (mặc định bật); chưa điểm danh / vắng ⇒ "—".
                                 CHD-13 (Cần chốt 18/11/2026): trẻ không báo ăn luôn "—", nhãn "Không báo ăn" ở ô Trẻ */}
                             {/* ATT-13: trẻ nghỉ sáng có bữa xế theo công tắc ăn của đơn, kể cả khi chưa đến */}
-                            {halfPart(row) === LEAVE_PART.MORNING &&
-                            !entry.presentPart &&
-                            row.child.mealRegistered !== false &&
-                            sessions.includes(MEAL_SESSION.AFTERNOON) ? (
+                            {mealsFrozen && mealState !== 'UNREGISTERED' ? (
+                              <>
+                                <span className="text-xs">{mealText(mealsIn(row.record?.meals, sessions), sessions)}</span>
+                                <span className="muted text-xs dd-reception__xe-off">Suất đã xác nhận</span>
+                              </>
+                            ) : halfPart(row) === LEAVE_PART.MORNING &&
+                              !entry.presentPart &&
+                              row.child.mealRegistered !== false &&
+                              sessions.includes(MEAL_SESSION.AFTERNOON) ? (
                               editable && !day?.baseLocked ? (
                                 // Trước giờ chốt: chỉ chọn bữa xế; sau giờ chốt khóa như mọi trẻ
                                 <MealDropdown

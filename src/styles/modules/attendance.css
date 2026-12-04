@@ -192,8 +192,16 @@
 .dd-reception__arrival {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
+}
+.dd-reception__arrival .chip {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--space-1);
+  white-space: normal;
+  line-height: var(--lh-tight);
+  text-align: center;
 }
 .dd-reception__xe-off {
   white-space: nowrap;
