@@ -210,8 +210,8 @@ export default function RoleDefaultsPage() {
           <h1 className="page__title">Mặc định theo vai trò</h1>
           <p className="text-sm text-2">
             Tick việc mà từng vai trò được làm. Áp dụng chung cho Phó hiệu trưởng, Tổ trưởng, Giáo viên và Nhân viên bếp toàn trường; ngoại
-            lệ cho từng người ở màn Phân công Phó hiệu trưởng hoặc tab “Ngoại lệ giáo viên”. Soạn/duyệt hồ sơ kế hoạch giáo dục đặt ở nhóm
-            “Kế hoạch giáo dục – soạn/duyệt”.
+            lệ cho từng người ở màn Phân công Phó hiệu trưởng hoặc tab “Ngoại lệ nhân sự”. Soạn/duyệt hồ sơ kế hoạch giáo dục đặt ở nhóm “Kế
+            hoạch giáo dục – soạn/duyệt”.
           </p>
         </div>
       </div>

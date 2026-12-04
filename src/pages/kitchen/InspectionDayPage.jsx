@@ -107,7 +107,7 @@ function FormCard({ tab, data, date, campusId, onOpen, onRequest, onRevoke }) {
         <ApprovalNotice approval={approval} />
         <div className="kr-card__actions">
           {/* Mẫu rỗng vẫn xem được ở chế độ chỉ đọc; chỉ khóa khi có quyền sửa mà chưa có dòng nào để điền */}
-          <Button variant="primary" disabled={empty && data.canEdit} onClick={() => onOpen(tab)}>
+          <Button variant="primary" disabledReason={empty && data.canEdit ? EMPTY_HINT[tab] : undefined} onClick={() => onOpen(tab)}>
             {data.canEdit ? 'Mở biểu mẫu' : 'Xem biểu mẫu'}
           </Button>
           {approval.canRequest && (

@@ -219,14 +219,22 @@ export default function ParentActivationPage() {
         </div>
       )}
 
-      {missingTotal > 0 && (
-        <div className="pa-todo" role="status">
+      {/* Đang tải: giữ chỗ dải "Cần xử lý" (ẩn) để khi có số liệu, danh sách bên dưới không bị đẩy xuống */}
+      {loading || structure.loading ? (
+        <div className="pa-todo pa-todo--reserve" aria-hidden="true">
           <AlertCircle size={18} />
           <b>Cần xử lý:</b>
-          <button type="button" className="pa-todo__link" aria-pressed={view === TODO && !searching} onClick={() => pickView(TODO)}>
-            {missingTotal} bé chưa có tài khoản phụ huynh
-          </button>
         </div>
+      ) : (
+        missingTotal > 0 && (
+          <div className="pa-todo" role="status">
+            <AlertCircle size={18} />
+            <b>Cần xử lý:</b>
+            <button type="button" className="pa-todo__link" aria-pressed={view === TODO && !searching} onClick={() => pickView(TODO)}>
+              {missingTotal} bé chưa có tài khoản phụ huynh
+            </button>
+          </div>
+        )
       )}
 
       {error || structure.error ? (
@@ -236,7 +244,7 @@ export default function ParentActivationPage() {
           <ErrorState error={error || structure.error} onRetry={error ? reload : structure.reload} />
         </section>
       ) : loading || structure.loading ? (
-        <section className="card pa-state-panel">
+        <section className="card pa-state-panel pa-state-panel--loading">
           <PeopleTabs embedded />
           {campusTabs && <div className="pa-state-panel__campuses">{campusTabs}</div>}
           <LoadingState />
@@ -491,7 +499,8 @@ export default function ParentActivationPage() {
         </section>
       )}
 
-      <PhoneChangeReview onChanged={() => reload({ silent: true })} />
+      {/* Vẽ sau khi danh sách chính tải xong: khối này hiện trước sẽ bị danh sách đẩy xuống (giật bố cục) */}
+      {!(loading || structure.loading) && <PhoneChangeReview onChanged={() => reload({ silent: true })} />}
       {activation.dialog}
       {/* Modal chi tiết phụ huynh */}
       {openChild && (

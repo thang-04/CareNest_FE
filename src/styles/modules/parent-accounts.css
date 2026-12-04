@@ -369,3 +369,11 @@
   margin: 0;
   min-width: 0;
 }
+
+.pa-todo--reserve {
+  visibility: hidden;
+}
+/* Khung đang tải đủ cao để chân trang không hiện rồi bị danh sách đẩy đi */
+.pa-state-panel--loading {
+  min-height: 70vh;
+}
