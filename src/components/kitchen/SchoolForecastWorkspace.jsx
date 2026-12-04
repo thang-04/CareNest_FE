@@ -16,8 +16,8 @@ import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart } from '@/utils/week';
 
-/** Cùng một nội dung cho modal từ cân đối và trang dự trù cả trường. */
-export function SchoolForecastWorkspace({ date, week, onClose }) {
+/** Trang dự trù cả trường của một tuần (mở từ bộ lọc "Cả trường" hoặc nút "Lập bản dự trù tuần" ở Cân đối khẩu phần). */
+export function SchoolForecastWorkspace({ date, week }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const campus = useStockCampus();
@@ -33,7 +33,6 @@ export function SchoolForecastWorkspace({ date, week, onClose }) {
   const mounted = useRef(true);
   const request = { date, periodFrom: week, periodTo: addDays(week, 4) };
   const title = `Dự trù cả trường · ${formatDate(week)} – ${formatDate(request.periodTo)}`;
-  const pagePath = `/kitchen/forecast?scope=school&week=${week}&date=${date}`;
 
   useEffect(() => {
     mounted.current = true;
@@ -90,18 +89,8 @@ export function SchoolForecastWorkspace({ date, week, onClose }) {
 
   const actions = (
     <>
-      {onClose && (
-        <Button disabled={saving} onClick={onClose}>
-          Đóng
-        </Button>
-      )}
       {data && !loading && !error && (
         <>
-          {onClose && (
-            <Button variant={missing.length ? undefined : 'primary'} disabled={saving} onClick={() => navigate(pagePath)}>
-              Mở dự trù
-            </Button>
-          )}
           {missing.length > 0 && (
             <Button
               variant="primary"
@@ -255,12 +244,7 @@ export function SchoolForecastWorkspace({ date, week, onClose }) {
     </>
   );
 
-  return onClose ? (
-    <Modal open title={title} size="xl" closeOnBackdrop={false} onClose={saving ? undefined : onClose} footer={actions}>
-      {body}
-      {dialogs}
-    </Modal>
-  ) : (
+  return (
     <div className="page">
       <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, title)} />
       <div className="kb-toolbar">

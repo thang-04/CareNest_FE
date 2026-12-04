@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const { createDayBalanceApi } = await import('@/services/dayBalanceApi');
-const { balanceBlocks, childrenOfCampus, dayMark, dayOffOf, foodRowsOf, mealGroupsOf, nutritionTableOf, toBalanceRequest, verdictOf } =
+const { balanceBlocks, childrenOfCampus, dayOffOf, dayState, foodRowsOf, mealGroupsOf, nutritionTableOf, toBalanceRequest, verdictOf } =
   await import('@/utils/menu-planning/dayBalance');
 
 const view = () => ({
@@ -117,11 +117,11 @@ test('bảng dinh dưỡng: tổng, định mức, % đạt và cơ cấu P:L:G 
 });
 
 test('dấu trên tab ngày theo trạng thái BE', () => {
-  assert.equal(dayMark({ dayOff: true }), ' · nghỉ');
-  assert.equal(dayMark({ saved: true, passed: true }), ' ✓');
-  assert.equal(dayMark({ saved: true, passed: false }), ' !');
-  assert.equal(dayMark({ saved: false }), ' ·');
-  assert.equal(dayMark(undefined), '');
+  assert.equal(dayState({ dayOff: true }), 'off');
+  assert.equal(dayState({ saved: true, passed: true }), 'ok');
+  assert.equal(dayState({ saved: true, passed: false }), 'warn');
+  assert.equal(dayState({ saved: false }), 'none');
+  assert.equal(dayState(undefined), '');
 });
 
 test('adapter: đúng đường dẫn và tham số lần cân đối', async () => {

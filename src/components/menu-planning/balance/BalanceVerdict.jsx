@@ -102,40 +102,11 @@ export function BalanceVerdictList({ evaluation }) {
   );
 }
 
-const quantityLabel = (q) => {
-  if (q.value == null || !BAD.has(q.status))
-    return `Lượng ${verdictOf(q.status).label.toLowerCase()}${q.value == null ? '' : ` · ${kcal(q.value)}`}`;
-  return `Lượng ${kcal(q.value)} · ${q.status === 'HIGH' ? 'cao' : 'thiếu'} ${kcal(q.gap ?? 0)}`;
-};
-
-const qualityLabel = (q) => {
-  const off = q.parts.filter((p) => BAD.has(p.status));
-  if (!off.length) return `Chất ${verdictOf(q.status).label.toLowerCase()}`;
-  return `Chất: ${off.map((p) => `${p.label.toLowerCase()} ${p.status === 'HIGH' ? 'cao' : 'thấp'}`).join(', ')}`;
-};
-
-const moneyLabel = (m) => {
-  if (m.value == null || !BAD.has(m.status)) return `Tiền ${verdictOf(m.status, 'money').label.toLowerCase()}`;
-  return `Tiền ${formatMoney(m.value)} · ${m.status === 'HIGH' ? 'vượt' : 'thiếu'} ${formatMoney(m.gap ?? 0)}`;
-};
-
-/**
- * Thanh dính trên bảng thực phẩm: kết quả ba tiêu chí của nhóm tuổi đang xem và lần sửa vừa rồi đổi calo, tiền bao nhiêu,
- * để khi cuộn xuống sửa gam vẫn thấy mình đang tiến gần hay xa khoảng đạt.
- */
-export function BalanceStatusBar({ groupName, evaluation, previous }) {
-  const g = verdictGaugesOf(evaluation);
-  if (!g) return null;
+/** Lần tính thử vừa rồi đổi calo, tiền bao nhiêu, để biết đang tiến gần hay xa khoảng đạt. */
+export function BalanceDelta({ evaluation, previous }) {
   const delta = verdictDeltaOf(evaluation, previous);
   const parts =
     delta && [delta.kcal != null && signed(delta.kcal, kcal), delta.cost != null && signed(delta.cost, formatMoney)].filter(Boolean);
-  return (
-    <div className="td-bal-status" role="status" aria-live="polite">
-      {groupName && <b>{groupName}</b>}
-      <StatusBadge tone={verdictOf(g.quantity.status).tone} label={quantityLabel(g.quantity)} />
-      <StatusBadge tone={verdictOf(g.quality.status).tone} label={qualityLabel(g.quality)} />
-      <StatusBadge tone={verdictOf(g.money.status, 'money').tone} label={moneyLabel(g.money)} />
-      {parts?.length > 0 && <span className="td-bal-status__delta text-sm muted">Lần sửa vừa rồi: {parts.join(', ')}</span>}
-    </div>
-  );
+  if (!parts?.length) return null;
+  return <p className="td-bal-panel__delta text-sm">Lần sửa vừa rồi: {parts.join(', ')}</p>;
 }

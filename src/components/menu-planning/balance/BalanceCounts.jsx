@@ -1,9 +1,16 @@
-import { DataTable } from '@/components';
+import { useState } from 'react';
+import { Button, DataTable } from '@/components';
 import { NumberCell } from '@/components/menu-planning/balance/NumberCell';
 import { childrenOfCampus } from '@/utils/menu-planning/dayBalance';
 
-/** Số trẻ theo điểm trường × nhóm tuổi; lần 1 nhập được, không vượt tổng trẻ đang học (BE NUT-35) và hiện dạng nhập / tổng; `onChange` không truyền thì chỉ xem. */
+/**
+ * Số trẻ: mặc định một dòng tóm tắt theo nhóm tuổi (số BE trả ở `groups[].children`), bấm nút mới mở bảng điểm trường × nhóm tuổi.
+ * Lần 1 nhập được, không vượt tổng trẻ đang học (BE NUT-35) và hiện dạng nhập / tổng; `onChange` không truyền thì chỉ xem.
+ */
 export function BalanceCounts({ title, view, busy, onChange }) {
+  const [open, setOpen] = useState(false);
+  const childrenOf = (ageGroupId) => view.groups.find((g) => String(g.ageGroupId) === String(ageGroupId))?.children ?? 0;
+  const total = view.ageGroups.reduce((sum, g) => sum + Number(childrenOf(g.ageGroupId)), 0);
   const columns = [
     { key: 'name', header: title, render: (campus) => <b>{campus.name}</b> },
     ...view.ageGroups.map((group) => ({
@@ -43,7 +50,22 @@ export function BalanceCounts({ title, view, busy, onChange }) {
   ];
   return (
     <section className="card">
-      <DataTable columns={columns} rows={view.campuses} rowKey="campusId" empty={{ title: 'Chưa có điểm trường có lớp' }} />
+      <div className="td-bal-kids">
+        <span>
+          <b>{title}:</b>{' '}
+          {view.ageGroups.map((g, i) => (
+            <span key={g.ageGroupId}>
+              {i > 0 && ' · '}
+              {g.name} <b>{childrenOf(g.ageGroupId)}</b>
+            </span>
+          ))}{' '}
+          = <b>{total}</b> trẻ
+        </span>
+        <Button size="sm" variant="outline-primary" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Ẩn bảng số trẻ' : onChange ? 'Sửa số trẻ' : 'Xem theo điểm trường'}
+        </Button>
+      </div>
+      {open && <DataTable columns={columns} rows={view.campuses} rowKey="campusId" empty={{ title: 'Chưa có điểm trường có lớp' }} />}
     </section>
   );
 }
