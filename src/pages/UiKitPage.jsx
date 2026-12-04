@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import {
   Plus,
   Save,
@@ -34,7 +34,6 @@ import {
   ProgressBar,
   Logo,
   LogoFull,
-  SignaturePicker,
   FileUploader,
   ImageUploader,
   Avatar,
@@ -231,12 +230,10 @@ export default function UiKitPage() {
   const [demoCampus, setDemoCampus] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [select, setSelect] = useState(null);
-  const [signature, setSignature] = useState(null);
   const [files, setFiles] = useState([]);
   const [images, setImages] = useState([]);
   const [step, setStep] = useState(1);
   const [page, setPage] = useState(1);
-  const onSignature = useCallback(({ url }) => setSignature(url), []);
   return (
     <div className="page">
       <Breadcrumb
@@ -1121,20 +1118,15 @@ export default function UiKitPage() {
 
         <Section
           id="domain"
-          title="Chữ ký, upload, mục minh họa"
-          code={`<SignaturePicker value={url} onChange={({ url }) => setUrl(url)} />            // dạng tab (PHT)\n<SignaturePicker variant="compact" value={url} onChange={onSignature} />   // dạng gọn (giáo viên)\n<FileUploader files={files} onChange={setFiles} />\n<ImageUploader images={images} onChange={setImages} max={3} />`}
+          title="Upload, mục minh họa"
+          code={`<FileUploader files={files} onChange={setFiles} />
+<ImageUploader images={images} onChange={setImages} max={3} />`}
         >
-          <div className="grid-2">
-            <div>
-              <div className="subsection-title">SignaturePicker (compact)</div>
-              <SignaturePicker variant="compact" value={signature} onChange={onSignature} />
-            </div>
-            <div className="stack">
-              <div className="subsection-title">FileUploader</div>
-              <FileUploader files={files} onChange={setFiles} />
-              <div className="subsection-title">ImageUploader (ảnh bằng chứng)</div>
-              <ImageUploader images={images} onChange={setImages} />
-            </div>
+          <div className="stack">
+            <div className="subsection-title">FileUploader</div>
+            <FileUploader files={files} onChange={setFiles} />
+            <div className="subsection-title">ImageUploader (ảnh bằng chứng)</div>
+            <ImageUploader images={images} onChange={setImages} />
           </div>
         </Section>
 

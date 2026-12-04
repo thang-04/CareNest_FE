@@ -1,9 +1,8 @@
 import { INSPECTION_COLUMNS, INSPECTION_STATUS } from '@/models/kitchen/inspectionConstants';
 
 /*
- * Đổi bản trả của BE (`GET /inspections/day`: sheets[] theo `tab` HOA, chữ ký chỉ có `imageKey`, lịch sử `actorName`) sang
- * shape màn hình đang dùng (tabs theo khóa thường, `canEdit`/`canReopen` theo mẫu, `imageUrl`, `byName`). Hàm thuần: ảnh chữ ký
- * tải qua `loadImage(imageKey)` do bên gọi truyền vào.
+ * Đổi bản trả của BE (`GET /inspections/day`: sheets[] theo `tab` HOA, lịch sử `actorName`) sang shape màn hình đang dùng
+ * (tabs theo khóa thường, `canEdit`/`canReopen` theo mẫu, `byName`). Hàm thuần.
  */
 
 /** Mã mẫu BE (FRESH...) ⇄ khóa FE (fresh...). */
@@ -19,15 +18,6 @@ const normalizeRow = (tab, row) => {
     if (result[col.key] === undefined || result[col.key] === null) result[col.key] = col.type === 'number' ? null : '';
   });
   return result;
-};
-
-const safeImage = async (loadImage, imageKey) => {
-  try {
-    return await loadImage(imageKey);
-  } catch {
-    // Ảnh lỗi/không tải được thì vẫn hiện tên người ký, không làm hỏng cả màn
-    return '';
-  }
 };
 
 /** Mở ghi ngày cũ của một mẫu (INS-05) theo `InspectionDayResponse.TabApproval` của BE; BE chưa trả thì coi như không khóa. */
@@ -61,11 +51,11 @@ export const mapApprovalItem = (item) => ({
   expiresAt: item.expiresAt || null,
 });
 
-export const mapSheet = async (sheet, { canEdit, loadImage, approval }) => {
+export const mapSheet = (sheet, { canEdit, approval }) => {
   const tab = toUiTab(sheet.tab);
   const signed = sheet.status === INSPECTION_STATUS.SIGNED;
   const mappedApproval = mapApproval(approval);
-  const signature = sheet.signature ? { ...sheet.signature, imageUrl: await safeImage(loadImage, sheet.signature.imageKey) } : null;
+  const signature = sheet.signature ? { ...sheet.signature, signerName: sheet.signature.signerName || '' } : null;
   return {
     tab,
     rows: sheet.rows.map((row) => normalizeRow(tab, row)),
@@ -78,7 +68,6 @@ export const mapSheet = async (sheet, { canEdit, loadImage, approval }) => {
       at: event.at,
       byName: event.actorName,
       note: event.note || '',
-      imageKey: event.imageKey || null,
     })),
     header: { place: sheet.header?.place || '', checkedAt: sheet.header?.checkedAt || '' },
     approval: mappedApproval,
@@ -88,14 +77,12 @@ export const mapSheet = async (sheet, { canEdit, loadImage, approval }) => {
   };
 };
 
-export const mapDay = async (day, loadImage) => {
+export const mapDay = (day) => {
   const approvals = Object.fromEntries((day.approvals || []).map((approval) => [toUiTab(approval.tab), approval]));
-  const entries = await Promise.all(
-    day.sheets.map(async (sheet) => {
-      const tab = toUiTab(sheet.tab);
-      return [tab, await mapSheet(sheet, { canEdit: day.canEdit, loadImage, approval: approvals[tab] })];
-    }),
-  );
+  const entries = day.sheets.map((sheet) => {
+    const tab = toUiTab(sheet.tab);
+    return [tab, mapSheet(sheet, { canEdit: day.canEdit, approval: approvals[tab] })];
+  });
   return {
     campusId: day.campusId,
     date: day.date,

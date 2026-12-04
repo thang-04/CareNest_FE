@@ -530,8 +530,6 @@ export const ensureEduDemo = (db) => {
   if (c1 && !c1.teacherIds.includes('u_huong')) c1.teacherIds = [...c1.teacherIds, 'u_huong'];
   // Cấu hình cũ chỉ có Phó HT duyệt chủ đề nhánh: thêm bước Tổ trưởng theo chốt 16/10
   if (db.eduConfig?.signers?.branch?.join() === 'VICE_PRINCIPAL') db.eduConfig.signers.branch = ['TEAM_LEADER', 'VICE_PRINCIPAL'];
-  // Bỏ chữ ký đã lưu từng thêm cho demo ký chủ đề nhánh (hệ thống không còn ký ảnh)
-  db.signatures = (db.signatures || []).filter((x) => !['sig_u_ha', 'sig_u_minhanh', 'sig_u_huong'].includes(x.id));
   Object.assign(db, buildSeedEducationPlans({ classes: db.classes, users: db.users }), { eduSeedVersion: EDU_SEED_VERSION });
   seedTodayAttendance(db);
   return true;

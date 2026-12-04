@@ -24,7 +24,7 @@ export function useInspectionDay(campusId, date) {
   return {
     ...query,
     save: (tab, request) => saveInspectionTab({ campusId, date, tab, ...request }, user),
-    sign: (tab, signature) => signInspectionTab({ campusId, date, tab, signatureId: signature.id, imageUrl: signature.url }, user),
+    sign: (tab, signerName) => signInspectionTab({ campusId, date, tab, signerName }, user),
     reopen: (tab, reason) => reopenInspectionTab({ campusId, date, tab, reason }, user),
     // Ngày cũ (INS-05): PHT gửi yêu cầu chờ HT duyệt, HT gửi thì mở ngay; `decide` chỉ HT dùng (thu hồi quyền đang mở)
     requestApproval: (tab, { reason, validHours }) => requestInspectionApproval({ campusId, date, tab, reason, validHours }, user),

@@ -101,7 +101,7 @@ function FormCard({ tab, data, date, campusId, onOpen, onRequest, onRevoke }) {
         ) : (
           <div className="text-sm muted">
             {`${data.rows.length} dòng`}
-            {signed && ` · Ký bởi ${sig.signedByName} lúc ${formatDateTime(sig.signedAt)}`}
+            {signed && ` · Chốt bởi ${sig.signedByName} lúc ${formatDateTime(sig.signedAt)}`}
           </div>
         )}
         <ApprovalNotice approval={approval} />
@@ -155,7 +155,7 @@ function LabelCard({ date, labelData, onPrint }) {
 
 /*
  * Kiểm thực ba bước M1–M3 (P-27): PHT điền bốn mẫu theo ngày và điểm trường, mở từng mẫu toàn màn hình như biểu mẫu giấy, lưu nháp
- * (tự lưu sau 20 giây) rồi ký bằng ảnh chữ ký khi đã chọn đủ Đạt / Không đạt. Mẫu đã ký bị khóa, "Sửa lại" cần lý do.
+ * (tự lưu sau 20 giây) rồi chốt (ghi tên người ký hoặc để trống để ký tay trên bản in) khi đã chọn đủ Đạt / Không đạt. Mẫu đã ký bị khóa, "Sửa lại" cần lý do.
  * Món, bữa, số suất, nhà cung cấp, hạn dùng do hệ thống điền sẵn; bếp ghi lưu mẫu trên App. Quyền ghi theo cờ `canEdit` BE trả.
  * Ngày đã qua (INS-05): mẫu chỉ xem cho tới khi Hiệu trưởng duyệt mở; PHT gửi yêu cầu theo từng mẫu, Hiệu trưởng duyệt ở hàng chờ
  * đầu trang hoặc tự mở. Trạng thái khóa và hạn mở do BE trả, Web không tự tính từ ngày trên máy.
@@ -273,16 +273,16 @@ export default function InspectionDayPage() {
     return () => clearTimeout(timer);
   }, [open, forms, day.data]);
 
-  const signTab = async (key, signature) => {
+  const signTab = async (key, signerName) => {
     if (dirtyOf(key) && !(await saveTab(key, { quiet: true, explainInvalid: true }))) return false;
     setBusy(true);
     try {
-      await day.sign(key, signature);
+      await day.sign(key, signerName);
       await day.reload({ silent: true });
-      toast.success('Đã ký xác nhận.');
+      toast.success('Đã chốt mẫu.');
       return true;
     } catch (err) {
-      await failWrite(err, 'Chưa ký được');
+      await failWrite(err, 'Chưa chốt được');
       return false;
     } finally {
       setBusy(false);
@@ -482,7 +482,7 @@ export default function InspectionDayPage() {
           onClose={requestClose}
           onSave={() => saveTab(open)}
           onSaveQuiet={() => saveTab(open, { quiet: true, explainInvalid: true })}
-          onSign={(signature) => signTab(open, signature)}
+          onSign={(signerName) => signTab(open, signerName)}
           onReopen={(reason) => reopenTab(open, reason)}
           {...handlers}
         />

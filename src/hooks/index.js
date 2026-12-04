@@ -3,6 +3,5 @@ export { useAsync } from './useAsync';
 export { useClickOutside } from './useClickOutside';
 export { useNotifications } from './useNotifications';
 export { useMasterData } from './useMasterData';
-export { useSignatures } from './useSignatures';
 export { usePageTitle } from './usePageTitle';
 export { useMediaQuery } from './useMediaQuery';

@@ -316,12 +316,13 @@ export const inspectionMockRepository = {
     });
   },
 
-  /** Ký mẫu bằng ảnh chữ ký của người đang đăng nhập; ảnh được chép vào mẫu. Cần mọi dòng đã chọn Đạt / Không đạt. */
-  async signInspectionTab({ campusId, date, tab, imageUrl }, user) {
+  /** Chốt mẫu (BE INS-02/03): ghi tên người ký (trống ⇒ ký tay trên bản in). Cần mọi dòng đã chọn Đạt / Không đạt. */
+  async signInspectionTab({ campusId, date, tab, signerName }, user) {
     await delay();
     tabOrFail(tab);
     guardFill(user, campusId);
-    if (!imageUrl) throw new ApiError(422, 'Chọn một chữ ký để ký.');
+    const name = String(signerName || '').trim();
+    if (name.length > 100) throw new ApiError(400, 'Tên người ký tối đa 100 ký tự');
     const skeleton = await skeletonOf(tab, { campusId, date }, user);
     return writeDb((db) => {
       const required = INSPECTION_REQUIRED[tab];
@@ -357,7 +358,7 @@ export const inspectionMockRepository = {
       record.signature = {
         userId: user.id,
         signedByName: who(user),
-        imageUrl,
+        signerName: name,
         signedAt: nowIso(),
         documentVersion: record.version,
         valid: true,

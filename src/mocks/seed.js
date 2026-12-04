@@ -1,4 +1,3 @@
-import { makeSignatureSvg } from './signatureArt';
 import { EDU_SEED_VERSION, buildSeedEducationPlans } from './educationPlanSeed';
 import { buildExtraTeachers } from './teacherSeed';
 import { buildExtraClassData } from './classSeed';
@@ -276,78 +275,6 @@ export const seedLocations = [
     managerUserId: 'u_cuong',
   },
 ];
-export const seedSignatures = [
-  {
-    id: 'sig_lan_1',
-    userId: 'u_lan',
-    imageUrl: makeSignatureSvg('Nguyễn Thị Lan', 0),
-    isDefault: true,
-    createdAt: '2026-09-15T08:30:00.000Z',
-  },
-  {
-    id: 'sig_lan_2',
-    userId: 'u_lan',
-    imageUrl: makeSignatureSvg('Nguyễn Thị Lan', 1),
-    isDefault: false,
-    createdAt: '2026-08-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_an_1',
-    userId: 'u_an',
-    imageUrl: makeSignatureSvg('Nguyễn Văn An', 1),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_mai_1',
-    userId: 'u_mai',
-    imageUrl: makeSignatureSvg('Trần Thị Mai', 0),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_binh_1',
-    userId: 'u_binh',
-    imageUrl: makeSignatureSvg('Đỗ Văn Bình', 1),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_duc_1',
-    userId: 'u_duc',
-    imageUrl: makeSignatureSvg('Trịnh Văn Đức', 0),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_yen_1',
-    userId: 'u_yen',
-    imageUrl: makeSignatureSvg('Đặng Hải Yến', 0),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_cuong_1',
-    userId: 'u_cuong',
-    imageUrl: makeSignatureSvg('Bùi Văn Cường', 1),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_hoa_1',
-    userId: 'u_hoa',
-    imageUrl: makeSignatureSvg('Lê Thị Hoa', 0),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-  {
-    id: 'sig_huong_1',
-    userId: 'u_huong',
-    imageUrl: makeSignatureSvg('Phạm Thu Hương', 1),
-    isDefault: true,
-    createdAt: '2026-09-01T08:30:00.000Z',
-  },
-];
 
 export const buildSeedDatabase = () => {
   const extraTeachers = buildExtraTeachers(seedUsers);
@@ -359,7 +286,6 @@ export const buildSeedDatabase = () => {
     campuses: seedCampuses,
     users,
     locations: [...seedLocations, ...extra.rooms],
-    signatures: seedSignatures,
     notifications: [],
     ...buildSeedEducationPlans({
       classes,

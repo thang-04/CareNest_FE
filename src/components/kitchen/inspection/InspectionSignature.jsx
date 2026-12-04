@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { Button, Modal } from '@/components';
+import { useEffect, useState } from 'react';
+import { Button, Modal, TextField } from '@/components';
 import { Info, PenLine } from '@/components/ui/icons';
-import { SignaturePicker } from '@/components/signature/SignaturePicker';
 import { INSPECTION_HAND_SIGN_LABELS } from '@/models/kitchen/inspectionConstants';
 import { hasValidSignature } from '@/utils/kitchen/inspectionForm';
 import { formatDate, formatDateTime } from '@/utils/format';
 
+const MAX_SIGNER_NAME = 100;
+
 /**
- * Ba ô ký cuối mẫu: PHT ký ảnh ở ô "Người kiểm tra"; hai ô còn lại để trống, ký tay sau khi in.
- * Chưa ký hoặc chữ ký hết hiệu lực hiện "Chưa xác nhận".
+ * Ba ô ký cuối mẫu: ô "Người kiểm tra" hiện tên người ký đã nhập khi chốt (trống ⇒ ký tay sau khi in);
+ * hai ô còn lại để trống, ký tay sau khi in. Chưa chốt hiện "Chưa xác nhận".
  */
 export function InspectionSignBoxes({ tab, data }) {
   const valid = hasValidSignature(data);
@@ -25,9 +26,9 @@ export function InspectionSignBoxes({ tab, data }) {
         <div className="muted text-xs">(Ký, họ tên)</div>
         {valid ? (
           <>
-            <img className="kr-sign__img" src={sig.imageUrl} alt={`Chữ ký ${sig.signedByName}`} />
-            <div>{sig.signedByName}</div>
-            <div className="muted text-xs">Ký lúc {formatDateTime(sig.signedAt)}</div>
+            <div className="kr-sign__space" aria-hidden="true" />
+            {sig.signerName ? <div>{sig.signerName}</div> : <div className="muted text-sm">Ký tay trên bản in</div>}
+            <div className="muted text-xs">Chốt lúc {formatDateTime(sig.signedAt)}</div>
           </>
         ) : (
           <div className="muted text-sm kr-sign__empty">Chưa xác nhận</div>
@@ -42,18 +43,21 @@ export function InspectionSignBoxes({ tab, data }) {
 }
 
 /**
- * Hộp ký mẫu kiểm thực: dòng ngữ cảnh (mẫu · điểm trường · ngày · số dòng), khung nói ký xong thì sao, ô "Người kiểm tra" để chọn ảnh chữ ký.
- * `onConfirm(chữ ký)` trả true khi ký xong thì hộp tự đóng.
+ * Hộp chốt mẫu kiểm thực: dòng ngữ cảnh (mẫu · điểm trường · ngày · số dòng), khung nói chốt xong thì sao, ô tên người ký
+ * (điền sẵn tên tài khoản; xóa trống ⇒ bản in chừa chỗ để ký tay). `onConfirm(tên)` trả true khi chốt xong thì hộp tự đóng.
  */
-export function InspectionSignDialog({ open, busy, formLabel, campusName, date, rowCount, onClose, onConfirm }) {
-  const [chosen, setChosen] = useState({ url: null, id: null });
+export function InspectionSignDialog({ open, busy, formLabel, campusName, date, rowCount, defaultName, onClose, onConfirm }) {
+  const [name, setName] = useState(defaultName || '');
+  useEffect(() => {
+    if (open) setName(defaultName || '');
+  }, [open, defaultName]);
   const confirm = async () => {
-    if (await onConfirm(chosen)) onClose();
+    if (await onConfirm(name.trim())) onClose();
   };
   return (
     <Modal
       open={open}
-      title="Ký xác nhận mẫu kiểm thực"
+      title="Chốt mẫu kiểm thực"
       onClose={busy ? undefined : onClose}
       closeOnBackdrop={false}
       footer={
@@ -61,8 +65,8 @@ export function InspectionSignDialog({ open, busy, formLabel, campusName, date, 
           <Button disabled={busy} onClick={onClose}>
             Hủy
           </Button>
-          <Button variant="primary" icon={PenLine} loading={busy} disabled={!chosen.url} onClick={confirm}>
-            Ký xác nhận
+          <Button variant="primary" icon={PenLine} loading={busy} onClick={confirm}>
+            Chốt mẫu
           </Button>
         </>
       }
@@ -77,21 +81,23 @@ export function InspectionSignDialog({ open, busy, formLabel, campusName, date, 
         <div className="alert alert--info kr-reopen__alert" role="note">
           <Info size={18} />
           <div>
-            Ký xong:
+            Chốt xong:
             <ul>
               <li>Mẫu bị khóa, không sửa được ô nào.</li>
-              <li>Ảnh chữ ký in ở ô Người kiểm tra cuối mẫu.</li>
-              <li>Muốn sửa phải bấm Sửa lại, ghi lý do; chữ ký cũ mất hiệu lực và phải ký lại.</li>
+              <li>Tên người ký in ở ô Người kiểm tra cuối mẫu; để trống thì in ra rồi ký tay.</li>
+              <li>Muốn sửa phải bấm Sửa lại, ghi lý do; lần chốt cũ mất hiệu lực và phải chốt lại.</li>
             </ul>
           </div>
         </div>
-        <section className="kr-sign-pick" aria-label="Chữ ký người kiểm tra">
-          <div className="kr-sign-pick__head">
-            <span className="fw-600">Người kiểm tra</span>
-            <span className="text-xs muted">Chọn chữ ký đã lưu hoặc tải ảnh mới</span>
-          </div>
-          <SignaturePicker variant="compact" value={chosen.url} onChange={setChosen} disabled={busy} />
-        </section>
+        <TextField
+          label="Tên người ký (Người kiểm tra)"
+          value={name}
+          maxLength={MAX_SIGNER_NAME}
+          disabled={busy}
+          placeholder="Để trống nếu ký tay trên bản in"
+          hint="Không bắt buộc, tối đa 100 ký tự"
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
     </Modal>
   );

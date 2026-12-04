@@ -44,6 +44,7 @@ export function InspectionFormModal({
   const [reopening, setReopening] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false);
   const { user } = useAuth() || {};
+  const accountName = user?.fullName || user?.name || '';
   const [printing, setPrinting] = useState(false);
   const rootRef = useRef(null);
   const meta = INSPECTION_FORMS[tab];
@@ -156,7 +157,7 @@ export function InspectionFormModal({
             tab={tab}
             date={date}
             campusName={campusName}
-            inspectorName={data.signature?.signedByName || user?.fullName || user?.name || ''}
+            inspectorName={signed ? data.signature.signerName : accountName}
             data={data}
             form={form}
             errors={errors}
@@ -175,6 +176,7 @@ export function InspectionFormModal({
         campusName={campusName}
         date={date}
         rowCount={total}
+        defaultName={accountName}
         onClose={() => setSigning(false)}
         onConfirm={onSign}
       />

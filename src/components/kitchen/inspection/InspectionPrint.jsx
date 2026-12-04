@@ -7,7 +7,8 @@ import { formatDateTime } from '@/utils/format';
 
 /*
  * Bản in biểu mẫu kiểm thực M1–M3 theo Quyết định 1246/QĐ-BYT, khổ A4 ngang: tiêu đề mẫu, phần đầu, bảng hai hàng tiêu đề, ba ô ký.
- * Ô tích in "x". PHT ký ảnh ở "Người kiểm tra" (chưa ký hiện "Chưa xác nhận"); hai ô còn lại để trống, ký tay sau khi in.
+ * Ô tích in "x". Ô "Người kiểm tra" in tên người ký đã nhập khi chốt (trống ⇒ chừa chỗ ký tay; chưa chốt hiện "Chưa xác nhận");
+ * hai ô còn lại để trống, ký tay sau khi in.
  */
 export const InspectionPrint = forwardRef(function InspectionPrint({ tab, date, campusName, data, variant = 'main', sampleData }, ref) {
   const { top, sub, leaves } = buildHeader(inspectionColumns(tab, variant));
@@ -84,11 +85,9 @@ export const InspectionPrint = forwardRef(function InspectionPrint({ tab, date, 
               <div className="ps-sign__role">(Ký, họ tên)</div>
               {signed ? (
                 <>
-                  <div className="ps-sign__img">
-                    <img src={sig.imageUrl} alt={`Chữ ký ${sig.signedByName}`} />
-                  </div>
-                  <div className="ps-sign__name">{sig.signedByName}</div>
-                  <div>Ký lúc {formatDateTime(sig.signedAt)}</div>
+                  <div className="ps-sign__img" aria-hidden="true" />
+                  {sig.signerName && <div className="ps-sign__name">{sig.signerName}</div>}
+                  <div>Chốt lúc {formatDateTime(sig.signedAt)}</div>
                 </>
               ) : (
                 <div className="ps-sign__pending">Chưa xác nhận</div>

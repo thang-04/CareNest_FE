@@ -184,7 +184,7 @@ export const inspectionExportRows = (tab, data, { date, campusName, variant = 'm
     ['TT', ...inspectionLeafLabels(columns)],
     ...rowsOut.map((row, index) => [index + 1, ...leaves.map((leaf) => inspectionCellText(leaf, row))]),
     [],
-    ['Người kiểm tra', sig ? `${sig.signedByName} (ký ảnh lúc ${formatDateTime(sig.signedAt)})` : 'Chưa xác nhận'],
+    ['Người kiểm tra', sig ? `${sig.signerName || '(ký tay trên bản in)'} — chốt lúc ${formatDateTime(sig.signedAt)}` : 'Chưa xác nhận'],
   ];
   return { rows, headerRow: intro.length, fileBase, sheetName };
 };

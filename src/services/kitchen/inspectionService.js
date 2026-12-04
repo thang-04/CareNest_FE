@@ -13,7 +13,7 @@ export const saveInspectionTab = (payload, user) => repo.saveInspectionTab(paylo
 export const getInspectionSuppliers = (user) => repo.getInspectionSuppliers(user);
 /** Mở khóa mẫu đã ký để sửa: { campusId, date, tab, reason } (bắt buộc lý do). */
 export const reopenInspectionTab = (payload, user) => repo.reopenInspectionTab(payload, user);
-/** Ký mẫu: { campusId, date, tab, signatureId, imageUrl } (mock chép imageUrl, BE chỉ nhận signatureId). */
+/** Chốt mẫu: { campusId, date, tab, signerName } — tên trống ⇒ bản in chừa chỗ ký tay. */
 export const signInspectionTab = (payload, user) => repo.signInspectionTab(payload, user);
 /** Ngày cũ (INS-05): gửi yêu cầu mở một mẫu { campusId, date, tab, reason, validHours? }; Hiệu trưởng gửi thì mở ngay. */
 export const requestInspectionApproval = (payload, user) => repo.requestInspectionApproval(payload, user);
