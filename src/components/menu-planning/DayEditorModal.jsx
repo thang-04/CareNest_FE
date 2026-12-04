@@ -8,8 +8,9 @@ import { MenuAiSwapModal } from '@/components/menu-planning/MenuAiSwapModal';
 import { fixOptions, swapDish } from '@/utils/menu-planning/menuAiDraft';
 
 /**
- * Modal to "Sửa ngày" của Kế hoạch tuần (user chốt 09/11/2026: sửa nhiều thì mở modal to). Sửa trên bản sao món của khối trong
- * ngày; "Áp dụng vào tuần" chỉ đổi bản nháp của tuần, việc lưu vẫn ở nút Lưu nháp của trang. `editable` false ⇒ chỉ xem.
+ * Modal "Sửa ngày" và "Sửa ngoại lệ" của Kế hoạch tuần, cỡ xl (user chốt 04/12/2026: cỡ full phủ kín màn hình quá to).
+ * Sửa trên bản sao món của khối trong ngày; "Áp dụng vào tuần" chỉ đổi bản nháp của tuần, việc lưu vẫn ở nút Lưu nháp
+ * của trang. `editable` false ⇒ chỉ xem.
  */
 export function DayEditorModal({
   title,
@@ -33,7 +34,7 @@ export function DayEditorModal({
   return (
     <Modal
       open
-      size="full"
+      size="xl"
       title={title}
       onClose={onClose}
       footer={
