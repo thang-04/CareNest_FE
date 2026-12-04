@@ -64,6 +64,7 @@ import { mealChoiceOf, mealChoiceOptions } from '@/utils/attendance/mealChoice';
 import { mealRowState } from '@/utils/attendance/mealRowState';
 import { useDevClockMarks } from '@/hooks/useDevClockMarks';
 import { dayTimeAt } from '@/utils/devClock';
+import { VIEW_ONLY_REASON } from '@/contexts/PageReadOnlyContext';
 
 // Bữa của lớp = bữa Hiệu trưởng cấu hình cho nhóm tuổi; Có mặt mặc định ăn đủ, giáo viên chọn bữa trẻ ăn.
 const sessionsOf = (sheet) => mealSessionsOf(sheet);
@@ -606,6 +607,12 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
         </div>
       ) : (
         (!sheet.schoolDay || day.locked || day.unlock) && <DayLockAlert sheet={{ ...sheet, ...day }} />
+      )}
+      {/* BE trả canRecord=false (vd. HT thu quyền ghi điểm danh): báo rõ thay vì để bảng im lặng không cho chọn */}
+      {!yearReadOnly && sheet.schoolDay && sheet.canRecord === false && (
+        <div className="alert alert--info mb-12" role="status">
+          {VIEW_ONLY_REASON}
+        </div>
       )}
       {editable && mealsConfirmed && (
         <div className="alert alert--info mb-12" role="status">

@@ -811,13 +811,14 @@
 /* Tên trẻ và nhãn Không báo ăn / Dị ứng trên cùng một hàng */
 .dd-reception__nameline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .dd-reception__nameline > .dd-reception__child {
-  flex: 0 0 auto;
-  max-width: 70%;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 /* Nhãn co lại (… ) khi hết chỗ, rê chuột xem đủ */
 .dd-reception__mealtag {
@@ -832,11 +833,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Tên trẻ xuống dòng (tối đa 2 dòng) thay vì cắt "Dương Minh …": lớp có tên gần giống nhau phải đọc đủ tên */
 .dd-reception__child strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Dòng dưới tên luôn một dòng (hàng thấp): cột hẹp thì mã · trạng thái co lại trước, thẻ sức khỏe giữ chỗ */
 /* Cột tên hẹp: nhãn xuống dòng thay vì bị cắt chữ ("Chưa điểm d…") */
