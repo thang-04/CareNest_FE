@@ -195,10 +195,10 @@ export const dayOffOf = (day, status) => {
   return { off, reason: off ? status?.offReason || (day?.off ? day.note : '') || OFF_DEFAULT : '' };
 };
 
-/** Dấu trên tab ngày theo trạng thái cân đối BE trả. */
-export const dayMark = (status) => {
+/** Loại dấu trên tab ngày theo trạng thái cân đối BE trả: `off` nghỉ, `ok` đã lưu đạt, `warn` đã lưu chưa đạt, `none` chưa lưu. */
+export const dayState = (status) => {
   if (!status) return '';
-  if (status.dayOff) return ' · nghỉ';
-  if (!status.saved) return ' ·';
-  return status.passed ? ' ✓' : ' !';
+  if (status.dayOff) return 'off';
+  if (!status.saved) return 'none';
+  return status.passed ? 'ok' : 'warn';
 };

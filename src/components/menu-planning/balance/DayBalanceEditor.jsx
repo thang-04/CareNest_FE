@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
 import { Save } from '@/components/ui/icons';
 import { Tabs } from '@/components/ui/Tabs';
@@ -6,9 +7,10 @@ import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { BalanceCounts } from '@/components/menu-planning/balance/BalanceCounts';
 import { BalanceFoodTable } from '@/components/menu-planning/balance/BalanceFoodTable';
 import { BalanceNutrition } from '@/components/menu-planning/balance/BalanceNutrition';
+import { BalanceResultPanel } from '@/components/menu-planning/balance/BalanceResultPanel';
+import { BalanceRoundTimeline } from '@/components/menu-planning/balance/BalanceRoundTimeline';
 import { BalanceSidebar } from '@/components/menu-planning/balance/BalanceSidebar';
 import { BalanceSummaryTable } from '@/components/menu-planning/balance/BalanceSummaryTable';
-import { BalanceStatusBar } from '@/components/menu-planning/balance/BalanceVerdict';
 import { useDayBalance } from '@/hooks/menu-planning/useDayBalance';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { dayBalanceApi } from '@/services/dayBalanceApi';
@@ -17,11 +19,15 @@ import { mealGroupsOf, toBalanceRequest } from '@/utils/menu-planning/dayBalance
 const SUMMARY = 'summary';
 
 /**
- * Cân đối một ngày: số trẻ, món trong ngày, rồi tab nhóm tuổi của khối và tab tổng hợp mua hàng (tab nằm trên bảng món và kết quả cân đối vì kết quả đổi theo tab). Mỗi lần sửa gọi BE tính thử; "Lưu" ghi cả
- * bản cân đối của ngày. `guardRef` nhận bộ chặn rời màn để trang hỏi trước khi đổi tuần, ngày.
+ * Cân đối một ngày: số trẻ, rồi hai cột — trái là tab nhóm tuổi, món, bảng thực phẩm, dinh dưỡng; phải là panel kết quả dính.
+ * Mỗi lần sửa gọi BE tính thử; "Lưu" ghi cả bản cân đối của ngày. Trạng thái ngày và nút Lưu đặt vào `actionsSlot` trên thanh
+ * điều khiển của trang. `guardRef` nhận bộ chặn rời màn để trang hỏi trước khi đổi tuần, ngày, lần cân đối (`onRound`).
  */
-export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef, onChangeDishes, onSaved }) {
+export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef, actionsSlot, onRound, onChangeDishes, onSaved }) {
   const query = useDayBalance(date, round);
+  // Lần còn lại chỉ để vẽ tiến trình hai lần cân đối của ngày
+  const otherRound = round === 1 ? 2 : 1;
+  const other = useDayBalance(date, otherRound);
   const [view, setView] = useState(null);
   // Bản trước lần tính thử gần nhất, để thanh trạng thái báo lần sửa vừa rồi đổi calo, tiền bao nhiêu
   const [previous, setPrevious] = useState(null);
@@ -123,28 +129,29 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
   const pending = dirty || !view.saved || view.stale;
   const staleLabel = confirmedRound ? 'Suất hoặc thực đơn đã đổi, cần cân đối lại' : 'Thực đơn đã đổi, cần cân đối lại';
 
+  const status = (
+    <div className="td-bal-bar__status">
+      <StatusBadge
+        tone={view.passed ? 'green' : 'orange'}
+        label={view.passed ? 'Ngày đạt cân đối' : confirmedRound ? 'Chưa đạt (vẫn lưu được)' : 'Ngày chưa đạt'}
+      />
+      {!view.saved && <StatusBadge tone="gray" label="Chưa lưu cân đối" />}
+      {!pending && <StatusBadge tone="green" label="Đã lưu cân đối" />}
+      {dirty && <StatusBadge tone="red" label="Có thay đổi chưa lưu" />}
+      {view.stale && <StatusBadge tone="red" label={staleLabel} />}
+      {view.roundingStep == null && <span className="text-sm muted">Số chưa làm tròn</span>}
+      {/* Đã lưu và không còn gì đổi thì ẩn nút Lưu; sửa số hoặc suất đổi thì hiện lại */}
+      {editable && pending && (
+        <Button variant="primary" size="sm" icon={Save} loading={busy} onClick={() => setConfirmSave(true)}>
+          Lưu
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="td-bal-page">
-      <div className="td-week-bar">
-        <div className="row td-week-status">
-          <StatusBadge
-            tone={view.passed ? 'green' : 'orange'}
-            label={view.passed ? 'Ngày đạt cân đối' : confirmedRound ? 'Chưa đạt (vẫn lưu được)' : 'Ngày chưa đạt'}
-          />
-          {!view.saved && <StatusBadge tone="gray" label="Chưa lưu cân đối" />}
-          {!pending && <StatusBadge tone="green" label="Đã lưu cân đối" />}
-          {view.stale && <StatusBadge tone="red" label={staleLabel} />}
-          {view.roundingStep == null && <span className="text-sm muted">Số chưa làm tròn</span>}
-        </div>
-        {/* Đã lưu và không còn gì đổi thì ẩn nút Lưu; sửa số hoặc suất đổi thì hiện lại */}
-        {editable && pending && (
-          <div className="row td-week-toolbar__actions">
-            <Button variant="primary" icon={Save} loading={busy} onClick={() => setConfirmSave(true)}>
-              Lưu
-            </Button>
-          </div>
-        )}
-      </div>
+      {actionsSlot ? createPortal(status, actionsSlot) : status}
       {view.blockedReason && (
         <div className="alert alert--info" role="status">
           <div>Chưa cân đối được lần này: {view.blockedReason}.</div>
@@ -165,30 +172,21 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
         onChange={editable && !confirmedRound ? (count) => recalculate({ count }) : undefined}
       />
       <div className="td-bal">
-        <BalanceSidebar
-          tabs={
-            <Tabs
-              ariaLabel="Nhóm tuổi"
-              value={group ? String(group.ageGroupId) : SUMMARY}
-              onChange={setTab}
-              items={[...groups.map((g) => ({ key: String(g.ageGroupId), label: g.name })), { key: SUMMARY, label: 'Tổng hợp mua hàng' }]}
-            />
-          }
-          meals={mealGroupsOf(day, block, sessions)}
-          dishes={dishes}
-          evaluation={evaluation}
-          groupName={group?.name}
-          busy={busy}
-          locked={dirty ? 'Lưu bản cân đối trước khi đổi món.' : ''}
-          onChangeDishes={onChangeDishes}
-          onRound={editable ? (roundingStep) => recalculate({ roundingStep, applyRounding: true }) : undefined}
-          // Lần 2 giữ gam mỗi trẻ của lần 1 nên không dựng lại từ công thức
-          onReset={editable && !confirmedRound ? () => recalculate({ fromRecipe: true }) : undefined}
-        />
         <div className="td-bal__main">
+          <Tabs
+            ariaLabel="Nhóm tuổi"
+            value={group ? String(group.ageGroupId) : SUMMARY}
+            onChange={setTab}
+            items={[...groups.map((g) => ({ key: String(g.ageGroupId), label: g.name })), { key: SUMMARY, label: 'Tổng hợp mua hàng' }]}
+          />
+          <BalanceSidebar
+            meals={mealGroupsOf(day, block, sessions)}
+            dishes={dishes}
+            locked={dirty ? 'Lưu bản cân đối trước khi đổi món.' : ''}
+            onChangeDishes={onChangeDishes}
+          />
           {group ? (
             <>
-              <BalanceStatusBar groupName={group.name} evaluation={evaluation} previous={evaluationOf(previous)} />
               <BalanceFoodTable
                 view={view}
                 group={group}
@@ -207,6 +205,18 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
             <BalanceSummaryTable view={view} />
           )}
         </div>
+        <BalanceResultPanel
+          timeline={
+            <BalanceRoundTimeline round={round} views={{ [round]: view, [otherRound]: other.data }} dirty={dirty} onRound={onRound} />
+          }
+          evaluation={evaluation}
+          previous={evaluationOf(previous)}
+          groupName={group?.name}
+          busy={busy}
+          onRound={editable ? (roundingStep) => recalculate({ roundingStep, applyRounding: true }) : undefined}
+          // Lần 2 giữ gam mỗi trẻ của lần 1 nên không dựng lại từ công thức
+          onReset={editable && !confirmedRound ? () => recalculate({ fromRecipe: true }) : undefined}
+        />
       </div>
       <ConfirmationModal
         open={confirmSave}
@@ -249,9 +259,6 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
         ) : (
           <p>Lưu thay đổi trước khi tiếp tục? Nếu không lưu, phần vừa sửa sẽ bị bỏ.</p>
         )}
-      </Modal>
-      <Modal open={busy && !guard.modal.busy && !notice} title="Đang xử lý" size="sm" closeOnBackdrop={false}>
-        <LoadingState text="Đang xử lý bản cân đối…" />
       </Modal>
       <Modal
         open={!!notice}
