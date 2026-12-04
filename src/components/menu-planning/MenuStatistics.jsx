@@ -1,6 +1,7 @@
 import { DataTable } from '@/components';
 import { Checkbox } from '@/components/form/Checkbox';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { NormStatusChip } from '@/components/menu-planning/MenuBadges';
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 
@@ -11,24 +12,62 @@ import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-p
 const num = (v, digits = 1) => (v == null || v === '' ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: digits }));
 const range = (row, suffix = '', digits = 1) =>
   row?.min == null ? 'Chưa đặt' : `${num(row.min, digits)}–${num(row.max, digits)}${suffix}`;
-// Cơ cấu áp dụng: % trường đã cấu hình ở Định mức dinh dưỡng (BE trả `applied` trên dòng đạm, béo, bột đường)
-const appliedLabel = (row) => (row?.applied == null ? 'Chưa đặt' : num(row.applied));
+// Căn cứ chấm hiện trong bóng chữ thay cho dòng khoảng riêng (chốt 04/12/2026); max 100% = chỉ có cận dưới
+const standardText = (row, unit, digits = 1) => {
+  if (row?.min == null) return null;
+  if (unit === '%' && Number(row.max) >= 100) return `≥ ${num(row.min, digits)}%`;
+  return `${num(row.min, digits)}–${num(row.max, digits)}${unit}`;
+};
+// Bóng chữ ngắn một dòng, lời thường, không dùng thuật ngữ "cơ cấu áp dụng" (chốt 04/12/2026)
+const gramStandard = (row, unit, digits) => {
+  const norm = standardText(row, unit, digits);
+  return norm ? `cần ${norm}` : 'chưa đặt định mức';
+};
+// `applied` (BE) = % calo trường đặt ở Định mức dinh dưỡng; lượng cần tính theo mức này
+const neededText = (row) => (row?.applied == null ? 'Trường chưa đặt mục tiêu' : `Mục tiêu trường đặt: ${num(row.applied)}% calo`);
+// Ô chưa có số liệu ("—") không gắn bóng chữ
+const pfcStandard = (row) => {
+  if (row?.percent == null) return null;
+  // Mục tiêu trường đặt đã nằm ở bóng chữ dòng "Tỷ lệ đạt theo chất" ⇒ ở đây chỉ ghi khoảng chuẩn cho ngắn
+  const range = standardText(row, '%', 0);
+  return range ? `cần ${range} calo` : 'chưa có chuẩn';
+};
+const originStandard = (row, nutrient) => {
+  const range = standardText(row, '%', 0);
+  return row?.percent == null || !range ? null : `cần ${range} tổng ${nutrient}`;
+};
 
 const GRAM_KEYS = ['animalProteinG', 'plantProteinG', 'animalLipidG', 'plantLipidG', 'glucidG'];
 
 // Chip có nền + icon để không chỉ dựa vào màu chữ (DESIGN.md §3.2): đạt xanh, thấp đỏ, vượt cam
 const CHIP = {
-  OK: { tone: 'ok', icon: '✓', label: 'Đạt' },
-  LOW: { tone: 'low', icon: '↓', label: 'Thấp' },
-  HIGH: { tone: 'high', icon: '↑', label: 'Cao' },
+  OK: { tone: 'ok', icon: '✓', label: 'Đạt', tip: 'Đạt chuẩn' },
+  LOW: { tone: 'low', icon: '↓', label: 'Thấp', tip: 'Thấp hơn chuẩn' },
+  HIGH: { tone: 'high', icon: '↑', label: 'Cao', tip: 'Cao hơn chuẩn' },
 };
 
-/** Giá trị có đánh giá: chip nền theo `status` BE (OK/LOW/HIGH); trạng thái khác hiện số thường. */
-export function NormValue({ status, children }) {
+/**
+ * Giá trị có đánh giá: chip nền theo `status` BE (OK/LOW/HIGH); trạng thái khác hiện số thường.
+ * `standard` = căn cứ chấm (định mức, khoảng chuẩn, cơ cấu) hiện trong bóng chữ khi rê chuột, Tab tới hoặc chạm.
+ */
+export function NormValue({ status, standard, children }) {
   const chip = CHIP[status];
-  if (!chip) return <>{children}</>;
-  return (
-    <span className={`td-nchip td-nchip--${chip.tone}`} title={`${chip.label} so với chuẩn`}>
+  if (!chip) {
+    if (!standard) return <>{children}</>;
+    return (
+      <Tooltip content={standard}>
+        <span className="td-nhint" tabIndex={0}>
+          {children}
+        </span>
+      </Tooltip>
+    );
+  }
+  const body = (
+    <span
+      className={`td-nchip td-nchip--${chip.tone}`}
+      tabIndex={standard ? 0 : undefined}
+      title={standard ? undefined : `${chip.label} so với chuẩn`}
+    >
       <span className="td-nchip__icon" aria-hidden="true">
         {chip.icon}
       </span>
@@ -36,6 +75,7 @@ export function NormValue({ status, children }) {
       <span className="sr-only"> ({chip.label} so với chuẩn)</span>
     </span>
   );
+  return standard ? <Tooltip content={`${chip.tip} · ${standard}`}>{body}</Tooltip> : body;
 }
 
 /** Chú giải dạng chip, cùng kiểu với ô trong bảng. */
@@ -153,7 +193,14 @@ export function StatisticsNutrition({ stats }) {
   const noQuantity = !stats.ingredients?.length;
   const values = [t.animalProtein, t.plantProtein, t.animalLipid, t.plantLipid, t.glucid];
   const budget = stats.foodBudget ?? stats.mealPrice;
-  const attainment = (r) => (r?.attainment == null ? '—' : <NormValue status={r.status}>{r.attainment}</NormValue>);
+  const attainment = (r, unit, digits) => {
+    if (r?.attainment == null) return '—';
+    return (
+      <NormValue status={r.status} standard={gramStandard(r, unit, digits)}>
+        {r.attainment}
+      </NormValue>
+    );
+  };
   return (
     <div className="table-wrap">
       <table className="table table--grid table--compact td-stat-table">
@@ -209,75 +256,58 @@ export function StatisticsNutrition({ stats }) {
             <td>Tỷ lệ đạt từng loại (%)</td>
             {GRAM_KEYS.map((k) => (
               <td key={k} className="num">
-                {attainment(row[k])}
+                {attainment(row[k], ' g', 2)}
               </td>
             ))}
-            <td className="num">{attainment(row.kcal)}</td>
+            <td className="num">{attainment(row.kcal, ' kcal')}</td>
             <td className="money nowrap">
               {stats.mealPrice == null || noQuantity ? '—' : `Chênh ${formatMoney(Number(budget) - Number(stats.costPerChild || 0))}`}
             </td>
           </tr>
-          {/* NUT-37: đạm ĐV ≥ 60% tổng đạm, béo ĐV 60–80% tổng béo; phần thực vật là phần còn lại */}
+          {/* NUT-37: chuẩn nguồn gốc (BE min/max) nằm trong bóng chữ; phần thực vật là phần còn lại */}
           <tr>
-            <td>
-              Động vật – thực vật (%)
-              <span className="td-stat-hint text-xs muted">Chuẩn: đạm ĐV ≥ 60, béo ĐV 60–80</span>
-            </td>
+            <td>Động vật – thực vật (%)</td>
             <td className="num">
-              <NormValue status={row.animalProteinShare?.status}>{num(row.animalProteinShare?.percent)}</NormValue>
+              <NormValue status={row.animalProteinShare?.status} standard={originStandard(row.animalProteinShare, 'đạm')}>
+                {num(row.animalProteinShare?.percent)}
+              </NormValue>
             </td>
             <td className="num">{num(row.plantProteinG?.percent)}</td>
             <td className="num">
-              <NormValue status={row.animalLipidShare?.status}>{num(row.animalLipidShare?.percent)}</NormValue>
+              <NormValue status={row.animalLipidShare?.status} standard={originStandard(row.animalLipidShare, 'béo')}>
+                {num(row.animalLipidShare?.percent)}
+              </NormValue>
             </td>
             <td className="num">{num(row.plantLipidG?.percent)}</td>
             <td colSpan={3} />
           </tr>
-          {/* Gộp động vật + thực vật: tổng gam của chất so lượng chất cần theo năng lượng và cơ cấu (BE `attainment`) */}
+          {/* Gộp động vật + thực vật: tổng gam của chất so lượng chất cần theo năng lượng và cơ cấu áp dụng (BE `attainment`) */}
           <tr>
             <td>Tỷ lệ đạt theo chất (%)</td>
-            <td colSpan={2} className="center">
-              {num(row.protein?.attainment, 0)}
-            </td>
-            <td colSpan={2} className="center">
-              {num(row.lipid?.attainment, 0)}
-            </td>
-            <td className="num">{num(row.glucid?.attainment, 0)}</td>
+            {[row.protein, row.lipid, row.glucid].map((r, i) => (
+              <td key={i} colSpan={i < 2 ? 2 : 1} className={i < 2 ? 'center' : 'num'}>
+                <NormValue standard={r?.attainment == null ? null : neededText(r)}>{num(r?.attainment, 0)}</NormValue>
+              </td>
+            ))}
             <td colSpan={2} />
           </tr>
-          <tr>
-            <td>Cơ cấu áp dụng P : L : G (%)</td>
-            <td colSpan={2} className="center">
-              {appliedLabel(row.protein)}
-            </td>
-            <td colSpan={2} className="center">
-              {appliedLabel(row.lipid)}
-            </td>
-            <td className="num nowrap">{appliedLabel(row.glucid)}</td>
-            <td colSpan={2} />
-          </tr>
-          {/* NUT-24, NUT-33: màu tỷ lệ thực tế chấm theo khoảng chuẩn này (Thông tư 28/2016), không theo cơ cấu áp dụng */}
-          <tr>
-            <td>Khoảng chuẩn P : L : G (%)</td>
-            <td colSpan={2} className="center nowrap">
-              {range(row.protein, '', 0)}
-            </td>
-            <td colSpan={2} className="center nowrap">
-              {range(row.lipid, '', 0)}
-            </td>
-            <td className="num nowrap">{range(row.glucid, '', 0)}</td>
-            <td colSpan={2} />
-          </tr>
+          {/* NUT-24, NUT-33: màu chấm theo khoảng chuẩn (Thông tư 28/2016), không theo cơ cấu áp dụng; khoảng chuẩn nằm trong bóng chữ */}
           <tr>
             <td>Tỷ lệ P : L : G thực tế (%)</td>
             <td colSpan={2} className="center">
-              <NormValue status={row.protein?.status}>{num(row.protein?.percent)}</NormValue>
+              <NormValue status={row.protein?.status} standard={pfcStandard(row.protein)}>
+                {num(row.protein?.percent)}
+              </NormValue>
             </td>
             <td colSpan={2} className="center">
-              <NormValue status={row.lipid?.status}>{num(row.lipid?.percent)}</NormValue>
+              <NormValue status={row.lipid?.status} standard={pfcStandard(row.lipid)}>
+                {num(row.lipid?.percent)}
+              </NormValue>
             </td>
             <td className="num">
-              <NormValue status={row.glucid?.status}>{num(row.glucid?.percent)}</NormValue>
+              <NormValue status={row.glucid?.status} standard={pfcStandard(row.glucid)}>
+                {num(row.glucid?.percent)}
+              </NormValue>
             </td>
             <td colSpan={2} />
           </tr>

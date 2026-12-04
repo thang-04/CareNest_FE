@@ -4667,9 +4667,24 @@
   padding: 0;
   color: var(--color-text-secondary);
 }
-.td-stat-hint {
-  display: block;
-  font-weight: var(--fw-regular);
+/* Số có bóng chữ căn cứ chấm: gạch chân chấm báo rê/chạm để xem, chip có bóng chữ đổi con trỏ */
+.td-nhint {
+  text-decoration: underline dotted var(--color-text-secondary);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.td-nchip[tabindex] {
+  cursor: help;
+}
+/* .table-wrap cuộn ngang nên cắt bóng chữ mở xuống ở dòng cuối; dòng có bóng chữ luôn có ≥4 dòng phía trên ⇒ mở lên */
+.td-stat-table .tooltip {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+.td-nhint:focus-visible,
+.td-nchip[tabindex]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .td-skcal,
 .td-daynut__meals {
