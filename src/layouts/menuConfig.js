@@ -398,10 +398,6 @@ const ITEMS = {
     label: 'Đổi mật khẩu',
     to: '/account/password',
   },
-  signatures: {
-    label: 'Chữ ký của tôi',
-    to: '/account/signatures',
-  },
 };
 const link = (key) => ({
   ...LINKS[key],
@@ -415,9 +411,8 @@ const group = (key, itemKeys) => ({
     key: k,
   })),
 });
-const account = group('system', ['profile', 'signatures', 'password']);
-// BUG-005: Admin kỹ thuật không ký hồ sơ nào ⇒ nhóm Hệ thống không có "Chữ ký"
-const adminAccount = group('system', ['profile', 'password']);
+const account = group('system', ['profile', 'password']);
+const adminAccount = account;
 // Nhãn khu trên sidebar: các mục liền nhau cùng `section` được Sidebar gom dưới một nhãn
 const BOARDING_SECTION = 'Bán trú';
 // Khu bán trú: "Bán trú hôm nay" đứng đầu, rồi năm nhóm theo nhịp làm việc (tuần → trong ngày → hồ sơ ATTP → kho → thiết lập);

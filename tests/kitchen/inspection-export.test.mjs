@@ -72,10 +72,16 @@ test('dòng Excel: tiêu đề bảng ở headerRow, mỗi dòng dữ liệu đ�
   assert.equal(fileBase, 'kiem-thuc-fresh-2026-11-04');
   const signed = inspectionExportRows(
     'fresh',
-    { ...data, signature: { valid: true, signedByName: 'Lan', signedAt: '2026-11-04T01:00:00Z' } },
+    { ...data, signature: { valid: true, signedByName: 'PHT', signerName: 'Lan', signedAt: '2026-11-04T01:00:00Z' } },
     { date: '2026-11-04' },
   );
   assert.match(signed.rows[signed.rows.length - 1][1], /^Lan/);
+  const handSigned = inspectionExportRows(
+    'fresh',
+    { ...data, signature: { valid: true, signedByName: 'PHT', signerName: '', signedAt: '2026-11-04T01:00:00Z' } },
+    { date: '2026-11-04' },
+  );
+  assert.match(handSigned.rows[handSigned.rows.length - 1][1], /^\(ký tay trên bản in\)/);
 });
 
 const SERVE_ROWS = [

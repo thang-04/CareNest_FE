@@ -30,7 +30,6 @@ const approval = (tab, extra = {}) => ({
   selfOpen: false,
   ...extra,
 });
-const loadImage = async () => '';
 const BE_DAY = {
   campusId: 1,
   date: '2026-11-20',
@@ -49,7 +48,6 @@ test('ngày cũ chưa được mở: mẫu khóa nên không ghi, không sửa l
       sheets: [sheet('FRESH', 'DRAFT'), sheet('DRY', 'DRAFT')],
       approvals: [approval('FRESH', { locked: true }), approval('DRY')],
     },
-    loadImage,
   );
 
   assert.equal(day.tabs.fresh.canEdit, false);
@@ -60,13 +58,12 @@ test('ngày cũ chưa được mở: mẫu khóa nên không ghi, không sửa l
 test('mẫu đã ký ở ngày cũ chỉ "Sửa lại" được sau khi HT mở', async () => {
   const signed = {
     ...sheet('SERVE', 'SIGNED'),
-    signature: { signedBy: 1, signedByName: 'PHT', signedAt: '2026-11-20T03:00:00Z', documentVersion: 1, imageKey: 'k' },
+    signature: { signedBy: 1, signedByName: 'PHT', signedAt: '2026-11-20T03:00:00Z', documentVersion: 1 },
   };
   const locked = await mapDay(
     { ...BE_DAY, sheets: [signed], approvals: [approval('SERVE', { locked: true, canRequest: true })] },
-    loadImage,
   );
-  const opened = await mapDay({ ...BE_DAY, sheets: [signed], approvals: [approval('SERVE', { status: 'APPROVED' })] }, loadImage);
+  const opened = await mapDay({ ...BE_DAY, sheets: [signed], approvals: [approval('SERVE', { status: 'APPROVED' })] });
 
   assert.equal(locked.tabs.serve.canReopen, false);
   assert.equal(opened.tabs.serve.canReopen, true);
@@ -74,13 +71,13 @@ test('mẫu đã ký ở ngày cũ chỉ "Sửa lại" được sau khi HT mở'
 });
 
 test('người xem không có quyền ghi điểm trường thì vẫn không ghi được dù mẫu không khóa', async () => {
-  const day = await mapDay({ ...BE_DAY, canEdit: false, sheets: [sheet('DRY')], approvals: [approval('DRY')] }, loadImage);
+  const day = await mapDay({ ...BE_DAY, canEdit: false, sheets: [sheet('DRY')], approvals: [approval('DRY')] });
 
   assert.equal(day.tabs.dry.canEdit, false);
 });
 
 test('BE chưa trả approvals (bản cũ): coi như không khóa, không có hàng chờ', async () => {
-  const day = await mapDay({ campusId: 1, date: '2026-11-23', canEdit: true, sheets: [sheet('DRY')] }, loadImage);
+  const day = await mapDay({ campusId: 1, date: '2026-11-23', canEdit: true, sheets: [sheet('DRY')] });
 
   assert.equal(day.tabs.dry.approval.locked, false);
   assert.equal(day.tabs.dry.canEdit, true);
@@ -88,8 +85,8 @@ test('BE chưa trả approvals (bản cũ): coi như không khóa, không có h�
 });
 
 test('HT (BE đặt selfOpen) xử lý hàng chờ; PHT thì không', async () => {
-  const principal = await mapDay({ ...BE_DAY, approvals: BE_DAY.approvals.map((a) => ({ ...a, selfOpen: true })) }, loadImage);
-  const vice = await mapDay(BE_DAY, loadImage);
+  const principal = await mapDay({ ...BE_DAY, approvals: BE_DAY.approvals.map((a) => ({ ...a, selfOpen: true })) });
+  const vice = await mapDay(BE_DAY);
 
   assert.equal(principal.canDecide, true);
   assert.equal(principal.tabs.fresh.approval.canSelfOpen, true);
@@ -98,7 +95,7 @@ test('HT (BE đặt selfOpen) xử lý hàng chờ; PHT thì không', async () =
 });
 
 test('mỗi mẫu nhận đúng trạng thái duyệt theo khóa FE', async () => {
-  const day = await mapDay(BE_DAY, loadImage);
+  const day = await mapDay(BE_DAY);
 
   assert.equal(day.tabs.sample.approval.status, APPROVAL_STATUS.APPROVED);
   assert.equal(day.tabs.sample.approval.id, 9);

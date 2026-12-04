@@ -250,12 +250,6 @@ export const INTEGRATION_MODULES = {
     files: ['src/services/notificationService.js', 'src/services/notificationApi.mjs'],
     facades: ['src/services/notificationService.js'],
   },
-  // Chữ ký ảnh của tài khoản trên BE /signatures/me (SIG-01); biên bản kiểm thực ký bằng id chữ ký này
-  signatures: {
-    source: 'api',
-    files: ['src/services/signatureService.js'],
-    facades: ['src/services/signatureService.js'],
-  },
   appearance: {
     source: 'api',
     routes: ['/settings/appearance'],

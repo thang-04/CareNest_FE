@@ -239,10 +239,6 @@
   justify-content: center;
   margin: 8px 0;
 }
-.ps-sign__img img {
-  max-height: 92px;
-  max-width: 90%;
-}
 .ps-sign__pending {
   color: #777;
   font-style: italic;

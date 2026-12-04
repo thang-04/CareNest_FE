@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { mapDay, mapSheet, mapSupplier, toApiTab, toUiTab } from '@/services/kitchen/api/inspectionMapper';
 import { dataUrlToBlob } from '@/utils/file';
 
-const loadImage = async (key) => `blob:${key}`;
 
 const sheet = (overrides = {}) => ({
   tab: 'PROCESS',
@@ -24,7 +23,7 @@ test('mã mẫu đổi qua lại giữa BE (hoa) và FE (thường)', () => {
 });
 
 test('mẫu nháp: ô PHT nhập thiếu được điền rỗng, quyền theo canEdit của ngày', async () => {
-  const tab = await mapSheet(sheet(), { canEdit: true, loadImage });
+  const tab = await mapSheet(sheet(), { canEdit: true });
 
   assert.equal(tab.tab, 'process');
   assert.equal(tab.version, 2);
@@ -37,53 +36,46 @@ test('mẫu nháp: ô PHT nhập thiếu được điền rỗng, quyền theo c
 });
 
 test('ô số chưa nhập là null, không phải chuỗi rỗng', async () => {
-  const tab = await mapSheet(sheet({ tab: 'FRESH', rows: [{ key: 'food:1', name: 'Thịt' }] }), { canEdit: true, loadImage });
+  const tab = await mapSheet(sheet({ tab: 'FRESH', rows: [{ key: 'food:1', name: 'Thịt' }] }), { canEdit: true });
 
   assert.equal(tab.rows[0].quantity, null);
   assert.equal(tab.rows[0].supplierName, '');
 });
 
-test('mẫu đã ký khóa sửa, cho phép sửa lại; ảnh chữ ký và lịch sử đổi sang shape màn hình', async () => {
+test('mẫu đã ký khóa sửa, cho phép sửa lại; tên người ký và lịch sử đổi sang shape màn hình', async () => {
   const tab = await mapSheet(
     sheet({
       status: 'SIGNED',
-      signature: { signedBy: 7, signedByName: 'Phó HT', signedAt: '2026-11-09T04:00:00Z', documentVersion: 2, imageKey: 'abc' },
-      history: [{ action: 'SIGNED', actorName: 'Phó HT', at: '2026-11-09T04:00:00Z', note: null, imageKey: 'abc' }],
+      signature: { signedBy: 7, signedByName: 'Phó HT', signerName: 'Nguyễn Thị Lan', signedAt: '2026-11-09T04:00:00Z', documentVersion: 2 },
+      history: [{ action: 'SIGNED', actorName: 'Phó HT', at: '2026-11-09T04:00:00Z', note: null }],
     }),
-    { canEdit: true, loadImage },
+    { canEdit: true },
   );
 
   assert.equal(tab.canEdit, false);
   assert.equal(tab.canReopen, true);
-  assert.equal(tab.signature.imageUrl, 'blob:abc');
+  assert.equal(tab.signature.signerName, 'Nguyễn Thị Lan');
   assert.equal(tab.signature.signedByName, 'Phó HT');
-  assert.deepEqual(tab.history, [{ action: 'SIGNED', at: '2026-11-09T04:00:00Z', byName: 'Phó HT', note: '', imageKey: 'abc' }]);
+  assert.deepEqual(tab.history, [{ action: 'SIGNED', at: '2026-11-09T04:00:00Z', byName: 'Phó HT', note: '' }]);
 });
 
 test('không có quyền ghi: không mở sửa cũng không mở "Sửa lại"', async () => {
-  const tab = await mapSheet(sheet({ status: 'SIGNED', signature: { imageKey: 'abc' } }), { canEdit: false, loadImage });
+  const tab = await mapSheet(sheet({ status: 'SIGNED', signature: { signedByName: 'A' } }), { canEdit: false });
 
   assert.equal(tab.canEdit, false);
   assert.equal(tab.canReopen, false);
 });
 
-test('ảnh chữ ký lỗi vẫn trả chữ ký (tên người ký), imageUrl rỗng', async () => {
-  const failing = async () => {
-    throw new Error('404');
-  };
-  const tab = await mapSheet(sheet({ status: 'SIGNED', signature: { signedByName: 'A', imageKey: 'x' } }), {
-    canEdit: true,
-    loadImage: failing,
-  });
+test('chốt không nhập tên: signerName rỗng để bản in chừa chỗ ký tay', () => {
+  const tab = mapSheet(sheet({ status: 'SIGNED', signature: { signedByName: 'A', signerName: null } }), { canEdit: true });
 
   assert.equal(tab.signature.signedByName, 'A');
-  assert.equal(tab.signature.imageUrl, '');
+  assert.equal(tab.signature.signerName, '');
 });
 
 test('ngày: sheets[] thành tabs theo khóa thường kèm canEdit', async () => {
   const day = await mapDay(
     { campusId: 1, date: '2026-11-09', canEdit: false, sheets: [sheet({ tab: 'FRESH' }), sheet({ tab: 'SAMPLE' })] },
-    loadImage,
   );
 
   assert.deepEqual(Object.keys(day.tabs), ['fresh', 'sample']);

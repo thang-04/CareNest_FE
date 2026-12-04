@@ -73,7 +73,6 @@ src/
                          SearchSelect, SearchSubmit, FilterMore, FilterChips, RowActions, RowMenu, StatusBadge, icons.js…)
     brand/               Logo, LogoMark, LogoFull, Wordmark
     charts/              MiniCharts (RingChart, BarList, DonutChart)
-    signature/           SignaturePicker, SignatureUploader
     upload/              FileUploader, ImageUploader
     asset/               AssetThumb, ConditionBadge, ConditionSelect
     print/               PrintHeader, PrintToolbar
@@ -81,7 +80,7 @@ src/
     <module>/            component riêng của từng module
     index.js             barrel export phần dùng chung
   pages/                 các trang (export default), nhóm theo module
-  hooks/                 dùng chung: useAsync, useMasterData, useSignatures, useNotifications, useLockedLocations,
+  hooks/                 dùng chung: useAsync, useMasterData, useNotifications, useLockedLocations,
                          usePageTitle, useClickOutside, index.js; hook riêng module trong <module>/
   services/
     http/                axiosClient, tokenStorage

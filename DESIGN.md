@@ -469,7 +469,7 @@ Tông = tổng mã ký tự của tên mod 5 (web `avatarTone` trong `src/utils/
 | AI đang chạy                                       | `components/ui/AiWorkingOverlay.jsx`, `hooks/useAiRun.js`                                                                                                       |
 | Ô nhập                                             | `components/form/FormField.jsx`, `components/form/DateInput.jsx`, `components/form/PasswordInput.jsx`                                                           |
 | Biểu đồ nhỏ                                        | `components/charts/MiniCharts.jsx`, `components/charts/RankBars.jsx`                                                                                            |
-| In, upload, chữ ký, tài sản, logo                  | `components/print/`, `components/upload/`, `components/signature/`, `components/brand/Logo.jsx`                            |
+| In, upload, chữ ký, tài sản, logo                  | `components/print/`, `components/upload/`, `components/brand/Logo.jsx`                            |
 | Kéo-thả sắp xếp                                    | `components/ui/Sortable.jsx`                                                                                                                                    |
 | Định dạng ngày, giờ, tìm bỏ dấu                    | `utils/format.js`                                                                                                                                               |
 | Icon                                               | `components/ui/icons.js` (ESLint chặn import Tabler ở nơi khác)                                                                                                 |

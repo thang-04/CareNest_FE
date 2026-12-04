@@ -1,6 +1,6 @@
 /*
  * Shared UI. Import from here in feature code:
- *   import { Modal, ConfirmationModal, StatusBadge, SignaturePicker } from '@/components';
+ *   import { Modal, ConfirmationModal, StatusBadge } from '@/components';
  * See DESIGN.md and the live catalogue at /ui-kit.
  */
 export { Modal } from './ui/Modal';
@@ -22,8 +22,6 @@ export { ProgressSteps } from './ui/ProgressSteps';
 export { Stepper } from './ui/Stepper';
 export { Pagination, paginate, DEFAULT_PAGE_SIZE } from './ui/Pagination';
 export { Logo, LogoMark, LogoFull, Wordmark, BRAND_NAME } from './brand/Logo';
-export { SignaturePicker } from './signature/SignaturePicker';
-export { SignatureUploader } from './signature/SignatureUploader';
 export { FileUploader } from './upload/FileUploader';
 export { ImageUploader } from './upload/ImageUploader';
 export { PrintHeader } from './print/PrintHeader';
