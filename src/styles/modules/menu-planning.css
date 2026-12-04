@@ -4483,8 +4483,28 @@
 .td-bal-panel__group {
   margin: 0;
 }
-.td-bal-bar__next {
+/* Tiến độ cân đối lần 1 của tuần: chip nhỏ cạnh tab ngày, vàng khi còn thiếu ngày, xanh lá khi đủ để lập dự trù */
+.td-bal-week {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
+}
+.td-bal-week__chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: help;
+}
+.td-bal-week__chip--done {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+  cursor: default;
 }
 .td-bal-panel__busy {
   display: inline-flex;

@@ -25,6 +25,8 @@ import '@/styles/modules/menu-planning.css';
 
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const DAY_STATE_TITLE = { ok: 'Đã lưu cân đối, đạt', none: 'Chưa lưu cân đối' };
+// Nhãn ngắn trên tab ngày để tab, tiến độ tuần và nút dự trù vừa một hàng; tên đầy đủ ở tooltip
+const DAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6'];
 
 /** Dấu trạng thái cân đối trên tab ngày: chấm xanh đạt, tam giác chưa đạt, chấm rỗng chưa lưu. */
 function DayMark({ state }) {
@@ -150,12 +152,16 @@ export default function DayBalancePage() {
     if (guardRef.current) guardRef.current.leave(target);
     else navigate(target);
   };
-  const nextStep =
-    round === 1
-      ? { label: 'Sang bản dự trù', target: `/kitchen/forecast?scope=school&week=${week}&date=${date}&review=1` }
-      : { label: 'Sang kiểm nhận lần 2', target: `/kitchen/fresh-receipts?date=${date}` };
   const statusOf = (d) => statusQ.statuses.find((s) => s.date === d);
   const offReasonOf = (d) => dayOffOf(d, statusOf(d.date)).reason;
+  // Bản dự trù lập theo tuần, cần mọi ngày có bữa đã lưu cân đối lần 1 (BE chặn khi lưu); trạng thái ngày BE trả là của lần 1
+  const mealDays = days.filter((d) => !isOff(d) && (d.items || []).length > 0);
+  const missingRound1 = mealDays.filter((d) => {
+    const s = statusOf(d.date);
+    return !s?.saved || s.stale;
+  });
+  const dayLabel = (d) => `${WEEKDAY_LABELS[days.indexOf(d)]} ${ddmm(d.date)}`;
+  const forecastTarget = `/kitchen/forecast?scope=school&week=${week}&date=${(mealDays[0] || days[0])?.date || week}`;
   return (
     <div className="page td-bal-page" ref={pageRef}>
       <Breadcrumb items={menuCrumbs(null, null, 'Cân đối khẩu phần')} />
@@ -192,17 +198,18 @@ export default function DayBalancePage() {
                   key: d.date,
                   label: (
                     <span className="td-bal-day">
-                      {WEEKDAY_LABELS[i]} {ddmm(d.date)}
+                      {DAY_SHORT[i]} {ddmm(d.date)}
                       {state === 'off' ? ' · nghỉ' : <DayMark state={state} />}
                     </span>
                   ),
                   disabled: state === 'off' && d.date !== date,
-                  title:
+                  title: `${WEEKDAY_LABELS[i]} ${ddmm(d.date)} · ${
                     state === 'off'
                       ? offReasonOf(d)
                       : state === 'warn'
                         ? statusOf(d.date)?.problems?.join('\n') || 'Chưa đạt'
-                        : DAY_STATE_TITLE[state],
+                        : DAY_STATE_TITLE[state]
+                  }`,
                 };
               })}
               value={date}
@@ -211,10 +218,35 @@ export default function DayBalancePage() {
             <Button size="sm" variant="outline-primary" icon={CalendarRange} onClick={() => goNext(`/menu/weekly?week=${week}`)}>
               Xem cả tuần
             </Button>
-            {/* Lần 1 mở tiếp bản dự trù (lấy số từ cân đối lần 1); lần 2 mở tiếp kiểm nhận hàng tươi lần 2 của ngày */}
-            <Button size="sm" className="td-bal-bar__next" disabled={!date} onClick={() => goNext(nextStep.target)}>
-              {nextStep.label}
-            </Button>
+            {/* Tiến độ cân đối lần 1 của cả tuần: đủ ngày mới lập được bản dự trù tuần */}
+            {mealDays.length > 0 && (
+              <div className="td-bal-week">
+                <span
+                  className={`td-bal-week__chip td-bal-week__chip--${missingRound1.length ? 'todo' : 'done'}`}
+                  title={
+                    missingRound1.length
+                      ? `Còn chưa lưu cân đối lần 1: ${missingRound1.map(dayLabel).join(', ')}`
+                      : 'Đủ ngày, lập được bản dự trù tuần'
+                  }
+                >
+                  Lần 1:{' '}
+                  <b>
+                    {mealDays.length - missingRound1.length}/{mealDays.length}
+                  </b>{' '}
+                  ngày
+                </span>
+                <Button
+                  size="sm"
+                  variant={missingRound1.length ? undefined : 'primary'}
+                  disabledReason={
+                    missingRound1.length ? `Còn ngày chưa lưu cân đối lần 1: ${missingRound1.map(dayLabel).join(', ')}.` : undefined
+                  }
+                  onClick={() => goNext(forecastTarget)}
+                >
+                  Lập dự trù tuần
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -236,6 +268,7 @@ export default function DayBalancePage() {
             day={day}
             dishes={dishes}
             guardRef={guardRef}
+            onNext={round === 2 ? () => goNext(`/kitchen/fresh-receipts?date=${date}`) : undefined}
             actionsSlot={barSlot}
             onRound={(next) => open({ round: String(next) })}
             onChangeDishes={dishEditable ? changeDishes : undefined}

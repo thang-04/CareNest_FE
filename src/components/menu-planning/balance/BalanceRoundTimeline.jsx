@@ -9,7 +9,8 @@ const ROUNDS = [
 /** Trạng thái một lần cân đối theo cờ BE trả: bị chặn (chờ), đã lưu và còn đúng (xong), còn lại là chưa xong. */
 const stepOf = (view, dirty) => {
   if (!view) return { state: 'todo', note: 'Bấm để mở' };
-  if (view.blockedReason) return { state: 'wait', note: `Chờ: ${view.blockedReason}` };
+  // Câu lý do do BE viết sẵn (vd. "chờ các điểm trường xác nhận suất ăn"), chỉ viết hoa chữ đầu
+  if (view.blockedReason) return { state: 'wait', note: view.blockedReason.charAt(0).toUpperCase() + view.blockedReason.slice(1) };
   if (dirty) return { state: 'todo', note: 'Có thay đổi chưa lưu' };
   if (view.stale) return { state: 'todo', note: 'Cần cân đối lại' };
   if (!view.saved) return { state: 'todo', note: 'Chưa lưu' };

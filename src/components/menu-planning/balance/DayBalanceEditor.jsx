@@ -23,7 +23,7 @@ const SUMMARY = 'summary';
  * Mỗi lần sửa gọi BE tính thử; "Lưu" ghi cả bản cân đối của ngày. Trạng thái ngày và nút Lưu đặt vào `actionsSlot` trên thanh
  * điều khiển của trang. `guardRef` nhận bộ chặn rời màn để trang hỏi trước khi đổi tuần, ngày, lần cân đối (`onRound`).
  */
-export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef, actionsSlot, onRound, onChangeDishes, onSaved }) {
+export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef, actionsSlot, onRound, onNext, onChangeDishes, onSaved }) {
   const query = useDayBalance(date, round);
   // Lần còn lại chỉ để vẽ tiến trình hai lần cân đối của ngày
   const otherRound = round === 1 ? 2 : 1;
@@ -144,6 +144,12 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
       {editable && pending && (
         <Button variant="primary" size="sm" icon={Save} loading={busy} onClick={() => setConfirmSave(true)}>
           Lưu
+        </Button>
+      )}
+      {/* Lần 2 đã lưu và không còn gì đổi mới sang kiểm nhận hàng tươi của ngày */}
+      {onNext && view.saved && !pending && (
+        <Button variant="primary" size="sm" onClick={onNext}>
+          Sang kiểm nhận hàng tươi
         </Button>
       )}
     </div>
