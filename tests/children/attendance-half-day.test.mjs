@@ -120,7 +120,10 @@ test('after cutoff: attendance reopening preserves meals and meal correction use
   const page = readFileSync('src/pages/attendance/AttendancePage.jsx', 'utf8');
   const api = readFileSync('src/services/attendance/api/attendanceApi.js', 'utf8');
   const mock = readFileSync('src/services/attendance/mock/attendanceMockRepository.js', 'utf8');
-  assert.match(page, /meals: current\?\.meals \|\| noneIn/);
+  assert.match(page, /current\?\.meals \|\| noneIn/);
+  // ATT-07: suất đã xác nhận thì giữ nguyên, ô chọn bữa khóa
+  assert.match(page, /mealsFrozen \? frozenMeals\(row, true\)/);
+  assert.match(page, /Suất đã xác nhận/);
   assert.match(page, /correctMealParticipation\(\{ classId, childId: row\.child\.id, date, participates, meals \}, user\)/);
   assert.match(page, /editable && !day\?\.baseLocked && !leaveLocked\(row\)/);
   assert.match(page, /editable && day\?\.baseLocked && date === day\?\.today && !leaveLocked\(row\)/);
