@@ -1,5 +1,6 @@
-import { Camera } from '@/components/ui/icons';
-import { ErrorState, LoadingState } from '@/components';
+import { useState } from 'react';
+import { Camera, ChevronLeft, ChevronRight } from '@/components/ui/icons';
+import { Button, ErrorState, LoadingState } from '@/components';
 import { MealPhotoStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { useMealPhotoUrl } from '@/hooks/kitchen/useKitchenRecords';
 import { MEAL_SESSION_LABELS, SAMPLE_DISPOSAL_LABELS, SAMPLE_STATUS_LABELS } from '@/models/kitchen/kitchenRecordConstants';
@@ -43,7 +44,12 @@ const sampleText = (sample) => {
  */
 export function MealPhotoSessionCard({ session, date }) {
   const label = MEAL_SESSION_LABELS[session.session] || session.session;
-  const { photo } = session;
+  // Bếp đăng được nhiều ảnh mỗi bữa: xem từ ảnh mới nhất, chuyển qua lại bằng nút ‹ ›
+  const photos = [...(session.photos || [])].reverse();
+  const [index, setIndex] = useState(0);
+  const current = Math.min(index, Math.max(photos.length - 1, 0));
+  const photo = photos[current] || null;
+  const step = (delta) => setIndex((current + delta + photos.length) % photos.length);
   const sample = sampleText(session.sample);
   const dishes = session.dishes.length ? session.dishes.join(', ') : 'Chưa có thực đơn đã công bố';
   return (
@@ -53,7 +59,22 @@ export function MealPhotoSessionCard({ session, date }) {
         <MealPhotoStatusBadge status={session.status} />
       </div>
       {photo ? (
-        <PhotoFrame photo={photo} alt={`Ảnh ${label.toLowerCase()} ngày ${formatDate(date)}`} />
+        <div className="kr-photo-viewer">
+          <PhotoFrame
+            key={photo.id}
+            photo={photo}
+            alt={`Ảnh ${label.toLowerCase()} ngày ${formatDate(date)}${photos.length > 1 ? ` (${current + 1}/${photos.length})` : ''}`}
+          />
+          {photos.length > 1 && (
+            <div className="kr-photo-viewer__nav">
+              <Button variant="icon" icon={ChevronLeft} aria-label={`Ảnh trước của ${label.toLowerCase()}`} onClick={() => step(-1)} />
+              <span className="kr-photo-viewer__count" aria-live="polite">
+                {current + 1}/{photos.length} ảnh
+              </span>
+              <Button variant="icon" icon={ChevronRight} aria-label={`Ảnh sau của ${label.toLowerCase()}`} onClick={() => step(1)} />
+            </div>
+          )}
+        </div>
       ) : (
         <div className="kr-photo kr-photo--empty">
           <Camera size={28} aria-hidden="true" />
