@@ -1,5 +1,5 @@
 import { useEduMenuHidden } from '@/hooks/education-plan/useEduMenuHidden';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { CaretDown, SidebarCollapse, SidebarExpand, X } from '@/components/ui/icons';
 import { Logo } from '@/components/brand/Logo';
@@ -8,6 +8,7 @@ import { UserMenu } from './UserMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { prefetchPath, prefetchWhenIdle } from '@/routes/routePrefetch';
 import { menuEntryFor } from '@/utils/menuBreadcrumb';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, widthFromDrag, widthFromKey } from './sidebarWidth';
 
 const OPEN_GROUPS_KEY = 'carenest.sidebar.openGroups';
 
@@ -34,7 +35,32 @@ const readOpenGroups = () => {
  * animation. When the whole sidebar is collapsed, clicking a group icon expands
  * the sidebar, and hovering shows the sub-menu as a flyout.
  */
-export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, onExpand, onToggle }) {
+export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, width, onResize, onExpand, onToggle }) {
+  // Kéo mép phải để đổi độ rộng; thu gọn (chỉ icon) và ngăn kéo màn hẹp giữ độ rộng riêng nên không có tay kéo
+  const resizable = !collapsed && !drawer && typeof onResize === 'function';
+  const dragRef = useRef(null);
+  const [resizing, setResizing] = useState(false);
+  const startResize = (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { startX: event.clientX, startWidth: width };
+    setResizing(true);
+  };
+  const moveResize = (event) => {
+    const drag = dragRef.current;
+    if (drag) onResize(widthFromDrag(drag.startWidth, drag.startX, event.clientX));
+  };
+  const endResize = () => {
+    dragRef.current = null;
+    setResizing(false);
+  };
+  const keyResize = (event) => {
+    const next = widthFromKey(width, event.key);
+    if (next == null) return;
+    event.preventDefault();
+    onResize(next);
+  };
   // Menu thu gọn vẫn cuộn được (màn thấp, zoom); flyout dùng vị trí cố định theo nút để không bị khung cuộn cắt
   const placeFlyout = (event) => {
     const r = event.currentTarget.getBoundingClientRect();
@@ -107,7 +133,7 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
           to={item.to}
           end={item.to === '/'}
           className={({ isActive }) => `nav-item ${isActive ? 'nav-item--active' : ''}`}
-          title={collapsed ? item.label : undefined}
+          title={item.label}
           onMouseEnter={prefetchItem(item.to)}
           onFocus={prefetchItem(item.to)}
           onClick={skipIfOpening(item.to)}
@@ -135,6 +161,7 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
           onClick={() => toggleGroup(item.label)}
           aria-expanded={expanded}
           aria-controls={subId}
+          title={item.label}
         >
           {iconChip(item)}
           <span className="nav-item__label">{item.label}</span>
@@ -150,6 +177,7 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
                 end={!!child.exact}
                 onClick={skipIfOpening(child.to)}
                 className={() => `nav-sub__item ${child.key === activeKey ? 'nav-sub__item--active' : ''}`}
+                title={child.label}
               >
                 {child.label}
               </NavLink>
@@ -180,7 +208,8 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
 
   return (
     <aside
-      className={`sidebar ${collapsed ? 'sidebar--collapsed' : ''} ${drawer ? 'sidebar--drawer' : ''} ${drawerOpen ? 'sidebar--open' : ''}`}
+      className={`sidebar ${collapsed ? 'sidebar--collapsed' : ''} ${drawer ? 'sidebar--drawer' : ''} ${drawerOpen ? 'sidebar--open' : ''} ${resizing ? 'sidebar--resizing' : ''}`}
+      style={resizable ? { '--sidebar-width': `${width}px` } : undefined}
     >
       {/* Logo về Trang chủ; nút thu gọn/mở rộng nằm ngay cạnh (ngăn kéo màn hẹp thì là nút đóng) */}
       <div className="sidebar__brand">
@@ -201,7 +230,7 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
       <div className="sidebar__scroll">
         {sections.map(({ label, items }, index) => (
           <Fragment key={`${index}-${label}`}>
-            <div className="sidebar__label" aria-hidden="true">
+            <div className="sidebar__label" aria-hidden="true" title={label}>
               {label}
             </div>
             <nav className="sidebar__nav" aria-label={label === 'Menu' ? 'Menu chính' : `Menu ${label.toLowerCase()}`}>
@@ -223,6 +252,25 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, o
       <div className="sidebar__footer">
         <UserMenu collapsed={collapsed} />
       </div>
+      {resizable && (
+        <div
+          className="sidebar__resizer no-print"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Đổi độ rộng menu"
+          aria-valuenow={width}
+          aria-valuemin={SIDEBAR_MIN_WIDTH}
+          aria-valuemax={SIDEBAR_MAX_WIDTH}
+          title="Kéo để đổi độ rộng menu"
+          tabIndex={0}
+          onPointerDown={startResize}
+          onPointerMove={moveResize}
+          onPointerUp={endResize}
+          onPointerCancel={endResize}
+          onLostPointerCapture={endResize}
+          onKeyDown={keyResize}
+        />
+      )}
     </aside>
   );
 }

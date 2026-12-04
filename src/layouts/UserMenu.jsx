@@ -63,7 +63,9 @@ export function UserMenu({ collapsed = false }) {
       >
         <Avatar user={user} />
         <div className="user-box__text">
-          <div className="user-box__name">{user.fullName}</div>
+          <div className="user-box__name" title={user.fullName}>
+            {user.fullName}
+          </div>
           <div className="user-box__role" title={[ROLE_LABELS[user.role], scope.campusFull].filter(Boolean).join(' · ')}>
             {[ROLE_LABELS[user.role], scope.campus].filter(Boolean).join(' · ')}
           </div>

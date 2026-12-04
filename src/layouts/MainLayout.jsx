@@ -13,6 +13,7 @@ import { DemoDataBanner } from './DemoDataBanner';
 import { DevClockWidget } from './DevClockWidget';
 import { useMediaQuery } from '@/hooks';
 import { HeaderSlotContext } from '@/contexts/HeaderSlotContext';
+import { readSidebarWidth, writeSidebarWidth } from './sidebarWidth';
 import './layout.css';
 
 const COLLAPSED_KEY = 'carenest.sidebar.collapsed';
@@ -39,6 +40,8 @@ export function MainLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  // Độ rộng người dùng kéo; nhớ cùng chỗ với trạng thái thu gọn (localStorage carenest.sidebar.*)
+  const [sidebarWidth, setSidebarWidth] = useState(() => readSidebarWidth());
   // Dưới 1024px sidebar thành drawer: ẩn mặc định, mở bằng nút menu
   const isNarrow = useMediaQuery(NARROW_QUERY);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -56,6 +59,8 @@ export function MainLayout() {
       /* storage blocked: keep in memory only */
     }
   }, [collapsed]);
+
+  useEffect(() => writeSidebarWidth(sidebarWidth), [sidebarWidth]);
 
   useEffect(() => setDrawerOpen(false), [pathname, isNarrow]);
 
@@ -77,6 +82,8 @@ export function MainLayout() {
         collapsed={!isNarrow && collapsed}
         drawer={isNarrow}
         drawerOpen={drawerOpen}
+        width={sidebarWidth}
+        onResize={setSidebarWidth}
         onExpand={() => setCollapsed(false)}
         onToggle={toggleSidebar}
       />
