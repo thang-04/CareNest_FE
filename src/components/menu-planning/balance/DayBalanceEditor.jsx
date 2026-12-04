@@ -9,7 +9,7 @@ import { BalanceFoodTable } from '@/components/menu-planning/balance/BalanceFood
 import { BalanceNutrition } from '@/components/menu-planning/balance/BalanceNutrition';
 import { BalanceResultPanel } from '@/components/menu-planning/balance/BalanceResultPanel';
 import { BalanceRoundTimeline } from '@/components/menu-planning/balance/BalanceRoundTimeline';
-import { BalanceSidebar } from '@/components/menu-planning/balance/BalanceSidebar';
+import { BalanceMealCards } from '@/components/menu-planning/balance/BalanceMealCards';
 import { BalanceSummaryTable } from '@/components/menu-planning/balance/BalanceSummaryTable';
 import { useDayBalance } from '@/hooks/menu-planning/useDayBalance';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
@@ -179,9 +179,10 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
             onChange={setTab}
             items={[...groups.map((g) => ({ key: String(g.ageGroupId), label: g.name })), { key: SUMMARY, label: 'Tổng hợp mua hàng' }]}
           />
-          <BalanceSidebar
+          <BalanceMealCards
             meals={mealGroupsOf(day, block, sessions)}
             dishes={dishes}
+            sessions={evaluation?.sessions}
             locked={dirty ? 'Lưu bản cân đối trước khi đổi món.' : ''}
             onChangeDishes={onChangeDishes}
           />

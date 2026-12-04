@@ -4574,8 +4574,8 @@
   border-radius: var(--radius-md);
 }
 .td-bal-tl__body--current {
-  border-color: var(--color-success-border);
-  background: var(--color-success-bg);
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
 }
 .td-bal-tl__text {
   display: grid;
@@ -4674,21 +4674,112 @@
 .td-bal__nut > .td-daynut__legend {
   margin: 0;
 }
-.td-bal__stt {
-  width: 4rem;
-}
-/* Tiêu đề nhóm bữa: tên bữa bên trái, nút Chọn món bên phải */
-.td-bal__group {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
 .td-bal__step {
   display: grid;
   gap: var(--space-1);
 }
 
+/* Số trẻ gọn một dòng; bảng điểm trường mở khi bấm */
+.td-bal-kids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+/* Món trong ngày: mỗi bữa một thẻ, món xếp dòng có viền và số thứ tự. */
+.td-bal-meals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.td-bal-meal {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.td-bal-meal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+.td-bal-meal__sub {
+  color: var(--color-text-muted);
+}
+.td-bal-meal__kcal {
+  margin-left: auto;
+}
+.td-bal-meal__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: td-bal-dish;
+}
+.td-bal-meal__dish {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  counter-increment: td-bal-dish;
+}
+.td-bal-meal__dish::before {
+  content: counter(td-bal-dish);
+  min-width: var(--space-4);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+.td-bal-meal__dish:nth-child(even) {
+  background: var(--color-surface-muted);
+}
+.td-bal-meal__name {
+  flex: 1;
+  min-width: 0;
+}
+.td-bal-meal__empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+.td-bal-meal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3);
+}
+/* Bảng thực phẩm: khung cao giới hạn, cuộn bên trong, tiêu đề cột dính; "Mở rộng bảng" bỏ giới hạn */
+.td-bal-food__title {
+  white-space: nowrap;
+}
+.td-bal-food__tools {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.td-bal-food__scroll > .table-wrap {
+  max-height: 24rem;
+  overflow: auto;
+}
+.td-bal-food__scroll--full > .table-wrap {
+  max-height: none;
+}
+.td-bal__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-base);
+  background: var(--color-surface);
+}
 /* Bảng thực phẩm: mọi cột giữ một dòng, chỉ cột tên được xuống dòng; cột số vừa nội dung, không kéo giãn */
 .td-bal__table th,
 .td-bal__table td {

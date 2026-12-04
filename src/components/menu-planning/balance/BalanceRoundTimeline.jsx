@@ -38,7 +38,7 @@ export function BalanceRoundTimeline({ round, views, dirty, onRound }) {
                 <span className="text-sm muted">{note}</span>
               </div>
               {current ? (
-                <span className="chip chip--green">Đang xem</span>
+                <span className="chip chip--blue">Đang xem</span>
               ) : (
                 onRound && (
                   <Button size="sm" variant="outline-primary" icon={ArrowRight} onClick={() => onRound(item.round)}>
