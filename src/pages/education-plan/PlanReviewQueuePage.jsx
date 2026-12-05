@@ -282,13 +282,14 @@ export default function PlanReviewQueuePage() {
                     </td>
                     {/* Bấm dòng (chuột, Enter) mở chi tiết; click trong ô nút và hộp xác nhận không mở dòng */}
                     <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
-                      {/* Nút Trả lại / Duyệt–Ban hành giống trang chi tiết, cùng một hàng (Tiền 06/12/2026) */}
+                      {/* Nút Trả lại / Duyệt–Ban hành giống trang chi tiết, chỉ biểu tượng, cùng một hàng (Tiền 06/12/2026) */}
                       {it.turn && (
                         <div className="row">
                           <ReviewActions
                             name={`${(it.label || CLASS_DOC_LABELS[it.kind] || '').toLowerCase()} ${it.cls !== '—' ? it.cls : ''}`.trim()}
                             approveLabel={approveLabelOf(it.doc)}
                             variant="btn--outline-primary"
+                            iconOnly
                             can={canOf(it.doc)}
                             onAct={act(it)}
                           />

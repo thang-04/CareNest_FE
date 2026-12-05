@@ -371,6 +371,7 @@ test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; ngư�
     // Chuỗi Tổ trưởng → PHT, đang ở bước Tổ trưởng ⇒ "Duyệt" (chưa phải bước cuối)
     const [actions] = queueContext.reviewActions;
     assert.equal(actions.approveLabel, 'Duyệt');
+    assert.equal(actions.iconOnly, true);
     assert.deepEqual(actions.can, { approve: true, reject: true });
     await actions.onAct('reject', 'Thiếu MT3');
     assert.deepEqual(queueContext.acted.slice(0, 3), ['dossier', 'ds-my-turn', { action: 'reject', note: 'Thiếu MT3' }]);
