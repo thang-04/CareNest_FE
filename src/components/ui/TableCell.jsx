@@ -12,7 +12,7 @@ export const fitHeight = (el) => {
 };
 
 /** Ô chữ trong bảng: gõ thẳng khi sửa được, chữ thường (giữ xuống dòng) khi chỉ xem. */
-export function Cell({ value, onChange, editable, label, placeholder, onKeyDown }) {
+export function Cell({ value, onChange, editable, label, placeholder, onKeyDown, ...rest }) {
   const ref = useRef(null);
   // Đo lại chiều cao sau khi bảng có độ rộng thật (lần vẽ đầu cột còn hẹp nên ô bị cao) và khi đổi cỡ cửa sổ;
   // chỉ đo khi chữ đổi hoặc đổi chế độ sửa, vì trang dài có hàng trăm ô, đo mỗi lần vẽ lại sẽ giật
@@ -40,6 +40,7 @@ export function Cell({ value, onChange, editable, label, placeholder, onKeyDown 
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
+      {...rest}
     />
   );
 }

@@ -24,7 +24,6 @@ export const lockTarget = (lock, base, themeId) =>
 
 // Ô nhập trong bảng đã chuyển lên phần chung (dùng cả ở Đánh giá hằng ngày)
 export { Cell, focusCell } from '@/components/ui/TableCell';
-export { focusNextOnEnter } from '@/utils/focusNextOnEnter';
 
 /* ---------- Lớp, kế hoạch năm đã ban hành và vai trò của người dùng với lớp ---------- */
 

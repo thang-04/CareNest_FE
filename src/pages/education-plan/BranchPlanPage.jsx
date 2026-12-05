@@ -18,6 +18,7 @@ import { Check, Download, FileDown, Pencil, Save, Trash2, X } from '@/components
 import { branchFile, leaderNameOf } from '@/utils/education-plan/classPlanDoc';
 import { Card, fmtDate, Notice, PageHead } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
+import { enterKey, useCellFocus } from '@/components/education-plan/GoalTables';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
 import {
@@ -27,7 +28,6 @@ import {
   ClassPageEmpty,
   FilterSelect,
   focusCell,
-  focusNextOnEnter,
   useClassPlanContext,
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
@@ -276,6 +276,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
       setEditing(true);
     },
   });
+  const setFocusId = useCellFocus();
   const guard = useLeaveGuard({ when: editing && autoOk && saver.unsaved, onSave: saver.save });
   useEffect(() => {
     onEditingChange(editing);
@@ -400,8 +401,15 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     });
     setPending((p) => (p[week] ? { ...p, [week]: { ...p[week], base: value } } : p));
   };
-  // Enter ở ô tên: xuống ô tên tuần kế tiếp để nhập tiếp chủ đề nhánh khác (tên một dòng)
-  const nextNameOnEnter = focusNextOnEnter('textarea[aria-label^="Chủ đề nhánh tuần"]');
+  // Enter ở ô tên như bảng chủ đề nhánh của kế hoạch năm học (enterKey, useCellFocus dùng chung):
+  // tên chưa có chữ thì đứng yên; có chữ thì xuống ô tên tuần kế tiếp để nhập nhánh khác
+  const nameKeys = (i) => (e) => {
+    if (!enterKey(e)) return;
+    e.preventDefault();
+    if (!e.target.value.trim()) return;
+    const next = displayRows.slice(i + 1).find((row) => row.type === 'week');
+    if (next) setFocusId(`branch-name-${next.start}`);
+  };
   const rejectAi = (week) => {
     set('names', week, pending[week].prev);
     settle(week);
@@ -717,7 +725,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
                               onChange={(v) => editName(r.start, v)}
-                              onKeyDown={nextNameOnEnter}
+                              data-focus={`branch-name-${r.start}`}
+                              onKeyDown={nameKeys(i)}
                             />
                             {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
                             {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (

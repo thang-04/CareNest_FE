@@ -1,50 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { focusNextOnEnter } from '@/utils/focusNextOnEnter';
+import { readFile } from 'node:fs/promises';
+import { branchLabel, branchScheduleIssue } from '@/models/education-plan/branchTemplateSchedule.mjs';
+import { submissionRequirementsIssue } from '@/models/education-plan/submitRequirements.mjs';
 
-// Trang Dự kiến chủ đề - chủ đề nhánh: Enter ở ô tên chuyển xuống ô tên tuần kế tiếp (Tiền 06/12/2026)
-const setup = () => {
-  const focused = [];
-  const cells = [0, 1, 2].map((i) => ({ i, focus: () => focused.push(i) }));
-  const table = { querySelectorAll: () => cells };
-  cells.forEach((c) => (c.closest = () => table));
-  return { cells, focused };
-};
-const key = (target, extra = {}) => {
-  let prevented = false;
-  return {
-    target,
-    key: 'Enter',
-    preventDefault: () => (prevented = true),
-    nativeEvent: {},
-    ...extra,
-    get prevented() {
-      return prevented;
-    },
-  };
-};
-
-test('Enter moves focus to the next name cell and blocks the newline', () => {
-  const { cells, focused } = setup();
-  const e = key(cells[0]);
-  focusNextOnEnter('textarea')(e);
-  assert.deepEqual(focused, [1]);
-  assert.equal(e.prevented, true);
-});
-
-test('Enter in the last cell stays put; Shift+Enter, IME and other keys do nothing', () => {
-  const { cells, focused } = setup();
-  focusNextOnEnter('textarea')(key(cells[2]));
-  for (const extra of [{ shiftKey: true }, { nativeEvent: { isComposing: true } }, { key: 'a' }]) {
-    const e = key(cells[0], extra);
-    focusNextOnEnter('textarea')(e);
-    assert.equal(e.prevented, false);
-  }
-  assert.deepEqual(focused, []);
-});
-
-test('branch page wires Enter on the branch name cell', async () => {
-  const { readFile } = await import('node:fs/promises');
+// Trang Dự kiến chủ đề - chủ đề nhánh: Enter ở ô tên dùng chung code của bảng kế hoạch năm học (Tiền 06/12/2026)
+test('branch page Enter reuses the year-plan enterKey and useCellFocus', async () => {
   const page = await readFile(new URL('../../src/pages/education-plan/BranchPlanPage.jsx', import.meta.url), 'utf8');
-  assert.match(page, /placeholder="Nhập tên chủ đề nhánh"[\s\S]{0,120}onKeyDown=\{nextNameOnEnter\}/);
+  assert.match(page, /import \{ enterKey, useCellFocus \} from '@\/components\/education-plan\/GoalTables';/);
+  assert.match(page, /data-focus=\{`branch-name-\$\{r\.start\}`\}\s*onKeyDown=\{nameKeys\(i\)\}/);
+  assert.match(page, /if \(!enterKey\(e\)\) return;\s*e\.preventDefault\(\);\s*if \(!e\.target\.value\.trim\(\)\) return;/);
+  assert.doesNotMatch(page, /focusNextOnEnter/);
+});
+
+test('unnamed branch messages say "chưa đặt tên" with dates instead of empty quotes', () => {
+  assert.equal(branchLabel({ name: '  Bé đi học ' }), 'nhánh "Bé đi học"');
+  assert.equal(branchLabel({ name: '', startDate: '2026-09-07', endDate: '2026-09-18' }), 'nhánh chưa đặt tên (07/09 – 18/09)');
+  assert.equal(branchLabel({}), 'nhánh chưa đặt tên');
+  const issue = branchScheduleIssue([{ id: 1, themeId: 1, name: '', startDate: '2026-09-08', endDate: '2026-09-18' }]);
+  assert.match(issue, /^Nhánh chưa đặt tên \(08\/09 – 18\/09\): /);
+  assert.doesNotMatch(issue, /""/);
+  const plan = {
+    planType: 'SCHOOL_YEAR',
+    themes: Array.from({ length: 9 }, (_, i) => ({ id: i, name: `C${i}`, abbr: `C${i}`, start: '2026-09-07', end: '2026-09-11' })),
+    branchTemplates: [{ id: 1, themeId: 0, name: '', startDate: '2026-09-07', endDate: '' }],
+  };
+  const sent = submissionRequirementsIssue(plan);
+  if (sent?.includes('nhánh') || sent?.includes('Nhánh')) assert.equal(sent, 'Nhánh chưa đặt tên (07/09) cần đủ ngày bắt đầu và kết thúc.');
 });

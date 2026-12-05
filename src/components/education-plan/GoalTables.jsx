@@ -51,7 +51,7 @@ const quoted = (text) => {
   const t = (text || '').trim();
   return t ? ` "${t}"` : '';
 };
-const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing;
+export const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing;
 const pastedLines = (e) =>
   (e.clipboardData?.getData('text') || '')
     .split(/\r?\n/)
@@ -72,7 +72,7 @@ function CellInput(props) {
 const cellInput = (props) => <CellInput {...props} />;
 
 /** Đặt con trỏ vào ô vừa tạo sau lần vẽ lại; ô trong bảng đo lại chiều cao khi đổi cỡ cửa sổ. */
-function useCellFocus() {
+export function useCellFocus() {
   const [focusId, setFocusId] = useState(null);
   useEffect(() => {
     if (!focusId) return;
