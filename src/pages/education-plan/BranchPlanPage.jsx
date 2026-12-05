@@ -27,6 +27,7 @@ import {
   ClassPageEmpty,
   FilterSelect,
   focusCell,
+  focusNextOnEnter,
   useClassPlanContext,
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
@@ -399,6 +400,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     });
     setPending((p) => (p[week] ? { ...p, [week]: { ...p[week], base: value } } : p));
   };
+  // Enter ở ô tên: xuống ô tên tuần kế tiếp để nhập tiếp chủ đề nhánh khác (tên một dòng)
+  const nextNameOnEnter = focusNextOnEnter('textarea[aria-label^="Chủ đề nhánh tuần"]');
   const rejectAi = (week) => {
     set('names', week, pending[week].prev);
     settle(week);
@@ -714,6 +717,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
                               onChange={(v) => editName(r.start, v)}
+                              onKeyDown={nextNameOnEnter}
                             />
                             {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
                             {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (
