@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { login, saveStatus, spaGo } from '../support/ui.mjs';
 
 // System spec 002 trên dữ liệu dev sau reset 10/11/2026 (năm 2026–2027, nhóm 3–4 tuổi): teamlead34 = Tổ trưởng và
@@ -10,13 +10,15 @@ const U = { vp: 'viceprincipal', ht: 'principal', tl: 'teacher1', gv2: 'teacher2
 const GOALS = '/education-plans/goals';
 let homeroomClass;
 let teamDraft;
+let leader = U.tl; // Tổ trưởng nhóm tuổi của lớp (đổi theo phân công, có thể khác GV phụ trách chính)
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
   const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   homeroomClass = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
-  const teams = await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`);
+  if (homeroomClass) leader = teamLeaderOfClass(homeroomClass.id) || U.tl;
+  const teams = await api(leader, 'GET', `${GOALS}?planLevel=TEAM&size=100`);
   // Trang sửa chỉ mở bản của năm học đang chọn (năm đang hoạt động); bộ test khác có thể để lại bản Nháp ở năm sau
   const activeYear = sql(`select id from school_years where status='ACTIVE' order by id limit 1`);
   teamDraft = teams.data.items.find((p) => p.status === 'DRAFT' && String(p.schoolYearId) === activeYear);
@@ -100,8 +102,8 @@ test('ST-002-02 GV thứ hai không có nút sửa ở Dự kiến chủ đề -
 test('ST-002-03 Tổ trưởng thêm chủ đề nhánh ở bản tổ Nháp và lưu được (nhánh do tổ thêm; Nháp xóa được cả nhánh kế thừa, EDU-100)', async ({
   page,
 }) => {
-  test.skip(!teamDraft, 'Không có bản tổ Nháp của teamlead34 (chạy integration trước)');
-  await login(page, U.tl);
+  test.skip(!teamDraft, 'Không có bản tổ Nháp của Tổ trưởng (chạy integration trước)');
+  await login(page, leader);
   await spaGo(page, `/education/goals/${teamDraft.id}/edit`);
   // Ô "Thêm chủ đề nhánh / dự án của …": gõ tên là thêm nhánh mới của tổ
   const add = page.getByRole('textbox', { name: /^Thêm chủ đề nhánh/ }).first();
@@ -110,7 +112,7 @@ test('ST-002-03 Tổ trưởng thêm chủ đề nhánh ở bản tổ Nháp và
   await add.fill(name);
   await page.getByRole('button', { name: 'Lưu', exact: true }).first().click();
   await expect(saveStatus(page)).toContainText(/Đã lưu lúc/, { timeout: 15_000 });
-  const saved = await api(U.tl, 'GET', `${GOALS}/${teamDraft.id}`);
+  const saved = await api(leader, 'GET', `${GOALS}/${teamDraft.id}`);
   expect(saved.data.branchTemplates.some((t) => t.sourceTemplateId == null && t.name === name)).toBe(true);
   // Nhánh kế thừa không có nút xóa; nhánh tổ thêm có
   await expect(page.getByRole('button', { name: `Xóa nhánh gợi ý ${name}` })).toBeVisible();
@@ -210,12 +212,22 @@ test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp
     }
     if (theme) break;
   }
+  // Chạy lại được: ST-003-05 đặt tên mọi tuần học kỳ 2 ⇒ lấy chỗ của một nhánh do bộ test tạo ("[E2E] Nhánh …")
+  let base = doc.branches;
+  if (!theme) {
+    const freed = base.filter((b) => b.name.startsWith('[E2E] Nhánh') && b.startDate >= sem2 && b.startDate > today).at(-1);
+    if (freed) {
+      base = base.filter((b) => b !== freed);
+      theme = doc.themeSchedules.find((t) => String(t.themeId) === String(freed.themeId));
+      [start, end] = [new Date(`${freed.startDate}T00:00:00Z`), new Date(`${freed.endDate}T00:00:00Z`)];
+    }
+  }
   test.skip(!theme, 'Học kỳ 2 không còn tuần trống chưa có nhánh');
   const key = crypto.randomUUID();
   const { version, dossierVersion, review, permissions, names, notes, calendarRevision, durationPolicySnapshot, releases, ...content } =
     doc;
   content.branches = [
-    ...doc.branches,
+    ...base,
     {
       key,
       themeId: theme.themeId,
@@ -248,5 +260,5 @@ test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp
   const after = await classDocsOf(U.tl, '/education-plans/class-docs');
   const branches = after.data.branchPlans.find((b) => b.id === doc.id).branches;
   expect(branches.some((b) => b.key === key)).toBe(false);
-  expect(branches.length).toBe(doc.branches.length);
+  expect(branches.length).toBe(base.length);
 });

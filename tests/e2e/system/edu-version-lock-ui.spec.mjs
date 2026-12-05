@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, classDocsOf } from '../support/realBe.mjs';
+import { api, beReachable, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 004 (BE thật, E2E_PG_DB=carenest_merge):
@@ -73,13 +73,20 @@ test('ST-004-11 kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành
   // Gửi lại ngay: gói vẫn đủ phần ⇒ Chờ duyệt; PHT duyệt để bộ test khác chạy tiếp như cũ
   await clickAction(page, 'Gửi duyệt học kỳ 2');
   const sent = page.waitForResponse((r) => r.url().endsWith('/actions'));
-  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt', exact: true }).click();
   expect((await sent).status()).toBe(200);
   const review = await pkgOf();
   expect(review.status).toBe('REVIEW');
-  const ok = await api(U.vp, 'POST', `${DOCS}/semester/${review.id}/actions`, {
-    body: { action: 'approve', note: '' },
-    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(review.version) },
-  });
-  expect(ok.status, ok.desc).toBe(200);
+  // EDU-54: Tổ trưởng (đang phân công, khác người gửi) duyệt trước PHT; bước đang chờ đọc ở danh sách duyệt của PHT
+  for (let step = 0; step < 2; step++) {
+    const pending = (await classDocsOf(U.vp, `${DOCS}?view=REVIEW`)).data.semesterPackages.find((p) => p.id === review.id);
+    if (pending?.status !== 'REVIEW') break;
+    const who = pending.review?.waitingRole === 'TEAM_LEADER' ? teamLeaderOfClass(cls.id) : U.vp;
+    const ok = await api(who, 'POST', `${DOCS}/semester/${review.id}/actions`, {
+      body: { action: 'approve', note: '' },
+      headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(pending.version) },
+    });
+    expect(ok.status, ok.desc).toBe(200);
+  }
+  expect((await pkgOf()).status).toBe('APPROVED');
 });

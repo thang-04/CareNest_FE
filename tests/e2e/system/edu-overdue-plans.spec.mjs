@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
-import { login, spaGo } from '../support/ui.mjs';
+import { login, spaGo, typedDate } from '../support/ui.mjs';
 
 // System spec 005 (BE thật): trạng thái duyệt và trạng thái hạn tách rõ; mở hạn chỉ Hiệu trưởng, ở màn riêng "Kế hoạch quá hạn"
 // (chọn nhiều dòng, một lý do + hạn mới); bản đã ban hành không mở lại; lọc Nhóm tuổi → Lớp; hàng chờ duyệt có cột Hạn.
@@ -15,6 +15,7 @@ const isoPlus = (days) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 let docs;
+let overdue;
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
@@ -25,6 +26,9 @@ test.beforeAll(async () => {
       `where kind in ('semester','dossier') and history @> '[{"action":"extend"}]'`,
   );
   docs = (await classDocsOf(U.ht, DOCS)).data;
+  // EDU-73: bản Nháp quá hạn chỉ ở màn Kế hoạch quá hạn của HT, không ở danh sách chính
+  const year = sql(`select id from school_years where status = 'ACTIVE' order by id limit 1`);
+  overdue = (await classDocsOf(U.ht, `${DOCS}/overdue?schoolYearId=${year}`)).data;
 });
 
 test('ST-005-10 HT: màn Kế hoạch quá hạn có ô chọn trạng thái, lọc Nhóm tuổi → Lớp', async ({ page }) => {
@@ -50,16 +54,16 @@ test('ST-005-10 HT: màn Kế hoạch quá hạn có ô chọn trạng thái, l�
 });
 
 test('ST-005-11 PHT không vào được màn quá hạn và API mở hạn bị từ chối; menu chỉ HT có mục', async ({ page }) => {
-  const overdue = docs.semesterPackages.find((p) => p.canExtend) || docs.themeDossiers.find((d) => d.canExtend);
+  const row = overdue.semesterPackages.find((p) => p.canExtend) || overdue.themeDossiers.find((d) => d.canExtend);
   await login(page, U.vp);
   await spaGo(page, '/education/overdue');
   await expect(page.getByRole('combobox', { name: 'Trạng thái hạn' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Kế hoạch quá hạn' })).toHaveCount(0);
-  test.skip(!overdue, 'Không có tài liệu quá hạn để thử API');
-  const kind = overdue.semesterNo ? 'semester' : 'dossier';
-  const res = await api(U.vp, 'POST', `${DOCS}/${kind}/${overdue.id}/actions`, {
+  test.skip(!row, 'Không có tài liệu quá hạn để thử API');
+  const kind = row.semesterNo ? 'semester' : 'dossier';
+  const res = await api(U.vp, 'POST', `${DOCS}/${kind}/${row.id}/actions`, {
     body: { action: 'extend', note: '[E2E] PHT thử', deadline: isoPlus(3) },
-    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(overdue.version) },
+    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(row.version) },
   });
   expect(res.status, res.desc).toBe(403);
 });
@@ -76,20 +80,23 @@ test('ST-005-12 bản đã ban hành bị khóa từ ngày bắt đầu: HT gọ
 });
 
 test('ST-005-13 HT tích 2 dòng, Mở hạn một lần (lý do + hạn mới) ⇒ hai dòng sang Đã mở hạn', async ({ page }) => {
-  const rows = [...docs.semesterPackages.filter((p) => p.canExtend), ...docs.themeDossiers.filter((d) => d.canExtend)];
+  const rows = [...overdue.semesterPackages.filter((p) => p.canExtend), ...overdue.themeDossiers.filter((d) => d.canExtend)];
   test.skip(rows.length < 2, 'Cần ít nhất 2 tài liệu quá hạn');
   await login(page, U.ht);
   await spaGo(page, '/education/overdue');
   const boxes = page.locator('tbody input[type="checkbox"]');
   await expect(boxes.first()).toBeVisible({ timeout: 30_000 });
-  const before = await boxes.count();
+  // Bảng phân trang 5 dòng (Tiền 25/11/2026) ⇒ đếm theo số trên ô Trạng thái hạn, không đếm ô chọn của trang
+  const overdueOption = page.getByRole('combobox', { name: 'Trạng thái hạn' }).locator('option[value="overdue"]');
+  const overdueCount = async () => Number((await overdueOption.innerText()).match(/\((\d+)\)/)[1]);
+  const before = await overdueCount();
   await boxes.nth(0).check();
   await boxes.nth(1).check();
   await page.getByRole('button', { name: 'Mở hạn (2)' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Mở hạn' }).click();
   await expect(dialog.getByText('Vui lòng ghi lý do')).toBeVisible();
-  await dialog.getByLabel('Hạn mới').fill(isoPlus(7));
+  await dialog.getByLabel('Hạn mới').fill(typedDate(isoPlus(7)));
   await dialog.getByLabel('Lý do').fill(`[E2E] Mở hạn hàng loạt ${run}`);
   const calls = [];
   // EDU-109 (9): một thao tác Mở hạn (actions extend / unlock) cho cả quá hạn gửi và duyệt
@@ -97,7 +104,7 @@ test('ST-005-13 HT tích 2 dòng, Mở hạn một lần (lý do + hạn mới) 
   await dialog.getByRole('button', { name: 'Mở hạn' }).click();
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   expect(calls).toEqual([200, 200]);
-  await expect(boxes).toHaveCount(before - 2, { timeout: 30_000 });
+  await expect.poll(overdueCount, { timeout: 30_000 }).toBe(before - 2);
   await page.getByRole('combobox', { name: 'Trạng thái hạn' }).selectOption('extended');
   await expect(page.getByText(`[E2E] Mở hạn hàng loạt ${run}`).first()).toBeVisible();
 });

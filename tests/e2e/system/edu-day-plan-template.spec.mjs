@@ -188,7 +188,7 @@ test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ ch�
     .first();
   await clickAction(page, 'Gửi duyệt', card);
   const sent = page.waitForResponse((r) => r.url().includes(`${DOCS}/dossier/`) && r.url().endsWith('/actions'));
-  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt', exact: true }).click();
   const res = await sent;
   expect(res.status()).toBe(400);
   const body = await res.json();

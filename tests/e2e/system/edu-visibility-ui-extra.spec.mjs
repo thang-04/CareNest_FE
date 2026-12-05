@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { login, spaGo } from '../support/ui.mjs';
 
 // Giao diện cho các phần spec 002/003 trước đây chỉ có test API (IT-002-02/03/04, IT-003-04/05, thông báo có đường dẫn).
@@ -23,7 +23,9 @@ test.beforeAll(async () => {
 test('ST-002-08 bản chưa ban hành: HT/PHT mở đường dẫn thấy "Bản này chưa ban hành"; danh sách tổ của HT chỉ có bản ban hành', async ({
   page,
 }) => {
-  const teams = (await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
+  // Bản tổ Nháp chỉ Tổ trưởng đang phân công thấy (có thể khác GV phụ trách chính)
+  const leader = (cls && teamLeaderOfClass(cls.id)) || U.tl;
+  const teams = (await api(leader, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
   const draft = teams.find((p) => p.status === 'DRAFT');
   test.skip(!draft, 'Không có bản tổ Nháp để thử');
   await login(page, U.ht);
