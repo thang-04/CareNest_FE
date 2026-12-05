@@ -41,13 +41,17 @@ test('unnamed branch messages say "chưa đặt tên" with dates instead of empt
 // EDU-13: câu báo chặn tuần/ngày khi chưa lưu kế hoạch chủ đề chỉ đúng nút "Soạn" trên trang (Tiền 06/12/2026)
 test('week and day blockers tell the teacher to press Soạn then Lưu', async () => {
   const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
-  for (const f of [
-    'models/education-plan/classPlan.js',
-    'pages/education-plan/ClassThemePlanPage.jsx',
-    'pages/education-plan/DayPlansPage.jsx',
-  ]) {
+  for (const f of ['models/education-plan/classPlan.js', 'pages/education-plan/DayPlansPage.jsx']) {
     const src = await read(f);
     assert.match(src, /'Bấm Soạn[^']*Lưu trước/);
     assert.doesNotMatch(src, /Cần lưu kế hoạch giáo dục chủ đề/);
   }
+});
+
+// Tab tuần luôn mở được; trang tuần/ngày tự hiện trống kèm lý do, không báo nổi ở trang chủ đề (Tiền 06/12/2026)
+test('theme page week tabs are never blocked', async () => {
+  const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+  const tabs = await read('components/education-plan/planUi.jsx');
+  assert.doesNotMatch(tabs, /weeksDisabledReason|onBlocked/);
+  assert.doesNotMatch(await read('pages/education-plan/ClassThemePlanPage.jsx'), /weeksDisabledReason|onBlocked/);
 });

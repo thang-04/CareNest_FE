@@ -396,6 +396,17 @@ export function WeekPlanInner({
   // Trang chi tiết không có hàng lọc (chỉ trang danh sách có); chỉ giữ thẻ tên chủ đề và tab nếu có
   const dayFilter = (footer = null) => <ClassFilterBar filters={false} footer={footer} />;
   const dayPicker = dayFilter();
+  // Hàng tab của chủ đề: Kế hoạch chủ đề rồi các chủ đề nhánh (qua guard để hỏi khi còn thay đổi chưa lưu)
+  const themeWeekTabs = (
+    <ThemeBranchTabs
+      yearPlan={yearPlan}
+      branchDoc={branch}
+      themeId={week.theme.id}
+      classId={classId}
+      current={weekStart}
+      onGo={guard.leave}
+    />
+  );
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
   const namedBranches = branch ? [branch] : branchPlans;
   const composeBlocked = dayPage && !saved ? dayComposeText(dossier) : null;
@@ -413,7 +424,8 @@ export function WeekPlanInner({
         <div className="ga-sticky-head">
           <PageHead crumbs={crumbs} title={pageTitle} />
           {planPicker}
-          {dayPicker}
+          {/* Trang tuần trống vẫn giữ hàng tab của chủ đề để sang tab khác (Tiền 06/12/2026) */}
+          {dayPage ? dayPicker : dayFilter(themeWeekTabs)}
         </div>
         <EmptyCard
           title={dayPage ? 'Chưa có kế hoạch giáo dục ngày của tuần này' : 'Chưa có kế hoạch tuần này'}
@@ -550,17 +562,6 @@ export function WeekPlanInner({
     tabs[nextTab].focus({ preventScroll: true });
   };
 
-  // Hàng tab của chủ đề: Kế hoạch chủ đề rồi các chủ đề nhánh (qua guard để hỏi khi còn thay đổi chưa lưu)
-  const themeWeekTabs = (
-    <ThemeBranchTabs
-      yearPlan={yearPlan}
-      branchDoc={branch}
-      themeId={week.theme.id}
-      classId={classId}
-      current={weekStart}
-      onGo={guard.leave}
-    />
-  );
   // Tên chủ đề nhánh + tab: trang ngày đặt chung thẻ với hàng lọc, Kế hoạch tuần là tab đầu rồi tới Thứ 2–6 (Tiền 12/11/2026)
   const weekHead = (
     <>

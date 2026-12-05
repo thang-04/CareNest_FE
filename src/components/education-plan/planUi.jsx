@@ -309,32 +309,20 @@ export function ClassFilterBar({
 /**
  * Hàng tab của một chủ đề (Tiền 12/11/2026): "Kế hoạch chủ đề" đứng đầu, sau đó mỗi chủ đề nhánh một tab
  * "Tuần a+b: tên" (Tiền 12/11/2026 bỏ chữ "Nhánh n"). current = 'theme' hoặc ngày bắt đầu tuần đang mở; nhánh nhiều tuần có thêm hàng chọn tuần.
- * onGo(to) đi qua guard của trang để hỏi khi còn thay đổi chưa lưu.
+ * onGo(to) đi qua guard của trang để hỏi khi còn thay đổi chưa lưu. Tab tuần luôn mở được: chưa lưu kế hoạch chủ đề thì
+ * trang tuần/ngày tự hiện trống kèm lý do và nút Mở kế hoạch chủ đề (EDU-13, Tiền 06/12/2026), không báo nổi.
  */
-export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo, weeksDisabledReason = '', onBlocked }) {
+export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo }) {
   const groups = themeBranchGroups(yearPlan, branchDoc, themeId);
   const base = `/education/class/${classId}`;
   const active = groups.find((g) => g.weeks.some((w) => w.start === current));
-  // Tab tuần bị khóa vẫn bấm được để báo lý do (onBlocked), không im lặng
-  const item = (key, label, to, blocked = false) => ({
-    key,
-    to,
-    blocked,
-    disabled: blocked && !onBlocked,
-    title: blocked ? weeksDisabledReason : label,
-    label: <span className="ga-theme-tabs__label">{label}</span>,
-  });
+  const item = (key, label, to) => ({ key, to, title: label, label: <span className="ga-theme-tabs__label">{label}</span> });
   const go = (items, value) => (key) => {
-    if (key === value) return;
-    const target = items.find((t) => t.key === key);
-    if (target.blocked) onBlocked?.(weeksDisabledReason);
-    else onGo(target.to);
+    if (key !== value) onGo(items.find((t) => t.key === key).to);
   };
   const branchItems = [
     item('theme', 'Kế hoạch chủ đề', `${base}/themes/${themeId}`),
-    ...groups.map((g) =>
-      item(g.weeks[0].start, `${g.label}${g.name ? `: ${g.name}` : ''}`, `${base}/weeks/${g.weeks[0].start}`, !!weeksDisabledReason),
-    ),
+    ...groups.map((g) => item(g.weeks[0].start, `${g.label}${g.name ? `: ${g.name}` : ''}`, `${base}/weeks/${g.weeks[0].start}`)),
     // Spec 006 FR-013: tab riêng "Bảng phủ MT" sau tab tuần cuối
     item('coverage', 'Bảng phủ MT', `${base}/themes/${themeId}?tab=coverage`),
   ];
