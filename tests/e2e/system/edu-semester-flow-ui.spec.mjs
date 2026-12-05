@@ -342,7 +342,7 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   // Spec 005 FR-021a: mở hạn ở màn riêng của Hiệu trưởng
   await login(page, U.ht);
   await spaGo(page, '/education/overdue');
-  // Màn phân trang 5 dòng và còn gói của kế hoạch tổ phiên bản cũ ⇒ lọc Nhóm tuổi → Lớp, Loại, Học kỳ rồi chọn đúng gói hiện hành
+  // Màn phân trang 5 dòng ⇒ lọc Nhóm tuổi → Lớp, Loại, Học kỳ rồi chọn đúng gói theo mã
   const age = page.getByRole('combobox', { name: 'Nhóm tuổi' });
   const klass = page.getByRole('combobox', { name: /^Lớp:?$/ });
   await expect(age).toBeVisible({ timeout: 30_000 });
@@ -354,6 +354,8 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   await page.locator('summary').filter({ hasText: 'Lọc thêm' }).click();
   await page.getByRole('combobox', { name: 'Loại hồ sơ' }).selectOption('semester');
   await page.getByRole('combobox', { name: 'Học kỳ' }).selectOption('1');
+  // Bảng Lọc thêm mở đè lên dòng đầu ⇒ đóng trước khi bấm
+  await page.locator('summary').filter({ hasText: 'Lọc thêm' }).click();
   const row = page.locator('tbody tr').filter({ has: page.locator(`a[href*="deadlineDoc=${pkg.id}"]`) });
   await row.getByRole('button', { name: 'Mở hạn' }).click({ timeout: 30_000 });
   const dialog = page.getByRole('dialog');
