@@ -332,7 +332,7 @@ test('review queue uses exact annual/TEAM type, own title, sentBy.at fallback an
   assert.equal(queueContext.destination, '/education/goals/team-exact');
 });
 
-test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; người đúng lượt có ✓/✗ trên dòng (Tiền 06/12/2026)', async () => {
+test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; người đúng lượt có Trả lại / Duyệt–Ban hành trên dòng (Tiền 06/12/2026)', async () => {
   const dossier = (id, permissions) => ({
     id,
     classId: 'c1',
