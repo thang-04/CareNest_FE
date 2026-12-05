@@ -8,8 +8,6 @@ import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 export const DOMAIN_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export const domainRoman = (name) => DOMAIN_ROMAN[DOMAINS.indexOf(name)] || String(DOMAINS.indexOf(name) + 1 || '');
 
-export const HEADING_LABEL = { sub: 'Lĩnh vực con', group: 'Nhóm kết quả mong đợi' };
-
 /**
  * (Không còn áp tự động từ 05/11 — Tiền: một lĩnh vực có thể có hoặc không có lĩnh vực con, các dòng đứng trước lĩnh vực
  * con đầu tiên thuộc thẳng lĩnh vực; thêm/xóa lĩnh vực con không kéo các dòng khác lên.)

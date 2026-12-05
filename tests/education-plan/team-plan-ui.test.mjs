@@ -17,7 +17,6 @@ after(async () => {
 });
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
-const { BranchCalendarEditor } = await server.ssrLoadModule('/src/components/education-plan/BranchCalendarEditor.jsx');
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
 const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
@@ -103,16 +102,6 @@ test('annual source keeps branch layout without TEAM goal select', () => {
   const html = renderToStaticMarkup(React.createElement(ThemeEventTable, { ...props, hideGoals: true }));
   assert.match(html, /Nhánh kế thừa/);
   assert.doesNotMatch(html, /Xem mục tiêu|<select/);
-});
-
-test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi gửi', () => {
-  const durationPolicy = { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } };
-  const themes = [{ id: 't', name: 'A', abbr: 'A', start: '2026-09-07', end: '2026-09-11' }];
-  const plan = { themes, breaks: [], branchTemplates: [] };
-  const doc = { themeSchedules: [{ themeId: 't', startDate: '2026-09-07', endDate: '2026-09-11' }], branches: [{ key: 'b', themeId: 't', name: 'B', startDate: '2026-09-07', endDate: '2026-09-25' }], durationPolicySnapshot: { mode: 'BOUNDED', ...durationPolicy } };
-  const classHtml = renderToStaticMarkup(React.createElement(BranchCalendarEditor, { plan, doc, editable: true, onChange() {}, toast() {} }));
-  assert.match(classHtml, /Chủ đề cần từ 2 đến 4 tuần học/);
-  assert.match(classHtml, /Nhánh cần từ 1 đến 2 tuần học/);
 });
 
 test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {

@@ -2,20 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Plus, X } from '@/components/ui/icons';
 import { DOMAIN_PREFIX, DOMAIN_SHORT, domainLabel } from '@/models/education-plan/educationPlanConstants';
 
-/** Requirement codes (YCCĐ) as chips. */
-export function CodeChips({ codes, empty = '—' }) {
-  if (!codes?.length) return <span className="muted text-xs">{empty}</span>;
-  return (
-    <span className="ga-tags">
-      {codes.map((c) => (
-        <span key={c} className="chip chip--blue ga-code-chip">
-          {c}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /**
  * Picks requirement codes from an approved theme plan (links theme -> week -> day).
  * options: [{ code, text, domain }]
