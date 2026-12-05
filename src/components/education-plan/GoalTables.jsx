@@ -250,7 +250,7 @@ export function GoalTable({
   const mixed = new Set(edit ? mixedSubDomains(domains) : []);
   const dupHint = (id, text) =>
     dupNames.has(id) && (
-      <div id={`dup-${id}`} className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+      <div id={`dup-${id}`} className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
         {text}
       </div>
     );
@@ -519,7 +519,7 @@ export function GoalTable({
                 onEnter: () => insertAfter(di, r.id, [make('goal')]),
               })}
               {!r.text.trim() && (
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Chưa nhập mục tiêu giáo dục
                 </div>
               )}
@@ -594,7 +594,7 @@ export function GoalTable({
                   })
                 : dash}
               {showRequired && r.text.trim() && !(r.contents || []).some((c) => c?.text?.trim()) && (
-                <div className="ga-goal-table__pad text-xs text-danger">Mục tiêu cần ít nhất một nội dung</div>
+                <div className="ga-goal-table__pad text-sm text-danger">Mục tiêu cần ít nhất một nội dung</div>
               )}
             </td>
             {themeCells(di, r, null)}
@@ -643,12 +643,12 @@ export function GoalTable({
                   )}
                 </div>
                 {!c.text.trim() && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                     Chưa nhập nội dung
                   </div>
                 )}
                 {canAssignContents && c.text.trim() && !(c.themes || []).length && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                     Chưa chọn chủ đề thực hiện
                   </div>
                 )}
@@ -774,7 +774,7 @@ export function GoalTable({
           <td colSpan={cols} className="ga-goal-table__subband">
             <div className="ga-goal-table__subname">{newSubInput(di, d, true)}</div>
             {mixed.has(d.name) && (
-              <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+              <div className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
                 Lĩnh vực đã có lĩnh vực con: các dòng chưa thuộc lĩnh vực con nào cần một lĩnh vực con
               </div>
             )}
@@ -843,7 +843,7 @@ export function GoalTable({
                     </button>
                   </div>
                   {!gr.group.text.trim() && (
-                    <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                    <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                       Chưa nhập nhóm kết quả mong đợi
                     </div>
                   )}
@@ -890,7 +890,7 @@ export function GoalTable({
             <tr key={`empty-${bi}-${gi}`}>
               {lead()}
               <td colSpan={restSpan} className={isEditing && fixedCells ? 'cell--fixed' : isEditing ? 'ga-cell-editable' : ''}>
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Nhóm kết quả cần ít nhất một mục tiêu
                 </div>
               </td>
@@ -1213,7 +1213,7 @@ function BranchTemplateNames({
                 {nameCell(t)}
                 <div className="ga-branch-template-dates ga-branch-date-range">{dateCells(t)}</div>
                 {issues.length > 0 && (
-                  <div className="ga-goal-table__pad text-xs text-danger ga-branch-date-errors" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger ga-branch-date-errors" role="alert">
                     {issues.map((issue) => (
                       <div key={issue}>{issue}</div>
                     ))}
@@ -1419,7 +1419,7 @@ export function ThemeEventTable({
           errorId={errorId}
         />
         {error && (
-          <div id={errorId} className="text-xs text-danger" role="alert">
+          <div id={errorId} className="text-sm text-danger" role="alert">
             {error}
           </div>
         )}
@@ -1457,7 +1457,7 @@ export function ThemeEventTable({
   const gapIssue = readOnly ? null : themeGapIssue(themes, breaks);
   // EDU-52: bấm Ban hành mà chủ đề chưa chọn ngày thì báo tại ô ngày còn trống
   const missingDate = (value) =>
-    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-xs text-danger text-right">Chọn ngày</div>;
+    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-sm text-danger text-right">Chọn ngày</div>;
 
   return (
     <div className="stack ga-theme-event-tables">

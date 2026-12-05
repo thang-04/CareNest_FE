@@ -80,7 +80,7 @@ export default function EducationPlanLayout() {
       classId={classId}
       skipGoals={skipGoals}
     >
-      <div ref={scope}>
+      <div ref={scope} className="ga-edu">
         {/* Tách nút Mở hạn khỏi fieldset để nội dung hồ sơ lớp vẫn chỉ đọc. */}
         {overdueView ? (
           <>
