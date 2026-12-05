@@ -195,7 +195,7 @@ function DayPlansList({ classId }) {
           ? null
           : themeSaved
             ? dayComposeText(dossier)
-            : 'Cần lưu kế hoạch giáo dục chủ đề trước khi soạn kế hoạch ngày.';
+            : 'Bấm Soạn ở kế hoạch giáo dục chủ đề, nhập rồi Lưu trước khi soạn kế hoạch ngày.';
         return (
           <Card
             key={t.id}

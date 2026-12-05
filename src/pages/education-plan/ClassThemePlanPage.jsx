@@ -334,7 +334,7 @@ function ThemePlanInner() {
                 classId={classId}
                 current={coverageTab ? 'coverage' : 'theme'}
                 onGo={guard.leave}
-                weeksDisabledReason={saved ? '' : 'Cần lưu kế hoạch giáo dục chủ đề trước khi mở kế hoạch tuần.'}
+                weeksDisabledReason={saved ? '' : 'Bấm Soạn, nhập kế hoạch giáo dục chủ đề rồi Lưu trước khi mở kế hoạch tuần.'}
                 onBlocked={(message) => toast(message, 'warn')}
               />
             </>

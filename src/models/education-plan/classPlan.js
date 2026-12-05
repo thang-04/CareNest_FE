@@ -355,7 +355,7 @@ export function createBlocker(
 ) {
   if (kind === CLASS_DOC.BRANCH) return null;
   const theme = classThemePlans.some((t) => t.classId === classId && t.yearPlanId === yearPlanId && t.themeId === themeId);
-  if (kind === CLASS_DOC.WEEK && !theme) return { need: 'theme', message: 'Cần lưu kế hoạch giáo dục chủ đề trước.' };
+  if (kind === CLASS_DOC.WEEK && !theme) return { need: 'theme', message: 'Bấm Soạn ở kế hoạch giáo dục chủ đề, nhập rồi Lưu trước.' };
   // EDU-14 (Tiền 13/11/2026): tuần chưa có tên chủ đề nhánh thì chưa lập kế hoạch tuần; BE chặn lại khi lưu (7112)
   if (kind === CLASS_DOC.WEEK && weekStart && yearPlan) {
     const branchDoc = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlanId) || null;

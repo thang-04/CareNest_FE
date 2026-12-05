@@ -37,3 +37,17 @@ test('unnamed branch messages say "chưa đặt tên" with dates instead of empt
   const sent = submissionRequirementsIssue(plan);
   if (sent?.includes('nhánh') || sent?.includes('Nhánh')) assert.equal(sent, 'Nhánh chưa đặt tên (07/09) cần đủ ngày bắt đầu và kết thúc.');
 });
+
+// EDU-13: câu báo chặn tuần/ngày khi chưa lưu kế hoạch chủ đề chỉ đúng nút "Soạn" trên trang (Tiền 06/12/2026)
+test('week and day blockers tell the teacher to press Soạn then Lưu', async () => {
+  const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+  for (const f of [
+    'models/education-plan/classPlan.js',
+    'pages/education-plan/ClassThemePlanPage.jsx',
+    'pages/education-plan/DayPlansPage.jsx',
+  ]) {
+    const src = await read(f);
+    assert.match(src, /'Bấm Soạn[^']*Lưu trước/);
+    assert.doesNotMatch(src, /Cần lưu kế hoạch giáo dục chủ đề/);
+  }
+});
