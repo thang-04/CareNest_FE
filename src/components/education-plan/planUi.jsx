@@ -1,7 +1,7 @@
 import { adaptCalendar, calendarPlan, publishedBranchCalendar, seedTeamBranchTemplates } from '@/models/education-plan/branchCalendar.mjs';
 import { Tabs } from '@/components/ui/Tabs';
 import { useId, useMemo, useRef } from 'react';
-import { EmptyCard, PageHead } from '@/components/education-plan/eduUi';
+import { EmptyCard, fmtDate, PageHead } from '@/components/education-plan/eduUi';
 import { useSearchParams } from 'react-router-dom';
 import { SIGNER_SHORT } from '@/components/education-plan/reviewUi';
 import { ROLES } from '@/models/User';
@@ -302,6 +302,24 @@ export function ClassFilterBar({
       </div>
       {/* footer: phần nằm chung thẻ với hàng lọc (vd. tên chủ đề nhánh + tab tuần/ngày của trang Kế hoạch giáo dục ngày) */}
       {footer}
+    </div>
+  );
+}
+
+/** Thẻ tên một dòng của chủ đề: tên · ngày đầu → ngày cuối · số tuần; giữ nguyên khi sang tab tuần (Tiền 13/11, 06/12/2026). */
+export function ThemeTitle({ yearPlan, theme }) {
+  const weeks = yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === theme.id);
+  return (
+    <div className="card__body">
+      <div className="ga-week-hero__name">
+        {theme.name}
+        {weeks.length > 0 && (
+          <span className="ga-week-hero__meta">
+            {' '}
+            · {fmtDate(weeks[0].start)} → {fmtDate(weeks[weeks.length - 1].end)} · {weeks.length} tuần
+          </span>
+        )}
+      </div>
     </div>
   );
 }

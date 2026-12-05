@@ -55,3 +55,13 @@ test('theme page week tabs are never blocked', async () => {
   assert.doesNotMatch(tabs, /weeksDisabledReason|onBlocked/);
   assert.doesNotMatch(await read('pages/education-plan/ClassThemePlanPage.jsx'), /weeksDisabledReason|onBlocked/);
 });
+
+// Trang tuần trống giữ dòng tên chủ đề như trang chủ đề, dùng chung ThemeTitle (Tiền 06/12/2026)
+test('empty week page keeps the shared theme title', async () => {
+  const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+  assert.match(await read('components/education-plan/planUi.jsx'), /export function ThemeTitle\(/);
+  assert.match(await read('pages/education-plan/ClassThemePlanPage.jsx'), /<ThemeTitle yearPlan=\{yearPlan\} theme=\{theme\} \/>/);
+  const week = await read('pages/education-plan/WeekPlanPage.jsx');
+  assert.match(week, /<ThemeTitle yearPlan=\{yearPlan\} theme=\{week\.theme\} \/>\s*\{themeWeekTabs\}/);
+  assert.doesNotMatch(week, /className="page ga-page">/);
+});

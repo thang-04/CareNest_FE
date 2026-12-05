@@ -3,7 +3,7 @@ import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useEffect, useId, useRef, useState } from 'react';
 import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { ClassFilterBar, docReview, ThemeBranchTabs } from '@/components/education-plan/planUi';
+import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { DayWeekPicker, SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
@@ -420,12 +420,19 @@ export function WeekPlanInner({
       (composeBlocked && { need: 'semester', message: composeBlocked }));
   if (lock) {
     return (
-      <div className="page ga-page">
+      <div className="page ga-page ga-class-editor">
         <div className="ga-sticky-head">
           <PageHead crumbs={crumbs} title={pageTitle} />
           {planPicker}
           {/* Trang tuần trống vẫn giữ hàng tab của chủ đề để sang tab khác (Tiền 06/12/2026) */}
-          {dayPage ? dayPicker : dayFilter(themeWeekTabs)}
+          {dayPage
+            ? dayPicker
+            : dayFilter(
+                <>
+                  <ThemeTitle yearPlan={yearPlan} theme={week.theme} />
+                  {themeWeekTabs}
+                </>,
+              )}
         </div>
         <EmptyCard
           title={dayPage ? 'Chưa có kế hoạch giáo dục ngày của tuần này' : 'Chưa có kế hoạch tuần này'}

@@ -7,7 +7,7 @@ import { getClassDocRelease, rewriteClassContents, suggestActivityCards } from '
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
-import { ClassFilterBar, ThemeBranchTabs, useClassPlanContext } from '@/components/education-plan/planUi';
+import { ClassFilterBar, ThemeBranchTabs, ThemeTitle, useClassPlanContext } from '@/components/education-plan/planUi';
 import { RejectedNotice, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
@@ -315,18 +315,7 @@ function ThemePlanInner() {
           filters={false}
           footer={
             <>
-              <div className="card__body">
-                {/* Thẻ tên một dòng (Tiền 13/11/2026): lớp, chủ đề đã có ở hàng lọc nên không lặp lại */}
-                <div className="ga-week-hero__name">
-                  {theme.name}
-                  {weeks.length > 0 && (
-                    <span className="ga-week-hero__meta">
-                      {' '}
-                      · {fmtDate(weeks[0].start)} → {fmtDate(weeks[weeks.length - 1].end)} · {weeks.length} tuần
-                    </span>
-                  )}
-                </div>
-              </div>
+              <ThemeTitle yearPlan={yearPlan} theme={theme} />
               <ThemeBranchTabs
                 yearPlan={yearPlan}
                 branchDoc={branch}
