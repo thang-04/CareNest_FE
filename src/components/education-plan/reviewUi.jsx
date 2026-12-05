@@ -44,6 +44,7 @@ export function ActionsMenu({ items, className = 'btn btn--sm btn--outline-prima
  *   (sendBlocked, không có quyền) thì bấm vẫn được nhưng chỉ hiện thông báo lý do, không mờ nút.
  * - menu (Tiền 14/11/2026): gom gửi duyệt vào một nút "Thao tác" mở danh sách; menu.before/after là các mục khác của
  *   trang (dạng mục RowMenu) đứng trước/sau theo trình tự thao tác. Trả lại / Duyệt luôn là nút riêng (Tiền 18/11/2026).
+ * - compact (EDU-93, Tiền 06/12/2026): nút biểu tượng ✓ Duyệt/Ban hành, ✗ Trả lại trên dòng của trang Duyệt.
  */
 export function ReviewActions({
   name,
@@ -63,6 +64,7 @@ export function ReviewActions({
   unsaved = false,
   onSave,
   menu = null,
+  compact = false,
 }) {
   const [action, setAction] = useState(null);
   const [blocked, setBlocked] = useState(null);
@@ -164,12 +166,34 @@ export function ReviewActions({
           <Send size={16} aria-hidden /> {sendLabel}
         </button>
       )}
-      {can.reject && (
+      {compact && can.approve && (
+        <button
+          type="button"
+          className="btn btn--success btn--sm"
+          aria-label={titles.approve}
+          title={approveLabel}
+          onClick={() => open('approve')}
+        >
+          <Check size={16} aria-hidden />
+        </button>
+      )}
+      {compact && can.reject && (
+        <button
+          type="button"
+          className="btn btn--outline-danger btn--sm"
+          aria-label={titles.reject}
+          title="Trả lại"
+          onClick={() => open('reject')}
+        >
+          <X size={16} aria-hidden />
+        </button>
+      )}
+      {!compact && can.reject && (
         <button type="button" className={btn('btn--outline-danger')} onClick={() => open('reject')}>
           <Undo2 size={16} aria-hidden /> Trả lại
         </button>
       )}
-      {can.approve && (
+      {!compact && can.approve && (
         <button type="button" className={btn(variant)} onClick={() => open('approve')}>
           <Check size={16} aria-hidden /> {approveLabel}
         </button>
