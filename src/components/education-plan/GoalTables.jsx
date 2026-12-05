@@ -34,7 +34,7 @@ import { fmtDate } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
 import { suggestBreakDates, suggestThemeDates } from '@/models/education-plan/importThemes.mjs';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { NATIVE_FIT, fitHeight } from '@/components/ui/TableCell';
+import { NATIVE_FIT, enterKey, fitHeight, useCellFocus } from '@/components/ui/TableCell';
 import { moveItem } from '@/hooks/useSortableList';
 import { RenumberButton, SortHandle, SortIndex, SortableList, SortableRow } from '@/components/ui/Sortable';
 
@@ -51,7 +51,6 @@ const quoted = (text) => {
   const t = (text || '').trim();
   return t ? ` "${t}"` : '';
 };
-export const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing;
 const pastedLines = (e) =>
   (e.clipboardData?.getData('text') || '')
     .split(/\r?\n/)
@@ -70,26 +69,6 @@ function CellInput(props) {
   return <textarea className="ga-cell-input" rows={1} ref={ref} onInput={(e) => fitHeight(e.target)} {...props} />;
 }
 const cellInput = (props) => <CellInput {...props} />;
-
-/** Đặt con trỏ vào ô vừa tạo sau lần vẽ lại; ô trong bảng đo lại chiều cao khi đổi cỡ cửa sổ. */
-export function useCellFocus() {
-  const [focusId, setFocusId] = useState(null);
-  useEffect(() => {
-    if (!focusId) return;
-    const el = document.querySelector(`[data-focus="${focusId}"]`);
-    // Dòng mới nằm đúng chỗ đang gõ nên không cuộn trang khi chuyển con trỏ sang ô mới
-    el?.focus({ preventScroll: true });
-    el?.setSelectionRange?.(el.value.length, el.value.length);
-    setFocusId(null);
-  }, [focusId]);
-  useEffect(() => {
-    if (NATIVE_FIT) return undefined;
-    const fitAll = () => document.querySelectorAll('.ga-cell-input').forEach(fitHeight);
-    window.addEventListener('resize', fitAll);
-    return () => window.removeEventListener('resize', fitAll);
-  }, []);
-  return setFocusId;
-}
 
 /** Bấm vào phần trống của ô (dưới ô nhập khi hàng cao hơn) cũng đặt con trỏ vào ô nhập, như bảng tính. */
 // Bấm chỗ nào trong ô (cả dòng báo lỗi, khoảng đệm) cũng vào ô nhập của ô đó, như bảng tính (Tiền 31/10)

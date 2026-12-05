@@ -18,7 +18,6 @@ import { Check, Download, FileDown, Pencil, Save, Trash2, X } from '@/components
 import { branchFile, leaderNameOf } from '@/utils/education-plan/classPlanDoc';
 import { Card, fmtDate, Notice, PageHead } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
-import { enterKey, useCellFocus } from '@/components/education-plan/GoalTables';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
 import {
@@ -27,7 +26,9 @@ import {
   classFilterPath,
   ClassPageEmpty,
   FilterSelect,
+  enterKey,
   focusCell,
+  useCellFocus,
   useClassPlanContext,
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
@@ -401,7 +402,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     });
     setPending((p) => (p[week] ? { ...p, [week]: { ...p[week], base: value } } : p));
   };
-  // Enter ở ô tên như bảng chủ đề nhánh của kế hoạch năm học (enterKey, useCellFocus dùng chung):
+  // Enter ở ô tên như bảng kế hoạch năm học / tổ (enterKey, useCellFocus dùng chung):
   // tên chưa có chữ thì đứng yên; có chữ thì xuống ô tên tuần kế tiếp để nhập nhánh khác
   const nameKeys = (i) => (e) => {
     if (!enterKey(e)) return;

@@ -9,7 +9,7 @@ import { suggestLessonSteps } from '@/services/education-plan/educationPlanServi
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { Card } from '@/components/education-plan/eduUi';
-import { Cell, focusCell } from '@/components/education-plan/planUi';
+import { Cell, enterKey, focusCell, useCellFocus } from '@/components/education-plan/planUi';
 import {
   DAY_SECTIONS,
   HOC_SUGGESTED_ROWS,
@@ -553,20 +553,17 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
   // Dòng trống cuối giữ sẵn id: gõ vào thì thành dòng thật cùng id nên ô đang gõ không mất con trỏ
   const trailId = useRef(null);
   if (!trailId.current || rows.some((r) => r.id === trailId.current)) trailId.current = emptyRow().id;
-  const [focusTitle, setFocusTitle] = useState(null);
-  useEffect(() => {
-    if (!focusTitle) return;
-    document.querySelector(`textarea[aria-label="${CSS.escape(focusTitle)}"]`)?.focus();
-    setFocusTitle(null);
-  }, [focusTitle]);
+  // Enter và đặt con trỏ dùng chung với bảng kế hoạch năm học / tổ
+  const setFocusId = useCellFocus();
   const set = (i, field, v) => onChange(rows.map((r, n) => (n === i ? { ...r, [field]: v } : r)));
   const addTrailing = (field, v) => onChange([...rows, { ...emptyRow(), id: trailId.current, [field]: v }]);
   const titleKeys = (i) => (e) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (!enterKey(e)) return;
     e.preventDefault();
     if (!rows[i].title?.trim() && !sectionHasContent({ rows: [rows[i]] })) return;
-    onChange([...rows.slice(0, i + 1), emptyRow(), ...rows.slice(i + 1)]);
-    setFocusTitle(`${label} – tên bước ${i + 2}`);
+    const row = emptyRow();
+    onChange([...rows.slice(0, i + 1), row, ...rows.slice(i + 1)]);
+    setFocusId(`step-${row.id}`);
   };
   const move = (i, to) => onChange(moveItem(rows, i, to));
   const remove = (i) => {
@@ -626,6 +623,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                   label={r.trail ? `${label} – tên bước mới` : `${label} – tên bước ${i + 1}`}
                   placeholder={r.trail ? 'Tên bước mới' : 'Tên bước'}
                   onChange={(v) => (r.trail ? addTrailing('title', v) : set(i, 'title', v))}
+                  data-focus={`step-${r.id}`}
                   onKeyDown={r.trail ? undefined : titleKeys(i)}
                 />
               </td>

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Check, Pencil, RotateCcw, Save, Trash2, X } from '@/components/ui/icons';
 import { Card, Notice, PageHead } from '@/components/education-plan/eduUi';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { Cell, focusCell } from '@/components/education-plan/planUi';
+import { Cell, enterKey, focusCell } from '@/components/education-plan/planUi';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { DOMAIN_ROMAN } from '@/models/education-plan/goalTable';
 import { resetEduConfig } from '@/models/education-plan/eduConfig';
@@ -323,7 +323,7 @@ export default function EduConfigPage() {
                         placeholder="Nhập tên lĩnh vực mới rồi Enter"
                         onChange={(v) => setNewDomain(v.replace(/\n/g, ''))}
                         onKeyDown={(e) => {
-                          if (e.key !== 'Enter') return;
+                          if (!enterKey(e)) return;
                           e.preventDefault();
                           addDomain();
                         }}

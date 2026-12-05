@@ -3,6 +3,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { FormField } from '@/components/form/FormField';
 import { Trash2 } from '@/components/ui/icons';
+import { enterKey } from '@/components/ui/TableCell';
 import { CARD_NAME_MAX, contentLinesOf, newCard, weekRows } from '@/models/education-plan/classPlan';
 import { Button, Checkbox, SelectField, TextField } from '@/components';
 
@@ -126,7 +127,7 @@ export default function ActivityCardEditor({
               onChange={(e) => setName(e.target.value)}
               // Enter ở ô tên: lưu luôn để nhập nhanh nhiều hoạt động
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                if (enterKey(e)) {
                   e.preventDefault();
                   save();
                 }
