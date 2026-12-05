@@ -242,12 +242,15 @@ export function GoalTable({
     }
   }
   const cols = 4 + themes.length + (edit ? 1 : 0);
-  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành
-  const dupNames = edit ? duplicateNameIds(domains) : new Set();
+  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành.
+  // Kế hoạch tổ chỉ sửa được nội dung (editContent) nhưng vẫn bị chặn trùng ⇒ vẫn phải báo tại ô
+  const dupNames = editContent ? duplicateNameIds(domains) : new Set();
+  // Ô trùng gắn với dòng báo lỗi để trình đọc màn hình đọc được và bấm thông báo đầu trang thì tới đúng ô
+  const dupAttrs = (id) => (dupNames.has(id) ? { 'aria-invalid': true, 'aria-describedby': `dup-${id}` } : {});
   const mixed = new Set(edit ? mixedSubDomains(domains) : []);
   const dupHint = (id, text) =>
     dupNames.has(id) && (
-      <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+      <div id={`dup-${id}`} className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
         {text}
       </div>
     );
@@ -393,6 +396,7 @@ export function GoalTable({
     cellInput({
       'data-focus': row.id,
       'aria-label': label,
+      ...dupAttrs(row.id),
       placeholder,
       value: row.text,
       onChange: (e) => updateTierText(di, row, e.target.value),
@@ -611,6 +615,7 @@ export function GoalTable({
                   {cellInput({
                     'data-focus': c.id,
                     'aria-label': `Nội dung ${k + 1} của mục tiêu ${no || 'mới'}`,
+                    ...dupAttrs(c.id),
                     placeholder: 'Nhập nội dung',
                     value: c.text,
                     onChange: (e) => mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x))),
@@ -693,6 +698,7 @@ export function GoalTable({
     <input
       data-focus={b.sub.id}
       aria-label={label}
+      {...dupAttrs(b.sub.id)}
       size={fitSize(b.sub.text)}
       value={b.sub.text}
       onChange={(e) => patchRow(di, b.sub.id, { text: e.target.value })}

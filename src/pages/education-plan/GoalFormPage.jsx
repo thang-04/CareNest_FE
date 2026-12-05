@@ -33,7 +33,7 @@ import {
 } from '@/models/education-plan/educationPlanConstants';
 import {
   duplicateAbbrThemeIds,
-  duplicateNameIds,
+  firstDuplicateText,
   durationRangeIssue,
   mixedSubDomains,
   goalIdsToTicks,
@@ -409,9 +409,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       else if (action === 'approve' && themeWithoutDates(themes))
         e.themes = `Chủ đề "${themeWithoutDates(themes).name || themeWithoutDates(themes).abbr}" chưa chọn Từ ngày, Đến ngày. Chọn ngày cho mọi chủ đề trước khi ban hành.`;
       else if (totalGoals === 0) e.domains = 'Nhập ít nhất một mục tiêu';
-      // EDU-51: tên trùng trong cùng lĩnh vực con đã báo đỏ tại ô
-      else if (duplicateNameIds(form.domains).size)
-        e.domains = 'Có tên bị trùng trong cùng lĩnh vực con (dòng báo đỏ). Sửa trước khi gửi hoặc ban hành.';
+      // EDU-51: tên trùng đã báo đỏ tại ô; thông báo nêu tên trùng đầu tiên, bấm vào thì tới đúng ô
+      else if (firstDuplicateText(form.domains) !== null)
+        e.domains = `Tên bị trùng: "${firstDuplicateText(form.domains)}" — sửa ô báo đỏ "… đã có" trước khi gửi hoặc ban hành.`;
       // EDU-53: lĩnh vực có lĩnh vực con thì mọi dòng phải thuộc một lĩnh vực con
       else if (mixedSubDomains(form.domains).length)
         e.domains = `Lĩnh vực ${mixedSubDomains(form.domains).join(', ')} đã có lĩnh vực con nhưng còn dòng chưa thuộc lĩnh vực con nào. Thêm lĩnh vực con ở ô trên cùng của lĩnh vực trước khi gửi hoặc ban hành.`;

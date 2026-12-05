@@ -102,6 +102,19 @@ export const duplicateNameIds = (domains) => {
   return dup;
 };
 
+/** Chữ của ô trùng tên đầu tiên theo thứ tự bảng (EDU-51); null khi không trùng. */
+export const firstDuplicateText = (domains) => {
+  const dup = duplicateNameIds(domains);
+  if (!dup.size) return null;
+  for (const d of domains)
+    for (const r of d.rows) {
+      if (dup.has(r.id)) return r.text.trim();
+      const c = (r.contents || []).find((x) => dup.has(x.id));
+      if (c) return c.text.trim();
+    }
+  return '';
+};
+
 /**
  * EDU-53 (Tiền 05/11): một lĩnh vực hoặc không có lĩnh vực con nào, hoặc mọi nhóm / mục tiêu đều thuộc một lĩnh vực con.
  * Trả về tên các lĩnh vực đang lẫn: có lĩnh vực con (có tên) mà vẫn còn dòng có chữ nằm trước lĩnh vực con đầu tiên.
