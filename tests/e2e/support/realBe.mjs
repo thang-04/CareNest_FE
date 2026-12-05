@@ -78,6 +78,39 @@ export const editHeaders = (session, revision) => ({
 });
 export const newSession = () => randomUUID();
 
+const ACTIVE_LEADER =
+  `s.staff_role = 'AGE_GROUP_TEAM_LEADER' and s.valid_from <= current_date and (s.valid_to is null or s.valid_to >= current_date)`;
+
+/** Tài khoản Tổ trưởng đang phân công của nhóm tuổi trong năm học (phân công đổi theo dữ liệu dev); không có ⇒ ''. */
+export const teamLeaderOf = (ageGroupId, schoolYearId) =>
+  sql(
+    `select u.username from staff_assignments s join user_accounts u on u.id = s.user_id where ${ACTIVE_LEADER} ` +
+      `and s.age_group_id = ${Number(ageGroupId)} and s.school_year_id = ${Number(schoolYearId)} order by s.valid_from desc limit 1`,
+  );
+
+/** Tổ trưởng đang phân công của nhóm tuổi của lớp. */
+export const teamLeaderOfClass = (classId) => {
+  const [ageGroupId, schoolYearId] = sql(`select age_group_id, school_year_id from classrooms where id = ${Number(classId)}`).split('|');
+  return teamLeaderOf(ageGroupId, schoolYearId);
+};
+
+const CLASS_DOC_LISTS = ['branchPlans', 'semesterPackages', 'themeDossiers', 'dayPlans', 'weekPlans', 'classThemePlans'];
+
+/**
+ * Danh sách tài liệu lớp còn trả tài liệu của kế hoạch tổ đã có phiên bản mới; Web chỉ dùng bản hiện hành
+ * (planUi: yearPlanId = kế hoạch đang xem) ⇒ test lọc giống vậy. Không xác định được bản hiện hành thì giữ nguyên.
+ */
+export async function classDocsOf(email, path = '/education-plans/class-docs') {
+  const res = await api(email, 'GET', path);
+  const teams = await api(email, 'GET', '/education-plans/goals?planLevel=TEAM&size=100');
+  const current = new Set((teams.data?.items || []).filter((p) => p.current).map((p) => String(p.id)));
+  if (res.data && current.size)
+    for (const key of CLASS_DOC_LISTS)
+      if (Array.isArray(res.data[key]))
+        res.data[key] = res.data[key].filter((d) => d.yearPlanId == null || current.has(String(d.yearPlanId)));
+  return res;
+}
+
 export function sql(query) {
   return execFileSync('docker', ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', PG_DB, '-At', '-v', 'ON_ERROR_STOP=1', '-c', query], {
     encoding: 'utf8',

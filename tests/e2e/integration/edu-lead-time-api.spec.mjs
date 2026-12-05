@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
 
 // Integration spec 003 (mốc duyệt theo thời gian dạy) trên BE thật + dữ liệu dev (E2E_PG_DB=carenest_merge):
 // teamlead34 = GV phụ trách chính lớp 3–4 tuổi (cơ sở A), teacher6 = GV thứ hai, viceprincipal = PHT.
@@ -20,14 +20,14 @@ let yearId;
 // EDU-73: HT chỉ thấy bản đã ban hành ở danh sách chính; bản Nháp quá hạn HT xem và mở hạn qua màn Kế hoạch quá hạn
 const packageOf = async (user) => {
   const path = user === U.ht ? `${DOCS}/overdue?schoolYearId=${yearId}` : DOCS;
-  const docs = await api(user, 'GET', path);
+  const docs = await classDocsOf(user, path);
   return docs.data.semesterPackages?.find((p) => String(p.classId) === String(cls.id) && (p.semesterNo ?? 1) === 1);
 };
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', DOCS);
+  const docs = await classDocsOf(U.tl, DOCS);
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const year = sql(`select school_year_id from classrooms where id = ${cls.id}`);
@@ -110,7 +110,7 @@ test('IT-003-03 sau mở hạn, lần gửi không còn bị chặn vì quá h�
 });
 
 test('IT-003-04 kế hoạch giáo dục ngày: hạn = ngày bắt đầu chủ đề, không còn cách gửi (spec 004); giáo án tuần không nhận phần ngày (400)', async () => {
-  const docs = await api(U.tl, 'GET', DOCS);
+  const docs = await classDocsOf(U.tl, DOCS);
   const dossiers = (docs.data.themeDossiers || []).filter((d) => String(d.classId) === String(cls.id));
   for (const d of dossiers) {
     expect(d.deadline).toBeTruthy();
@@ -127,7 +127,7 @@ test('IT-003-04 kế hoạch giáo dục ngày: hạn = ngày bắt đầu chủ
 });
 
 test('IT-003-05 GV thứ hai thấy đủ lịch nhánh dự kiến (không cần ban hành), không sửa được; không thấy nút mở hạn', async () => {
-  const docs = await api(U.gv2, 'GET', DOCS);
+  const docs = await classDocsOf(U.gv2, DOCS);
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   expect(branch.branchUnreleasedSemesters).toBeUndefined();
   // Người chỉ xem không nhận khối permissions ⇒ coi như không sửa được

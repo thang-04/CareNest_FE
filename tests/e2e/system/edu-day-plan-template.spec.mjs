@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
 import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 005 (BE thật): giáo án ngày theo mẫu chung — 4 mục a/b/c, dòng gợi ý xóa được, không còn phần Đánh giá trẻ trên ngày (bỏ 25/11/2026),
@@ -18,7 +18,7 @@ let week; // tuần của chủ đề HK2 chưa tới ngày dạy, kế hoạch 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = (await api(U.tl, 'GET', DOCS)).data;
+  const docs = (await classDocsOf(U.tl, DOCS)).data;
   cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const pkg = docs.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
@@ -99,7 +99,7 @@ test('ST-005-02 xóa hết dòng gợi ý, thêm "Hoạt động 1", lưu, tải
   await clickAction(page, 'Chỉnh sửa');
   await expect(page.locator(realRows)).toHaveCount(1);
   await expect(page.getByLabel('1. Hoạt động học – tên bước 1')).toHaveValue('Hoạt động 1');
-  const day = (await api(U.tl, 'GET', DOCS)).data.dayPlans.find(
+  const day = (await classDocsOf(U.tl, DOCS)).data.dayPlans.find(
     (d) => String(d.classId) === String(cls.id) && d.weekStart === week.weekStart,
   );
   expect(day.days[0].sections.hoc.rows.map((r) => r.title)).toEqual(['Hoạt động 1']);
@@ -131,7 +131,7 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   // Tải lại thì trang về chế độ xem; bản đã lưu mở sửa bằng Chỉnh sửa
   await clickAction(page, 'Chỉnh sửa');
   await expect(page.getByLabel(`${sec} – mục đích, yêu cầu`)).toHaveCount(0);
-  const day = (await api(U.tl, 'GET', DOCS)).data.dayPlans.find(
+  const day = (await classDocsOf(U.tl, DOCS)).data.dayPlans.find(
     (d) => String(d.classId) === String(cls.id) && d.weekStart === week.weekStart,
   );
   expect(day.days[0].sections.chieu.off).toEqual(['aims', 'rows']);
@@ -147,7 +147,7 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
 
 test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ chữ đỏ đầu bảng và tại mục, không chỉ thông báo nổi', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
-  const docs = (await api(U.tl, 'GET', DOCS)).data;
+  const docs = (await classDocsOf(U.tl, DOCS)).data;
   const dossier = docs.themeDossiers.find((d) => String(d.classId) === String(cls.id) && String(d.themeId) === String(week.themeId));
   test.skip(!dossier || dossier.blockedReason, `Kế hoạch giáo dục ngày chưa gửi được (${dossier?.blockedReason})`);
   // Các tuần khác của chủ đề cần có giáo án ngày (BE chặn 7113 trước); soạn qua API, chừa trống mục Góc để BE trả 7390
@@ -177,7 +177,7 @@ test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ ch�
       headers: { 'X-Class-Doc-Version': '-1', 'X-Dossier-Version': String(version) },
     });
     expect(res.status, res.desc).toBe(200);
-    version = (await api(U.tl, 'GET', DOCS)).data.themeDossiers.find((d) => d.id === dossier.id).version;
+    version = (await classDocsOf(U.tl, DOCS)).data.themeDossiers.find((d) => d.id === dossier.id).version;
   }
   // Gửi duyệt kế hoạch giáo dục ngày chỉ ở đầu thẻ chủ đề trang danh sách Kế hoạch giáo dục ngày (Tiền 14/11/2026)
   await login(page, U.tl);

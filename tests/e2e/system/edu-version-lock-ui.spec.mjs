@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable } from '../support/realBe.mjs';
+import { api, beReachable, classDocsOf } from '../support/realBe.mjs';
 import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 004 (BE thật, E2E_PG_DB=carenest_merge):
@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   const teams = (await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
   team = teams.find((p) => p.status === 'APPROVED' && p.current);
   const me = await api(U.tl, 'GET', '/accounts/me');
-  cls = (await api(U.tl, 'GET', DOCS)).data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
+  cls = (await classDocsOf(U.tl, DOCS)).data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
 });
 
 // Spec 005 (Tiền 11/11): kế hoạch đã ban hành tới ngày bắt đầu là khóa cứng, không ai mở lại; trang chi tiết không có nút mở hạn
@@ -52,7 +52,7 @@ test('ST-004-11 kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành
 }) => {
   test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const pkgOf = async () =>
-    (await api(U.tl, 'GET', DOCS)).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
+    (await classDocsOf(U.tl, DOCS)).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
   const pkg = await pkgOf();
   test.skip(
     pkg?.status !== 'APPROVED' || !pkg.canRevise,

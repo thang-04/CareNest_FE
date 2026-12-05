@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 003/004 qua giao diện (BE thật, E2E_PG_DB=carenest_merge): kế hoạch giáo dục chủ đề (nhánh + kế hoạch chủ đề + tuần) gửi/duyệt/
@@ -27,7 +27,7 @@ let target; // thứ Hai của tuần duy nhất còn trống tên (tuần học
 
 // PHT/HT thấy bản đang chờ duyệt ở danh sách duyệt (view=REVIEW); danh sách mặc định chỉ có bản đã ban hành
 const packageOf = async (user, no) =>
-  (await api(user, 'GET', user === U.tl || user === U.tl2 ? DOCS : `${DOCS}?view=REVIEW`)).data.semesterPackages.find(
+  (await classDocsOf(user, user === U.tl || user === U.tl2 ? DOCS : `${DOCS}?view=REVIEW`)).data.semesterPackages.find(
     (p) => String(p.classId) === String(cls.id) && p.semesterNo === no,
   );
 // Spec 004: kế hoạch giáo dục chủ đề phải đủ kế hoạch chủ đề, kế hoạch tuần mới gửi được ⇒ soạn nhanh phần còn thiếu qua API (trừ tên nhánh)
@@ -51,9 +51,12 @@ const fillPackage = async (no) => {
   // Tải danh sách một lần (mỗi lần ~3 giây trên dữ liệu lớn); phiên bản gói lấy từ kết quả lưu tuần trước
   const root = await packageOf(U.tl, no);
   let dossierVersion = root.version;
+  // Khóa tuần giống Web (classPlan.js): kế hoạch tổ phiên bản > 1 thêm hậu tố _<id kế hoạch>
+  const plan = (await api(U.tl, 'GET', `/education-plans/goals/${root.yearPlanId}`)).data;
+  const suffix = plan?.versionNo > 1 ? `_${root.yearPlanId}` : '';
   for (const m of root.missing || []) {
     if (m.kind !== 'week') continue;
-    const res = await api(U.tl, 'PUT', `${DOCS}/week/wp_${cls.id}_${m.weekStart}`, {
+    const res = await api(U.tl, 'PUT', `${DOCS}/week/wp_${cls.id}_${m.weekStart}${suffix}`, {
       body: {
         classId: String(cls.id),
         yearPlanId: String(root.yearPlanId),
@@ -67,7 +70,7 @@ const fillPackage = async (no) => {
     dossierVersion = res.data?.dossierVersion ?? (await packageOf(U.tl, no)).version;
   }
 };
-const branchOf = async (user) => (await api(user, 'GET', DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
+const branchOf = async (user) => (await classDocsOf(user, DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
 
 // Thêm nhánh 1 tuần cho các tuần học chưa có tên của chủ đề được chọn; fresh ⇒ dựng lại các tuần đó (bỏ tên lần chạy trước)
 const nameWeeks = async (pick, fresh = false) => {
@@ -107,7 +110,7 @@ const nameWeeks = async (pick, fresh = false) => {
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', DOCS);
+  const docs = await classDocsOf(U.tl, DOCS);
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
@@ -196,7 +199,7 @@ test('ST-004-02 gói thiếu phần thì chưa gửi được và liệt kê m�
     const goalIds = body.data.details.map((d) => String(d.goalId));
     expect(goalIds.length).toBeGreaterThan(0);
     const pkg = await packageOf(U.tl, 2);
-    const week = (await api(U.tl, 'GET', DOCS)).data.weekPlans
+    const week = (await classDocsOf(U.tl, DOCS)).data.weekPlans
       .filter((w) => String(w.classId) === String(cls.id) && (pkg.themeIds || []).map(String).includes(String(w.themeId)))
       .sort((a, b) => a.weekStart.localeCompare(b.weekStart))[0];
     // Chỉ gửi phần nội dung của kế hoạch tuần (không gửi lại trường hệ thống)
@@ -223,8 +226,9 @@ test('ST-004-03 PHT mở gói từ hàng chờ duyệt, duyệt trên trang Kế
   test.skip((await packageOf(U.vp, 2))?.status !== 'REVIEW', 'kế hoạch giáo dục chủ đề học kỳ 2 chưa ở Chờ duyệt');
   // EDU-54: chuỗi Tổ trưởng → PHT; nhóm tuổi còn Tổ trưởng khác người gửi thì bước Tổ trưởng duyệt trước
   const pending = await packageOf(U.tl, 2);
-  if (pending.review?.waitingRole === 'TEAM_LEADER') {
-    const step = await api(U.tl2, 'POST', `${DOCS}/semester/${pending.id}/actions`, {
+  // Trạng thái chờ bước nào chỉ có ở danh sách của người duyệt; Tổ trưởng là người đang phân công của nhóm tuổi lớp
+  if ((await packageOf(U.vp, 2)).review?.waitingRole === 'TEAM_LEADER') {
+    const step = await api(teamLeaderOfClass(cls.id) || U.tl2, 'POST', `${DOCS}/semester/${pending.id}/actions`, {
       body: { action: 'approve', note: '' },
       headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(pending.version) },
     });
@@ -247,7 +251,7 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
 }) => {
   const pkg = await packageOf(U.tl, 2);
   test.skip(pkg?.status !== 'APPROVED', 'kế hoạch giáo dục chủ đề học kỳ 2 chưa ban hành');
-  const docs = (await api(U.tl, 'GET', DOCS)).data;
+  const docs = (await classDocsOf(U.tl, DOCS)).data;
   const week = docs.weekPlans.find(
     (w) => String(w.classId) === String(cls.id) && (pkg.themeIds || []).map(String).includes(String(w.themeId)),
   );
@@ -315,7 +319,7 @@ test('ST-002-07 HT lọc nhóm tuổi rồi lớp; xem đủ lịch nhánh dự 
   await page.waitForURL((u) => u.pathname === `/education/branches/${cls.id}`);
   await expect(page.getByRole('button', { name: 'Chỉnh sửa' })).toHaveCount(0);
   // EDU-111 (5) (Tiền 25/11/2026, thay phần lịch nhánh của EDU-73): HT đọc lịch nhánh hiện tại ở mọi trạng thái, chỉ xem
-  const branch = (await api(U.ht, 'GET', DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
+  const branch = (await classDocsOf(U.ht, DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   if (branch) {
     expect(branch.releasedView).toBe(true);
     expect(branch.permissions?.canEdit ?? false).toBe(false);

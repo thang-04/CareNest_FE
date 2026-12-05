@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
 import { login, saveStatus, spaGo } from '../support/ui.mjs';
 
 // System spec 002 trên dữ liệu dev sau reset 10/11/2026 (năm 2026–2027, nhóm 3–4 tuổi): teamlead34 = Tổ trưởng và
@@ -14,7 +14,7 @@ let teamDraft;
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   homeroomClass = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   const teams = await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`);
   // Trang sửa chỉ mở bản của năm học đang chọn (năm đang hoạt động); bộ test khác có thể để lại bản Nháp ở năm sau
@@ -59,7 +59,7 @@ test('ST-002-01 GV phụ trách chính lưu được trang Dự kiến chủ đ�
   // Lưu xong vẫn ở chế độ sửa như các màn kế hoạch khác (Tiền 11/11/2026)
   await expect(page.getByText(/Đã lưu lúc/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Hủy', exact: true })).toBeVisible();
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(homeroomClass.id));
   expect(JSON.stringify(branch)).toContain(value);
   await expect(page.getByText(value).first()).toBeVisible();
@@ -90,7 +90,7 @@ test('ST-002-02 GV thứ hai không có nút sửa ở Dự kiến chủ đề -
   await expect(page.getByRole('button', { name: 'Chỉnh sửa' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toHaveCount(0);
   // EDU-111 (5) (Tiền 25/11/2026, thay phần lịch nhánh của EDU-73): người xem được lớp đọc lịch nhánh hiện tại, chỉ xem
-  const docs = await api(U.gv2, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.gv2, '/education-plans/class-docs');
   for (const b of docs.data.branchPlans.filter((x) => String(x.classId) === String(homeroomClass.id))) {
     expect(b.releasedView).toBe(true);
     expect(b.permissions?.canEdit ?? false).toBe(false);
@@ -179,7 +179,7 @@ test('ST-002-05 giáo viên thứ hai mở kế hoạch tổ đã ban hành, b�
 
 test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp tự thêm (có hộp xác nhận), lưu xong nhánh biến mất', async ({ page }) => {
   test.skip(!homeroomClass, 'Thiếu lớp');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   const doc = docs.data.branchPlans.find((b) => String(b.classId) === String(homeroomClass.id));
   test.skip(!doc || doc.schemaVersion !== 2, 'Lớp chưa có lịch chủ đề nhánh dạng mới');
   // Tạo sẵn một nhánh lớp tự thêm ở tuần (thứ 2–6) đầu tiên chưa có nhánh.
@@ -245,7 +245,7 @@ test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp
   const saved = page.waitForResponse((r) => r.url().includes('/class-docs/branch/') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   expect((await saved).status()).toBe(200);
-  const after = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const after = await classDocsOf(U.tl, '/education-plans/class-docs');
   const branches = after.data.branchPlans.find((b) => b.id === doc.id).branches;
   expect(branches.some((b) => b.key === key)).toBe(false);
   expect(branches.length).toBe(doc.branches.length);

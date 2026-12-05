@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, newSession } from '../support/realBe.mjs';
+import { api, beReachable, newSession, teamLeaderOf } from '../support/realBe.mjs';
 import { randomUUID } from 'node:crypto';
 
 // Integration spec 002 (luồng duyệt, quyền xem bản ban hành, hàng chờ, giáo viên xem kế hoạch năm) trên dữ liệu dev
@@ -28,6 +28,9 @@ test.beforeAll(async () => {
   ageGroupId = tlTeams.data.items[0]?.ageGroupId;
   annual = list.data.items.find((p) => p.ageGroupId === ageGroupId && p.status === 'APPROVED' && p.current);
   test.skip(!annual, 'Không có kế hoạch năm đã ban hành của nhóm tuổi Tổ trưởng teamlead34');
+  // teacher1 chỉ là GV lớp của nhóm tuổi này (Tổ trưởng đổi theo phân công) ⇒ bản tổ Nháp tự sinh thuộc Tổ trưởng đang phân công
+  const leader = teamLeaderOf(ageGroupId, annual.schoolYearId);
+  if (leader) U.tl = leader;
 });
 
 test('IT-002-01 PHT tạo phiên bản năm, gửi kèm ghi chú; HT thấy trong hàng chờ kèm ghi chú và ban hành', async () => {
