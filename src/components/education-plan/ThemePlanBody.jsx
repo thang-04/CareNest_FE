@@ -16,6 +16,8 @@ import {
   activityDrafts,
   activityTargets,
   applyRewrite,
+  existingNames,
+  replacedDrafts,
   cardsLostByRewrite,
   restoreCards,
   rewriteRequestGoals,
@@ -175,20 +177,28 @@ export function ThemePlanBody({
       notify('Mục tiêu chưa có nội dung để gợi ý', 'warn');
       return;
     }
+    // BE:EDU-114 bấm lại: thẻ nháp AI của MT này sẽ bị thay; tên thẻ còn lại gửi kèm để AI không lặp
+    const replaced = new Set(replacedDrafts(cards, aiPending, goalId).map((c) => c.id));
+    const kept = cards.filter((c) => !replaced.has(c.id));
     setAi({ busy: true, goalId });
     const live = activityRun.begin();
     try {
       const items = await suggestActivities({
         themeName: currentTheme.name,
-        goals: targets.map(({ id, no, text, lines }) => ({ id: String(id), no, text, lines })),
+        goals: targets.map(({ id, no, text, lines }) => ({ id: String(id), no, text, lines, existing: existingNames(kept, id) })),
       });
       if (!live()) return;
       const now = latest.current;
       const { drafts, skipped } = activityDrafts(items, targets, Object.fromEntries(now.lines.map((g) => [g.id, g.lines])));
       // Điền thẳng vào bảng (Tiền 25/11/2026): thẻ thành nháp chờ ✓/✗; Lưu mà không bấm ⇒ giữ hết
       const next = drafts.map(({ ref, ...d }) => ({ ...newCard(d), ref }));
-      if (next.length) now.setField('activities', [...now.cards, ...next.map(({ ref: _ref, ...c }) => c)]);
-      setAiPending((p) => ({ ...p, ...Object.fromEntries(next.map((c) => [c.id, c.ref || null])) }));
+      // Không có gợi ý mới thì giữ nháp cũ
+      const drop = next.length ? replaced : new Set();
+      if (next.length) now.setField('activities', [...now.cards.filter((c) => !drop.has(c.id)), ...next.map(({ ref: _ref, ...c }) => c)]);
+      setAiPending((p) => ({
+        ...Object.fromEntries(Object.entries(p).filter(([id]) => !drop.has(id))),
+        ...Object.fromEntries(next.map((c) => [c.id, c.ref || null])),
+      }));
       if (!next.length) notify('AI chưa có gợi ý phù hợp', 'warn');
       else if (skipped) notify('Mục tiêu đã sửa trong lúc chờ AI được giữ nguyên', 'warn');
     } catch (error) {

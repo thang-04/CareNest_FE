@@ -73,6 +73,15 @@ export function activityTargets(goals, cards, goalId = null) {
     .filter((g) => g.lines.length);
 }
 
+const ofGoal = (c, goalId) => (c.goalIds || []).map(String).includes(String(goalId));
+
+/** BE:EDU-114 (Tiền 06/12/2026): bấm ✨ một MT ⇒ thẻ AI chưa ✓/✗ của MT đó bị thay bằng lượt mới; nút chung không thay. */
+export const replacedDrafts = (cards, pending, goalId) => (goalId == null ? [] : cards.filter((c) => c.id in pending && ofGoal(c, goalId)));
+
+/** Tên hoạt động đã có của MT (gửi kèm để AI không lặp), tối đa 40 như BE. */
+export const existingNames = (cards, goalId) =>
+  [...new Set(cards.filter((c) => ofGoal(c, goalId)).map((c) => String(c.name || '').trim()))].filter(Boolean).slice(0, 40);
+
 /** Đổi chỉ số dòng AI trả về thành contentRefs thật; MT đã sửa nội dung trong lúc chờ thì bỏ gợi ý của MT đó. */
 export function activityDrafts(items, targets, current) {
   const drafts = [];
