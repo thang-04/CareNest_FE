@@ -557,10 +557,10 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 }
 /* Bảng mục tiêu năm có các cột tích chủ đề (lấy từ phần B): màn rộng vừa khung (cột chủ đề hẹp, cột chữ theo %),
    điện thoại cuộn ngang trong khung bảng vì không đủ chỗ cho mọi cột chủ đề (Tiền 30/10) */
-@media (max-width: 767px) {
-  /* Cột nhóm, STT, mục tiêu, chủ đề, Xóa cố định đã ~1000px ⇒ chừa ~200px cho cột nội dung (rà UI 31/10) */
+/* Dưới 1280px: bề rộng tối thiểu tính theo số cột chủ đề (GoalTables đặt --ga-goal-min), không bóp cột nội dung còn một chữ */
+@media (max-width: 1279px) {
   .table.ga-plan-table.ga-goal-table--themes:has(tr > :nth-child(4)) {
-    min-width: calc(var(--space-16) * 19);
+    min-width: var(--ga-goal-min, calc(var(--space-16) * 19));
   }
 }
 /* Chủ đề / Chủ đề nhánh trên điện thoại: 5 cột cuộn ngang trong khung bảng, không bóp cột tên còn vài chữ mỗi dòng */
@@ -3141,4 +3141,12 @@ html:has(.ga-page) {
 .ga-goal-filter__only {
   min-height: var(--input-height);
   cursor: pointer;
+}
+
+/* Màn hẹp: nút dài ở đầu thẻ (vd. "Lấy chủ đề từ kế hoạch có sẵn") xuống dòng, không đẩy trang cuộn ngang */
+@media (max-width: 479px) {
+  .ga-page .card__header .btn {
+    white-space: normal;
+    text-align: left;
+  }
 }

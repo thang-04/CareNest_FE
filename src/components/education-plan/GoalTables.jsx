@@ -920,6 +920,10 @@ export function GoalTable({
   const headRows = themes.length ? 2 : 1;
   // Ít chủ đề (1–2 cột hẹp) thì nới các cột chủ đề để tiêu đề "Chủ đề thực hiện" nằm gọn, không đè sang cột Xóa
   const themeColStyle = themes.length && themes.length < 3 ? { width: Math.ceil(THEME_HEAD_MIN / themes.length) } : undefined;
+  // Dưới 1280px: giữ chỗ đọc được cho cột nhóm/mục tiêu/nội dung theo số cột chủ đề, thừa thì cuộn ngang trong khung bảng
+  const tableStyle = themes.length
+    ? { '--ga-goal-min': `${160 + 64 + 260 + 240 + Math.max(themes.length * 48, THEME_HEAD_MIN) + (edit ? 56 : 0)}px` }
+    : undefined;
   return (
     <>
       {labelError && (
@@ -930,6 +934,7 @@ export function GoalTable({
       <div className="table-wrap">
         <table
           className={`table ga-plan-table ga-goal-table${fixedCells ? ' ga-curriculum-fixed' : ''}${themes.length ? ' ga-goal-table--themes' : ''}`}
+          style={tableStyle}
           onMouseDown={focusCell}
         >
           <colgroup>
