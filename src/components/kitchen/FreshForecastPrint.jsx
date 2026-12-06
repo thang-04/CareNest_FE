@@ -1,34 +1,63 @@
 import { forwardRef } from 'react';
 import { PrintHeader } from '@/components/print/PrintHeader';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
+import { dayShort } from '@/components/kitchen/ForecastBlocks';
 import { formatDate, formatWeekdayDate } from '@/utils/format';
 
-const OrderTable = ({ rows, needLabel }) => (
-  <table className="ps-table">
-    <thead>
-      <tr>
-        <th>STT</th>
-        <th>Thực phẩm</th>
-        <th>Số lượng</th>
-        <th>Đơn vị</th>
-        {needLabel && <th>{needLabel}</th>}
-        <th>Ghi chú nhà cung cấp</th>
-      </tr>
-    </thead>
-    <tbody>
-      {rows.map((row, i) => (
-        <tr key={row.food.id}>
-          <td className="c">{i + 1}</td>
-          <td>{row.food.name}</td>
-          <td className="c">{fmtQty(row.qty)}</td>
-          <td className="c">{row.food.purchaseUnit}</td>
-          {needLabel && <td className="c">{row.need}</td>}
-          <td className="kb-print-note" />
+/**
+ * Bảng đặt hàng A4 dùng chung các phiếu dự trù. `sections` = [{ key, label?, rows }], dòng `{ food, qty, need?, days? }`
+ * (`days` = Map ngày → lượng); `days` của bảng thêm cột từng ngày trước cột lượng; STT chạy liền qua các phần.
+ */
+export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số lượng', note = true }) => {
+  let no = 0;
+  const span = 4 + days.length + (needLabel ? 1 : 0) + (note ? 1 : 0);
+  return (
+    <table className="ps-table">
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Thực phẩm</th>
+          {days.map((day) => (
+            <th key={day.date} className="nowrap">
+              {dayShort(day.date)}
+            </th>
+          ))}
+          <th>{qtyLabel}</th>
+          <th>Đơn vị</th>
+          {needLabel && <th>{needLabel}</th>}
+          {note && <th>Ghi chú nhà cung cấp</th>}
         </tr>
-      ))}
-    </tbody>
-  </table>
-);
+      </thead>
+      <tbody>
+        {sections.map((section) => [
+          section.label && (
+            <tr key={`section-${section.key}`}>
+              <th colSpan={span}>{section.label}</th>
+            </tr>
+          ),
+          ...section.rows.map((row) => (
+            <tr key={row.food.id}>
+              <td className="c">{(no += 1)}</td>
+              <td className={days.length ? 'nowrap' : undefined}>{row.food.name}</td>
+              {days.map((day) => {
+                const qty = row.days?.get(day.date);
+                return (
+                  <td key={day.date} className="c">
+                    {qty == null ? '' : fmtQty(qty)}
+                  </td>
+                );
+              })}
+              <td className="c">{fmtQty(row.qty)}</td>
+              <td className="c">{row.food.purchaseUnit}</td>
+              {needLabel && <td className="c">{row.need}</td>}
+              {note && <td className="kb-print-note" />}
+            </tr>
+          )),
+        ])}
+      </tbody>
+    </table>
+  );
+};
 
 /**
  * Danh sách đặt hàng A4 (mẫu `.print-sheet`) của một bản dự trù: hàng tươi tổng cả kỳ và hàng khô đặt cho kỳ, theo đơn
@@ -64,13 +93,13 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
       {freshBySupplier.map((g) => (
         <div key={g.name}>
           <h2 className="ps-section">Hàng tươi · {g.name}</h2>
-          <OrderTable rows={g.rows} />
+          <OrderTable sections={[{ key: g.name, rows: g.rows }]} />
         </div>
       ))}
       {dry.length > 0 && (
         <>
           <h2 className="ps-section">Hàng khô</h2>
-          <OrderTable rows={dry} needLabel="Cần trước" />
+          <OrderTable sections={[{ key: 'dry', rows: dry }]} needLabel="Cần trước" />
         </>
       )}
     </div>
