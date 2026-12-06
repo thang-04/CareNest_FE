@@ -64,3 +64,14 @@ test('goal picker modal saves content keys and warns about goals left without a 
   const page = await readFile(new URL('../../src/pages/education-plan/ClassThemePlanPage.jsx', import.meta.url), 'utf8');
   assert.match(page, /goalsElsewhere=\{goalsElsewhere\}/);
 });
+
+// Nhãn tổ tự đặt cho MT (vd. "tc1.1") đi theo sang kế hoạch chủ đề/tuần và modal; chưa đặt thì MTn (Tiền 06/12/2026)
+test('theme goals carry the team display label', async () => {
+  const labelled = [{ ...domains[0], rows: [{ ...domains[0].rows[0], displayLabel: ' tc1.1 ' }, domains[0].rows[1]] }];
+  const labels = (d) => themeGoalBlocks(d, numbers, 't2').flatMap((b) => b.goals.map((g) => g.label));
+  assert.deepEqual(labels(labelled), ['tc1.1', 'MT2']);
+  const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+  assert.match(await read('components/education-plan/ThemeGoalPickerModal.jsx'), /code: goalDisplayLabel\(r, numbers\[r\.id\]\)/);
+  assert.doesNotMatch(await read('components/education-plan/ThemePlanBody.jsx'), /MT\$?\{g(oal)?\.no\}/);
+  assert.match(await read('utils/education-plan/classPlanDoc.js'), /esc\(g\.label \?\? `MT\$\{g\.no\}`\)/);
+});

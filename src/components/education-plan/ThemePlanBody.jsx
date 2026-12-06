@@ -78,7 +78,7 @@ function ContentAi({ goal, lines, pending, busy, onAsk, onKeep, onDrop }) {
       <div className="ga-goal-table__pad">
         <div className="text-sm muted">Gợi ý AI · {pending.sources.map((s) => AI_CONTENT_SOURCE_LABELS[s] || s).join(', ')}</div>
         <RagRefLine refs={[...new Map(pending.refs.map((r) => [r.id, r])).values()]} />
-        <AiPick label={`Nội dung MT${goal.no}`} onKeep={onKeep} onDrop={onDrop} />
+        <AiPick label={`Nội dung ${goal.label}`} onKeep={onKeep} onDrop={onDrop} />
       </div>
     );
   return (
@@ -94,7 +94,7 @@ function ContentAi({ goal, lines, pending, busy, onAsk, onKeep, onDrop }) {
               variant="icon"
               icon={Sparkles}
               title={`Viết lại dòng ${i + 1} (AI)`}
-              aria-label={`Viết lại dòng ${i + 1} của MT${goal.no} bằng AI`}
+              aria-label={`Viết lại dòng ${i + 1} của ${goal.label} bằng AI`}
               disabled={busy}
               onClick={() => onAsk(i)}
             />
@@ -104,8 +104,8 @@ function ContentAi({ goal, lines, pending, busy, onAsk, onKeep, onDrop }) {
         <Button
           variant="icon"
           icon={Sparkles}
-          title={`Viết lại nội dung MT${goal.no} (AI)`}
-          aria-label={`Viết lại toàn bộ nội dung MT${goal.no} bằng AI`}
+          title={`Viết lại nội dung ${goal.label} (AI)`}
+          aria-label={`Viết lại toàn bộ nội dung ${goal.label} bằng AI`}
           disabled={busy}
           onClick={() => onAsk(null)}
         />
@@ -365,7 +365,7 @@ export function ThemePlanBody({
               scopeLabel={
                 rewrite.scope.goalId == null
                   ? 'mọi mục tiêu của chủ đề'
-                  : `MT${goals.find((g) => String(g.id) === String(rewrite.scope.goalId))?.no}${
+                  : `${goals.find((g) => String(g.id) === String(rewrite.scope.goalId))?.label}${
                       rewrite.scope.lineIndex == null ? '' : `, dòng ${rewrite.scope.lineIndex + 1}`
                     }`
               }
@@ -431,7 +431,7 @@ export function ThemePlanBody({
                       <tr key={g.id}>
                         <td className={editable ? 'cell--fixed ga-stt' : 'ga-stt'}>
                           <div className="ga-goal-table__pad">
-                            <span className="ga-goal-code">MT{g.no}</span>
+                            <span className="ga-goal-code">{g.label}</span>
                             {/* Phiên bản kế hoạch năm mới (BE:EDU-26): MT đổi hiện đỏ, MT mới có nhãn "mới" */}
                             {flagOf(g.id) && <StatusBadge tone="red" label="Đổi" size="sm" />}
                             {added?.has(g.id) && <StatusBadge tone="blue" label="Mới" size="sm" />}
@@ -447,7 +447,7 @@ export function ThemePlanBody({
                           <Cell
                             editable={editable}
                             value={rowOf(g).contents}
-                            label={`Nội dung của MT${g.no}`}
+                            label={`Nội dung của ${g.label}`}
                             onChange={(v) => setRow(g, 'contents', v)}
                           />
                           {editable && rewriteContents && (
@@ -484,7 +484,7 @@ export function ThemePlanBody({
                               <Button
                                 variant="icon"
                                 title="Thêm hoạt động (chọn loại giờ, mục tiêu, nội dung)"
-                                aria-label={`Thêm hoạt động cho MT${g.no}`}
+                                aria-label={`Thêm hoạt động cho ${g.label}`}
                                 onClick={() => setEditing({ card: null, goalIds: [g.id] })}
                               >
                                 <Plus size={16} aria-hidden />
@@ -492,8 +492,8 @@ export function ThemePlanBody({
                               {suggestActivities && (
                                 <Button
                                   variant="icon"
-                                  title={`Gợi ý hoạt động (AI) cho MT${g.no}`}
-                                  aria-label={`Gợi ý hoạt động bằng AI cho MT${g.no}`}
+                                  title={`Gợi ý hoạt động (AI) cho ${g.label}`}
+                                  aria-label={`Gợi ý hoạt động bằng AI cho ${g.label}`}
                                   loading={ai.busy && String(ai.goalId) === String(g.id)}
                                   disabled={ai.busy || activityRun.cooling}
                                   onClick={() => askAi(g.id)}

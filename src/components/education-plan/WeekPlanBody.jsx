@@ -84,7 +84,7 @@ function ActivityCell({
             // Mã MT: bấm được ⇒ chữ xanh gạch chân, chỉ xem ⇒ chữ xanh (Tiền 14/11/2026); cảnh báo giữ nút viền đỏ
             const warn = !!flag || !goals.length;
             const cls = warn ? 'btn btn--outline-danger btn--sm' : editable ? 'link-btn ga-mt-link' : 'ga-goal-code';
-            const mts = goals.map((g) => `MT${g.no}`).join(', ');
+            const mts = goals.map((g) => g.label ?? `MT${g.no}`).join(', ');
             const label = flag ? `${flag.label} !` : mts || 'Chưa gắn MT';
             const key = `${p.cardId ?? p.id ?? 'typed'}-${i}`;
             return editable ? (

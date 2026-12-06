@@ -5,6 +5,7 @@
 import { DOMAINS } from '@/models/education-plan/educationPlanConstants';
 import { getEduConfig } from '@/models/education-plan/eduConfig';
 import { weekBreaks } from '@/models/education-plan/goalTable';
+import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 import { devNow } from '@/utils/devClock';
 
 /** Loại tài liệu của lớp (khóa collection trong service). */
@@ -110,7 +111,7 @@ export const yearWeeks = (plan) => {
 
 /**
  * Mục tiêu của một chủ đề, nhóm theo lĩnh vực và lĩnh vực con như bảng mục tiêu năm:
- * [{ domain, sub, goals: [{ id, no, text, contents: [text] }] }]; chỉ mục tiêu có nội dung được tích vào chủ đề.
+ * [{ domain, sub, goals: [{ id, no, label, text, contents: [text] }] }]; chỉ mục tiêu có nội dung được tích vào chủ đề.
  */
 export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) => {
   const blocks = [];
@@ -137,7 +138,8 @@ export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) =
         if (!contents.length) return;
         let block = blocks.at(-1);
         if (!block || block.domain !== d.name || block.sub !== sub) blocks.push((block = { domain: d.name, sub, goals: [] }));
-        block.goals.push({ id: r.id, no: numbers[r.id], text: r.text, contents });
+        // label: nhãn tổ tự đặt cho MT (vd. "tc1.1"), không có thì MTn
+        block.goals.push({ id: r.id, no: numbers[r.id], label: goalDisplayLabel(r, numbers[r.id]), text: r.text, contents });
       });
     });
   return blocks;
@@ -658,7 +660,7 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
   ];
   const mtAims = (key) =>
     goalsOf(key)
-      .map((g) => `- MT${g.no}: ${g.text}`)
+      .map((g) => `- ${g.label ?? `MT${g.no}`}: ${g.text}`)
       .join('\n');
   const steps = (items) => items.map((t, n) => `Hoạt động ${n + 1}: ${t}`).join('\n');
   const bullets = (items) => items.map((t) => `- ${t}`).join('\n');

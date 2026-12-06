@@ -3,6 +3,7 @@ import { Check, RotateCcw } from '@/components/ui/icons';
 import { Modal } from '@/components/education-plan/eduUi';
 import { GoalPicker } from '@/components/education-plan/GoalPicker';
 import { numberGoals } from '@/models/education-plan/goalTable';
+import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 
 /**
  * Modal tùy chọn mục tiêu giáo dục cho chủ đề (BE:EDU-121): tích từng nội dung như kế hoạch tổ, tích MT là chọn cả nội dung;
@@ -43,7 +44,7 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
           }
           currentGroup.goals.push({
             id: r.id,
-            code: `MT${numbers[r.id]}`,
+            code: goalDisplayLabel(r, numbers[r.id]),
             text: r.text || '',
             contents: contents.map((c) => c.text),
             contentIds: contents.map((c) => c.id),
