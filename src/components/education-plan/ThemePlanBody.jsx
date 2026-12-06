@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, Notice } from '@/components/education-plan/eduUi';
+import { Card } from '@/components/education-plan/eduUi';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { Cell, focusCell } from '@/components/education-plan/planUi';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
@@ -301,12 +301,6 @@ export function ThemePlanBody({
         onToggle={() => setFoldedGoals((v) => !v)}
       >
         <div className="card__body">
-          {missingGoals.length > 0 && (
-            <Notice>
-              <GoalLinks goals={missingGoals} /> chưa thuộc chủ đề nào của lớp. Cần đưa vào một chủ đề, nếu không cuối năm sẽ không gửi
-              duyệt được vì còn mục tiêu chưa dạy.
-            </Notice>
-          )}
           {/* Gọn một dòng: một nút "Thao tác" trong card gom lấy/gợi ý hoạt động và mục tiêu của chủ đề (Tiền 18/11/2026) */}
           {editable && (
             <div className="ga-theme-goal-head mb-8 row row--wrap row--middle gap-2">
@@ -351,6 +345,11 @@ export function ThemePlanBody({
           )}
 
           {/* Nhắc dạng chữ đỏ nhỏ, căn phải như bước tạo chủ đề ở mục tiêu năm học, nằm ngay bên trên bảng */}
+          {missingGoals.length > 0 && (
+            <p className="text-danger text-sm text-right mb-8" role="alert">
+              <GoalLinks goals={missingGoals} /> chưa thuộc chủ đề nào của lớp.
+            </p>
+          )}
           {goals.length === 0 && <p className="text-danger text-sm text-right mb-8">Kế hoạch năm chưa tích nội dung nào vào chủ đề này.</p>}
           {editable && cards.some((c) => c.legacy && !c.slot) && (
             <p className="text-danger text-sm text-right mb-8">Có hoạt động chưa rõ loại giờ.</p>
