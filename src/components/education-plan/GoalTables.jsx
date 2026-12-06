@@ -626,8 +626,9 @@ export function GoalTable({
                     Chưa nhập nội dung
                   </div>
                 )}
+                {/* BE:EDU-69 (Tiền 06/12/2026): nội dung chưa tích chỉ cảnh báo, không chặn gửi */}
                 {canAssignContents && c.text.trim() && !(c.themes || []).length && (
-                  <div className="ga-goal-table__pad text-sm text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-warning" role="status">
                     Chưa chọn chủ đề thực hiện
                   </div>
                 )}
