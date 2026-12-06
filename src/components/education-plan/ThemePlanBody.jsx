@@ -7,7 +7,8 @@ import { domainRoman, numberGoals } from '@/models/education-plan/goalTable';
 import { cardText, contentLinesOf, newCard, normalizeTheme, slotLabel, themeGoalBlocks } from '@/models/education-plan/classPlan';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Adjustments, Plus, RotateCcw, Sparkles } from '@/components/ui/icons';
-import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
+import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
+import { RowMenu } from '@/components/ui/RowMenu';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import ThemeGoalPickerModal from '@/components/education-plan/ThemeGoalPickerModal';
@@ -301,55 +302,58 @@ export function ThemePlanBody({
         onToggle={() => setFoldedGoals((v) => !v)}
       >
         <div className="card__body">
-          {/* Gọn một dòng: một nút "Thao tác" trong card gom lấy/gợi ý hoạt động và mục tiêu của chủ đề (Tiền 18/11/2026) */}
-          {editable && (
+          {/* Một hàng (Tiền 06/12/2026): cảnh báo MT bên trái; bên phải menu Mục tiêu và menu AI thay 4 nút rời */}
+          {(editable || missingGoals.length > 0) && (
             <div className="ga-theme-goal-head mb-8 row row--wrap row--middle gap-2">
-              <ActionsMenu
-                items={[
-                  { label: 'Tùy chọn mục tiêu', icon: Adjustments, onClick: () => setShowGoalModal(true) },
-                  { label: 'Khôi phục mặc định', icon: RotateCcw, onClick: resetToDefault, disabled: !hasCustomTicks },
-                ]}
-              />
-              {hasCustomTicks && (
+              {missingGoals.length > 0 && (
+                <p className="text-danger text-sm" role="alert">
+                  <GoalLinks goals={missingGoals} /> chưa thuộc chủ đề nào của lớp.
+                </p>
+              )}
+              <span className="spacer" />
+              {editable && hasCustomTicks && (
                 <span className="chip chip--orange text-sm" title="Mục tiêu đã được tùy chỉnh khác với Kế hoạch năm">
-                  Đã tùy chỉnh mục tiêu
+                  Đã tùy chỉnh
                 </span>
               )}
-              {/* Nút AI bên phải hàng nút (Tiền 25/11/2026) */}
-              <span className="spacer" />
-              {suggestActivities && (
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  icon={Sparkles}
-                  loading={ai.busy && !ai.goalId}
-                  disabled={ai.busy || activityRun.cooling || !activityTargets(lineGoals(), cards).length}
-                  title={goals.length && !activityTargets(lineGoals(), cards).length ? 'Mọi dòng nội dung đã có hoạt động' : undefined}
-                  onClick={() => askAi()}
-                >
-                  Gợi ý hoạt động cho nội dung chưa có
-                </Button>
+              {editable && (
+                <RowMenu
+                  label="Mục tiêu"
+                  text="Mục tiêu"
+                  icon={<Adjustments size={16} aria-hidden />}
+                  className="btn btn--sm btn--outline-primary"
+                  items={[
+                    { label: 'Tùy chọn mục tiêu', icon: Adjustments, onClick: () => setShowGoalModal(true) },
+                    { label: 'Khôi phục mặc định', icon: RotateCcw, onClick: resetToDefault, disabled: !hasCustomTicks },
+                  ]}
+                />
               )}
-              {rewriteContents && (
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  icon={Sparkles}
-                  disabled={rewrite.busy || activityRun.cooling || !rewriteGoals({}).length}
-                  onClick={() => setRewrite({ scope: {}, busy: false })}
-                >
-                  Viết lại nội dung (AI)
-                </Button>
+              {editable && (suggestActivities || rewriteContents) && (
+                <RowMenu
+                  label="AI"
+                  text={(ai.busy && !ai.goalId) || rewrite.busy ? 'AI đang chạy…' : 'AI'}
+                  icon={<Sparkles size={16} aria-hidden />}
+                  className="btn btn--sm btn--outline-primary"
+                  items={[
+                    suggestActivities && {
+                      label: 'Gợi ý hoạt động cho nội dung chưa có',
+                      icon: Sparkles,
+                      onClick: () => askAi(),
+                      disabled: ai.busy || activityRun.cooling || !activityTargets(lineGoals(), cards).length,
+                    },
+                    rewriteContents && {
+                      label: 'Viết lại nội dung',
+                      icon: Sparkles,
+                      onClick: () => setRewrite({ scope: {}, busy: false }),
+                      disabled: rewrite.busy || activityRun.cooling || !rewriteGoals({}).length,
+                    },
+                  ].filter(Boolean)}
+                />
               )}
             </div>
           )}
 
           {/* Nhắc dạng chữ đỏ nhỏ, căn phải như bước tạo chủ đề ở mục tiêu năm học, nằm ngay bên trên bảng */}
-          {missingGoals.length > 0 && (
-            <p className="text-danger text-sm text-right mb-8" role="alert">
-              <GoalLinks goals={missingGoals} /> chưa thuộc chủ đề nào của lớp.
-            </p>
-          )}
           {goals.length === 0 && <p className="text-danger text-sm text-right mb-8">Kế hoạch năm chưa tích nội dung nào vào chủ đề này.</p>}
           {editable && cards.some((c) => c.legacy && !c.slot) && (
             <p className="text-danger text-sm text-right mb-8">Có hoạt động chưa rõ loại giờ.</p>
