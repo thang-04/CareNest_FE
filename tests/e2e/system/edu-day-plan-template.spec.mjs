@@ -37,8 +37,7 @@ test.beforeAll(async () => {
     const starts = docs.weekPlans
       .filter((w) => String(w.classId) === String(cls.id) && String(w.themeId) === String(week.themeId))
       .map((w) => `'${w.weekStart}'`);
-    // V233: tuần của giáo án ngày ở bảng con; xóa dòng định danh thì dòng con xóa theo
-    sql(`delete from edu_class_docs where id in (select id from edu_class_day_plans where classroom_id=${cls.id} and week_start in (${starts.join(',')}))`);
+    sql(`delete from edu_class_docs where kind='day' and classroom_id=${cls.id} and week_start in (${starts.join(',')})`);
   }
 });
 
