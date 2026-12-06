@@ -11,6 +11,8 @@ test.setTimeout(120_000);
 const GOALS = '/education-plans/goals';
 const ownedPlans = [];
 const ownedYears = [];
+// EDU-55: kế hoạch năm chỉ lập cho nhóm tuổi đã cấu hình ở năm học ⇒ suite tự cấu hình, xóa lại khi xong
+const ownedMembers = [];
 const marker = `[E2E-IMPORT-${randomUUID().slice(0, 8)}]`;
 let config;
 let target;
@@ -18,6 +20,9 @@ let source;
 let sourceYear;
 let targetYear;
 let sourceGroup;
+// EDU-24 (Tiền 30/11/2026): lấy mục tiêu chỉ từ cùng nhóm tuổi với kế hoạch đích ⇒ nguồn riêng cùng nhóm, khác năm
+let goalSource;
+let goalSourceYear;
 let targetBefore;
 const read = async (id) => {
   const result = await api(USERS.vp, 'GET', `${GOALS}/${id}`);
@@ -30,7 +35,7 @@ const childChecks = (dialog) => dialog.locator('.ga-cur-row input');
 const importDialog = (page) => page.getByRole('dialog', { name: /^Lấy mục tiêu từ kế hoạch (năm|có sẵn)$/ });
 const confirm = (dialog) => dialog.getByRole('button', { name: /^Thêm.*mục tiêu$/ });
 const envelope = (data) => ({ code: 200, desc: 'ok', data });
-const sourceRoute = () => `**/education-plans/goals/${source.id}`;
+const sourceRoute = () => `**/education-plans/goals/${goalSource.id}`;
 const logicalRows = (detail) =>
   detail.domains.flatMap((domain) =>
     domain.rows.map((row) => ({
@@ -43,17 +48,9 @@ const logicalRows = (detail) =>
 
 async function availableSlots() {
   // Đọc từ DB: PHT không thấy bản nháp của người khác nên danh sách API thiếu chỗ đã có kế hoạch năm học
-  const occupied = new Set(
-    sql("select school_year_id || ':' || age_group_id from edu_year_plans")
-      .split('\n')
-      .filter(Boolean),
-  );
+  const occupied = new Set(sql("select school_year_id || ':' || age_group_id from edu_year_plans").split('\n').filter(Boolean));
   // Năm đã kết thúc chỉ xem (EDU-89) ⇒ không tạo được kế hoạch
-  const closed = new Set(
-    sql("select id::text from school_years where status = 'CLOSED'")
-      .split('\n')
-      .filter(Boolean),
-  );
+  const closed = new Set(sql("select id::text from school_years where status = 'CLOSED'").split('\n').filter(Boolean));
   // EDU-98: chỉ nhóm tuổi có dữ liệu chương trình của Bộ (nhóm 3–12 tháng của V176 chưa có)
   const withCurriculum = new Set();
   for (const group of config.ageGroups) {
@@ -122,6 +119,14 @@ function bodyFor(slot, isSource) {
   };
 }
 async function createPlan(slot, isSource) {
+  const added = sql(
+    'insert into school_year_age_group_members (school_year_id, age_group_id, name, short_name, age_from_months,' +
+      ' age_to_months, meal_sessions, max_class_size, nutrition_note) select ' +
+      `${Number(slot.year.id)}, g.id, g.name, g.short_name, g.age_from_months, g.age_to_months, g.meal_sessions,` +
+      ` g.max_class_size, g.nutrition_note from age_groups g where g.id = ${Number(slot.group.id)}` +
+      ' on conflict do nothing returning age_group_id',
+  );
+  if (added.trim()) ownedMembers.push({ yearId: Number(slot.year.id), groupId: Number(slot.group.id) });
   const session = newSession();
   const result = await api(USERS.vp, 'POST', GOALS, { body: bodyFor(slot, isSource), headers: editHeaders(session, 0) });
   expect(result.status, result.desc).toBe(201);
@@ -152,6 +157,17 @@ test.beforeAll(async () => {
   sourceGroup = pair[1].group;
   target = await createPlan(pair[0], false);
   source = await createPlan(pair[1], true);
+  const sameGroup = () =>
+    slots.find((s) => s.group.id === pair[0].group.id && s.year.id !== pair[0].year.id && s.year.id !== pair[1].year.id);
+  let goalSlot = sameGroup();
+  while (!goalSlot) {
+    if (ownedYears.length > 3) throw new Error('Không tìm được năm nguồn cùng nhóm tuổi cho fixture EDU-24');
+    await addSyntheticYear();
+    slots = await availableSlots();
+    goalSlot = sameGroup();
+  }
+  goalSourceYear = goalSlot.year;
+  goalSource = await createPlan(goalSlot, true);
   targetBefore = await read(target.id);
 });
 test.afterAll(() => {
@@ -159,6 +175,8 @@ test.afterAll(() => {
   try {
     for (const id of ownedPlans.reverse()) sql(`delete from edu_year_plans where id = ${Number(id)} and title like '${marker}%'`);
   } finally {
+    for (const m of ownedMembers)
+      sql(`delete from school_year_age_group_members where school_year_id = ${m.yearId} and age_group_id = ${m.groupId}`);
     for (const year of ownedYears.reverse()) sql(`delete from school_years where id = ${Number(year.id)} and name = '${year.name}'`);
   }
 });
@@ -171,10 +189,10 @@ async function openEditor(page) {
   await page.getByRole('button', { name: 'Lấy và nhập nội dung kế hoạch năm học' }).click();
   await page.getByRole('menuitem', { name: 'Lấy kế hoạch năm' }).click();
   const dialog = importDialog(page);
-  await dialog.locator('#imp-year').selectOption(uiYear(sourceYear));
-  await dialog.locator('#imp-age').selectOption(sourceGroup.code);
+  await dialog.locator('#imp-year').selectOption(uiYear(goalSourceYear));
+  await expect(dialog.locator('#imp-age')).toBeDisabled();
   await expect(dialog.locator('#imp-src')).toBeVisible();
-  await dialog.locator('#imp-src').selectOption(String(source.id));
+  await dialog.locator('#imp-src').selectOption(String(goalSource.id));
   await expect(childChecks(dialog)).toHaveCount(10);
   return dialog;
 }
@@ -196,7 +214,7 @@ async function delayedFresh(page) {
     requests++;
     entered();
     await gate;
-    await route.fulfill({ json: envelope(source) }).catch(() => {});
+    await route.fulfill({ json: envelope(goalSource) }).catch(() => {});
   });
   return { release, started, count: () => requests };
 }
@@ -247,10 +265,10 @@ test('EDU-24 canEdit=false disables import despite a successful edit lease', asy
 
 test('EDU-24 200 goals select within one second and remain usable at 390/768/1440px', async ({ page }) => {
   const dialog = await openEditor(page);
-  const large = structuredClone(source);
+  const large = structuredClone(goalSource);
   large.domains = [
     {
-      ...source.domains[0],
+      ...goalSource.domains[0],
       rows: Array.from({ length: 200 }, (_, i) => ({
         id: 900000 + i,
         kind: 'goal',
@@ -265,9 +283,9 @@ test('EDU-24 200 goals select within one second and remain usable at 390/768/144
   // Các cách lấy nội dung gom vào menu "Lấy / nhập nội dung"
   await page.getByRole('button', { name: 'Lấy và nhập nội dung kế hoạch năm học' }).click();
   await page.getByRole('menuitem', { name: 'Lấy kế hoạch năm' }).click();
-  await dialog.locator('#imp-year').selectOption(uiYear(sourceYear));
-  await dialog.locator('#imp-age').selectOption(sourceGroup.code);
-  await dialog.locator('#imp-src').selectOption(String(source.id));
+  await dialog.locator('#imp-year').selectOption(uiYear(goalSourceYear));
+  await expect(dialog.locator('#imp-age')).toBeDisabled();
+  await dialog.locator('#imp-src').selectOption(String(goalSource.id));
   await expect(childChecks(dialog)).toHaveCount(200);
   const start = performance.now();
   await dialog.getByRole('button', { name: 'Chọn tất cả', exact: true }).click();
@@ -319,7 +337,7 @@ test('EDU-24/22 double confirm imports once; only manual Save persists hierarchy
   expect(saved.breaks).toEqual(targetBefore.breaks);
   for (const domain of saved.domains) {
     const oldRows = targetBefore.domains.find((item) => item.name === domain.name)?.rows || [];
-    const copiedRows = source.domains.find((item) => item.name === domain.name)?.rows || [];
+    const copiedRows = goalSource.domains.find((item) => item.name === domain.name)?.rows || [];
     expect(logicalRows({ domains: [domain] })).toEqual(
       logicalRows({ domains: [{ name: domain.name, rows: [...oldRows, ...copiedRows] }] }),
     );
@@ -328,9 +346,9 @@ test('EDU-24/22 double confirm imports once; only manual Save persists hierarchy
   expect(oldGoal.contents).toEqual(targetBefore.domains[0].rows.find((row) => row.kind === 'goal').contents);
   const imported = saved.domains.flatMap((domain) => domain.rows.filter((row) => row.kind === 'goal' && row.text.startsWith('Nguồn')));
   expect(imported).toHaveLength(10);
-  const sourceRowIds = new Set(source.domains.flatMap((domain) => domain.rows.map((row) => row.id)));
+  const sourceRowIds = new Set(goalSource.domains.flatMap((domain) => domain.rows.map((row) => row.id)));
   const sourceContentIds = new Set(
-    source.domains.flatMap((domain) => domain.rows.flatMap((row) => (row.contents || []).map((item) => item.id))),
+    goalSource.domains.flatMap((domain) => domain.rows.flatMap((row) => (row.contents || []).map((item) => item.id))),
   );
   for (const row of imported) {
     expect(sourceRowIds.has(row.id)).toBe(false);
@@ -339,7 +357,7 @@ test('EDU-24/22 double confirm imports once; only manual Save persists hierarchy
       expect(content.themeIds).toEqual([]);
     }
   }
-  expect(logicalRows(await read(source.id))).toEqual(logicalRows(source));
+  expect(logicalRows(await read(goalSource.id))).toEqual(logicalRows(goalSource));
   const reopenedRows = logicalRows(saved);
   await page.goto('/');
   await pickYear(page, targetYear.name); // EDU-107: trang lọc theo năm chọn ở header
@@ -562,7 +580,7 @@ test('EDU-46 thay toàn bộ: xóa phần thiếu, lưu và mở lại đúng d�
   await page.goto(`/education/school-year-plans/${target.id}/edit`);
   await expect(page.locator('#desc')).toBeEditable();
   await page.getByRole('button', { name: /^Lấy và nhập nội dung/ }).click(); // "Nhập file" nằm trong menu Lấy / nhập nội dung
-    await page.getByRole('menuitem', { name: 'Nhập file', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Nhập file', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Nhập file mục tiêu', exact: true });
   await expect(dialog.getByRole('radio', { name: /^Thay toàn bộ theo file/ })).toBeChecked();
   await dialog.locator('input[type=file]').setInputFiles(fixture);

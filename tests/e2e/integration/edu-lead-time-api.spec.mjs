@@ -43,6 +43,11 @@ test.beforeAll(async () => {
     `update edu_class_docs set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
       `where kind='semester' and classroom_id=${cls.id}`,
   );
+  // Chuỗi đã từng ban hành là khóa cứng, không mở hạn (EDU-76 (4), EDU-112): seed dev có bản ban hành ⇒ xóa để về "chưa từng gửi"
+  sql(
+    `delete from edu_class_doc_releases where class_doc_id in ` +
+      `(select id from edu_class_docs where kind='semester' and classroom_id=${cls.id})`,
+  );
   // Lưu lại lịch nhánh (không đổi nội dung) để BE tạo kế hoạch giáo dục chủ đề / kế hoạch giáo dục ngày còn thiếu
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');

@@ -25,7 +25,8 @@ test.beforeAll(async () => {
   const themes = (pkg?.themeIds || []).map(String);
   const dossierOk = (themeId) => {
     const d = docs.themeDossiers.find((x) => String(x.classId) === String(cls.id) && String(x.themeId) === String(themeId));
-    return !d || d.status === 'DRAFT' || d.status === 'REJECTED';
+    // EDU-118: chỉ soạn giáo án ngày khi kế hoạch giáo dục chủ đề của học kỳ đã ban hành (edu-semester-flow-ui duyệt HK2)
+    return (!d || d.status === 'DRAFT' || d.status === 'REJECTED') && !d?.dayComposeBlocked;
   };
   week = docs.weekPlans
     .filter(
