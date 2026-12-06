@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Breadcrumb, Button, DataTable, EmptyState, ErrorState, LoadingState, Modal, StatusBadge } from '@/components';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { Tabs } from '@/components/ui/Tabs';
+import { Printer } from '@/components/ui/icons';
+import { PrintPaperFit } from '@/components/print/PrintPaperFit';
+import { PrintToolbar } from '@/components/print/PrintToolbar';
 import { WeekPicker } from '@/components/form/WeekPicker';
-import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
+import { KbCampusFilter, KbDateFilter, fmtQty } from '@/components/kitchen/KitchenFilters';
+import { FreshForecastPrint } from '@/components/kitchen/FreshForecastPrint';
+import { SchoolForecastPrint } from '@/components/kitchen/SchoolForecastPrint';
+import { useFoodGroupMap } from '@/hooks/kitchen/useFreshGoods';
+import { FOOD_GROUP_LABELS } from '@/models/foodGroups';
+import { groupRoundLines } from '@/utils/kitchen/freshGoodsForm';
 import { useStockCampus } from '@/hooks/kitchen/useDryStock';
 import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
 import { forecastScopePath } from '@/utils/kitchen/forecastScope';
@@ -29,6 +37,10 @@ export function SchoolForecastWorkspace({ date, week }) {
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState(null);
   const [revision, setRevision] = useState(0);
+  // null | 'all' (bảng cả trường) | id cơ sở (bản dự trù đã lưu của cơ sở đó)
+  const [printing, setPrinting] = useState(null);
+  const sheetRef = useRef(null);
+  const foodGroups = useFoodGroupMap();
   const lock = useRef(false);
   const mounted = useRef(true);
   const request = { date, periodFrom: week, periodTo: addDays(week, 4) };
@@ -61,6 +73,12 @@ export function SchoolForecastWorkspace({ date, week }) {
     };
   }, [date, week, revision, user?.id]);
 
+  // Chia nhóm thực phẩm như bảng kiểm nhận hàng tươi; STT chạy liền qua các nhóm
+  const grouped = useMemo(() => groupRoundLines(data?.lines || [], foodGroups, FOOD_GROUP_LABELS), [data, foodGroups]);
+  const groupedRows = useMemo(() => {
+    let no = 0;
+    return grouped.flatMap((group) => group.rows.map(({ line }) => ({ ...line, no: ++no, groupLabel: group.label })));
+  }, [grouped]);
   const missing = data?.campuses.filter((campus) => !campus.saved) || [];
   const creatable = missing.filter((campus) => campus.canCreate);
   const create = async () => {
@@ -99,6 +117,11 @@ export function SchoolForecastWorkspace({ date, week }) {
               onClick={() => setConfirming(true)}
             >
               Lập dự trù cả trường
+            </Button>
+          )}
+          {view === 'all' && data.lines.length > 0 && (
+            <Button icon={Printer} onClick={() => setPrinting('all')}>
+              In hàng tươi cả trường
             </Button>
           )}
         </>
@@ -169,17 +192,27 @@ export function SchoolForecastWorkspace({ date, week }) {
             </div>
           </div>
           <DataTable
-            rows={data.lines}
+            rows={groupedRows}
             rowKey={(line) => line.food.id}
+            groupBy={(line) => line.groupLabel}
+            groupLabel={(label, items) => (
+              <>
+                {label} <span className="muted">· {items.length} thực phẩm</span>
+              </>
+            )}
             columns={[
+              { key: 'no', header: 'STT', className: 'num', render: (line) => line.no },
               { key: 'food', header: 'Thực phẩm', render: (line) => line.food.name },
-              { key: 'total', header: 'Tổng lượng', className: 'num', render: (line) => line.purchaseTotal },
+              { key: 'total', header: 'Tổng lượng', className: 'num', render: (line) => fmtQty(line.purchaseTotal) },
               { key: 'unit', header: 'Đơn vị', render: (line) => line.food.purchaseUnit },
               ...data.days.map((day) => ({
                 key: day.date,
                 header: formatDate(day.date),
                 className: 'num',
-                render: (line) => line.byDate.find((cell) => cell.date === day.date)?.purchaseQuantity ?? '—',
+                render: (line) => {
+                  const qty = line.byDate.find((cell) => cell.date === day.date)?.purchaseQuantity;
+                  return qty == null ? '—' : fmtQty(qty);
+                },
               })),
             ]}
           />
@@ -196,9 +229,14 @@ export function SchoolForecastWorkspace({ date, week }) {
           <h3 className="mt-16">Hàng khô đặt cho kỳ của cơ sở</h3>
           <ForecastDryOrderTable lines={selected.forecast.dryOrder} />
           {selected.saved && (
-            <Link className="btn mt-16" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
-              Mở bản gốc để in phiếu
-            </Link>
+            <div className="row mt-16">
+              <Button icon={Printer} onClick={() => setPrinting(String(selected.campusId))}>
+                In danh sách đặt hàng
+              </Button>
+              <Link className="btn" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
+                Mở bản dự trù của cơ sở
+              </Link>
+            </div>
           )}
         </div>
       ) : (
@@ -207,8 +245,40 @@ export function SchoolForecastWorkspace({ date, week }) {
     </>
   );
 
+  const printCampus = data?.campuses.find((campus) => String(campus.campusId) === printing && campus.saved);
   const dialogs = (
     <>
+      <Modal
+        open={printing === 'all' || !!printCampus}
+        onClose={() => setPrinting(null)}
+        size="xl"
+        className="print-modal"
+        title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Hàng tươi cả trường'}
+        footer={
+          <PrintToolbar
+            sheetRef={sheetRef}
+            fileBase={printCampus ? `Dat_hang_${printCampus.forecast.periodFrom}` : `Hang_tuoi_ca_truong_${week}`}
+            onClose={() => setPrinting(null)}
+          />
+        }
+      >
+        <PrintPaperFit>
+          {printCampus ? (
+            <FreshForecastPrint ref={sheetRef} forecast={printCampus.forecast} campusName={printCampus.name} />
+          ) : (
+            data && (
+              <SchoolForecastPrint
+                ref={sheetRef}
+                days={data.days}
+                groups={grouped}
+                periodFrom={week}
+                periodTo={request.periodTo}
+                preview={missing.length > 0}
+              />
+            )
+          )}
+        </PrintPaperFit>
+      </Modal>
       <ConfirmationModal
         open={confirming}
         title="Lập dự trù cả trường?"

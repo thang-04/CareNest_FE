@@ -209,7 +209,8 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
               )}
             </>
           ) : (
-            <BalanceSummaryTable view={view} />
+            // Đi chợ đọc bản cân đối đã lưu mới nhất; chưa lưu hoặc còn thay đổi thì chưa cho mở để tránh lệch số
+            <BalanceSummaryTable view={view} marketHref={pending ? null : `/kitchen/market-day?date=${date}&campusId=all`} />
           )}
         </div>
         <BalanceResultPanel
