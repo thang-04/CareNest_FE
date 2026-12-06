@@ -15,8 +15,12 @@ export const schoolNow = (now = devNow()) => {
 
 export const schoolToday = () => schoolNow().date;
 
-/** Ngày mặc định theo năm học chọn ở header: hôm nay; năm đã kết thúc trước hôm nay ⇒ ngày kết thúc năm đó. */
-export const yearDefaultDate = (year, today = schoolToday()) => (year?.endDate && year.endDate < today ? year.endDate : today);
+/** Ngày mặc định theo năm học chọn ở header: hôm nay; năm đã kết thúc ⇒ ngày kết thúc; năm chưa bắt đầu ⇒ ngày bắt đầu. */
+export const yearDefaultDate = (year, today = schoolToday()) => {
+  if (year?.endDate && year.endDate < today) return year.endDate;
+  if (year?.startDate && year.startDate > today) return year.startDate;
+  return today;
+};
 
 /** Assumption until the school calendar exists: Monday–Friday are school days. */
 export const isSchoolDay = (date) => {

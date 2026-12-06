@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Unlock } from '@/components/ui/icons';
 import { inLeaderEditScope, isLeader } from '@/utils/assessment/assessmentPermissions';
@@ -242,17 +242,26 @@ const timeOf = (iso, multiDay) => {
  * bảng các lớp kèm nhận xét chung, bấm một lớp để đọc nhận xét, rồi xem từng trẻ. Chỉ xem.
  */
 export default function ClassAssessmentOverviewPage() {
-  const { schoolYear } = useSchoolYear();
+  const { schoolYear, schoolYears } = useSchoolYear();
   const { user } = useAuth();
   const isPrincipal = user?.role === ROLES.PRINCIPAL;
   // Lớp mình dạy (GV, tổ trưởng): lớp khác trong ô chọn ghi "(chỉ xem)"; BGH không dạy lớp nên không ghi
   const { classes: ownClasses } = useDailyAssessmentClasses({ enabled: !isLeader(user) });
   const own = new Set(isLeader(user) ? [] : ownClasses.map((c) => String(c.id)));
-  const today = todayIso();
+  // Năm đã kết thúc ⇒ ngày cuối năm; năm chưa bắt đầu ⇒ ngày đầu năm; còn lại hôm nay
+  const year = (schoolYears || []).find((y) => y.id === schoolYear);
+  const realToday = todayIso();
+  const today = year?.endDate && year.endDate < realToday ? year.endDate : year?.startDate > realToday ? year.startDate : realToday;
   const period = OVERVIEW_PERIOD.DAY;
   const [date, setDate] = useState(today);
   const [dateInput, setDateInput] = useState(today);
   const [dateError, setDateError] = useState('');
+  // Đổi năm học ở header (hoặc danh sách năm tải xong) thì về ngày mặc định của năm đó
+  useEffect(() => {
+    setDate(today);
+    setDateInput(today);
+    setDateError('');
+  }, [today]);
   const [campusId, setCampusId] = useState('');
   const [ageGroupId, setAgeGroupId] = useState('');
   const [classId, setClassId] = useState('');
