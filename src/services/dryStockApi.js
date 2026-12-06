@@ -76,6 +76,23 @@ export const createDryStockApi = ({ client = beClient } = {}) => ({
     return (rows || []).map(toReceipt);
   },
 
+  /**
+   * Phiếu nhập của một nhà cung cấp (mới nhất trước). BE chỉ liệt kê theo điểm trường ⇒ gọi từng điểm trường rồi lọc theo NCC;
+   * điểm trường BE từ chối (403) thì bỏ qua, lỗi khác báo lên.
+   */
+  async listSupplierReceipts({ supplierId, campusIds = [] }) {
+    const results = await Promise.allSettled(
+      campusIds.map((campusId) => client.get('/nutrition/stock/receipts', { params: { campusId } })),
+    );
+    const failed = results.find((r) => r.status === 'rejected' && r.reason?.status !== 403);
+    if (failed) throw failed.reason;
+    return results
+      .flatMap((r) => (r.status === 'fulfilled' ? r.value || [] : []))
+      .filter((r) => String(r.supplierId) === String(supplierId))
+      .map(toReceipt)
+      .sort((a, b) => b.receivedDate.localeCompare(a.receivedDate) || Number(b.id) - Number(a.id));
+  },
+
   async getReceipt(id) {
     return toReceipt(await client.get(`/nutrition/stock/receipts/${id}`));
   },
