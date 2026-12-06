@@ -112,7 +112,7 @@ function OverdueClassDeadline({ kind, classId, params }) {
     <div className="ga-overdue-detail-actions">
       <ExtendDeadlineAction
         key={JSON.stringify([user.id, schoolYearId, kind, classId, doc.yearPlanId, doc.id])}
-        title={kind === 'semester' ? `Mở hạn: Gói học kỳ ${doc.semesterNo}` : 'Mở hạn: Hồ sơ chủ đề'}
+        title={kind === 'semester' ? `Mở hạn: Kế hoạch giáo dục chủ đề học kỳ ${doc.semesterNo}` : 'Mở hạn: Kế hoạch giáo dục ngày'}
         canExtend={doc.canExtend}
         extensionBefore={doc.extensionBefore}
         onExtend={async ({ note, deadline }) => {
