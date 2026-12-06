@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const { goalsWithoutTheme, themeGoalBlocks } = await import('../../src/models/education-plan/classPlan.js');
+const { goalsWithoutTheme, themeActivities, themeGoalBlocks } = await import('../../src/models/education-plan/classPlan.js');
 const { DOMAINS } = await import('../../src/models/education-plan/educationPlanConstants.js');
 
 // BE:EDU-121 (Tiền 06/12/2026): tùy chỉnh mục tiêu của chủ đề theo từng nội dung; MT chỉ vào chủ đề với nội dung được chọn
@@ -87,6 +87,9 @@ test('theme goals carry the team display label', async () => {
   const labelled = [{ ...domains[0], rows: [{ ...domains[0].rows[0], displayLabel: ' tc1.1 ' }, domains[0].rows[1]] }];
   const labels = (d) => themeGoalBlocks(d, numbers, 't2').flatMap((b) => b.goals.map((g) => g.label));
   assert.deepEqual(labels(labelled), ['tc1.1', 'MT2']);
+  // Kế hoạch tuần: hoạt động lấy từ thẻ của chủ đề hiện nhãn MT của tổ
+  const acts = themeActivities(themeGoalBlocks(labelled, numbers, 't2'), () => ({ activities: '- HĐ học:\n+ A\n' }));
+  assert.deepEqual([...new Set(acts.flatMap((a) => a.goalLabels))], ['tc1.1', 'MT2']);
   const read = (f) => readFile(new URL(`../../src/${f}`, import.meta.url), 'utf8');
   assert.match(await read('components/education-plan/ThemeGoalPickerModal.jsx'), /code: goalDisplayLabel\(r, numbers\[r\.id\]\)/);
   assert.doesNotMatch(await read('components/education-plan/ThemePlanBody.jsx'), /MT\$?\{g(oal)?\.no\}/);
