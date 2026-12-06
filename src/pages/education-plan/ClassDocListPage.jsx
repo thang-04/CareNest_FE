@@ -130,18 +130,13 @@ export default function ClassDocListPage({ kind }) {
                 render: (d) => (
                   <>
                     <div className="ga-cell-title">{meta.what(d)}</div>
-                    {d.yearPlanVersion != null && <div className="ga-cell-sub">Theo kế hoạch tổ phiên bản {d.yearPlanVersion}</div>}
-                  </>
-                ),
-              },
-              {
-                key: 'version',
-                header: 'Phiên bản',
-                className: 'center nowrap',
-                render: (d) => (
-                  <>
-                    <div>{d.dossierVersion ?? d.version ?? '—'}</div>
-                    <div className="ga-cell-sub">{d.superseded ? 'Bản cũ' : 'Đang hiệu lực'}</div>
+                    {/* Bỏ cột Phiên bản (số là bộ đếm sửa của BE, không phải số lần ban hành — Tiền 07/12/2026); bản cũ ghi ở đây */}
+                    {d.yearPlanVersion != null && (
+                      <div className="ga-cell-sub">
+                        Theo kế hoạch tổ phiên bản {d.yearPlanVersion}
+                        {d.superseded && ' · Bản cũ'}
+                      </div>
+                    )}
                   </>
                 ),
               },
