@@ -301,9 +301,9 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
             {
               ...doc,
               durationPolicySnapshot:
-                (eduConfig.durationPolicyAvailable === false
+                eduConfig.durationPolicyAvailable === false
                   ? { mode: 'LEGACY_UNBOUNDED' }
-                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy }),
+                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy },
             },
             yearPlan,
           ));
