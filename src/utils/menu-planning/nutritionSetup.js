@@ -153,6 +153,41 @@ export const priceStatus = (prices, ageGroupId, today) => ({
       .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))[0] || null,
 });
 
+/** Nhóm tuổi có thay đổi chưa lưu so với dữ liệu đã lưu (so cả trạng thái áp dụng). */
+export const changedSetupGroups = (form, baseline) => {
+  const saved = new Map((baseline?.groups || []).map((g) => [g.ageGroupId, JSON.stringify(g)]));
+  return new Set((form?.groups || []).filter((g) => saved.get(g.ageGroupId) !== JSON.stringify(g)).map((g) => g.ageGroupId));
+};
+
+const SETUP_FIELD_LABELS = {
+  price: 'giá suất ăn',
+  serviceFee: 'phí dịch vụ',
+  budgetTolerancePct: 'biên tiền',
+  meals: 'bữa ăn',
+  applied: 'cơ cấu P:L:G',
+  dailyKcal: 'nhu cầu năng lượng cả ngày',
+  norms: 'khoảng định mức',
+};
+
+/**
+ * Lỗi `${ageGroupId}.<ô>` → "3–12 tháng: giá suất ăn; 13–24 tháng: giá suất ăn" để người dùng biết nhóm nào còn thiếu,
+ * kể cả nhóm họ không mở tới. Lỗi không thuộc nhóm (ngày áp dụng, lý do) không đưa vào.
+ */
+export const setupErrorSummary = (errorKeys, groups, nameOf) =>
+  (groups || [])
+    .map((g) => {
+      const fields = [
+        ...new Set(
+          errorKeys
+            .filter((k) => k.startsWith(`${g.ageGroupId}.`))
+            .map((k) => SETUP_FIELD_LABELS[k.slice(g.ageGroupId.length + 1).split('.')[0]] || 'ô nhập'),
+        ),
+      ];
+      return fields.length ? `${nameOf(g.ageGroupId)}: ${fields.join(', ')}` : null;
+    })
+    .filter(Boolean)
+    .join('; ');
+
 /** Dữ liệu BE → form sửa (số để dạng chuỗi cho ô nhập). */
 export const toSetupForm = (setups, today) => ({
   effectiveFrom: today,
