@@ -15,6 +15,7 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { Checkbox } from '@/components/form/Checkbox';
 import { DataTable } from '@/components/ui/DataTable';
+import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 
 const PAGE_SIZE = 10;
 
@@ -117,60 +118,63 @@ export default function ClassDocListPage({ kind }) {
             className="ga-plan-table ga-list-table"
             rows={items}
             onRowClick={(d) => navigate(meta.to(d))}
+            // Cùng bộ cột với danh sách kế hoạch năm học/tổ (Tiền 07/12/2026); số mục tiêu BE chưa trả ở danh sách gọn nên chưa có cột
             columns={[
               {
-                key: 'class',
-                header: 'Lớp',
-                className: 'w-110',
-                render: (d) => <span className="nowrap">{classOf(d.classId)?.name || '—'}</span>,
-              },
-              {
                 key: 'what',
-                header: 'Nội dung',
+                header: `Tên ${meta.title.toLowerCase()}`,
                 render: (d) => (
                   <>
-                    <div className="ga-cell-title">{meta.what(d)}</div>
-                    {/* Bỏ cột Phiên bản (số là bộ đếm sửa của BE, không phải số lần ban hành — Tiền 07/12/2026); bản cũ ghi ở đây */}
+                    <div className="ga-cell-title">
+                      {classOf(d.classId)?.name || '—'} · {meta.what(d)}
+                    </div>
                     {d.yearPlanVersion != null && (
                       <div className="ga-cell-sub">
                         Theo kế hoạch tổ phiên bản {d.yearPlanVersion}
                         {d.superseded && ' · Bản cũ'}
                       </div>
                     )}
+                    {/* EDU-112 (4): các lần ban hành mở bản chỉ đọc */}
+                    {(d.releases || []).map((r, i) => (
+                      <div key={r.id} className="ga-cell-sub">
+                        {meta.themeOf(d) ? (
+                          <Link
+                            to={`/education/class/${d.classId}/themes/${meta.themeOf(d)}?plan=${encodeURIComponent(d.yearPlanId)}&release=${r.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            Ban hành lần {i + 1}
+                          </Link>
+                        ) : (
+                          `Ban hành lần ${i + 1}`
+                        )}{' '}
+                        · {fmtDate(r.releasedAt)}
+                        {r.approvedBy ? ` · ${r.approvedBy}` : ''}
+                      </div>
+                    ))}
                   </>
                 ),
               },
               {
-                key: 'releases',
-                header: 'Các lần ban hành',
-                className: 'min-w-150',
-                render: (d) =>
-                  (d.releases || []).length
-                    ? d.releases.map((r, i) => (
-                        <div key={r.id} className="ga-cell-sub">
-                          {meta.themeOf(d) ? (
-                            <Link
-                              to={`/education/class/${d.classId}/themes/${meta.themeOf(d)}?plan=${encodeURIComponent(d.yearPlanId)}&release=${r.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              Lần {i + 1}
-                            </Link>
-                          ) : (
-                            `Lần ${i + 1}`
-                          )}{' '}
-                          · {fmtDate(r.releasedAt)}
-                          {r.approvedBy ? ` · ${r.approvedBy}` : ''}
-                        </div>
-                      ))
-                    : '—',
+                key: 'age',
+                header: 'Nhóm tuổi áp dụng',
+                className: 'nowrap',
+                render: (d) => AGE_GROUPS.find((g) => String(g.id) === String(classOf(d.classId)?.ageGroupId))?.name || '—',
               },
+              { key: 'sent', header: 'Ngày gửi', className: 'nowrap', render: (d) => fmtDate(submitEntryOf(d)?.at) },
+              { key: 'author', header: 'Người soạn', className: 'min-w-150', render: (d) => submitEntryOf(d)?.by || '—' },
               {
                 key: 'status',
                 header: 'Trạng thái',
                 className: 'center nowrap',
-                render: (d) => <EduStatusBadge status={d.status} doc={d} />,
+                render: (d) => (
+                  <>
+                    <EduStatusBadge status={d.status} doc={d} />
+                    <div className="mt-8">
+                      <DeadlineBadge doc={d} />
+                    </div>
+                  </>
+                ),
               },
-              { key: 'deadline', header: 'Hạn', className: 'center nowrap', render: (d) => <DeadlineBadge doc={d} /> },
             ]}
           />
         )}
