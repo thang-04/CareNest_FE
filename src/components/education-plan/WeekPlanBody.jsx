@@ -45,7 +45,6 @@ import {
   teachingDayUnlinked,
   weekRows,
 } from '@/models/education-plan/classPlan';
-import { mtList } from '@/models/education-plan/goalTable';
 import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { SelectField } from '@/components';
 import { AiEditDayModal } from '@/components/education-plan/AiEditDayModal';
@@ -148,7 +147,7 @@ function ActivityCell({
                     {list.map((a) => (
                       <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)} title={a.text}>
                         {pickedIds.has(a.id) ? '✓ ' : ''}
-                        {a.goalNos?.length ? a.goalNos.map((n) => `MT${n}`).join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
+                        {a.goalLabels?.length ? a.goalLabels.join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
                       </option>
                     ))}
                   </optgroup>
@@ -340,10 +339,10 @@ export function WeekTab({
               {/* Sang tab Bảng phủ MT qua guard của trang (hỏi khi còn thay đổi chưa lưu); điều hướng bằng nút, không đặt liên kết */}
               {summary.onOpenCoverage ? (
                 <button type="button" className="link-btn ga-mt-link" onClick={summary.onOpenCoverage}>
-                  {mtList(summary.theme.missing.map((g) => g.no))}
+                  {summary.theme.missing.map((g) => g.label ?? `MT${g.no}`).join(', ')}
                 </button>
               ) : (
-                mtList(summary.theme.missing.map((g) => g.no))
+                summary.theme.missing.map((g) => g.label ?? `MT${g.no}`).join(', ')
               )}
             </span>
           )}
@@ -869,7 +868,7 @@ export function DayTab({
             <Fragment key={g.id}>
               {i > 0 && ', '}
               <span className="ga-goal-code" title={g.text}>
-                MT{g.no}
+                {g.label ?? `MT${g.no}`}
               </span>
             </Fragment>
           ))}
@@ -959,7 +958,7 @@ export function DayTab({
                               <Fragment key={g.id}>
                                 {i > 0 && ', '}
                                 <span className="ga-goal-code" title={g.text}>
-                                  MT{g.no}
+                                  {g.label ?? `MT${g.no}`}
                                 </span>
                               </Fragment>
                             ))}

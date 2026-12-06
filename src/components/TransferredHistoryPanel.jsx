@@ -144,7 +144,7 @@ function ThemesCell({ results }) {
             <div className="dg-days__goals">
               {t.goals.map((g) => (
                 <span key={g.goalId} className={`chip chip--${GOAL_TONE(g.met)}`} title={g.text}>
-                  MT{g.goalNo}
+                  {g.label ?? `MT${g.goalNo}`}
                   {g.met == null && ' · chưa có kết quả'}
                 </span>
               ))}

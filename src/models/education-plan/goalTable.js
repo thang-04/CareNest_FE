@@ -49,6 +49,14 @@ export const numberGoals = (domains) => {
   return map;
 };
 
+/** id MT → nhãn hiện (tổ đặt hoặc MTn); dùng cho dữ liệu BE chỉ có id/số MT. */
+export const goalLabelsById = (domains = []) => {
+  const rows = domains.map((d) => ({ ...d, rows: (d.rows || []).filter((r) => r.kind === 'goal') }));
+  const nos = numberGoals(rows);
+  return new Map(rows.flatMap((d) => d.rows.filter((r) => nos[r.id]).map((r) => [String(r.id), goalDisplayLabel(r, nos[r.id])])));
+};
+export const labelOfGoal = (labels, id, no) => labels.get(String(id)) || (no ? `MT${no}` : 'MT');
+
 /** Các mục tiêu của chủ đề: mục tiêu có ít nhất một nội dung được tích vào chủ đề ở cột "Chủ đề thực hiện". */
 export const themeGoalIds = (domains, theme) =>
   domains.flatMap((d) => d.rows.filter((r) => r.kind === 'goal' && r.contents.some((c) => c.themes.includes(theme.id))).map((r) => r.id));

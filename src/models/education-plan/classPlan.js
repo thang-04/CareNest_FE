@@ -511,7 +511,7 @@ export const cardText = (card) => (card.legacy || !card.slot ? card.name : `${sl
 export const pickOf = (a, cornerId) => ({ id: a.id, cardId: a.id, goalIds: a.goalIds, text: a.text, ...(cornerId ? { cornerId } : {}) });
 
 /**
- * Hoạt động gợi ý cho kế hoạch tuần từ thẻ của kế hoạch chủ đề: [{ id, card, goalIds, goalNos, goalId, goalNo, slots, text }].
+ * Hoạt động gợi ý cho kế hoạch tuần từ thẻ của kế hoạch chủ đề: [{ id, card, goalIds, goalNos, goalLabels, goalId, goalNo, slots, text }].
  * source: tài liệu kế hoạch chủ đề, hoặc rowOf(goal) → { activities } (bản cũ). MT ngoài chủ đề bị bỏ khỏi thẻ.
  */
 export function themeActivities(blocks, source, dayWeek = null) {
@@ -525,6 +525,7 @@ export function themeActivities(blocks, source, dayWeek = null) {
       card,
       goalIds,
       goalNos: goalIds.map((id) => byId.get(id).no),
+      goalLabels: goalIds.map((id) => byId.get(id).label ?? `MT${byId.get(id).no}`),
       goalId: goalIds[0] ?? null,
       goalNo: goalIds.length ? byId.get(goalIds[0]).no : null,
       slots: card.legacy ? slotsOf(headOf(card.name)) : card.slot ? [card.slot] : [],

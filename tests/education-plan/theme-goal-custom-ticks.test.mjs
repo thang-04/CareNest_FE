@@ -75,3 +75,17 @@ test('theme goals carry the team display label', async () => {
   assert.doesNotMatch(await read('components/education-plan/ThemePlanBody.jsx'), /MT\$?\{g(oal)?\.no\}/);
   assert.match(await read('utils/education-plan/classPlanDoc.js'), /esc\(g\.label \?\? `MT\$\{g\.no\}`\)/);
 });
+
+// Dữ liệu BE chỉ có id/số MT (MT chưa dạy, MT đổi phiên bản) cũng hiện nhãn tổ đặt; bảng đánh giá giữ số khi chưa đặt
+test('goal labels by id fall back to MT number', async () => {
+  const { goalLabelsById, labelOfGoal } = await import('../../src/models/education-plan/goalTable.js');
+  const { goalColumnLabel } = await import('../../src/utils/assessment/themeEvaluationDoc.js');
+  const labels = goalLabelsById([{ ...domains[0], rows: [{ ...domains[0].rows[0], displayLabel: 'tc1.1' }, domains[0].rows[1]] }]);
+  assert.equal(labelOfGoal(labels, 'g1', 1), 'tc1.1');
+  assert.equal(labelOfGoal(labels, 'g2', 2), 'MT2');
+  assert.equal(labelOfGoal(labels, 'gone', 7), 'MT7');
+  assert.equal(goalLabelsById(undefined).size, 0);
+  assert.equal(goalColumnLabel({ goalNo: 3, label: 'MT3' }), '3');
+  assert.equal(goalColumnLabel({ goalNo: 3, label: 'tc1.3' }), 'tc1.3');
+  assert.equal(goalColumnLabel({ goalNo: 3 }), '3');
+});

@@ -8,6 +8,7 @@ import { FilterSelect } from './planUi';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
 import { currentPlanInYear } from '@/models/education-plan/planVersions.mjs';
 import { numberGoals, toRows } from '@/models/education-plan/goalTable';
+import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
 import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { norm } from '@/models/education-plan/learningResources.mjs';
@@ -43,7 +44,11 @@ export function ResourceTagsModal({ item, taught, busy, error, onSave, onClose }
     ? (() => {
         const domains = detail.domains.map((d) => ({ ...d, rows: toRows(d, () => '') }));
         const no = numberGoals(domains);
-        return domains.flatMap((d) => d.rows.filter((r) => no[r.id]).map((r) => ({ id: String(r.id), no: no[r.id], text: r.text })));
+        return domains.flatMap((d) =>
+          d.rows
+            .filter((r) => no[r.id])
+            .map((r) => ({ id: String(r.id), no: no[r.id], label: goalDisplayLabel(r, no[r.id]), text: r.text })),
+        );
       })()
     : [];
 
@@ -188,7 +193,7 @@ export function ResourceTagsModal({ item, taught, busy, error, onSave, onClose }
               <label key={g.id} className="checkbox">
                 <Checkbox checked={checked} disabled={auto} onChange={() => toggleGoal(g.id)} />
                 <span>
-                  <span className="ga-goal-code">MT{g.no}</span> {g.text}
+                  <span className="ga-goal-code">{g.label ?? `MT${g.no}`}</span> {g.text}
                   {auto && <span className="muted text-sm"> · tự thêm</span>}
                 </span>
               </label>

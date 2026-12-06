@@ -147,7 +147,7 @@ export default function ActivityCardEditor({
                   <label className="checkbox">
                     <Checkbox checked={on} onChange={() => toggleGoal(id)} />
                     <span>
-                      <span className="ga-goal-code">MT{g.no}</span> {g.text}
+                      <span className="ga-goal-code">{g.label ?? `MT${g.no}`}</span> {g.text}
                     </span>
                   </label>
                   {/* Nội dung gắn thẻ là tùy chọn (Q3), chỉ trong các MT đã chọn */}

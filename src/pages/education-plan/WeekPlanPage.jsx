@@ -17,7 +17,7 @@ import { docLines } from '@/models/education-plan/planHistory.mjs';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
 import { ActionsMenu, RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { themeRowOf } from '@/components/education-plan/ThemePlanBody';
-import { numberGoals } from '@/models/education-plan/goalTable';
+import { goalLabelsById, labelOfGoal, numberGoals } from '@/models/education-plan/goalTable';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
@@ -787,7 +787,7 @@ export function WeekPlanInner({
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
         {days && goalErr.length > 0 && (
           <p className="text-danger text-sm text-right" role="alert">
-            MT chưa được dạy ngày nào: {goalErr.map((g) => `MT${g.goalNo}`).join(', ')}
+            MT chưa được dạy ngày nào: {goalErr.map((g) => labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo)).join(', ')}
           </p>
         )}
         {day < 0 && dayPage ? (

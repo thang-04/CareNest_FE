@@ -138,6 +138,7 @@ const widgetStubs =
   stubs +
   `
 import {CHANGE, chainOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planVersions.mjs'))};
+import {goalLabelsById, labelOfGoal} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/goalTable.js'))};
 const usePlanChanges=()=>({data:null,loading:false,error:null}), Notice=()=>null;
 const StatusBadge=({label})=><span className="chip">{label}</span>;
 `;

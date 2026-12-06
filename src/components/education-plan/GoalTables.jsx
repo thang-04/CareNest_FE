@@ -537,7 +537,7 @@ export function GoalTable({
               const ticked = r.contents.some((c) => c.themes.length);
               askDelete(
                 'Xóa mục tiêu',
-                `Xóa mục tiêu ${no ? `MT${no}` : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
+                `Xóa mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
                 () => removeRow(di, r.id),
               );
             }}
@@ -608,7 +608,7 @@ export function GoalTable({
                       onClick={() =>
                         askDelete(
                           'Xóa nội dung',
-                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no ? `MT${no}` : 'mới'}?${
+                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}?${
                             c.themes.length ? ' Dấu tích chủ đề của nội dung này cũng bị bỏ.' : ''
                           }`,
                           () => mapContents(di, r.id, (cs) => cs.filter((x) => x.id !== c.id)),
@@ -834,7 +834,7 @@ export function GoalTable({
             ) : edit && gr.goals.length ? (
               // Mục tiêu chưa thuộc nhóm nào: gõ vào đây để bổ sung nhóm kết quả cho các mục tiêu này
               cellInput({
-                'aria-label': `Bổ sung kết quả mong đợi cho MT${numbers[gr.goals[0].id] || ''}`,
+                'aria-label': `Bổ sung kết quả mong đợi cho ${goalDisplayLabel(gr.goals[0], numbers[gr.goals[0].id])}`,
                 placeholder: GROUP_HINT,
                 value: '',
                 onChange: (e) => addGroupBefore(di, gr.goals[0].id, e.target.value, {}, beforeId),

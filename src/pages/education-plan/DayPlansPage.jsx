@@ -24,6 +24,7 @@ import {
 import { BLOCKED_TEXT, dayComposeText } from '@/models/education-plan/deadline.mjs';
 import { Button } from '@/components/ui/Button';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
+import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
 import { WeekPlanInner } from '@/pages/education-plan/WeekPlanPage';
 
 /** Đường dẫn cũ /education/class/:classId/weeks/:weekStart/days ⇒ trang Kế hoạch giáo dục ngày của tuần đó. */
@@ -184,6 +185,7 @@ function DayPlansList({ classId }) {
         const errs = sendErr[t.id] || [];
         const emptyErrs = errs.filter((x) => x.section && x.date);
         const goalErrs = errs.filter((x) => x.goalNo != null);
+        const goalLabels = goalLabelsById(yearPlan.domains);
         const dayDoc = (ws) => dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === ws) || null;
         const savedWeek = (ws) => !!dayDoc(ws);
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
@@ -243,7 +245,7 @@ function DayPlansList({ classId }) {
               )}
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
-                  MT chưa được dạy ngày nào: {goalErrs.map((g) => `MT${g.goalNo}`).join(', ')}
+                  MT chưa được dạy ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
                 </p>
               )}
               {emptyErrs.length > 0 && (
