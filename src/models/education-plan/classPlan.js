@@ -146,7 +146,7 @@ export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) =
 };
 
 /**
- * BE:EDU-121 (2) (Tiền 06/12/2026): MT có nội dung nhưng không còn ở chủ đề nào của lớp ⇒ [{ id, label }].
+ * BE:EDU-121 (2) (Tiền 06/12/2026): MT có nội dung nhưng không còn ở chủ đề nào của lớp ⇒ [{ id, label, domain, text, contents }].
  * ticksOf(themeId) = customTicks của bản lớp (đang soạn hoặc đã lưu); không có thì theo kế hoạch tổ.
  */
 export const goalsWithoutTheme = (plan, numbers, ticksOf) => {
@@ -157,9 +157,15 @@ export const goalsWithoutTheme = (plan, numbers, ticksOf) => {
   );
   return DOMAINS.map((name) => plan.domains.find((d) => d.name === name))
     .filter(Boolean)
-    .flatMap((d) => d.rows)
+    .flatMap((d) => d.rows.map((r) => ({ ...r, domain: d.name })))
     .filter((r) => r.kind === 'goal' && numbers[r.id] && r.contents.some((c) => c.text.trim()) && !taught.has(String(r.id)))
-    .map((r) => ({ id: r.id, label: goalDisplayLabel(r, numbers[r.id]) }));
+    .map((r) => ({
+      id: r.id,
+      label: goalDisplayLabel(r, numbers[r.id]),
+      domain: r.domain,
+      text: r.text,
+      contents: r.contents.map((c) => c.text.trim()).filter(Boolean),
+    }));
 };
 
 /* ---------- Bản ghi rỗng ---------- */

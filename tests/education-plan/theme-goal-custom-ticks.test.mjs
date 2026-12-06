@@ -78,6 +78,8 @@ test('goals without any theme follow class ticks of every theme', () => {
   assert.deepEqual(missing({ t1: { c1: false, c4: true }, t2: { c2: false, c3: false } }), ['MT1']);
   // g2 bỏ hết ở t2 nhưng ND 4 tích ở t1 ⇒ còn
   assert.deepEqual(missing({ t2: { c3: false }, t1: { c4: true } }), []);
+  const [g1] = goalsWithoutTheme(plan, numbers, (id) => ({ t1: { c1: false }, t2: { c2: false } })[id]);
+  assert.deepEqual(g1, { id: 'g1', label: 'MT1', domain: DOMAINS[0], text: 'MT một', contents: ['ND 1', 'ND 2'] });
 });
 
 // Nhãn tổ tự đặt cho MT (vd. "tc1.1") đi theo sang kế hoạch chủ đề/tuần và modal; chưa đặt thì MTn (Tiền 06/12/2026)
