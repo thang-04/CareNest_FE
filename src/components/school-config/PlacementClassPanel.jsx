@@ -169,7 +169,14 @@ export function PlacementClassPanel({
         .map(([id, r]) => [id, r.action ? 'Chọn lớp năm học mới' : 'Chọn ra trường hoặc ở lại']),
     );
     setErrors(missing);
-    if (Object.keys(missing).length || over.length) return;
+    const missingIds = Object.keys(missing);
+    if (missingIds.length) {
+      // Lỗi nằm ở từng dòng trong bảng cuộn nên phải báo ngay và đưa dòng đầu tiên vào tầm nhìn
+      toast.error(`Còn ${missingIds.length} trẻ chưa chọn kết quả hoặc lớp năm học mới.`, from.name);
+      document.querySelector(`[data-child-row="${missingIds[0]}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    if (over.length) return;
     setSaving(true);
     try {
       await savePlacements(yearId, { items: Object.entries(rows).map(([childId, r]) => ({ childId, ...r })) }, user);
@@ -283,7 +290,7 @@ export function PlacementClassPanel({
               // Chỉ xem: trẻ chưa lưu thì ghi rõ là gợi ý
               const hint = ch.placement ? '' : 'Gợi ý: ';
               return (
-                <tr key={ch.id} className={picked.includes(ch.id) ? 'is-picked' : ''}>
+                <tr key={ch.id} data-child-row={ch.id} className={picked.includes(ch.id) ? 'is-picked' : ''}>
                   {editable && (
                     <td className="sc-plc__check">
                       <input
