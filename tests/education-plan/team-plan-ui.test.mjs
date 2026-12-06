@@ -155,7 +155,11 @@ test('semester theme picker shows the active subject and limits choices to the o
     onGo() {},
   };
   const html = renderToStaticMarkup(React.createElement(SemesterThemePicker, pickerProps));
-  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><span[^>]*>Đang mở/);
+  // Không ghi chữ trạng thái trên nút: đã có kế hoạch tô xanh (lớp --saved), đang mở chỉ có aria-current
+  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><\/button>/);
+  assert.match(html, /ga-class-plan-picker__choice--saved"[^>]*aria-label="Ngày của cô giáo: Đã có kế hoạch"/);
+  assert.doesNotMatch(html, /class="[^"]*--saved"[^>]*aria-label="Bé đến trường/);
+  assert.doesNotMatch(html, /Đang mở/);
   assert.match(html, /<option value="current" selected="">Bác Hồ/);
   assert.match(html, /<option value="next">Bé đến trường · Chưa soạn/);
   assert.match(html, /<option value="saved">Ngày của cô giáo · Đã có kế hoạch/);
@@ -188,7 +192,8 @@ test('day plan picker switches among weeks of the current theme and retains the 
   };
   const day = renderToStaticMarkup(React.createElement(DayWeekPicker, dayProps));
   assert.match(day, /Chuyển tuần/);
-  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><span[^>]*>Đang mở/);
+  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><\/button>/);
+  assert.match(day, /--saved"[^>]*aria-label="Tuần 3: Đã có kế hoạch"/);
   assert.match(day, /Tuần 2 · Chưa soạn/);
   assert.match(day, /Tuần 3 · Đã có kế hoạch/);
   assert.doesNotMatch(day, /Chuyển chủ đề|\d{2}\/\d{2}|→/);
