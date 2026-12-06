@@ -442,6 +442,12 @@
   gap: var(--space-1);
   min-width: 0;
 }
+.td-overview__status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
 .td-overview__meals {
   display: flex;
   flex-wrap: wrap;
