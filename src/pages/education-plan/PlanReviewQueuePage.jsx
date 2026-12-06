@@ -30,6 +30,9 @@ import { isEduVicePrincipal } from '@/utils/education-plan/eduPermissions';
 /**
  * Hộp duyệt: kế hoạch giáo dục ngày (kế hoạch chủ đề + giáo án các nhánh) của các lớp trong khối đang chờ duyệt.
  */
+// Click trong ô nút, hoặc trong hộp xác nhận (portal, không nằm trong <tr>) thì không mở chi tiết
+const insideActions = (e) => !!e?.currentTarget && (!e.currentTarget.contains(e.target) || !!e.target.closest('.cell--actions'));
+
 export default function PlanReviewQueuePage() {
   const { user, schoolYearId, classes, toast } = useEducationPlan();
   const navigate = useNavigate();
@@ -259,7 +262,7 @@ export default function PlanReviewQueuePage() {
               </thead>
               <tbody>
                 {shown.map((it) => (
-                  <tr key={it.key} className="row-click" {...clickableRowProps(() => navigate(it.to))}>
+                  <tr key={it.key} className="row-click" {...clickableRowProps((e) => !insideActions(e) && navigate(it.to))}>
                     <td className="nowrap">
                       <div className="ga-cell-title">{it.label || CLASS_DOC_LABELS[it.kind]}</div>
                     </td>
@@ -280,8 +283,8 @@ export default function PlanReviewQueuePage() {
                     <td className="center nowrap">
                       <DeadlineBadge doc={it.kind === 'year' ? it.doc.timeLock : it.doc} />
                     </td>
-                    {/* Bấm dòng (chuột, Enter) mở chi tiết; click trong ô nút và hộp xác nhận không mở dòng */}
-                    <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
+                    {/* Bấm dòng (chuột, Enter) mở chi tiết; click trong ô nút và hộp xác nhận không mở dòng (insideActions) */}
+                    <td className="cell--actions">
                       {/* Nút Trả lại / Duyệt–Ban hành giống trang chi tiết, chỉ biểu tượng, cùng một hàng (Tiền 06/12/2026) */}
                       {it.turn && (
                         <div className="row">

@@ -3145,7 +3145,7 @@ html:has(.ga-page) {
 
 /* Màn hẹp: nút dài ở đầu thẻ (vd. "Lấy chủ đề từ kế hoạch có sẵn") xuống dòng, không đẩy trang cuộn ngang */
 @media (max-width: 479px) {
-  .ga-page .card__header .btn {
+  .ga-page .card__header button {
     white-space: normal;
     text-align: left;
   }
