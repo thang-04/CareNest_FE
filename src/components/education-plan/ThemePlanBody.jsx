@@ -134,6 +134,8 @@ export function ThemePlanBody({
   unsaved = true,
   // BE:EDU-115: AI viết lại nội dung; null khi chỉ xem
   rewriteContents = null,
+  // id MT (chuỗi) đang có ở chủ đề khác của lớp: cảnh báo trong hộp Tùy chỉnh mục tiêu (BE:EDU-121)
+  goalsElsewhere = null,
   // Chỗ đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút của trang (phần tử DOM do trang cấp)
 }) {
   const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), themeId, draft?.customTicks);
@@ -381,6 +383,7 @@ export function ThemePlanBody({
               theme={currentTheme}
               yearPlan={yearPlan}
               customTicks={draft?.customTicks || {}}
+              goalsElsewhere={goalsElsewhere}
               onApply={(nextTicks) => {
                 if (setField) setField('customTicks', nextTicks);
               }}

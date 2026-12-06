@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const { themeGoalBlocks } = await import('../../src/models/education-plan/classPlan.js');
+const { DOMAINS } = await import('../../src/models/education-plan/educationPlanConstants.js');
+
+// BE:EDU-121 (Tiền 06/12/2026): tùy chỉnh mục tiêu của chủ đề theo từng nội dung; MT chỉ vào chủ đề với nội dung được chọn
+const domains = [
+  {
+    name: DOMAINS[0],
+    rows: [
+      {
+        kind: 'goal',
+        id: 'g1',
+        text: 'MT một',
+        contents: [
+          { id: 'c1', text: 'ND 1', themes: ['t1'] },
+          { id: 'c2', text: 'ND 2', themes: ['t2'] },
+        ],
+      },
+      {
+        kind: 'goal',
+        id: 'g2',
+        text: 'MT hai',
+        contents: [
+          { id: 'c3', text: 'ND 3', themes: ['t2'] },
+          { id: 'c4', text: 'ND 4', themes: [] },
+        ],
+      },
+    ],
+  },
+];
+const numbers = { g1: 1, g2: 2 };
+const goalsOf = (ticks) => themeGoalBlocks(domains, numbers, 't1', ticks).flatMap((b) => b.goals.map((g) => [g.id, g.contents]));
+
+test('theme goals follow the team content ticks by default', () => {
+  assert.deepEqual(goalsOf(null), [['g1', ['ND 1']]]);
+});
+
+test('ticking one content of a new goal brings only that content', () => {
+  assert.deepEqual(goalsOf({ c4: true }), [
+    ['g1', ['ND 1']],
+    ['g2', ['ND 4']],
+  ]);
+});
+
+test('unticking every content removes the goal from the theme', () => {
+  assert.deepEqual(goalsOf({ c1: false }), []);
+});
+
+test('legacy goal-level tick still reads, content keys win over it', () => {
+  assert.deepEqual(goalsOf({ g2: true, c3: false }), [
+    ['g1', ['ND 1']],
+    ['g2', ['ND 4']],
+  ]);
+});
+
+test('goal picker modal saves content keys and warns about goals left without a theme', async () => {
+  const src = await readFile(new URL('../../src/components/education-plan/ThemeGoalPickerModal.jsx', import.meta.url), 'utf8');
+  assert.match(src, /contentPicked=\{contentPicked\} onToggleContent=\{toggleContent\}/);
+  assert.match(src, /if \(on !== g\.defaults\[i\]\) nextTicks\[id\] = on;/);
+  assert.match(src, /không còn ở chủ đề nào khác của lớp/);
+  const page = await readFile(new URL('../../src/pages/education-plan/ClassThemePlanPage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /goalsElsewhere=\{goalsElsewhere\}/);
+});
