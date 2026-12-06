@@ -123,7 +123,6 @@ export const toUiGoal = (detail, refs) => {
     sourceMode: detail.sourceMode || 'LEGACY',
     curriculumSourcePlanId: detail.curriculumSourcePlanId == null ? null : String(detail.curriculumSourcePlanId),
     branchTemplates: (detail.branchTemplates || []).map((t) => ({ ...t, id: String(t.id), themeId: String(t.themeId) })),
-    durationPolicySnapshot: detail.durationPolicySnapshot,
     sourceChanges: detail.sourceChanges || null,
     remapWarnings: detail.remapWarnings || [],
     id: String(detail.id),

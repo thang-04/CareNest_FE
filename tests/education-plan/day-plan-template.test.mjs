@@ -262,7 +262,8 @@ test('khôi phục mặc định cấu hình: mọi phần về mặc định, g
   const out = resetEduConfig(cfg);
   assert.deepEqual(out.extraDomains, []);
   assert.deepEqual(out.workflowPolicy, DEFAULT_WORKFLOW_POLICY);
-  assert.deepEqual(out.durationPolicy, { revision: 3, theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } });
+  // BE:EDU-56 số tuần cố định do BE trả, khôi phục không đụng tới
+  assert.deepEqual(out.durationPolicy, cfg.durationPolicy);
   assert.deepEqual(out.weekRows, DEFAULT_WEEK_ROWS);
   assert.equal(out.domainLabels['Phát triển thể chất'], undefined);
   assert.deepEqual([out.canConfigure, out.workflowRevision], [true, 7]);

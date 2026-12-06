@@ -211,8 +211,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
       return null;
     }
     setActionError('');
-    if (sending && g.durationPolicySnapshot?.mode === 'BOUNDED') {
-      const limits = g.durationPolicySnapshot;
+    // BE:EDU-56 số tuần cố định, BE trả qua cấu hình
+    if (sending && eduConfig?.durationPolicy) {
+      const limits = eduConfig.durationPolicy;
       const issue =
         (g.themes || []).map((t) => durationRangeIssue(t, g.breaks || [], limits.theme, `Chủ đề "${t.name || t.abbr}"`)).find(Boolean) ||
         branchScheduleIssue(g.branchTemplates || [], g.breaks || [], limits.branch);

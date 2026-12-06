@@ -259,7 +259,6 @@ GET /education-plans/curriculum/contents · src/main/java/com/carenest/controlle
 GET /education-plans/curriculum/goals · src/main/java/com/carenest/controller/eduplan/EduCurriculumController.java#getGoals
 GET /education-plans/curriculum/sources · src/main/java/com/carenest/controller/eduplan/EduCurriculumController.java#getSources
 GET /education-plans/duration-policy · src/main/java/com/carenest/controller/eduplan/EduDurationPolicyController.java#get
-PUT /education-plans/duration-policy · src/main/java/com/carenest/controller/eduplan/EduDurationPolicyController.java#save
 GET /education-plans/goals · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#getYearPlans
 POST /education-plans/goals · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#createYearPlan
 DELETE /education-plans/goals/{planId} · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#deleteYearPlan

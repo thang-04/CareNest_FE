@@ -341,14 +341,11 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     [x.start, x.end].some((d) => d && (d < yearRange.start || d > yearRange.end)),
   );
   const outOfYearMsg = `Có chủ đề hoặc đợt nghỉ nằm ngoài năm học (${fmtDate(yearRange.start)} – ${fmtDate(yearRange.end)}).`;
-  const durationPolicy =
-    form.durationPolicySnapshot ||
-    (existing
-      ? { mode: 'MISSING_OR_UNKNOWN' }
-      : {
-          mode: 'BOUNDED',
-          ...(eduConfig?.durationPolicy || { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } }),
-        });
+  // BE:EDU-56 số tuần cố định, BE trả qua cấu hình
+  const durationPolicy = {
+    mode: 'BOUNDED',
+    ...(eduConfig?.durationPolicy || { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } }),
+  };
   const durationTheme = themes
     .map((t) => durationRangeIssue(t, form.breaks, durationPolicy?.theme, `Chủ đề "${t.name || t.abbr}"`))
     .find(Boolean);
@@ -440,12 +437,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       sourceMode: source.sourceMode,
       curriculumSourcePlanId: source.curriculumSourcePlanId,
       branchTemplates: source.branchTemplates || [],
-      durationPolicySnapshot:
-        source.durationPolicySnapshot?.mode && source.durationPolicySnapshot.mode !== 'MISSING_OR_UNKNOWN'
-          ? source.durationPolicySnapshot
-          : eduConfig?.durationPolicy
-            ? { mode: 'BOUNDED', ...eduConfig.durationPolicy }
-            : { mode: 'BOUNDED', theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } },
       remapWarnings: source.remapWarnings,
       sourceChanges: source.sourceChanges,
       previousSourcePlanId: source.previousSourcePlanId,
@@ -740,7 +731,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       const saved = await saveGoal(
         {
           ...build(item.status, {}, saver.current()),
-          durationPolicySnapshot: durationPolicy,
           history: item.history,
           issued: item.issued,
           sentBy: item.sentBy,

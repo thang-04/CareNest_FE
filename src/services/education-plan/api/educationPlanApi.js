@@ -416,15 +416,8 @@ export const educationPlanApi = {
   // BE:EDU-11 — lưu xong thì dùng luôn bản BE trả về làm dữ liệu tham chiếu của phiên
   saveEduConfig: async (cfg) => {
     const current = await loadConfig();
-    let durationPolicy = current.durationPolicy;
-    if (
-      cfg.durationPolicyAvailable !== false &&
-      cfg.durationPolicy &&
-      JSON.stringify(cfg.durationPolicy) !== JSON.stringify(durationPolicy)
-    ) {
-      const { revision, theme, branch } = cfg.durationPolicy;
-      durationPolicy = await axiosClient.put('/education-plans/duration-policy', { revision, theme, branch });
-    }
+    // BE:EDU-56 số tuần cố định, chỉ đọc
+    const { durationPolicy } = current;
     const saved = await axiosClient.put('/education-plans/config', {
       domainLabels: cfg.domainLabels || {},
       extraDomains: cfg.extraDomains || [],
