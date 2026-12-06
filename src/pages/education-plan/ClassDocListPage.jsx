@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Card, EduStatusBadge, EmptyState, PageHead, fmtDate } from '@/components/education-plan/eduUi';
 import { FilterSelect, FilterText } from '@/components/education-plan/planUi';
-import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useAsync } from '@/hooks/useAsync';
 import { clearDocEditing } from '@/hooks/education-plan/useDocEditMode';
@@ -26,14 +25,11 @@ const KINDS = {
     title: 'Kế hoạch giáo dục chủ đề',
     what: (d) => `Học kỳ ${d.semesterNo} · ${(d.themeIds || []).length} chủ đề`,
     to: (d) => `/education/theme-plans/${d.classId}?hk=${d.semesterNo}&plan=${encodeURIComponent(d.yearPlanId)}`,
-    // Bản ban hành của gói học kỳ mở ở trang kế hoạch chủ đề (chủ đề đầu của kỳ), nơi dựng bản xem như file của trường
-    themeOf: (d) => (d.themeIds || [])[0],
   },
   dossier: {
     title: 'Kế hoạch giáo dục ngày',
     what: (d) => `Chủ đề ${d.themeNo || ''}: ${d.themeName || '—'}`,
     to: (d) => `/education/day-plans/${d.classId}?theme=${d.themeId}&plan=${encodeURIComponent(d.yearPlanId)}`,
-    themeOf: (d) => d.themeId,
   },
 };
 
@@ -128,29 +124,8 @@ export default function ClassDocListPage({ kind }) {
                     <div className="ga-cell-title">
                       {classOf(d.classId)?.name || '—'} · {meta.what(d)}
                     </div>
-                    {d.yearPlanVersion != null && (
-                      <div className="ga-cell-sub">
-                        Theo kế hoạch tổ phiên bản {d.yearPlanVersion}
-                        {d.superseded && ' · Bản cũ'}
-                      </div>
-                    )}
-                    {/* EDU-112 (4): các lần ban hành mở bản chỉ đọc */}
-                    {(d.releases || []).map((r, i) => (
-                      <div key={r.id} className="ga-cell-sub">
-                        {meta.themeOf(d) ? (
-                          <Link
-                            to={`/education/class/${d.classId}/themes/${meta.themeOf(d)}?plan=${encodeURIComponent(d.yearPlanId)}&release=${r.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            Ban hành lần {i + 1}
-                          </Link>
-                        ) : (
-                          `Ban hành lần ${i + 1}`
-                        )}{' '}
-                        · {fmtDate(r.releasedAt)}
-                        {r.approvedBy ? ` · ${r.approvedBy}` : ''}
-                      </div>
-                    ))}
+                    {/* Tiền 07/12/2026: bỏ dòng phiên bản tổ và các lần ban hành (xem ở trang chi tiết); chỉ đánh dấu bản cũ */}
+                    {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
                   </>
                 ),
               },
@@ -166,14 +141,7 @@ export default function ClassDocListPage({ kind }) {
                 key: 'status',
                 header: 'Trạng thái',
                 className: 'center nowrap',
-                render: (d) => (
-                  <>
-                    <EduStatusBadge status={d.status} doc={d} />
-                    <div className="mt-8">
-                      <DeadlineBadge doc={d} />
-                    </div>
-                  </>
-                ),
+                render: (d) => <EduStatusBadge status={d.status} doc={d} />,
               },
             ]}
           />
