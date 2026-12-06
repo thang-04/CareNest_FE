@@ -99,7 +99,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   const canCreate =
     canAuthor && (yearAgeGroups || []).some(({ code }) => (!creationScopes || creationScopes.includes(code)) && !withPlan.includes(code));
 
-  // Bản đã ban hành có bản mới hơn thay thế: hiện "Đã thay thế" (cờ current từ BE), mặc định ẩn (Tiền 12/11/2026)
+  // Bản đã ban hành có bản mới hơn thay thế: hiện "Đã được thay thế" (cờ current từ BE), mặc định ẩn (Tiền 12/11/2026)
   const replaced = (g) => g.status === EDU_STATUS.APPROVED && g.current === false;
   const oldCount = stats.data?.replaced || 0;
   const issued = stats.data?.issued || 0;
