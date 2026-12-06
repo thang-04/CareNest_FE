@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const { themeGoalBlocks } = await import('../../src/models/education-plan/classPlan.js');
+const { goalsWithoutTheme, themeGoalBlocks } = await import('../../src/models/education-plan/classPlan.js');
 const { DOMAINS } = await import('../../src/models/education-plan/educationPlanConstants.js');
 
 // BE:EDU-121 (Tiền 06/12/2026): tùy chỉnh mục tiêu của chủ đề theo từng nội dung; MT chỉ vào chủ đề với nội dung được chọn
@@ -56,13 +56,28 @@ test('legacy goal-level tick still reads, content keys win over it', () => {
   ]);
 });
 
-test('goal picker modal saves content keys and warns about goals left without a theme', async () => {
+test('goal picker modal saves content keys, no longer warns inside the modal', async () => {
   const src = await readFile(new URL('../../src/components/education-plan/ThemeGoalPickerModal.jsx', import.meta.url), 'utf8');
   assert.match(src, /contentPicked=\{contentPicked\} onToggleContent=\{toggleContent\}/);
   assert.match(src, /if \(on !== g\.defaults\[i\]\) nextTicks\[id\] = on;/);
-  assert.match(src, /không còn ở chủ đề nào khác của lớp/);
+  assert.doesNotMatch(src, /orphaned|goalsElsewhere/);
   const page = await readFile(new URL('../../src/pages/education-plan/ClassThemePlanPage.jsx', import.meta.url), 'utf8');
-  assert.match(page, /goalsElsewhere=\{goalsElsewhere\}/);
+  assert.match(page, /missingGoals=\{missingGoals\}/);
+});
+
+// BE:EDU-121 (2) (Tiền 06/12/2026): MT không còn ở chủ đề nào của lớp ⇒ dòng vàng đầu bảng kế hoạch chủ đề
+test('goals without any theme follow class ticks of every theme', () => {
+  const plan = { themes: [{ id: 't1' }, { id: 't2' }], domains };
+  const missing = (ticks) => goalsWithoutTheme(plan, numbers, (id) => ticks[id]).map((g) => g.label);
+  assert.deepEqual(missing({}), []);
+  // Bỏ ND 1 ở t1: g1 vẫn còn ND 2 ở t2
+  assert.deepEqual(missing({ t1: { c1: false } }), []);
+  // Bỏ thêm ND 2 ở t2 (bản lớp đã lưu) ⇒ g1 không còn chủ đề nào
+  assert.deepEqual(missing({ t1: { c1: false }, t2: { c2: false } }), ['MT1']);
+  // Tích lại ND 4 của g2 vào t1 không cứu g1
+  assert.deepEqual(missing({ t1: { c1: false, c4: true }, t2: { c2: false, c3: false } }), ['MT1']);
+  // g2 bỏ hết ở t2 nhưng ND 4 tích ở t1 ⇒ còn
+  assert.deepEqual(missing({ t2: { c3: false }, t1: { c4: true } }), []);
 });
 
 // Nhãn tổ tự đặt cho MT (vd. "tc1.1") đi theo sang kế hoạch chủ đề/tuần và modal; chưa đặt thì MTn (Tiền 06/12/2026)

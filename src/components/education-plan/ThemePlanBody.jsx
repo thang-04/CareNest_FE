@@ -136,8 +136,8 @@ export function ThemePlanBody({
   unsaved = true,
   // BE:EDU-115: AI viết lại nội dung; null khi chỉ xem
   rewriteContents = null,
-  // id MT (chuỗi) đang có ở chủ đề khác của lớp: cảnh báo trong hộp Tùy chỉnh mục tiêu (BE:EDU-121)
-  goalsElsewhere = null,
+  // MT không còn ở chủ đề nào của lớp [{ id, label }]: dòng vàng đầu bảng (BE:EDU-121 (2))
+  missingGoals = [],
   // Chỗ đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút của trang (phần tử DOM do trang cấp)
 }) {
   const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), themeId, draft?.customTicks);
@@ -300,6 +300,12 @@ export function ThemePlanBody({
         onToggle={() => setFoldedGoals((v) => !v)}
       >
         <div className="card__body">
+          {missingGoals.length > 0 && (
+            <div className="alert alert--warning mb-8" role="status">
+              {missingGoals.map((g) => g.label).join(', ')} chưa thuộc chủ đề nào của lớp. Cần đưa vào một chủ đề, nếu không cuối năm sẽ
+              không gửi duyệt được vì còn mục tiêu chưa dạy.
+            </div>
+          )}
           {/* Gọn một dòng: một nút "Thao tác" trong card gom lấy/gợi ý hoạt động và mục tiêu của chủ đề (Tiền 18/11/2026) */}
           {editable && (
             <div className="ga-theme-goal-head mb-8 row row--wrap row--middle gap-2">
@@ -393,7 +399,6 @@ export function ThemePlanBody({
               theme={currentTheme}
               yearPlan={yearPlan}
               customTicks={draft?.customTicks || {}}
-              goalsElsewhere={goalsElsewhere}
               onApply={(nextTicks) => {
                 if (setField) setField('customTicks', nextTicks);
               }}

@@ -21,12 +21,14 @@ import {
   branchNumber,
   createBlocker,
   emptyThemePlan,
+  goalsWithoutTheme,
   isEditableStatus,
   normalizeTheme,
   themeNumber,
   themeGoalBlocks,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
+import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import { leaderNameOf, themeFile } from '@/utils/education-plan/classPlanDoc';
 import { ThemePlanBody, themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
@@ -173,19 +175,15 @@ function ThemePlanInner() {
     );
   }
   const numbers = numberGoals(yearPlan.domains);
-  // EDU-121: MT đang có ở chủ đề khác của lớp (theo bản lớp đã lưu, chưa lưu thì theo kế hoạch tổ)
-  const goalsElsewhere = new Set(
-    [
-      ...new Set(
-        yearWeeks(yearPlan)
-          .filter((w) => w.type === 'week' && w.theme.id !== themeId)
-          .map((w) => w.theme.id),
-      ),
-    ].flatMap((id) => {
-      const doc = classThemePlans.find((t) => t.classId === classId && t.yearPlanId === yearPlan.id && t.themeId === id);
-      return themeGoalBlocks(yearPlan.domains, numbers, id, doc?.customTicks).flatMap((b) => b.goals.map((g) => String(g.id)));
-    }),
-  );
+  // BE:EDU-121 (2): MT không còn ở chủ đề nào của lớp; chỉ nhắc khi kế hoạch chủ đề này chưa ban hành
+  const missingGoals =
+    holder?.status === EDU_STATUS.APPROVED
+      ? []
+      : goalsWithoutTheme(yearPlan, numbers, (id) =>
+          id === themeId
+            ? draft?.customTicks
+            : classThemePlans.find((t) => t.classId === classId && t.yearPlanId === yearPlan.id && t.themeId === id)?.customTicks,
+        );
   const blocks = themeGoalBlocks(yearPlan.domains, numbers, themeId, draft?.customTicks);
   // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
   const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || ctx.branchPlan;
@@ -392,7 +390,7 @@ function ThemePlanInner() {
           added={draft.sourceDocKey ? addedGoalIds(version.changes) : null}
           suggestActivities={editable ? suggestActivityCards : null}
           rewriteContents={editable ? (body) => rewriteClassContents({ ...body, classId, yearPlanId: yearPlan.id }) : null}
-          goalsElsewhere={goalsElsewhere}
+          missingGoals={missingGoals}
           unsaved={saver.unsaved}
           notify={toast}
           usedCellsOf={(cardId) =>

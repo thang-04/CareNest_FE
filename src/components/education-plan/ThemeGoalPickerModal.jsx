@@ -8,9 +8,8 @@ import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 /**
  * Modal tùy chọn mục tiêu giáo dục cho chủ đề (BE:EDU-121): tích từng nội dung như kế hoạch tổ, tích MT là chọn cả nội dung;
  * mặc định đúng các nội dung kế hoạch tổ đã tích cho chủ đề. customTicks lưu theo id nội dung (khóa id MT cũ vẫn đọc được).
- * goalsElsewhere: id MT đang có ở chủ đề khác của lớp, để cảnh báo khi bỏ MT khiến cả năm không còn chủ đề nào dạy (EDU-80).
  */
-export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, customTicks = {}, goalsElsewhere = null, onApply }) {
+export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, customTicks = {}, onApply }) {
   const tree = useMemo(() => {
     if (!yearPlan?.domains) return [];
     const numbers = numberGoals(yearPlan.domains);
@@ -122,10 +121,6 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
   };
 
   const hasCustom = allGoals.some((g) => g.defaults.some((d, i) => d !== contentPicked.has(`${g.id}:${i}`)));
-  // EDU-121 (2): MT vừa bỏ khỏi chủ đề mà không còn chủ đề nào khác của lớp dạy
-  const orphaned = goalsElsewhere
-    ? [...goalsOf(initial)].filter((id) => !picked.has(id) && !goalsElsewhere.has(String(id))).map((id) => goalById.get(id).code)
-    : [];
 
   if (!open) return null;
 
@@ -165,12 +160,6 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
           </span>
         )}
       </div>
-      {orphaned.length > 0 && (
-        <div className="alert alert--warning mb-2" role="alert">
-          {orphaned.join(', ')} không còn ở chủ đề nào khác của lớp. Cần đưa vào chủ đề khác, nếu không cuối năm sẽ không gửi duyệt được vì
-          còn mục tiêu chưa dạy.
-        </div>
-      )}
 
       <GoalPicker tree={tree} picked={picked} onToggle={toggle} contentPicked={contentPicked} onToggleContent={toggleContent} />
     </Modal>

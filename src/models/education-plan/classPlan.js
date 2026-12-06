@@ -145,6 +145,23 @@ export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) =
   return blocks;
 };
 
+/**
+ * BE:EDU-121 (2) (Tiền 06/12/2026): MT có nội dung nhưng không còn ở chủ đề nào của lớp ⇒ [{ id, label }].
+ * ticksOf(themeId) = customTicks của bản lớp (đang soạn hoặc đã lưu); không có thì theo kế hoạch tổ.
+ */
+export const goalsWithoutTheme = (plan, numbers, ticksOf) => {
+  const taught = new Set(
+    (plan.themes || []).flatMap((t) =>
+      themeGoalBlocks(plan.domains, numbers, t.id, ticksOf(t.id)).flatMap((b) => b.goals.map((g) => String(g.id))),
+    ),
+  );
+  return DOMAINS.map((name) => plan.domains.find((d) => d.name === name))
+    .filter(Boolean)
+    .flatMap((d) => d.rows)
+    .filter((r) => r.kind === 'goal' && numbers[r.id] && r.contents.some((c) => c.text.trim()) && !taught.has(String(r.id)))
+    .map((r) => ({ id: r.id, label: goalDisplayLabel(r, numbers[r.id]) }));
+};
+
 /* ---------- Bản ghi rỗng ---------- */
 
 export const emptyBranchPlan = ({ classId, yearPlanId }) => ({
