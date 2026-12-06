@@ -19,6 +19,8 @@ const formatMoney=(v)=>String(v);
 const baseUnitLabels=()=>({small:'g',big:'kg'});
 const formatAmount=(v)=>String(v);
 const foodRowsOf=(view)=>view.rows;
+const withStorageOrder=(rows)=>rows;
+const storageGroupLabel=String;
 `;
 const { code } = await transformWithOxc(stubs + source.replace(/^import [\s\S]*?;\r?\n/gm, ''), 'BalanceFoodTable.jsx', {
   lang: 'jsx',

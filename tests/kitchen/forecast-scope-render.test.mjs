@@ -5,7 +5,7 @@ import { transformWithOxc } from 'vite';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const react = `import React, { useState, useEffect, useRef } from ${JSON.stringify(import.meta.resolve('react'))};`;
+const react = `import React, { useState, useEffect, useMemo, useRef } from ${JSON.stringify(import.meta.resolve('react'))};`;
 async function load(file, bindings) {
   const source = await readFile(new URL(`../../src/${file}`, import.meta.url), 'utf8');
   const { code } = await transformWithOxc(`${react}\n${bindings}\n${source.replace(/^import [\s\S]*?;\r?\n/gm, '')}`, file, {
@@ -42,7 +42,9 @@ const kitchenCrumbs = () => [], KITCHEN_PAGES = {}, ALL_CAMPUSES = 'all';
 const freshGoodsApi = {}, createMissingSchoolForecasts = () => {};
 const formatDate = String, formatDateTime = String, todayInput = () => '2026-11-30';
 const addDays = () => '2026-12-04', schoolWeekStart = x => x, forecastScopePath = () => '/kitchen/forecast';
-const Plus = () => null;`;
+const Plus = () => null, Printer = () => null;
+const PrintPaperFit = () => null, PrintToolbar = () => null, FreshForecastPrint = () => null, SchoolForecastPrint = () => null;
+const useFoodGroupMap = () => undefined, groupRoundLines = () => [], FOOD_GROUP_LABELS = {}, fmtQty = String;`;
 const list = (await load('components/kitchen/FreshForecastList.jsx', bindings)).exports;
 const school = (await load('components/kitchen/SchoolForecastWorkspace.jsx', bindings)).exports;
 

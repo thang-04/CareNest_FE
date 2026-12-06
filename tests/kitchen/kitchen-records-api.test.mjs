@@ -102,8 +102,40 @@ test('ảnh bữa cả tuần: gọi theo điểm trường và tuần, chuẩn 
   assert.equal(week.days[0].sessions[0].status, 'MISSING');
   assert.deepEqual(week.days[0].sessions[0].dishes, []);
   assert.deepEqual(week.days[0].inspections, []);
+  assert.deepEqual(week.days[0].sessions[0].photos, []);
   const empty = createKitchenRecordsApi({ client: fakeClient({ 'GET /nutrition/meal-photos/week': null }) });
   assert.deepEqual((await empty.getPhotoWeek({ campusId: '1' })).days, []);
+});
+
+// Shape theo BE MealPhotoWeekResponse.WeekSession: `photos` = mọi ảnh (cũ → mới), `photo` = ảnh mới nhất
+test('ảnh bữa cả tuần: giữ đủ danh sách photos khi bếp đăng nhiều ảnh một bữa', async () => {
+  const p33 = { id: '33', uploadedAt: '2026-11-30T07:40:00Z', uploaderName: 'Bếp CS1', onTime: true };
+  const p34 = { id: '34', uploadedAt: '2026-11-30T07:46:00Z', uploaderName: 'Bếp CS1', onTime: true };
+  const client = fakeClient({
+    'GET /nutrition/meal-photos/week': {
+      campusId: 1,
+      weekStart: '2026-11-30',
+      days: [
+        {
+          date: '2026-11-30',
+          sessions: [
+            { session: 'AFTERNOON', status: 'POSTED', photo: p34, photos: [p33, p34], dishes: [] },
+            { session: 'LUNCH', status: 'POSTED', photo: p33 },
+          ],
+        },
+      ],
+    },
+  });
+  const week = await createKitchenRecordsApi({ client }).getPhotoWeek({ campusId: '1', weekStart: '2026-11-30' });
+  assert.deepEqual(
+    week.days[0].sessions[0].photos.map((x) => x.id),
+    ['33', '34'],
+  );
+  // BE cũ chỉ trả `photo` ⇒ vẫn có 1 ảnh để hiển thị
+  assert.deepEqual(
+    week.days[0].sessions[1].photos.map((x) => x.id),
+    ['33'],
+  );
 });
 
 test('khung giờ ảnh: GET đọc, PUT chỉ gửi bữa đã điền, chặn giờ sai trước khi gọi BE', async () => {

@@ -18,7 +18,15 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { NutritionGroupList, NutritionSetupGroup, rangeLabel, versionState } from '@/components/menu-planning/NutritionSetupGroup';
 import { addDays, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { hasErrors, validateNutritionSetup } from '@/utils/menu-planning/menuPlanningValidation';
-import { APPLIED_STRUCTURE_COLUMNS, priceStatus, setupGroupInfo, toSetupForm, toSetupPayload } from '@/utils/menu-planning/nutritionSetup';
+import {
+  APPLIED_STRUCTURE_COLUMNS,
+  changedSetupGroups,
+  priceStatus,
+  setupErrorSummary,
+  setupGroupInfo,
+  toSetupForm,
+  toSetupPayload,
+} from '@/utils/menu-planning/nutritionSetup';
 import { setupCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { formatDate, todayInput } from '@/utils/format';
@@ -152,6 +160,8 @@ function NutritionSetupForYear({ schoolYear }) {
   const baseline = toSetupForm(items, today);
   const withoutStatus = (f) => JSON.stringify({ basis: f.basis, groups: f.groups.map(({ enabled, originalEnabled, ...g }) => g) });
   const statusOnly = usesApi && withoutStatus(form) === withoutStatus(baseline);
+  // Bảng Tổng quan hiện số đang sửa ⇒ đánh dấu nhóm chưa lưu để không bị hiểu là đã lưu
+  const unsaved = dirty ? changedSetupGroups(form, baseline) : new Set();
   const errors = { ...(submitted ? validateNutritionSetup(form, today, validateOpts) : {}), ...serverErrors };
   const err = (k) => errors[k];
   const groupHasError = (id) => Object.keys(errors).some((k) => k.startsWith(`${id}.`));
@@ -187,7 +197,7 @@ function NutritionSetupForYear({ schoolYear }) {
       // Chuyển tới nhóm tuổi đầu tiên có ô lỗi để thấy ngay ô cần sửa
       const firstBad = form.groups.find((g) => tableErrors.some((k) => k.startsWith(`${g.ageGroupId}.`)));
       if (firstBad) openGroup(firstBad.ageGroupId);
-      toast.error('Hãy kiểm tra các ô được đánh dấu.', 'Chưa lưu được');
+      toast.error(setupErrorMessage(tableErrors), 'Chưa lưu được');
       return;
     }
     if (usesApi) {
@@ -214,12 +224,20 @@ function NutritionSetupForYear({ schoolYear }) {
       if (e.details) setServerErrors(e.details);
       // Lỗi ngày áp dụng / lý do sửa ngay trong hộp; lỗi khác đóng hộp để sửa trên bảng
       if (!e.details?.effectiveFrom && !e.details?.reason) setConfirm(false);
-      toast.error(e, 'Không lưu được thay đổi');
+      const summary = e.details ? setupErrorSummary(Object.keys(e.details), form.groups, (id) => groupInfo(id).short) : '';
+      toast.error(summary ? `Kiểm tra lại – ${summary}.` : e, 'Không lưu được thay đổi');
     }
   };
 
   const setupOf = (ageGroupId) => items.find((s) => s.ageGroupId === ageGroupId);
   const groupInfo = (ageGroupId) => setupGroupInfo(setupOf(ageGroupId), ageGroupId);
+  // Nêu đúng nhóm và ô còn thiếu (kể cả nhóm chưa mở tới), không chỉ "kiểm tra các ô được đánh dấu"
+  const setupErrorMessage = (keys) => {
+    const summary = setupErrorSummary(keys, form.groups, (id) => groupInfo(id).short);
+    if (!summary) return 'Hãy kiểm tra các ô được đánh dấu.';
+    const missingPrice = keys.some((k) => k.endsWith('.price'));
+    return `Còn thiếu – ${summary}.${missingPrice ? ' Nhập giá hoặc tắt Áp dụng với nhóm chưa dùng.' : ''}`;
+  };
   const historyGroup = historyOf && setupOf(historyOf);
   const childCountOf = (ageGroupId) => setupOf(ageGroupId)?.childCount;
   const activeGroup = form.groups.find((g) => g.ageGroupId === groupKey) || form.groups[0];
@@ -290,7 +308,10 @@ function NutritionSetupForYear({ schoolYear }) {
                             </div>
                           </td>
                           <td className="center">
-                            <StatusBadge {...groupStatus(g)} />
+                            <div className="td-overview__status">
+                              <StatusBadge {...groupStatus(g)} />
+                              {unsaved.has(g.ageGroupId) && <StatusBadge tone="orange" label="Chưa lưu" />}
+                            </div>
                           </td>
                           {canEdit && (
                             <td className="cell--actions">

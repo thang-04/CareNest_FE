@@ -17,6 +17,8 @@ export function DayLockAlert({ sheet }) {
         <Unlock size={18} />
         <div>
           <b>{sheet.unlock.unlockedByName}</b> đã mở lại điểm danh lớp này đến <b>{formatDateTime(sheet.unlock.validUntil)}</b>.
+          {/* ATT-08: lý do mở lại bắt buộc, hiện cho GV biết cần sửa gì */}
+          {sheet.unlock.reason && <> Lý do: {sheet.unlock.reason}</>}
         </div>
       </div>
     );

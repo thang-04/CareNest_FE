@@ -54,6 +54,12 @@ export const balanceBlocks = (view) => [...new Set((view?.ageGroups || []).map((
 export const childrenOfCampus = (counts, campusId) =>
   counts.filter((c) => String(c.campusId) === String(campusId)).reduce((sum, c) => sum + Number(c.children || 0), 0);
 
+/** Nhãn nhóm dòng theo `storage` của thực phẩm (BE `FoodStorage`): hàng tươi đi chợ, hàng khô xuất kho. */
+export const storageGroupLabel = (storage) => (storage === 'DRY' ? 'Hàng khô · xuất kho' : 'Hàng tươi · đi chợ');
+
+/** Đưa hàng tươi lên trước hàng khô, giữ thứ tự BE trả trong mỗi nhóm (bảng hai cấp gom theo thứ tự xuất hiện). */
+export const withStorageOrder = (rows) => [...rows].sort((a, b) => Number(a.storage === 'DRY') - Number(b.storage === 'DRY'));
+
 /** Dòng bảng thực phẩm của một nhóm tuổi: số của BE kèm thông tin thực phẩm và gam theo từng bữa. */
 export const foodRowsOf = (view, ageGroupId) => {
   const foods = new Map(view.foods.map((f) => [String(f.foodId), f]));

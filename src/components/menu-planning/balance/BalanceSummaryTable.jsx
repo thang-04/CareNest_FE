@@ -1,14 +1,20 @@
+import { Link } from 'react-router-dom';
 import { DataTable } from '@/components';
 import { formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { baseUnitLabels } from '@/utils/menu-planning/foodUnits';
-import { formatAmount } from '@/utils/menu-planning/dayBalance';
+import { formatAmount, storageGroupLabel, withStorageOrder } from '@/utils/menu-planning/dayBalance';
 
-/** Tổng hợp mua hàng toàn trường và phần của từng điểm trường (BE chia, cộng lại đúng tổng). */
-export function BalanceSummaryTable({ view }) {
+/**
+ * Tổng hợp mua hàng toàn trường và phần của từng điểm trường (BE chia, cộng lại đúng tổng), chia hàng tươi / hàng khô.
+ * Chỉ để xem khi cân đối; phiếu in và xuất Excel nằm ở Đi chợ theo ngày. `marketHref` null khi lần đang xem chưa lưu
+ * (Đi chợ chỉ đọc bản đã lưu nên chưa mở được).
+ */
+export function BalanceSummaryTable({ view, marketHref }) {
   const foods = new Map(view.foods.map((f) => [String(f.foodId), f]));
-  const rows = view.summary.map((row) => ({ ...foods.get(String(row.foodId)), ...row }));
+  const rows = withStorageOrder(view.summary.map((row) => ({ ...foods.get(String(row.foodId)), ...row })));
   const amount = (quantity, total, unit) =>
     quantity == null ? `${formatAmount(Number(total) / 1000, 3)} ${baseUnitLabels(unit).big}` : formatAmount(quantity, 3);
+  const costOf = (items) => items.reduce((sum, r) => sum + Number(r.cost || 0), 0);
   const columns = [
     { key: 'name', header: 'Thực phẩm', render: (r) => <b>{r.name}</b> },
     { key: 'purchaseUnit', header: 'ĐVT' },
@@ -24,16 +30,43 @@ export function BalanceSummaryTable({ view }) {
     })),
     { key: 'cost', header: 'Tiền', className: 'money', render: (r) => formatMoney(Number(r.cost || 0)) },
   ];
-  const total = view.summary.reduce((sum, r) => sum + Number(r.cost || 0), 0);
   return (
     <section className="card">
       <div className="card__header">
-        <h2 className="card__title">Tổng hợp mua hàng cả trường</h2>
-        <span className="text-sm">
-          Tổng tiền: <b>{formatMoney(total)}</b>
-        </span>
+        <div>
+          <h2 className="card__title">Tổng hợp mua hàng cả trường</h2>
+          <div className="text-sm muted">
+            Số xem trước theo lần cân đối đang mở. Phiếu in và xuất Excel ở Đi chợ theo ngày (đọc bản đã lưu).
+          </div>
+        </div>
+        <div className="row">
+          <span className="text-sm">
+            Tổng tiền: <b>{formatMoney(costOf(rows))}</b>
+          </span>
+          {marketHref ? (
+            <Link className="btn btn--sm" to={marketHref}>
+              Mở Đi chợ theo ngày
+            </Link>
+          ) : (
+            <span className="text-sm muted">Lưu cân đối để mở Đi chợ theo ngày</span>
+          )}
+        </div>
       </div>
-      <DataTable columns={columns} rows={rows} rowKey="foodId" empty={{ title: 'Chưa có thực phẩm' }} />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey="foodId"
+        groupBy={(r) => (r.storage === 'DRY' ? 'DRY' : 'FRESH')}
+        groupLabel={(key, items) => (
+          <>
+            {storageGroupLabel(key)}{' '}
+            <span className="muted">
+              · {items.length} thực phẩm · {formatMoney(costOf(items))}
+            </span>
+          </>
+        )}
+        empty={{ title: 'Chưa có thực phẩm' }}
+      />
     </section>
   );
 }

@@ -29,7 +29,9 @@ test('Mở lại điểm danh: lọc điểm trường, đặt lại bộ lọc 
   assert.match(page, /const EMPTY_FILTERS = \{ campusId: '', classId: ''/);
   assert.match(page, /<CampusFilter[\s\S]*?campuses=\{campusOptions\}/);
   assert.match(page, /onClick=\{\(\) => setFilter\(\{ campusId: '', classId: ''/);
-  assert.match(page, /disabled=\{busy \|\| !yearOpen/);
+  // Năm không hoạt động: nút mở lại khóa kèm lý do (disabledReason), không khóa im lặng
+  assert.match(page, /const reopenBlocked = !yearOpen\s*\?\s*'Năm học đã kết thúc, không mở lại điểm danh\.'/);
+  assert.match(page, /disabledReason=\{reopenBlocked \|\| undefined\}/);
   assert.match(page, /yearClassIds\.has\(String\(item\.classId\)\)/);
 });
 

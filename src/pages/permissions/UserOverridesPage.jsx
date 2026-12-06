@@ -87,12 +87,13 @@ export default function UserOverridesPage() {
 
   return (
     <div className="page permission-center">
-      <Breadcrumb items={permissionCrumbs('Ngoại lệ giáo viên')} />
+      <Breadcrumb items={permissionCrumbs('Ngoại lệ nhân sự')} />
       <div className="page__head permission-page-head">
         <div>
-          <h1 className="page__title">Ngoại lệ giáo viên</h1>
+          <h1 className="page__title">Ngoại lệ nhân sự</h1>
           <p className="text-sm text-2">
-            Giáo viên được cấp thêm (+) hoặc thu hồi (-) quyền so với mặc định. Phó hiệu trưởng giao việc ở màn Phân công Phó hiệu trưởng.
+            Giáo viên và Phó hiệu trưởng được cấp thêm (+) hoặc thu hồi (-) quyền so với mặc định. Quyền giáo viên sửa tại đây; quyền Phó
+            hiệu trưởng theo việc được giao, bấm sửa sẽ mở màn Phân công Phó hiệu trưởng.
           </p>
         </div>
         <div className="page__actions">
