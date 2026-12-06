@@ -5,7 +5,7 @@ import { FoodInfoModal } from '@/components/menu-planning/FoodInfoModal';
 import { NumberCell } from '@/components/menu-planning/balance/NumberCell';
 import { MEAL_SESSION_LABELS, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { baseUnitLabels } from '@/utils/menu-planning/foodUnits';
-import { formatAmount, foodRowsOf } from '@/utils/menu-planning/dayBalance';
+import { formatAmount, foodRowsOf, storageGroupLabel, withStorageOrder } from '@/utils/menu-planning/dayBalance';
 
 const money = (value) => (value == null ? '—' : formatMoney(Number(value)));
 
@@ -21,7 +21,7 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
   const [showCalc, setShowCalc] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [info, setInfo] = useState(null);
-  const rows = foodRowsOf(view, group.ageGroupId);
+  const rows = withStorageOrder(foodRowsOf(view, group.ageGroupId));
   const children = view.groups.find((g) => String(g.ageGroupId) === String(group.ageGroupId))?.children ?? 0;
   const edit = (foodId, change) => onEdit({ ageGroupId: group.ageGroupId, foodId, ...change });
 
@@ -144,7 +144,7 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
           groupBy={(r) => (r.storage === 'DRY' ? 'DRY' : 'FRESH')}
           groupLabel={(key, items) => (
             <>
-              {key === 'DRY' ? 'Kho khô' : 'Đi chợ'}{' '}
+              {storageGroupLabel(key)}{' '}
               <span className="muted">
                 · {items.length} thực phẩm · {money(groupCost(items))}
               </span>

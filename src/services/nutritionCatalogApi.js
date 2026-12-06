@@ -317,7 +317,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     contractStart: s.contractStart || '',
     contractEnd: s.contractEnd || '',
     contractStatus: s.contractStatus || 'NONE',
-    // BE chưa nối phiếu nhập kho với nhà cung cấp
+    // Phiếu nhập của NCC màn chi tiết tải riêng từ kho khô (useSupplierReceipts)
     receiptCount: null,
     receipts: [],
   });
