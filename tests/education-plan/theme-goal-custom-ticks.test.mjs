@@ -106,3 +106,9 @@ test('goal labels by id fall back to MT number', async () => {
   assert.equal(goalColumnLabel({ goalNo: 3, label: 'tc1.3' }), 'tc1.3');
   assert.equal(goalColumnLabel({ goalNo: 3 }), '3');
 });
+
+// Đổi chủ đề/lớp trên cùng trang sau khi chọn "Không lưu": nháp chủ đề trước không được giữ sang trang mới
+test('theme page drops the previous draft when class or theme changes', async () => {
+  const page = await readFile(new URL('../../src/pages/education-plan/ClassThemePlanPage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /if \(docKey !== `\$\{classId\}:\$\{themeId\}`\) \{\s+setDocKey\([^)]*\);\s+setDraft\(null\);\s+setDirty\(false\);/);
+});

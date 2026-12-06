@@ -74,6 +74,13 @@ function ThemePlanInner() {
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:theme:${classId}`);
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // Đổi lớp/chủ đề trên cùng trang (vd. chọn "Không lưu" khi sang chủ đề khác) thì bỏ nháp cũ, không để nháp chủ đề trước hiện/lưu sang
+  const [docKey, setDocKey] = useState(`${classId}:${themeId}`);
+  if (docKey !== `${classId}:${themeId}`) {
+    setDocKey(`${classId}:${themeId}`);
+    setDraft(null);
+    setDirty(false);
+  }
   // Chỗ ThemePlanBody đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('theme', saved, ctx, classThemePlans, { themeId });
