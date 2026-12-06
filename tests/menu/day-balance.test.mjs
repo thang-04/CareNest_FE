@@ -4,6 +4,7 @@ import { test } from 'node:test';
 const { createDayBalanceApi } = await import('@/services/dayBalanceApi');
 const { balanceBlocks, childrenOfCampus, dayOffOf, dayState, foodRowsOf, mealGroupsOf, nutritionTableOf, toBalanceRequest, verdictOf } =
   await import('@/utils/menu-planning/dayBalance');
+const { storageGroupLabel, withStorageOrder } = await import('@/utils/menu-planning/dayBalance');
 
 const view = () => ({
   date: '2026-11-23',
@@ -174,4 +175,19 @@ test('bảng cân đối ghi đơn vị gốc theo từng thực phẩm: g thàn
     rows.map((r) => baseUnitLabels(r.unit).big),
     ['lít', 'kg'],
   );
+});
+
+test('bảng thực phẩm cân đối: hàng tươi lên trước hàng khô, giữ thứ tự BE trong mỗi nhóm', () => {
+  const rows = [
+    { foodId: 1, storage: 'DRY' },
+    { foodId: 2, storage: 'FRESH' },
+    { foodId: 3, storage: 'DRY' },
+    { foodId: 4, storage: 'FRESH' },
+  ];
+  assert.deepEqual(
+    withStorageOrder(rows).map((r) => r.foodId),
+    [2, 4, 1, 3],
+  );
+  assert.equal(storageGroupLabel('DRY'), 'Hàng khô · xuất kho');
+  assert.equal(storageGroupLabel('FRESH'), 'Hàng tươi · đi chợ');
 });
