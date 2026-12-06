@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, Modal } from '@/components/education-plan/eduUi';
+import { Card, Notice } from '@/components/education-plan/eduUi';
+import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { Cell, focusCell } from '@/components/education-plan/planUi';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
 import { domainRoman, numberGoals } from '@/models/education-plan/goalTable';
@@ -272,7 +273,6 @@ export function ThemePlanBody({
   const [foldedGoals, setFoldedGoals] = useState(false);
   const [foldedEnv, setFoldedEnv] = useState(false);
   const [showGoalModal, setShowGoalModal] = useState(false);
-  const [goalInfo, setGoalInfo] = useState(null);
 
   const currentTheme = yearPlan?.themes?.find((t) => t.id === themeId) || { id: themeId, name: '' };
 
@@ -302,19 +302,10 @@ export function ThemePlanBody({
       >
         <div className="card__body">
           {missingGoals.length > 0 && (
-            <div className="alert alert--danger mb-8" role="alert">
-              <span>
-                {missingGoals.map((g, i) => (
-                  <Fragment key={g.id}>
-                    {i > 0 && ', '}
-                    <Button variant="link" onClick={() => setGoalInfo(g)}>
-                      {g.label}
-                    </Button>
-                  </Fragment>
-                ))}{' '}
-                chưa thuộc chủ đề nào của lớp. Cần đưa vào một chủ đề, nếu không cuối năm sẽ không gửi duyệt được vì còn mục tiêu chưa dạy.
-              </span>
-            </div>
+            <Notice>
+              <GoalLinks goals={missingGoals} /> chưa thuộc chủ đề nào của lớp. Cần đưa vào một chủ đề, nếu không cuối năm sẽ không gửi
+              duyệt được vì còn mục tiêu chưa dạy.
+            </Notice>
           )}
           {/* Gọn một dòng: một nút "Thao tác" trong card gom lấy/gợi ý hoạt động và mục tiêu của chủ đề (Tiền 18/11/2026) */}
           {editable && (
@@ -401,20 +392,6 @@ export function ThemePlanBody({
               onSubmit={runRewrite}
               onClose={() => !rewrite.busy && setRewrite({ scope: null, busy: false })}
             />
-          )}
-          {goalInfo && (
-            <Modal title={`Mục tiêu ${goalInfo.label}`} onClose={() => setGoalInfo(null)}>
-              <p className="muted text-sm">{goalInfo.domain}</p>
-              <p>{goalInfo.text}</p>
-              <div>
-                <strong>Nội dung</strong>
-                <ul>
-                  {goalInfo.contents.map((c, i) => (
-                    <li key={i}>{c}</li>
-                  ))}
-                </ul>
-              </div>
-            </Modal>
           )}
           {showGoalModal && (
             <ThemeGoalPickerModal

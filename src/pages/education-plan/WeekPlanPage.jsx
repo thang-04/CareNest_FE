@@ -482,7 +482,6 @@ export function WeekPlanInner({
       cards,
       weeks.filter((w) => w.theme.id === week.theme.id).map((w) => ({ start: w.start, offDays: w.offDays, doc: docOfWeek(w) })),
     ),
-    onOpenCoverage: () => guard.leave(planPath(`/education/class/${classId}/themes/${week.theme.id}?tab=coverage`)),
   };
   // FR-014: "Tạo thẻ từ hoạt động này" — kế hoạch chủ đề còn sửa được thì thêm thẻ vào đó (lưu chủ đề trước); đang sửa tuần
   // theo kế hoạch giáo dục ngày thì thẻ lưu kèm bản tuần của hồ sơ, nhãn "bổ sung theo kế hoạch giáo dục ngày"

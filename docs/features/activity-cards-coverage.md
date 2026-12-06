@@ -21,7 +21,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Ô gõ tay: chip đỏ "Chưa gắn MT" + nút "Gán mục tiêu" (đổi tên từ "Tạo thẻ từ hoạt động này", Tiền 14/11/2026). Trang Kế hoạch tuần: thẻ thêm vào kế hoạch chủ đề (lưu chủ đề
   ngay), ô trỏ tới thẻ, tuần lưu khi bấm Lưu. Trang ngày (sửa theo hồ sơ): thẻ lưu kèm `day.content.week.cards`, nhãn "Bổ sung theo
   kế hoạch giáo dục ngày".
-- Dòng tổng dưới bảng: lượt xếp, MT tuần phủ, ô gõ tay chưa MT, MT cả chủ đề đã phủ/tổng, MT còn thiếu (link tab Bảng phủ MT).
+- Dòng tổng dưới bảng: lượt xếp, MT tuần phủ, ô gõ tay chưa MT, MT cả chủ đề đã phủ/tổng, MT còn thiếu: mỗi số MT là link xanh mở chi tiết MT (lĩnh vực, câu MT, nội dung) (Tiền 06/12/2026, thay link sang tab Bảng phủ MT).
 
 ## Tab "Bảng phủ MT" (`CoverageTab`, `?tab=coverage` của trang kế hoạch chủ đề)
 

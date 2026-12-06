@@ -139,7 +139,14 @@ export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) =
         let block = blocks.at(-1);
         if (!block || block.domain !== d.name || block.sub !== sub) blocks.push((block = { domain: d.name, sub, goals: [] }));
         // label: nhãn tổ tự đặt cho MT (vd. "tc1.1"), không có thì MTn
-        block.goals.push({ id: r.id, no: numbers[r.id], label: goalDisplayLabel(r, numbers[r.id]), text: r.text, contents });
+        block.goals.push({
+          id: r.id,
+          no: numbers[r.id],
+          label: goalDisplayLabel(r, numbers[r.id]),
+          text: r.text,
+          contents,
+          domain: d.name,
+        });
       });
     });
   return blocks;

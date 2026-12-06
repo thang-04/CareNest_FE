@@ -49,6 +49,7 @@ import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/rev
 import { SelectField } from '@/components';
 import { AiEditDayModal } from '@/components/education-plan/AiEditDayModal';
 import { applyCellChanges } from '@/models/education-plan/aiEdit.mjs';
+import { GoalLinks } from '@/components/education-plan/GoalLinks';
 
 /**
  * Ô của kế hoạch tuần có gợi ý hoạt động từ kế hoạch chủ đề (lọc theo loại giờ của dòng). Chọn gợi ý thì ghi nội dung
@@ -335,15 +336,7 @@ export function WeekTab({
           {summary.theme.missing.length > 0 && (
             <span className="text-warning">
               {' '}
-              · còn thiếu{' '}
-              {/* Sang tab Bảng phủ MT qua guard của trang (hỏi khi còn thay đổi chưa lưu); điều hướng bằng nút, không đặt liên kết */}
-              {summary.onOpenCoverage ? (
-                <button type="button" className="link-btn ga-mt-link" onClick={summary.onOpenCoverage}>
-                  {summary.theme.missing.map((g) => g.label ?? `MT${g.no}`).join(', ')}
-                </button>
-              ) : (
-                summary.theme.missing.map((g) => g.label ?? `MT${g.no}`).join(', ')
-              )}
+              · còn thiếu <GoalLinks goals={summary.theme.missing} />
             </span>
           )}
         </p>
