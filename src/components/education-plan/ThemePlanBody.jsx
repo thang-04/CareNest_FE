@@ -302,7 +302,7 @@ export function ThemePlanBody({
         onToggle={() => setFoldedGoals((v) => !v)}
       >
         <div className="card__body">
-          {/* Một hàng (Tiền 06/12/2026): cảnh báo MT bên trái; bên phải menu Mục tiêu và menu AI thay 4 nút rời */}
+          {/* Một hàng (Tiền 06/12/2026): cảnh báo MT bên trái; bên phải menu Mục tiêu và menu AI; Khôi phục mặc định hỏi xác nhận */}
           {(editable || missingGoals.length > 0) && (
             <div className="ga-theme-goal-head mb-8 row row--wrap row--middle gap-2">
               {missingGoals.length > 0 && (
@@ -311,11 +311,6 @@ export function ThemePlanBody({
                 </p>
               )}
               <span className="spacer" />
-              {editable && hasCustomTicks && (
-                <span className="chip chip--orange text-sm" title="Mục tiêu đã được tùy chỉnh khác với Kế hoạch năm">
-                  Đã tùy chỉnh
-                </span>
-              )}
               {editable && (
                 <RowMenu
                   label="Mục tiêu"
@@ -324,7 +319,19 @@ export function ThemePlanBody({
                   className="btn btn--sm btn--outline-primary"
                   items={[
                     { label: 'Tùy chọn mục tiêu', icon: Adjustments, onClick: () => setShowGoalModal(true) },
-                    { label: 'Khôi phục mặc định', icon: RotateCcw, onClick: resetToDefault, disabled: !hasCustomTicks },
+                    {
+                      label: 'Khôi phục mặc định',
+                      icon: RotateCcw,
+                      onClick: resetToDefault,
+                      disabled: !hasCustomTicks,
+                      danger: true,
+                      confirm: {
+                        title: 'Khôi phục mục tiêu mặc định?',
+                        message:
+                          'Mục tiêu và nội dung của chủ đề này sẽ trở về như kế hoạch tổ; các tùy chọn mục tiêu đã chỉnh sẽ mất khi lưu.',
+                        confirmLabel: 'Khôi phục',
+                      },
+                    },
                   ]}
                 />
               )}
