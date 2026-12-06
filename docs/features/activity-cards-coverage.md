@@ -38,7 +38,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
 - Mỗi ngày: dòng "MT trong ngày" (chip MT); mục có hoạt động gõ tay có chip "chưa gắn MT"; ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
-- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`).
+- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
 
 ## Kế hoạch giáo dục chủ đề (`ClassPlanPage`)
 

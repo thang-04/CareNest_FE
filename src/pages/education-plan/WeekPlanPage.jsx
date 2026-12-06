@@ -12,6 +12,7 @@ import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ChalkboardTeacher, Copy, FileDown, ListChecks, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
 import { ReviewAssistPanel } from '@/components/education-plan/ReviewAssistPanel';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
@@ -786,7 +787,16 @@ export function WeekPlanInner({
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
         {days && goalErr.length > 0 && (
           <p className="text-danger text-sm text-right" role="alert">
-            MT chưa được dạy ngày nào: {goalErr.map((g) => labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo)).join(', ')}
+            MT chưa được dạy ngày nào:{' '}
+            <GoalLinks
+              goals={goalErr.map(
+                (g) =>
+                  goals.find((x) => String(x.id) === String(g.goalId)) || {
+                    id: g.goalId,
+                    label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
+                  },
+              )}
+            />
           </p>
         )}
         {day < 0 && dayPage ? (
