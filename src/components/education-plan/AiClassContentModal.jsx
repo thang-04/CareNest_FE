@@ -33,7 +33,7 @@ export function AiClassContentModal({ scopeLabel, lostCards, usedCellsOf, busy, 
         <TextAreaField
           label="Yêu cầu cho AI (không bắt buộc)"
           placeholder="Vd. lớp chỉ có ít khối gỗ; viết ngắn gọn hơn; thêm trò chơi vận động"
-          hint="Ghi điều bạn muốn AI làm, không ghi tên trẻ. Để trống thì AI chọn lại nội dung theo chương trình và kho tham khảo; viết lại một dòng thì AI viết cho rõ hơn."
+          hint="Không ghi tên trẻ."
           rows={4}
           maxLength={SITUATION_MAX}
           value={situation}
