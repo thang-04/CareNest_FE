@@ -153,9 +153,6 @@ function Presentation() {
         </ResponsiveToolbar>
       </div>
       <div className="ga-teaching-meta">
-        <p className="page__desc">
-          {cls.name} · {date}
-        </p>
         {doc.status !== 'approved' && doc.status !== 'APPROVED' && (
           <Notice tone="info">Đây là bản chưa hoàn tất phê duyệt. Chế độ dạy học không thay đổi trạng thái hồ sơ.</Notice>
         )}
