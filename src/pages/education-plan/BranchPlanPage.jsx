@@ -65,6 +65,9 @@ import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
  * Tháng | Chủ đề (gộp dòng) | Chủ đề nhánh (giáo viên gõ) | Tuần (đánh số cả năm, dòng nghỉ) | Ghi chú.
  * Lịch nhánh gửi/duyệt theo học kỳ ở trang Kế hoạch giáo dục chủ đề (spec 004); trang này chỉ để sửa, không liên kết sang trang khác.
  */
+// EDU-47: Tiền 08/12/2026 tạm ẩn Nhập file chủ đề nhánh trên UI, giữ code để bật lại
+const BRANCH_IMPORT_ENABLED = false;
+
 export default function BranchPlanPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
@@ -500,7 +503,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
         />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác chủ đề nhánh">
           <div className="ga-year-toolbar__group">
-            {editable && (
+            {BRANCH_IMPORT_ENABLED && editable && (
               <button
                 type="button"
                 className="btn btn--sm btn--outline-primary"
@@ -845,7 +848,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
           )}
         </div>
       </Card>
-      {importContext && (
+      {BRANCH_IMPORT_ENABLED && importContext && (
         <ImportBranchFileModal
           {...importContext}
           user={user}
