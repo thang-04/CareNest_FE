@@ -1123,9 +1123,28 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   --tone-line: var(--color-danger);
 }
 /* Toàn màn hình: ẩn thanh đầu trang (không che nội dung); thoát bằng Esc hoặc nút ở cụm nút góc dưới */
-.ga-teaching:fullscreen {
+/* .ga-page.ga-teaching: thắng rule .ga-page:has(.ga-year-toolbar) bỏ lề trên; khung trình chiếu cao kín màn, nút ở đáy khung */
+.ga-page.ga-teaching:fullscreen {
+  display: flex;
+  flex-direction: column;
   overflow: auto;
   padding: var(--space-8);
+}
+.ga-teaching:fullscreen .ga-teaching-layout {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.ga-teaching:fullscreen .ga-teaching-nav {
+  max-height: none;
+  align-content: start;
+}
+.ga-teaching:fullscreen .ga-teaching-stage {
+  display: flex;
+  flex-direction: column;
+}
+.ga-teaching:fullscreen .ga-teaching-controls {
+  margin-top: auto;
 }
 .ga-teaching:fullscreen .ga-sticky-head,
 .ga-teaching:fullscreen .ga-teaching-meta {
