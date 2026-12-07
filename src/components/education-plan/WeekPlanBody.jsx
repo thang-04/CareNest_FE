@@ -20,7 +20,6 @@ import {
   WEEKDAY_LABELS,
   activitiesForRow,
   activityBody,
-  assignLine,
   cellLinesOf,
   copyMergedRows,
   insertCellLine,
@@ -57,7 +56,7 @@ import { applyCellChanges } from '@/models/education-plan/aiEdit.mjs';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 
 /**
- * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán" để chọn thẻ
+ * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán mục tiêu" mở hộp thẻ
  * của kế hoạch chủ đề (giữ chữ cô viết) hoặc tạo thẻ mới. MT luôn theo thẻ (BE:EDU-78). Ô chọn dưới cùng thêm nhanh thẻ thành dòng mới.
  */
 function ActivityCell({
@@ -70,7 +69,6 @@ function ActivityCell({
   placeholder,
   head = null,
   onPick,
-  onAssign,
   flagOf = () => null,
   goalsOfPick = (p) => (p.goalId != null ? [{ id: p.goalId, no: p.goalNo }] : []),
   onCreateCard = null,
@@ -78,7 +76,6 @@ function ActivityCell({
   changed = false,
 }) {
   const ref = useRef(null);
-  const [open, setOpen] = useState(null);
   const pickedIds = new Set(picks.map((p) => p.cardId ?? p.id));
   const lines = cellLinesOf(value, editable);
   const lineOf = (line) => {
@@ -111,10 +108,6 @@ function ActivityCell({
     if (k < lines.length - 1) onChange(insertCellLine(lines, k));
     focusLine(k + 1);
   };
-  const groups = [
-    ['Cùng loại giờ', suggestions.filter((a) => !a.other)],
-    ['Khác', suggestions.filter((a) => a.other)],
-  ].filter(([, list]) => list.length);
   return (
     <div ref={ref} className="ga-act-cell">
       {head}
@@ -124,8 +117,8 @@ function ActivityCell({
         const tag = p && mtTag(p, 'mt');
         return (
           <Fragment key={k}>
-            {/* MT / "Gán" ngay sau chữ của dòng, cách một khoảng (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
-            <div className="row row--wrap row--middle gap-1">
+            {/* MT / "Gán mục tiêu" ngay sau chữ của dòng, cách khoảng hai dấu cách (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
+            <div className="row row--wrap row--middle">
               <Cell
                 editable={editable}
                 value={line}
@@ -138,55 +131,17 @@ function ActivityCell({
               />
               {tag ||
                 (editable && line.trim() && (
+                  // Bấm mở hộp thẻ ngay (Tiền 08/12/2026): dòng đang theo thẻ ⇒ sửa thẻ đó để gắn MT; gõ tay ⇒ tạo thẻ từ dòng
                   <button
                     type="button"
                     className="link-btn ga-mt-link"
-                    title="Chọn hoạt động của kế hoạch chủ đề để dòng có mục tiêu"
-                    aria-expanded={open === k}
-                    onClick={() => setOpen(open === k ? null : k)}
+                    title="Gắn mục tiêu cho hoạt động của dòng này"
+                    onClick={() => (p && onEditCard ? onEditCard(p, line.trim()) : onCreateCard?.(line.trim()))}
                   >
-                    Gán
+                    Gán mục tiêu
                   </button>
                 ))}
             </div>
-            {editable && open === k && (
-              <div className="ga-act-cell__foot">
-                <div className="ga-act-pick">
-                  <SelectField
-                    autoFocus
-                    value=""
-                    aria-label={`Gán mục tiêu cho dòng ${k + 1}`}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setOpen(null);
-                      if (v === 'new') onCreateCard?.(line.trim());
-                      else if (v === 'edit') onEditCard?.(p, line.trim());
-                      else {
-                        const a = suggestions.find((x) => String(x.id) === v);
-                        if (a) onAssign(line, a);
-                      }
-                    }}
-                  >
-                    <option value="">Chọn hoạt động để gán mục tiêu…</option>
-                    {groups.map(([group, list]) => (
-                      <optgroup key={group} label={group}>
-                        {list.map((a) => (
-                          <option key={a.id} value={String(a.id)} title={a.text}>
-                            {a.goalLabels?.length ? a.goalLabels.join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                    {/* Thẻ đang chọn ở dòng chưa có MT: gắn MT cho chính thẻ đó (MT theo thẻ, BE:EDU-78) */}
-                    {p && onEditCard && <option value="edit">Gắn mục tiêu cho hoạt động đang chọn…</option>}
-                    {onCreateCard && <option value="new">+ Tạo thẻ mới từ dòng này…</option>}
-                  </SelectField>
-                  <span className="ga-act-pick__label" aria-hidden="true">
-                    <span>Chọn hoạt động để gán mục tiêu…</span>
-                  </span>
-                </div>
-              </div>
-            )}
           </Fragment>
         );
       })}
@@ -268,7 +223,7 @@ function LabelTable({ rows, editable = false }) {
 
 // Độ rộng ô nhập một dòng theo số chữ (giá trị động); dài hơn ô thì xuống dòng trong ô
 const lineWidth = (line, placeholder = '') => ({
-  width: `${Math.max(String(line).length, String(placeholder || '').length, 4) + 1}ch`,
+  width: `${Math.max(String(line).length, String(placeholder || '').length, 4)}ch`,
   maxWidth: '100%',
 });
 
@@ -342,14 +297,6 @@ export function WeekTab({
       } else g.days[day] = add(g.days[day]);
       return d;
     });
-  // Gán thẻ cho một dòng đã gõ (Tiền 08/12/2026): giữ chữ, dòng nhận MT của thẻ
-  const assign = (r, day, line, a) =>
-    update((d) => {
-      const key = cellKey(r.key, day);
-      if (d.unlinked?.[key]) d.unlinked[key] = d.unlinked[key].filter((x) => x !== a.id);
-      d.picks = { ...(d.picks || {}), [key]: assignLine(d.picks?.[key] || [], line, pickOf(a)) };
-      return d;
-    });
   // FR-009: một thẻ xếp được nhiều ô, nhiều tuần nên luôn gợi ý đủ thẻ
   const cellProps = (r, day) => ({
     editable: typeof day === 'number' ? dayEditable(day) : editable,
@@ -360,7 +307,6 @@ export function WeekTab({
     onCreateCard: onCreateCard && ((text) => onCreateCard(r, day, text)),
     onEditCard: onEditCard && ((pick, line) => onEditCard(r, day, pick, line)),
     onPick: (a) => pick(r, day, a),
-    onAssign: (line, a) => assign(r, day, line, a),
     flagOf,
   });
   return (
