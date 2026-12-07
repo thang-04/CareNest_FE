@@ -1098,79 +1098,186 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+/* Trang Dạy học ngày này (Tiền 07/12/2026): mỗi mục một màu + biểu tượng, chữ to, nút lớn để cô bấm khi trình chiếu cho trẻ */
 .ga-teaching {
   background: var(--color-surface-muted);
 }
+.ga-teaching [data-tone='info'] {
+  --tone-bg: var(--color-info-bg);
+  --tone-fg: var(--color-info-fg);
+  --tone-line: var(--color-info);
+}
+.ga-teaching [data-tone='success'] {
+  --tone-bg: var(--color-success-bg);
+  --tone-fg: var(--color-success-fg);
+  --tone-line: var(--color-success);
+}
+.ga-teaching [data-tone='warning'] {
+  --tone-bg: var(--color-warning-bg);
+  --tone-fg: var(--color-warning-fg);
+  --tone-line: var(--color-warning);
+}
+.ga-teaching [data-tone='rose'] {
+  --tone-bg: var(--color-danger-bg);
+  --tone-fg: var(--color-danger-fg);
+  --tone-line: var(--color-danger);
+}
+/* Toàn màn hình không còn header ứng dụng: thanh đầu trang dính sát mép trên, không bị đẩy xuống cắt ngang nội dung */
 .ga-teaching:fullscreen {
   overflow: auto;
-  padding: var(--space-6);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+.ga-teaching:fullscreen .ga-sticky-head {
+  top: 0;
+  background: var(--color-surface-muted);
+}
+.ga-teaching:fullscreen .ga-teaching-meta {
+  display: none;
 }
 .ga-teaching-layout {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr);
   gap: var(--space-6);
   align-items: start;
 }
 .ga-teaching-nav {
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  display: grid;
+  gap: var(--space-3);
   max-height: 80vh;
   overflow: auto;
 }
-.ga-teaching-nav h2 {
-  margin: 0 0 var(--space-4);
-}
-.ga-teaching-activity {
-  display: grid;
-  gap: var(--space-2);
+.ga-teaching-nav .ga-teaching-activity {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  height: auto;
+  min-height: var(--space-16);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
-  width: 100%;
-  padding: var(--space-4);
-  margin-bottom: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  white-space: normal;
+  border: 2px solid transparent;
+  border-radius: var(--radius-2xl);
   background: var(--color-surface);
   color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
 }
-.ga-teaching-activity.is-selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+.ga-teaching-nav .ga-teaching-activity:hover:not(:disabled) {
+  border-color: var(--tone-line);
+}
+.ga-teaching-nav .ga-teaching-activity.is-selected {
+  border-color: var(--tone-line);
+  background: var(--tone-bg);
+}
+.ga-teaching-activity__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ga-teaching-activity__name {
+  font-size: var(--fs-lg);
+  line-height: 1.4;
+}
+.ga-teaching-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-full);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+.ga-teaching-activity.is-selected .ga-teaching-icon {
+  background: var(--color-surface);
+}
+.ga-teaching-icon--lg {
+  width: var(--space-16);
+  height: var(--space-16);
 }
 .ga-teaching-mt {
+  margin: 0;
+  font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--tone-fg);
 }
 .ga-teaching-stage {
   min-width: 0;
   padding: var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-top: var(--space-2) solid var(--tone-line);
+  border-radius: var(--radius-3xl);
+}
+.ga-teaching-steps {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.ga-teaching-steps li {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: 2px solid var(--tone-line);
+  border-radius: var(--radius-full);
+  font-weight: 700;
+  color: var(--tone-fg);
+  background: var(--color-surface);
+}
+.ga-teaching-steps li.is-done {
+  background: var(--tone-bg);
+}
+.ga-teaching-steps li.is-current {
+  border-color: var(--tone-fg);
+  background: var(--tone-fg);
+  color: var(--color-surface);
+  transform: scale(1.15);
+}
+.ga-teaching-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 .ga-teaching-title {
-  font-size: clamp(1.5rem, 3vw, 2.5rem);
-  line-height: 1.3;
+  margin: var(--space-1) 0 0;
+  font-size: clamp(1.75rem, 3.5vw, 3rem);
+  line-height: 1.25;
   white-space: pre-wrap;
-  margin-bottom: var(--space-6);
 }
 .ga-teaching-controls {
   justify-content: space-between;
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-4);
 }
+.ga-teaching-controls button {
+  min-height: var(--space-12);
+  padding: 0 var(--space-6);
+  font-size: var(--fs-lg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ga-teaching-steps li.is-current {
+    transform: none;
+  }
+}
 @media (max-width: 800px) {
   .ga-teaching-layout {
     grid-template-columns: 1fr;
   }
   .ga-teaching-nav {
-    max-height: 35vh;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(200px, 1fr);
+    max-height: none;
+    overflow-x: auto;
   }
   .ga-teaching-stage {
     padding: var(--space-4);
+  }
+  .ga-teaching-icon--lg {
+    width: var(--space-12);
+    height: var(--space-12);
   }
 }
 /* Điện thoại không có phím mũi tên: ẩn gợi ý phím (chữ thừa giữa 2 nút điều hướng) */
