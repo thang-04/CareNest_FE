@@ -12,16 +12,8 @@ import { AiBrief } from '@/components/menu-planning/AiBrief';
 import { MenuAiMissingFoods } from '@/components/menu-planning/MenuAiMissingFoods';
 import { MenuAiWeekEditor } from '@/components/menu-planning/MenuAiWeekEditor';
 import { useMenuAiDraftEditor } from '@/hooks/menu-planning/useMenuAiDraftEditor';
-import { useMenuTemplates } from '@/hooks/menu-planning/useMenuTemplates';
 import { menuAiDraftApi } from '@/services/menuAiDraftApi';
-import {
-  MEAL_BLOCK_LABELS,
-  MEAL_SESSION_LABELS,
-  MENU_AI_KIND,
-  RECORD_STATUS,
-  formatMoney,
-  weekLabel,
-} from '@/models/menu-planning/menuPlanningConstants';
+import { MEAL_BLOCK_LABELS, MEAL_SESSION_LABELS, MENU_AI_KIND, formatMoney, weekLabel } from '@/models/menu-planning/menuPlanningConstants';
 import { fixOptions, isPendingDraft, isUnmetDraft } from '@/utils/menu-planning/menuAiDraft';
 import { dayBlockItems, evaluationGroups } from '@/utils/menu-planning/mealPlanGrid';
 import { toGridRequest } from '@/utils/menu-planning/menuAiDraftGrid';
@@ -55,15 +47,6 @@ export function MenuAiWeekModal({ open, onClose, block, week, plan, dirty, onApp
   const blockLabel = MEAL_BLOCK_LABELS[block] || block;
   const options = fixOptions(plan, block);
   const target = options.find((o) => o.key === fixKey);
-  // Các tab mùa lấy từ nhãn mùa của bộ thực đơn mẫu đang dùng của khối: BE đối chiếu mùa theo đúng nhãn này
-  const { data: templates } = useMenuTemplates({ block, status: RECORD_STATUS.ACTIVE });
-  const seasonTabs = useMemo(
-    () => [
-      { key: '', label: 'Không chọn' },
-      ...[...new Set((templates || []).map((t) => t.seasonLabel).filter(Boolean))].map((label) => ({ key: label, label })),
-    ],
-    [templates],
-  );
   // Ngân sách thực phẩm một ngày theo kết quả đánh giá BE của tuần (chưa có đánh giá ⇒ không hiện dòng này)
   const price = evaluationGroups(plan, block)
     .flatMap((g) => Object.values(g.byDate))
@@ -213,7 +196,6 @@ export function MenuAiWeekModal({ open, onClose, block, week, plan, dirty, onApp
             ]}
             season={season}
             onSeason={setSeason}
-            seasons={seasonTabs}
             wishes={wishes}
             onWishes={setWishes}
             wishHints={WISH_HINTS}

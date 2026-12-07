@@ -215,27 +215,29 @@ export default function DishDetailPage() {
           </>
         )}
         {tab === 'usage' && (
-          // Xếp dọc: bảng lịch sử dài cần cả bề ngang, không đứng cạnh thẻ thực đơn mẫu
+          // Xếp dọc: bảng lịch sử dài cần cả bề ngang, không đứng cạnh thẻ thực đơn mẫu (chỉ bản demo còn thực đơn mẫu)
           <>
-            <section className="card">
-              <div className="card__header">
-                <h2 className="card__title">Dùng trong thực đơn mẫu</h2>
-                <span className="chip chip--gray">{d.usedInMenus.length}</span>
-              </div>
-              <div className="card__body">
-                {d.usedInMenus.length === 0 ? (
-                  <span className="muted">Chưa có thực đơn mẫu nào.</span>
-                ) : (
-                  <span className="td-chips">
-                    {d.usedInMenus.map((m) => (
-                      <Link key={m.id} to={`/menu/menus/${m.id}`} className="chip chip--blue">
-                        {m.name}
-                      </Link>
-                    ))}
-                  </span>
-                )}
-              </div>
-            </section>
+            {d.usedInMenus && (
+              <section className="card">
+                <div className="card__header">
+                  <h2 className="card__title">Dùng trong thực đơn mẫu</h2>
+                  <span className="chip chip--gray">{d.usedInMenus.length}</span>
+                </div>
+                <div className="card__body">
+                  {d.usedInMenus.length === 0 ? (
+                    <span className="muted">Chưa có thực đơn mẫu nào.</span>
+                  ) : (
+                    <span className="td-chips">
+                      {d.usedInMenus.map((m) => (
+                        <Link key={m.id} to={`/menu/menus/${m.id}`} className="chip chip--blue">
+                          {m.name}
+                        </Link>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </section>
+            )}
             <HistoryCard history={d.history} />
           </>
         )}

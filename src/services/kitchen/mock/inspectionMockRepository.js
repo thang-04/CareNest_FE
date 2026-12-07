@@ -5,10 +5,12 @@ import {
   INSPECTION_STATUS,
   INSPECTION_TAB,
   INSPECTION_TAB_ORDER,
+  PAST_EDIT_REASON_MIN,
 } from '@/models/kitchen/inspectionConstants';
 import { MEAL_SESSION_LABELS } from '@/models/kitchen/kitchenRecordConstants';
 import { kitchenMockRepository as kitchen } from '@/services/kitchen/mock/kitchenMockRepository';
 import { canAccessCampus, canFillInspection, canViewInspection } from '@/utils/kitchen/kitchenPermissions';
+import { todayInput } from '@/utils/format';
 
 /*
  * BE giả của kiểm thực ba bước M1–M3 (P-27): khung mỗi mẫu lấy từ thực đơn công bố, suất đã xác nhận, kiểm nhận hàng tươi và phiếu
@@ -135,20 +137,6 @@ const skeletonOf = async (tab, { campusId, date }, user) => {
 
 const editableKeys = (tab) => INSPECTION_COLUMNS[tab].filter((c) => !c.readOnly).map((c) => c.key);
 
-// Mở ghi ngày cũ (INS-05) cần Hiệu trưởng duyệt là luật của BE; demo không khóa nên không có yêu cầu nào để xử lý
-const NO_APPROVAL = {
-  id: null,
-  locked: false,
-  status: null,
-  reason: '',
-  requestedByName: '',
-  decisionNote: '',
-  expiresAt: null,
-  canRequest: false,
-  canSelfOpen: false,
-};
-const APPROVAL_NOT_IN_DEMO = 'Chế độ demo không khóa ngày cũ nên chưa có duyệt mở mẫu. Dùng bản nối BE để thử.';
-
 const tabView = (tab, skeleton, record, canEdit) => {
   const stored = record?.rows || {};
   const rows = skeleton.map((base) => {
@@ -172,8 +160,6 @@ const tabView = (tab, skeleton, record, canEdit) => {
     signature: record?.signature || null,
     history: record?.history || [],
     header: { place: record?.header?.place || '', checkedAt: record?.header?.checkedAt || '' },
-    // Demo không khóa ngày cũ: INS-05 (HT duyệt mở) chỉ do BE kiểm
-    approval: { ...NO_APPROVAL },
     // Mẫu đã ký bị khóa; chỉ "Sửa lại" (kèm lý do) mới mở khóa
     canEdit: canEdit && !signed,
     canReopen: canEdit && signed,
@@ -242,18 +228,7 @@ export const inspectionMockRepository = {
         return [tab, tabView(tab, isSigned(record) && record.snapshot ? record.snapshot : skeletons[tab], record, canEdit)];
       }),
     );
-    return clone({ campusId, date, canEdit, canDecide: false, tabs });
-  },
-
-  /** Demo không khóa ngày cũ (INS-05 do BE kiểm): ba hàm duyệt chỉ để cùng tên với bản nối BE. */
-  async requestInspectionApproval() {
-    throw new ApiError(400, APPROVAL_NOT_IN_DEMO);
-  },
-  async getInspectionApprovals() {
-    return [];
-  },
-  async decideInspectionApproval() {
-    throw new ApiError(400, APPROVAL_NOT_IN_DEMO);
+    return clone({ campusId, date, canEdit, tabs });
   },
 
   /** Nhà cung cấp đang dùng để điền nhanh cột "Nơi cung cấp" của M1. */
@@ -272,10 +247,14 @@ export const inspectionMockRepository = {
   },
 
   /** Lưu nháp một mẫu chưa ký. Mẫu đã ký bị khóa. */
-  async saveInspectionTab({ campusId, date, tab, header, rows, version }, user) {
+  async saveInspectionTab({ campusId, date, tab, header, rows, version, reason }, user) {
     await delay();
     tabOrFail(tab);
     guardFill(user, campusId);
+    // INS-05: ngày đã qua ghi được, không cần duyệt, nhưng phải có lý do; lý do vào lịch sử biên bản
+    const pastReason = date < todayInput() ? String(reason || '').trim() : null;
+    if (pastReason !== null && pastReason.length < PAST_EDIT_REASON_MIN)
+      throw new ApiError(422, 'Nhập lý do sửa lại, ít nhất 3 ký tự', { reason: 'Nhập lý do ghi bù (ít nhất 3 ký tự).' });
     if (isSigned(recordOf(readDb(), campusId, date, tab)))
       throw new ApiError(409, 'Mẫu này đã ký nên đang khóa. Bấm "Sửa lại" và ghi lý do nếu cần chỉnh.');
     const skeleton = await skeletonOf(tab, { campusId, date }, user);
@@ -311,6 +290,11 @@ export const inspectionMockRepository = {
         record.updatedAt = nowIso();
         record.updatedByName = who(user);
         record.status = INSPECTION_STATUS.DRAFT;
+      }
+      const last = (record.history || []).at(-1);
+      // Tự lưu lặp cùng người, cùng lý do thì không ghi thêm dòng (như BE)
+      if (pastReason && !(last?.action === 'PAST_EDITED' && last.byName === who(user) && last.note === pastReason)) {
+        (record.history ||= []).push({ action: 'PAST_EDITED', at: nowIso(), byName: who(user), note: pastReason });
       }
       return clone({ version: record.version, status: record.status });
     });

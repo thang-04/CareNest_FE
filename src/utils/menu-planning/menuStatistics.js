@@ -15,11 +15,9 @@ export const dishNutrition = (dish, ageGroup) =>
     [ageGroup?.id, ageGroup?.code].some((key) => key != null && String(n.ageGroupId) === String(key)),
   ) || null;
 
-/** Đích của link cũ `/menu/statistics` (màn đã bỏ): mẫu ⇒ trang mẫu; còn lại ⇒ Cân đối khẩu phần cùng tuần/ngày. */
+/** Đích của link cũ `/menu/statistics` (màn đã bỏ): Cân đối khẩu phần cùng tuần/ngày; link theo mẫu thực đơn (đã bỏ) mở Cân đối khẩu phần. */
 export const legacyStatisticsTarget = (search) => {
   const params = new URLSearchParams(search);
-  const template = params.get('template');
-  if (template) return `/menu/templates/${encodeURIComponent(template)}`;
   const next = new URLSearchParams();
   ['week', 'date'].forEach((key) => params.get(key) && next.set(key, params.get(key)));
   const query = next.toString();

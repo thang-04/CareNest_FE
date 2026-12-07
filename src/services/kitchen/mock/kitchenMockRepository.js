@@ -1251,7 +1251,6 @@ const TX_LABEL = {
   OUT: 'Xuất tự động',
   RETURN: 'Hoàn kho',
   ADJUST: 'Điều chỉnh (dữ liệu cũ)',
-  [DISPOSAL_KIND.SUPPLIER_RETURN]: 'Xuất trả NCC',
   [DISPOSAL_KIND.WRITE_OFF]: 'Xuất hủy',
 };
 
@@ -1689,7 +1688,7 @@ const kitchenRepository = {
   },
 
   /* ---- Nhà cung cấp (BA 01): danh mục dùng chung hai cơ sở; HT quản lý, PHT xem và chọn khi nhập kho ---- */
-  /** Lô còn tồn của một điểm trường để lập phiếu xuất kho (trả NCC / xuất hủy); `expired` theo hôm nay. */
+  /** Lô còn tồn của một điểm trường để lập phiếu xuất hủy; `expired` theo hôm nay. */
   async getStockLots({ campusId }, user) {
     await delay();
     guard(canWriteStock(user, campusId));
@@ -1719,26 +1718,23 @@ const kitchenRepository = {
   },
 
   /*
-   * Xuất kho khô ngoài xuất tự động theo suất (đề xuất BA 24/11/2026, chưa có trong BE ⇒ BE cần endpoint thật):
-   * SUPPLIER_RETURN = trả NCC, chỉ lô còn hạn và đúng NCC đã giao; WRITE_OFF = xuất hủy lô hết hạn hoặc còn hạn bị hư hỏng (NUT-30). Cả hai bắt buộc
-   * lý do, trừ từng lô và tồn tổng, ghi lịch sử nhập/trừ; phiếu không sửa sau khi tạo.
+   * Xuất hủy kho khô ngoài xuất tự động theo suất (BE NUT-30): lô hết hạn hoặc còn hạn bị hư hỏng, bắt buộc lý do,
+   * trừ từng lô và tồn tổng, ghi lịch sử nhập/trừ; phiếu không sửa sau khi tạo.
    */
-  async createStockDisposal({ kind, campusId, supplierId = '', reason, lines = [] }, user) {
+  async createStockDisposal({ campusId, reason, lines = [] }, user) {
     await delay();
-    guard(canWriteStock(user, campusId) && !!DISPOSAL_KIND[kind]);
+    guard(canWriteStock(user, campusId));
     guardCampus(user, campusId);
+    const kind = DISPOSAL_KIND.WRITE_OFF;
     return writeDb((db) => {
       ensureSeeded(db);
-      const isReturn = kind === DISPOSAL_KIND.SUPPLIER_RETURN;
-      const supplier = isReturn ? (db.suppliers || []).find((s) => s.id === supplierId) : null;
-      if (isReturn && !supplier) invalid({ supplierId: 'Chọn nhà cung cấp nhận hàng trả.' });
       const lotById = Object.fromEntries(db.stockLots.filter((l) => l.campusId === campusId).map((l) => [l.id, l]));
       const date = todayInput();
-      invalid(validateStockDisposal({ kind, supplierId, reason, lines }, { lotById, today: date, supplierName: supplier?.name || '' }));
+      invalid(validateStockDisposal({ reason, lines }, { lotById }));
       const at = nowIso();
       const id = uid('ksd');
-      const seq = db.stockDisposals.filter((d) => d.campusId === campusId && d.date === date && d.kind === kind).length + 1;
-      const code = `${isReturn ? 'XT' : 'XH'}-${ymd(date)}-${campusCode(db, campusId)}-${String(seq).padStart(2, '0')}`;
+      const seq = db.stockDisposals.filter((d) => d.campusId === campusId && d.date === date).length + 1;
+      const code = `XH-${ymd(date)}-${campusCode(db, campusId)}-${String(seq).padStart(2, '0')}`;
       const done = lines.map((line) => {
         const lot = lotById[line.lotId];
         const qty = r3(Number(line.qty));
@@ -1762,8 +1758,6 @@ const kitchenRepository = {
         kind,
         campusId,
         date,
-        supplierId: supplier?.id || null,
-        supplierName: supplier?.name || '',
         reason: String(reason).trim(),
         lines: done,
         createdBy: user.id,

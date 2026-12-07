@@ -1,5 +1,4 @@
 import { MENU_AI_FALLBACK_LABELS, MENU_AI_SOURCE_LABELS, MENU_AI_STATUS } from '@/models/menu-planning/menuPlanningConstants';
-import { sameDay } from '@/utils/menu-planning/menuTemplateGrid';
 
 /** Nháp còn chờ duyệt (mới dùng/bỏ được); BE vẫn kiểm lại trạng thái. */
 export const isPendingDraft = (draft) => draft?.status === MENU_AI_STATUS.PENDING_REVIEW;
@@ -45,16 +44,4 @@ export const swapDish = (items, { session, fromDishId }, draft) => {
   return items.map((item, i) =>
     i === index ? { ...item, dishId: String(to.dishId), dishName: to.dishName || '', dishType: to.dishType || '' } : item,
   );
-};
-
-/** Món của nháp mẫu ngày thành món của ngày đang sửa trong form mẫu (thay toàn bộ món ngày đó). */
-export const fillTemplateDay = (items, day, draft) => {
-  const picked = (draft?.days?.[0]?.items || []).map((item) => ({
-    ...(day || {}),
-    session: item.session,
-    dishId: String(item.dishId),
-    dishName: item.dishName || '',
-    dishType: item.dishType || '',
-  }));
-  return [...items.filter((item) => !sameDay(item, day)), ...picked];
 };

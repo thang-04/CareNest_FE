@@ -161,7 +161,6 @@ export const INTEGRATION_MODULES = {
       '/kitchen/stock-receipts',
       '/kitchen/stock-history',
       '/kitchen/stock-shortfalls',
-      '/kitchen/stock-returns',
       '/kitchen/stock-write-offs',
     ],
     files: ['src/services/dryStockApi.js'],
@@ -186,12 +185,6 @@ export const INTEGRATION_MODULES = {
     // Cân đối khẩu phần đọc kế hoạch tuần và bản cân đối ngày /nutrition/day-balances
     routes: ['/menu/weekly', '/menu/nutrition'],
     files: ['src/services/mealPlanApi.js', 'src/services/dayBalanceApi.js'],
-  },
-  // Mẫu thực đơn một ngày theo khối trên BE /nutrition/menu-templates (NUT-13, đổi 04/11)
-  'menu-template': {
-    source: 'api',
-    routes: ['/menu/templates'],
-    files: ['src/services/menuTemplateApi.js'],
   },
   // Nháp AI gợi ý thực đơn trên BE /nutrition/menu-ai-drafts (BE ADR-0024): route mới có ở nhánh BE
   // feature/G94-200-BE-FEAT-28-ai-assessment-drafting, chưa vào dev ⇒ khai pending tới khi đồng bộ snapshot route

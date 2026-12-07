@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, PackageX, Plus, Trash2 } from '@/components/ui/icons';
 import { useToast } from '@/contexts/ToastContext';
-import { useActiveSuppliers, useLots, useStockCampus } from '@/hooks/kitchen/useDryStock';
+import { useLots, useStockCampus } from '@/hooks/kitchen/useDryStock';
 import {
   Breadcrumb,
   Button,
@@ -22,58 +22,40 @@ import { dryStockApi } from '@/services/dryStockApi';
 import { validateStockDisposal } from '@/utils/kitchen/kitchenValidation';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
-import { DISPOSAL_KIND, DISPOSAL_KIND_LABELS, DISPOSAL_REASON_HINTS, NOTE_MAX } from '@/models/kitchen/kitchenConstants';
+import { DISPOSAL_LABEL, DISPOSAL_REASON_HINTS, NOTE_MAX } from '@/models/kitchen/kitchenConstants';
 import '@/styles/modules/kitchen.css';
 
 const emptyLine = () => ({ key: Math.random().toString(36).slice(2), lotId: '', qty: '' });
 
 const COPY = {
-  [DISPOSAL_KIND.SUPPLIER_RETURN]: {
-    intro:
-      'Trả lại nhà cung cấp hàng còn hạn (giao thừa, sai quy cách, chất lượng không đạt). Chỉ chọn được lô còn hạn do nhà cung cấp đã chọn giao.',
-    emptyTitle: 'Chưa có lô nào để trả',
-    emptyDesc: 'Nhà cung cấp này không có lô còn hạn nào còn tồn ở điểm trường đã chọn.',
-    pickTitle: 'Chọn nhà cung cấp trước',
-    pickDesc: 'Sau khi chọn nhà cung cấp, các lô còn hạn do họ giao sẽ hiện ở đây.',
-    confirmTitle: 'Xác nhận xuất kho trả nhà cung cấp?',
-    confirmMessage: 'Số lượng trả được trừ khỏi từng lô và tồn kho của điểm trường. Phiếu đã xác nhận không sửa được.',
-    done: 'đã trả nhà cung cấp và trừ tồn kho',
-  },
-  [DISPOSAL_KIND.WRITE_OFF]: {
-    intro:
-      'Xuất khỏi kho lô đã hết hạn hoặc lô còn hạn bị hư hỏng (ẩm mốc, côn trùng, bao bì rách, đổ vỡ), kèm lý do. Hàng còn hạn hỏng do lỗi nhà cung cấp thì nên trả bằng "Xuất kho cho NCC".',
-    emptyTitle: 'Không có lô còn tồn',
-    emptyDesc: 'Điểm trường đã chọn không có lô nào còn tồn để xuất.',
-    confirmTitle: 'Xác nhận xuất kho hết hạn, hư hỏng?',
-    confirmMessage: 'Số lượng xuất được trừ khỏi từng lô và tồn kho của điểm trường. Phiếu đã xác nhận không sửa được.',
-    done: 'đã xuất kho và trừ tồn',
-  },
+  intro: 'Xuất khỏi kho lô đã hết hạn hoặc lô còn hạn bị hư hỏng (ẩm mốc, côn trùng, bao bì rách, đổ vỡ, trả lại nhà cung cấp), kèm lý do.',
+  emptyTitle: 'Không có lô còn tồn',
+  emptyDesc: 'Điểm trường đã chọn không có lô nào còn tồn để xuất.',
+  confirmTitle: 'Xác nhận xuất kho hết hạn, hư hỏng?',
+  confirmMessage: 'Số lượng xuất được trừ khỏi từng lô và tồn kho của điểm trường. Phiếu đã xác nhận không sửa được.',
+  done: 'đã xuất kho và trừ tồn',
 };
 
 /**
- * Phiếu xuất kho khô kèm lý do (BE NUT-29, NUT-30): `kind` = SUPPLIER_RETURN (trả NCC, lô còn hạn) hoặc WRITE_OFF
- * (xuất hủy, lô hết hạn hoặc hư hỏng). BE quyết định hợp lệ (hạn, NCC, tồn, quyền); form chỉ lọc lô hợp lệ và nhắc ô thiếu.
+ * Phiếu xuất hủy kho khô kèm lý do (BE NUT-30): lô hết hạn hoặc hư hỏng. BE quyết định hợp lệ (tồn, quyền); form chỉ
+ * nhắc ô thiếu.
  */
-export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RETURN }) {
-  const isReturn = kind === DISPOSAL_KIND.SUPPLIER_RETURN;
-  const copy = COPY[kind];
-  const title = DISPOSAL_KIND_LABELS[kind];
+export default function StockDisposalFormPage() {
+  const copy = COPY;
+  const title = DISPOSAL_LABEL;
   const toast = useToast();
   const navigate = useNavigate();
   // Điểm trường theo URL hoặc tài khoản, không có thì điểm đầu tiên (Hiệu trưởng toàn trường không gắn điểm trường nào)
   const { campusId, setCampusId, campuses } = useStockCampus();
-  const [form, setForm] = useState(() => ({ supplierId: '', reason: '', lines: [emptyLine()] }));
+  const [form, setForm] = useState(() => ({ reason: '', lines: [emptyLine()] }));
   const [errors, setErrors] = useState({});
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const lots = useLots({ campusId });
-  const suppliers = useActiveSuppliers();
   const backTo = `/kitchen/dry-stock${campusId ? `?campusId=${campusId}` : ''}`;
   const today = todayInput();
 
-  const supplierOptions = useMemo(() => suppliers.suppliers.map((s) => ({ value: String(s.id), label: s.name })), [suppliers.suppliers]);
-  const supplierName = suppliers.suppliers.find((s) => String(s.id) === String(form.supplierId))?.name || '';
   // Lô BE (tồn theo đơn vị gốc, kèm bản theo đơn vị mua) -> dòng chọn: tồn và số xuất hiện theo đơn vị mua
   const stockLots = useMemo(
     () =>
@@ -87,11 +69,8 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
     [lots.data, today],
   );
   const lotById = useMemo(() => Object.fromEntries(stockLots.map((l) => [l.id, l])), [stockLots]);
-  // Trả NCC: lô còn hạn của NCC đã chọn; xuất hủy: mọi lô còn tồn (hết hạn hoặc hư hỏng)
-  const eligible = useMemo(
-    () => stockLots.filter((l) => !isReturn || (!l.expired && !!form.supplierId && String(l.supplierId) === String(form.supplierId))),
-    [stockLots, isReturn, form.supplierId],
-  );
+  // Xuất hủy nhận mọi lô còn tồn (hết hạn hoặc hư hỏng)
+  const eligible = stockLots;
   const pickedIds = new Set(form.lines.map((l) => l.lotId).filter(Boolean));
   const optionsFor = (line) =>
     eligible
@@ -105,14 +84,11 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
     setForm((f) => ({ ...f, [field]: value }));
     setErrors((e) => ({ ...e, [field]: undefined }));
   };
-  // Đổi điểm trường hoặc NCC ⇒ tập lô hợp lệ đổi theo, bỏ các dòng đã chọn
-  const resetScope = (field, value) => {
-    setForm((f) => ({ ...f, [field]: value, lines: [emptyLine()] }));
-    setErrors({});
-  };
+  // Đổi điểm trường ⇒ tập lô đổi theo, bỏ các dòng đã chọn
   const changeCampus = (id) => {
     setCampusId(id);
-    resetScope('supplierId', form.supplierId);
+    setForm((f) => ({ ...f, lines: [emptyLine()] }));
+    setErrors({});
   };
   const setLine = (index, patch) => {
     setForm((f) => ({ ...f, lines: f.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
@@ -126,7 +102,7 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
   };
 
   const openConfirm = () => {
-    const found = validateStockDisposal({ ...form, kind }, { lotById, today, supplierName });
+    const found = validateStockDisposal(form, { lotById });
     setErrors(found);
     if (Object.keys(found).length) toast.error('Kiểm tra lại các ô được đánh dấu đỏ.', 'Chưa lập được phiếu');
     else setConfirming(true);
@@ -135,7 +111,7 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
   const save = async () => {
     setSaving(true);
     try {
-      const record = await dryStockApi.createDisposal(kind, { ...form, campusId }, lotById);
+      const record = await dryStockApi.createDisposal({ ...form, campusId }, lotById);
       toast.success(`Phiếu ${record.code} ${copy.done}.`);
       navigate(backTo);
     } catch (err) {
@@ -149,8 +125,7 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
 
   const pickedCount = form.lines.filter((l) => l.lotId).length;
   const totalQty = form.lines.reduce((n, l) => n + (Number(l.qty) > 0 ? Number(l.qty) : 0), 0);
-  const needSupplier = isReturn && !supplierName;
-  const noLots = !lots.loading && !needSupplier && eligible.length === 0;
+  const noLots = !lots.loading && eligible.length === 0;
 
   const columns = [
     {
@@ -253,7 +228,6 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
   let linesBody;
   if (lots.error) linesBody = <ErrorState error={lots.error} onRetry={lots.reload} />;
   else if (lots.loading) linesBody = <LoadingState />;
-  else if (needSupplier) linesBody = <EmptyState title={copy.pickTitle} description={copy.pickDesc} />;
   else if (noLots) linesBody = <EmptyState title={copy.emptyTitle} description={copy.emptyDesc} />;
   else linesBody = <DataTable columns={columns} rows={form.lines} rowKey="key" />;
 
@@ -294,18 +268,6 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
               ))}
             </SelectField>
           </FormField>
-          {isReturn && (
-            <FormField label="Nhà cung cấp" required error={errors.supplierId} hint="Chỉ trả được lô do nhà cung cấp này giao">
-              <SearchSelect
-                options={supplierOptions}
-                value={form.supplierId}
-                onChange={(v) => resetScope('supplierId', v)}
-                placeholder={suppliers.loading ? 'Đang tải nhà cung cấp...' : 'Chọn nhà cung cấp...'}
-                ariaLabel="Nhà cung cấp"
-                error={!!errors.supplierId}
-              />
-            </FormField>
-          )}
           <div className="kb-field--full">
             <FormField label="Lý do" required error={errors.reason} hint={`${form.reason.length}/${NOTE_MAX} ký tự`}>
               <TextAreaField
@@ -314,12 +276,12 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
                 value={form.reason}
                 maxLength={NOTE_MAX}
                 onChange={(e) => setField('reason', e.target.value)}
-                placeholder={DISPOSAL_REASON_HINTS[kind][0]}
+                placeholder={DISPOSAL_REASON_HINTS[0]}
               />
             </FormField>
             <div className="kb-reason-hints">
               <span className="text-sm muted">Gợi ý:</span>
-              {DISPOSAL_REASON_HINTS[kind].map((hint) => (
+              {DISPOSAL_REASON_HINTS.map((hint) => (
                 <Button key={hint} size="sm" onClick={() => setField('reason', hint)}>
                   {hint}
                 </Button>
@@ -336,7 +298,7 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
             size="sm"
             icon={Plus}
             onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }))}
-            disabled={needSupplier || noLots || form.lines.length >= eligible.length}
+            disabled={noLots || form.lines.length >= eligible.length}
           >
             Thêm lô
           </Button>

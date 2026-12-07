@@ -5,9 +5,7 @@ import { test } from 'node:test';
 globalThis.window = new EventTarget();
 
 const { createMenuAiDraftApi, MENU_AI_DRAFT_TIMEOUT_MS } = await import('@/services/menuAiDraftApi');
-const { fillTemplateDay, fixOptions, isPendingDraft, isUnmetDraft, sourceText, swapDish } = await import(
-  '@/utils/menu-planning/menuAiDraft'
-);
+const { fixOptions, isPendingDraft, isUnmetDraft, sourceText, swapDish } = await import('@/utils/menu-planning/menuAiDraft');
 const { INTEGRATION_MODULES } = await import('@/config/integrationModules');
 
 const fakeClient = (reply = {}) => {
@@ -125,20 +123,6 @@ test('AC-4: món để thay lấy từ bản đã lưu của đúng khối, bỏ
   assert.deepEqual(fixOptions(null, 'KINDERGARTEN'), []);
 });
 
-test('AC-5: mẫu ngày thay toàn bộ món của ngày đang sửa, giữ ngày khác', () => {
-  const day = { weekNo: 1, weekday: 2 };
-  const items = [
-    { weekNo: 1, weekday: 1, session: 'LUNCH', dishId: '1', dishName: 'Cơm' },
-    { weekNo: 1, weekday: 2, session: 'LUNCH', dishId: '2', dishName: 'Cũ' },
-  ];
-  const draft = { days: [{ date: null, items: [{ session: 'LUNCH', dishId: 9, dishName: 'Mới', dishType: 'MAIN' }] }] };
-
-  assert.deepEqual(fillTemplateDay(items, day, draft), [
-    { weekNo: 1, weekday: 1, session: 'LUNCH', dishId: '1', dishName: 'Cơm' },
-    { weekNo: 1, weekday: 2, session: 'LUNCH', dishId: '9', dishName: 'Mới', dishType: 'MAIN' },
-  ]);
-});
-
 test('module menu-ai nối BE thật, route chưa vào dev khai pending đủ 7 lời gọi', () => {
   const module = INTEGRATION_MODULES['menu-ai'];
   assert.equal(module.source, 'api');
@@ -148,11 +132,9 @@ test('module menu-ai nối BE thật, route chưa vào dev khai pending đủ 7 
 
 test('AC-3, AC-6: nút AI chỉ hiện khi sửa được; dùng gợi ý tuần bị khóa khi còn thay đổi chưa lưu', () => {
   const weekly = readFileSync('src/pages/menu-planning/WeeklyPlanPage.jsx', 'utf8');
-  const template = readFileSync('src/pages/menu-planning/MenuTemplateEditorPage.jsx', 'utf8');
   const modal = readFileSync('src/components/menu-planning/MenuAiWeekModal.jsx', 'utf8');
 
   assert.match(weekly, /\{MENU_AI_ENABLED && editable && block && \(\s*<Button[^>]*onClick=\{\(\) => setAiOpen\(true\)\}/);
-  assert.match(template, /\{MENU_AI_ENABLED && editable && \(\s*<Button[^>]*onClick=\{\(\) => setAiOpen\(true\)\}/);
   assert.match(modal, /disabled=\{busy \|\| running \|\| dirty \|\| unchecked\}/);
   // Chấm lại lỗi hoặc đang chấm ⇒ chưa cho dùng bản đang sửa
   assert.match(modal, /const unchecked = editor\.editable && \(editor\.evaluating \|\| !!editor\.evaluateError\)/);

@@ -7,27 +7,16 @@ import { dishTypeClass } from '@/utils/dishTypeClass';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DishInfoModal } from '@/components/menu-planning/DishInfoModal';
 import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, WEEKDAY_LABELS } from '@/models/menu-planning/menuPlanningConstants';
-import {
-  addDish,
-  dayAllergenNotes,
-  gridSections,
-  removeDish,
-  replaceDish,
-  rowItems,
-  setDayNote,
-  setDayOff,
-} from '@/utils/menu-planning/mealPlanGrid';
+import { addDish, dayAllergenNotes, gridSections, removeDish, replaceDish, rowItems, setDayOff } from '@/utils/menu-planning/mealPlanGrid';
 import { LUNCH_TYPES } from '@/utils/menu-planning/weekGridLayout';
-import { Checkbox, TextField } from '@/components';
+import { Checkbox } from '@/components';
 
-const NOTE_MAX = 200;
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Bảng kế hoạch tuần của một khối như sổ thực đơn: cột là các thứ, mỗi bữa một dải tiêu đề, bữa trưa tách hàng theo loại món,
  * hàng cuối "Lưu ý về dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
  * `onEdit(fn)` nhận hàm biến đổi bản nháp; `editable` false ⇒ chỉ xem (đã công bố hoặc không có quyền sửa).
- * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `dayActions(day, index)`: mục menu "…" đầu cột ngày (Sửa ngày, Chép sang ngày…, Mở ở Cân đối khẩu phần) theo dạng `RowMenu`.
  * `holidays`: { [date]: tên đợt nghỉ năm học } — ngày đó hiện nhãn ngày lễ và khóa ô "Nghỉ" (trang đã tự đánh dấu nghỉ).
  */
@@ -42,8 +31,6 @@ export function MealPlanGrid({
   hideDates = false,
   allowOff = true,
   dayLink,
-  templates,
-  onPickTemplate,
   dayActions,
   holidays = {},
 }) {
@@ -186,37 +173,7 @@ export function MealPlanGrid({
                         <StatusBadge tone="gray" label={`Nghỉ lễ · ${holidays[day.date]}`} />
                       </span>
                     )}
-                    {day.off &&
-                      (editable ? (
-                        <TextField
-                          className="input"
-                          maxLength={NOTE_MAX}
-                          placeholder="Lý do nghỉ"
-                          aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
-                          value={day.note}
-                          disabled={busy}
-                          onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
-                        />
-                      ) : (
-                        <span className="text-xs muted">Nghỉ{day.note ? `: ${day.note}` : ''}</span>
-                      ))}
-                    {editable && !day.off && templates?.length > 0 && (
-                      // NUT-13: chọn mẫu một ngày ⇒ điền món của mẫu vào ngày này (trang hỏi trước nếu ngày đã có món)
-                      <SearchSelect
-                        size="sm"
-                        value=""
-                        placeholder="Chọn mẫu"
-                        ariaLabel={`Chọn mẫu cho ${WEEKDAY_LABELS[i]}`}
-                        disabled={busy}
-                        options={templates.map((t) => ({ value: String(t.id), label: t.name, hint: t.seasonLabel || undefined }))}
-                        onChange={(id) =>
-                          onPickTemplate?.(
-                            day,
-                            templates.find((t) => String(t.id) === id),
-                          )
-                        }
-                      />
-                    )}
+                    {day.off && !holidays[day.date] && <span className="text-xs muted">Nghỉ, không tổ chức ăn</span>}
                     <div className="td-week__day-foot">
                       {dayLink && !day.off && (
                         <Link className="text-xs" to={dayLink(day, i)} aria-label={`Đi chợ ${WEEKDAY_LABELS[i]}`}>

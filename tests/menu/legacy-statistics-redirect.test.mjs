@@ -9,9 +9,9 @@ test('link cũ /menu/statistics theo tuần/ngày mở Cân đối khẩu phần
   assert.equal(legacyStatisticsTarget(''), '/menu/nutrition');
 });
 
-test('link cũ /menu/statistics theo mẫu mở trang mẫu thực đơn', () => {
-  assert.equal(legacyStatisticsTarget('?template=12'), '/menu/templates/12');
-  assert.equal(legacyStatisticsTarget('?template=12&week=2026-11-09'), '/menu/templates/12');
+test('link cũ /menu/statistics theo mẫu thực đơn (đã bỏ) mở Cân đối khẩu phần', () => {
+  assert.equal(legacyStatisticsTarget('?template=12'), '/menu/nutrition');
+  assert.equal(legacyStatisticsTarget('?template=12&week=2026-11-09'), '/menu/nutrition?week=2026-11-09');
 });
 
 test('route statistics chỉ còn chuyển hướng, không nạp trang Định lượng & đi chợ', () => {

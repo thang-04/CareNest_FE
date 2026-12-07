@@ -20,41 +20,9 @@ const normalizeRow = (tab, row) => {
   return result;
 };
 
-/** Mở ghi ngày cũ của một mẫu (INS-05) theo `InspectionDayResponse.TabApproval` của BE; BE chưa trả thì coi như không khóa. */
-export const mapApproval = (approval) => ({
-  id: approval?.approvalId ?? null,
-  locked: !!approval?.locked,
-  status: approval?.status || null,
-  reason: approval?.reason || '',
-  requestedByName: approval?.requestedByName || '',
-  decisionNote: approval?.decisionNote || '',
-  expiresAt: approval?.expiresAt || null,
-  canRequest: !!approval?.canRequest,
-  // BE trả `selfOpen` cho Hiệu trưởng: yêu cầu của họ mở ngay, không chờ ai duyệt
-  canSelfOpen: !!approval?.selfOpen,
-});
-
-/** Một yêu cầu trong hàng chờ của Hiệu trưởng hoặc kết quả vừa gửi/duyệt (`InspectionApprovalResponse`). */
-export const mapApprovalItem = (item) => ({
-  id: item.id,
-  campusId: item.campusId,
-  date: item.date,
-  tab: toUiTab(item.tab),
-  status: item.status,
-  selfOpened: !!item.selfOpened,
-  reason: item.reason || '',
-  requestedByName: item.requestedByName || '',
-  requestedAt: item.requestedAt || null,
-  decidedByName: item.decidedByName || '',
-  decidedAt: item.decidedAt || null,
-  decisionNote: item.decisionNote || '',
-  expiresAt: item.expiresAt || null,
-});
-
-export const mapSheet = (sheet, { canEdit, approval }) => {
+export const mapSheet = (sheet, { canEdit }) => {
   const tab = toUiTab(sheet.tab);
   const signed = sheet.status === INSPECTION_STATUS.SIGNED;
-  const mappedApproval = mapApproval(approval);
   const signature = sheet.signature ? { ...sheet.signature, signerName: sheet.signature.signerName || '' } : null;
   return {
     tab,
@@ -70,25 +38,18 @@ export const mapSheet = (sheet, { canEdit, approval }) => {
       note: event.note || '',
     })),
     header: { place: sheet.header?.place || '', checkedAt: sheet.header?.checkedAt || '' },
-    approval: mappedApproval,
-    // Mẫu đã ký bị khóa; chỉ "Sửa lại" (kèm lý do) mới mở khóa. Ngày cũ chưa được HT mở thì BE từ chối mọi lệnh ghi (INS-05)
-    canEdit: !!canEdit && !signed && !mappedApproval.locked,
-    canReopen: !!canEdit && signed && !mappedApproval.locked,
+    // Mẫu đã ký bị khóa; chỉ "Sửa lại" (kèm lý do) mới mở khóa. Ngày đã qua vẫn ghi được, lưu kèm lý do (INS-05)
+    canEdit: !!canEdit && !signed,
+    canReopen: !!canEdit && signed,
   };
 };
 
 export const mapDay = (day) => {
-  const approvals = Object.fromEntries((day.approvals || []).map((approval) => [toUiTab(approval.tab), approval]));
-  const entries = day.sheets.map((sheet) => {
-    const tab = toUiTab(sheet.tab);
-    return [tab, mapSheet(sheet, { canEdit: day.canEdit, approval: approvals[tab] })];
-  });
+  const entries = day.sheets.map((sheet) => [toUiTab(sheet.tab), mapSheet(sheet, { canEdit: day.canEdit })]);
   return {
     campusId: day.campusId,
     date: day.date,
     canEdit: day.canEdit,
-    // Hiệu trưởng (BE đặt `selfOpen`) xem và xử lý hàng chờ yêu cầu mở mẫu
-    canDecide: Object.values(approvals).some((approval) => approval.selfOpen),
     tabs: Object.fromEntries(entries),
   };
 };

@@ -1,4 +1,3 @@
-import { DISPOSAL_KIND } from '@/models/kitchen/kitchenConstants';
 import { beClient } from '@/services/http/beClient';
 import { toBaseQuantity, toPurchaseQuantity } from '@/utils/kitchen/stockUnits';
 
@@ -54,12 +53,11 @@ export const toReceiptRequest = (form, foodById) => ({
 });
 
 /**
- * Form phiếu xuất kho (số lượng theo đơn vị mua) -> body BE (NUT-29, NUT-30). `lotById`: lô BE đã qua `toLot`.
+ * Form phiếu xuất hủy (số lượng theo đơn vị mua) -> body BE (NUT-30). `lotById`: lô BE đã qua `toLot`.
  * Xuất đúng bằng số tồn đang hiện thì gửi nguyên tồn gốc của lô để làm tròn đơn vị mua không để sót phần lẻ.
  */
-export const toDisposalRequest = (kind, form, lotById) => ({
+export const toDisposalRequest = (form, lotById) => ({
   campusId: form.campusId,
-  ...(kind === DISPOSAL_KIND.SUPPLIER_RETURN ? { supplierId: form.supplierId } : {}),
   reason: text(form.reason),
   lines: (form.lines || []).map((line, i) => {
     const lot = lotById[String(line.lotId)];
@@ -133,12 +131,9 @@ export const createDryStockApi = ({ client = beClient } = {}) => ({
     return (rows || []).map(toShortfall);
   },
 
-  /** Phiếu xuất kho: trả NCC (lô còn hạn) hoặc xuất hủy (lô hết hạn hoặc hư hỏng); BE kiểm hạn, NCC, tồn và quyền. */
-  async createDisposal(kind, form, lotById) {
-    const body = toDisposalRequest(kind, form, lotById);
-    return kind === DISPOSAL_KIND.SUPPLIER_RETURN
-      ? client.post('/nutrition/stock/returns', body)
-      : client.post('/nutrition/stock/write-offs', body);
+  /** Phiếu xuất hủy (lô hết hạn hoặc hư hỏng); BE kiểm tồn và quyền. */
+  async createDisposal(form, lotById) {
+    return client.post('/nutrition/stock/write-offs', toDisposalRequest(form, lotById));
   },
 });
 

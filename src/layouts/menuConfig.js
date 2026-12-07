@@ -107,7 +107,8 @@ const GROUPS = {
 };
 
 // Không import demoSource ở đây: nó kéo mockDatabase (cần window) vào menu
-const MENU_TEMPLATE_API = !USE_MOCK && INTEGRATION_MODULES['menu-template']?.source === 'api';
+// Mẫu thực đơn chỉ còn ở bản demo; bản nối BE soạn thẳng thực đơn tuần (bỏ bảng mẫu 05/12/2026)
+const SAMPLE_MENUS = USE_MOCK ? ['menus'] : [];
 
 /** Sub-menu items. */
 const ITEMS = {
@@ -331,8 +332,7 @@ const ITEMS = {
   },
   menus: {
     label: 'Mẫu thực đơn',
-    // Bản nối BE: /menu/menus chuyển hướng sang /menu/templates ⇒ trỏ thẳng để mục sáng đúng và breadcrumb khớp
-    to: MENU_TEMPLATE_API ? '/menu/templates' : '/menu/menus',
+    to: '/menu/menus',
   },
   weeklyMenus: {
     label: 'Thực đơn tuần',
@@ -474,7 +474,7 @@ const MENUS = {
       'assessDayUnlocks',
     ]),
     ...boardingSection({
-      nutrition: ['weeklyMenus', 'nutrition', 'forecast', 'menus'],
+      nutrition: ['weeklyMenus', 'nutrition', 'forecast', ...SAMPLE_MENUS],
       kitchenOps: ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu'],
       foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
       stock: ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory'],
@@ -512,7 +512,7 @@ const MENUS = {
       'assessDayUnlocks',
     ]),
     ...boardingSection({
-      nutrition: ['weeklyMenus', 'nutrition', 'forecast', 'menus'],
+      nutrition: ['weeklyMenus', 'nutrition', 'forecast', ...SAMPLE_MENUS],
       kitchenOps: ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu'],
       foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
       stock: ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory'],
@@ -621,7 +621,7 @@ const AREA_GROUPS = {
 };
 const AREA_ITEMS = {
   // Ẩn từng mục thực đơn, không ẩn cả nhóm: Bản dự trù cùng nhóm vẫn hiện như trước; NCC vẫn hiện để PHT lập phiếu nhập kho
-  menu: ['weeklyMenus', 'nutrition', 'menus', 'foods', 'dishes', 'nutritionSetup'],
+  menu: ['weeklyMenus', 'nutrition', ...SAMPLE_MENUS, 'foods', 'dishes', 'nutritionSetup'],
   rooms: ['schoolRooms'],
   staff: ['schoolStaffView'],
   yearPlacement: ['schoolPlacement'],

@@ -19,7 +19,6 @@ const {
   removeDish,
   resolveWeekStart,
   rowItems,
-  setDayNote,
   setDayOff,
   toPlanRequest,
 } = await import('@/utils/menu-planning/mealPlanGrid');
@@ -44,7 +43,6 @@ const bePlan = (over = {}) => ({
   days: DAYS.map((date, i) => ({
     date,
     off: i === 4,
-    note: i === 4 ? 'Nghỉ lễ' : null,
     items:
       i === 0
         ? [
@@ -125,26 +123,27 @@ const fakeClient = (responses = {}) => {
   return { calls, get: call('get'), post: call('post'), put: call('put') };
 };
 
-test('AC-2 NUT-13: lưới lưu theo khối, body PUT đúng { days[{ date, off, note, items[{ session, block, dishId }] }] }', () => {
+test('AC-2 NUT-13: lưới lưu theo khối, body PUT đúng { days[{ date, off, items[{ session, block, dishId }] }] }', () => {
   const draft = draftFromPlan(bePlan());
   assert.deepEqual(toPlanRequest(draft), {
     days: [
       {
         date: DAYS[0],
         off: false,
-        note: '',
         items: [
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '30' },
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '31' },
           { session: 'LUNCH', block: 'NURSERY', dishId: '30' },
         ],
       },
-      { date: DAYS[1], off: false, note: '', items: [] },
-      { date: DAYS[2], off: false, note: '', items: [] },
-      { date: DAYS[3], off: false, note: '', items: [] },
-      { date: DAYS[4], off: true, note: 'Nghỉ lễ', items: [] },
+      { date: DAYS[1], off: false, items: [] },
+      { date: DAYS[2], off: false, items: [] },
+      { date: DAYS[3], off: false, items: [] },
+      // Tuần nháp: ngày trống là ngày chưa xếp món (BE không lưu cờ nghỉ)
+      { date: DAYS[4], off: false, items: [] },
     ],
   });
+  assert.equal(draftFromPlan(bePlan({ status: 'PUBLISHED' })).days[4].off, true);
   // Tên món chỉ để hiện, không gửi đi
   assert.ok(draft.days[0].items.every((item) => item.dishName));
   assert.ok(
@@ -174,13 +173,12 @@ test('thêm / bỏ món theo ô (khối, bữa); món trùng trong ô bị bỏ 
 
 test('ngày nghỉ: yêu cầu gửi đi không mang món nhưng bản nháp giữ món để bỏ nghỉ thì khôi phục', () => {
   const saved = draftFromPlan(bePlan());
-  let draft = setDayOff(saved, DAYS[0], true);
-  draft = setDayNote(draft, DAYS[0], '  Nghỉ họp  ');
+  const draft = setDayOff(saved, DAYS[0], true);
   const request = toPlanRequest(draft).days[0];
-  assert.deepEqual(request, { date: DAYS[0], off: true, note: 'Nghỉ họp', items: [] });
+  assert.deepEqual(request, { date: DAYS[0], off: true, items: [] });
   assert.equal(draft.days[0].items.length, 3);
   assert.equal(isDirty(draft, saved), true);
-  const restored = setDayNote(setDayOff(draft, DAYS[0], false), DAYS[0], '');
+  const restored = setDayOff(draft, DAYS[0], false);
   assert.equal(isDirty(restored, saved), false);
   assert.equal(isDirty(saved, saved), false);
 });
@@ -309,10 +307,9 @@ test('sửa ngoại lệ ngày đã công bố (P-39): PUT .../days/{date}/amend
     [`GET /nutrition/meal-plans/${WEEK}/revisions`]: [{ id: '1', menuDate: date, reason: 'Nhà cung cấp hết trứng' }],
   });
   const api = createMealPlanApi({ client });
-  const day = { ...draftFromPlan(bePlan()).days[0], note: '  Đổi món  ' };
+  const day = draftFromPlan(bePlan()).days[0];
   const plan = await api.amendDay(WEEK, day, '  Nhà cung cấp hết trứng ');
   assert.deepEqual(client.calls[0].body, {
-    note: 'Đổi món',
     items: [
       { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '30' },
       { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '31' },

@@ -78,22 +78,13 @@ export default function DryStockLedgerPage({ tab = 'stock' }) {
           {campus.campusId && <KbCampusFilter campusId={campus.campusId} onChange={campus.setCampusId} canPick={campus.canPick} />}
           {/* Nút lập phiếu đứng cạnh tab và ô điểm trường, không treo riêng ở góc trên */}
           {campus.campusId && (
-            <>
-              <Button
-                icon={PackageX}
-                onClick={() => navigate(`/kitchen/stock-returns/new?campusId=${campus.campusId}`)}
-                disabledReason={canManage ? undefined : viewOnlyReason}
-              >
-                Xuất kho cho NCC
-              </Button>
-              <Button
-                icon={PackageX}
-                onClick={() => navigate(`/kitchen/stock-write-offs/new?campusId=${campus.campusId}`)}
-                disabledReason={canManage ? undefined : viewOnlyReason}
-              >
-                Xuất kho
-              </Button>
-            </>
+            <Button
+              icon={PackageX}
+              onClick={() => navigate(`/kitchen/stock-write-offs/new?campusId=${campus.campusId}`)}
+              disabledReason={canManage ? undefined : viewOnlyReason}
+            >
+              Xuất kho
+            </Button>
           )}
           {campus.campusId && (
             <Button

@@ -376,7 +376,7 @@ export function ReopenDialog({ busy, formLabel, history, onConfirm, onClose }) {
   );
 }
 
-const ACTION_LABELS = { SIGNED: 'Đã ký', REOPENED: 'Mở khóa để sửa' };
+const ACTION_LABELS = { SIGNED: 'Đã ký', REOPENED: 'Mở khóa để sửa', PAST_EDITED: 'Ghi bù ngày đã qua' };
 
 /** Lịch sử ký và sửa lại của mẫu (mới nhất trước). */
 export function InspectionHistory({ history }) {
