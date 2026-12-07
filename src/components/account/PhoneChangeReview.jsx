@@ -7,6 +7,8 @@ import { approvePhoneChange, listPhoneChangeRequests, rejectPhoneChange } from '
 import { Check, X } from '@/components/ui/icons';
 import { formatDateTime } from '@/utils/format';
 
+const affectedChildren = (request) => request.affectedChildNames?.join(', ') || request.childName;
+
 export function PhoneChangeReview({ onChanged }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -39,7 +41,7 @@ export function PhoneChangeReview({ onChanged }) {
     }
   };
   const columns = [
-    { key: 'childName', header: 'Trẻ' },
+    { key: 'childName', header: 'Trẻ', render: affectedChildren },
     { key: 'guardianName', header: 'Phụ huynh' },
     { key: 'phone', header: 'Số cũ → số mới', className: 'center', render: (r) => `${r.oldPhone} → ${r.newPhone}` },
     { key: 'reason', header: 'Lý do' },
@@ -114,7 +116,7 @@ export function PhoneChangeReview({ onChanged }) {
         <ConfirmationModal
           open
           title="Duyệt đổi số điện thoại?"
-          message={`${approving.guardianName}: ${approving.oldPhone} → ${approving.newPhone}.`}
+          message={`${approving.guardianName} đổi từ ${approving.oldPhone} sang ${approving.newPhone} trên hồ sơ của ${affectedChildren(approving)}. ${approving.userId != null ? 'Số mới sẽ dùng để đăng nhập và nhận mật khẩu tạm qua SMS.' : 'Nhà trường sẽ dùng số mới để liên hệ khi đón trẻ.'}`}
           confirmLabel="Duyệt"
           onConfirm={() => decide(approving, false)}
           onClose={() => setApproving(null)}
