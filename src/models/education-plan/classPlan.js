@@ -814,6 +814,25 @@ const normText = (s) =>
     .trim();
 
 /**
+ * Dòng chữ của ô chưa ứng với lượt xếp nào (Tiền 08/12/2026): để nhãn "Chưa gắn MT" chỉ đúng dòng. Dòng khớp lượt xếp khi
+ * chứa nội dung thẻ (cả phần sau "Môn:") hoặc ngược lại.
+ */
+export function unlinkedLines(text, picks) {
+  const bodies = picks.flatMap((p) => {
+    const b = activityBody(p.text || '');
+    const c = b.indexOf(':');
+    return [b, c > 0 ? b.slice(c + 1) : ''].map(normText).filter((x) => x.length >= 6);
+  });
+  return String(text || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => {
+      const t = normText(l);
+      return t && !bodies.some((b) => ` ${t} `.includes(` ${b} `) || ` ${b} `.includes(` ${t} `));
+    });
+}
+
+/**
  * Ô gõ tay (không chọn gợi ý): thẻ của kế hoạch chủ đề có nội dung nằm trong chữ của ô thì tự nhớ như đã chọn, để kế hoạch
  * ngày và đánh giá trẻ có đúng MT. Một thẻ xếp được nhiều ô, nhiều tuần (FR-009).
  */
