@@ -871,8 +871,10 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   flex: 1 1 100%;
   min-width: 0;
 }
+/* Ô bảng để con trỏ gõ chữ (cursor: text); ô chọn là nút bấm (Tiền 08/12/2026) */
 .ga-act-pick .select {
   color: transparent;
+  cursor: pointer;
 }
 .ga-act-pick .select option,
 .ga-act-pick .select optgroup {
