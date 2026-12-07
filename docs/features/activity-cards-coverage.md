@@ -64,3 +64,4 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI" (không bắt buộc); FE gửi kèm `classId` để BE che tên trẻ.
 - Sửa chữ làm dời chỉ số dòng ⇒ ref thẻ dời theo; xóa hết chữ một dòng ⇒ thẻ mất ref tới dòng đó (về "Chung" nếu không còn dòng nào).
 - Bản in / xuất file giữ mẫu cũ.
+- **Tiền 08/12/2026 (BE:EDU-115):** bỏ mục "Viết lại nội dung" cho cả chủ đề khỏi menu AI đầu bảng; menu AI chỉ còn "Gợi ý hoạt động cho nội dung chưa có". Viết lại chỉ theo mục tiêu (✨ hàng "Chung") hoặc từng dòng.

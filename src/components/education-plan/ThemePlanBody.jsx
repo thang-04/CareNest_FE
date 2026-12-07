@@ -334,7 +334,8 @@ export function ThemePlanBody({
                   ]}
                 />
               )}
-              {editable && (suggestActivities || rewriteContents) && (
+              {/* Bỏ viết lại nội dung cho cả chủ đề (Tiền 08/12/2026): chỉ còn theo mục tiêu / từng dòng */}
+              {editable && suggestActivities && (
                 <RowMenu
                   label="AI"
                   text={(ai.busy && !ai.goalId) || rewrite.busy ? 'AI đang chạy…' : 'AI'}
@@ -346,12 +347,6 @@ export function ThemePlanBody({
                       icon: Sparkles,
                       onClick: () => setActivityAsk({ goalId: null, lineIndex: null }),
                       disabled: ai.busy || activityRun.cooling || !activityTargets(lineGoals(), cards).length,
-                    },
-                    rewriteContents && {
-                      label: 'Viết lại nội dung',
-                      icon: Sparkles,
-                      onClick: () => setRewrite({ scope: {}, busy: false }),
-                      disabled: rewrite.busy || activityRun.cooling || !rewriteGoals({}).length,
                     },
                   ].filter(Boolean)}
                 />
@@ -406,13 +401,9 @@ export function ThemePlanBody({
           )}
           {rewrite.scope && (
             <AiClassContentModal
-              scopeLabel={
-                rewrite.scope.goalId == null
-                  ? 'mọi mục tiêu của chủ đề'
-                  : `${goals.find((g) => String(g.id) === String(rewrite.scope.goalId))?.label}${
-                      rewrite.scope.lineIndex == null ? '' : `, dòng ${rewrite.scope.lineIndex + 1}`
-                    }`
-              }
+              scopeLabel={`${goals.find((g) => String(g.id) === String(rewrite.scope.goalId))?.label}${
+                rewrite.scope.lineIndex == null ? '' : `, dòng ${rewrite.scope.lineIndex + 1}`
+              }`}
               lostCards={cardsLostByRewrite(cards, rewriteGoals(rewrite.scope))}
               usedCellsOf={usedCellsOf}
               busy={rewrite.busy}
