@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/education-plan/eduUi';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
-import { Cell, focusCell } from '@/components/education-plan/planUi';
+import { Cell, enterKey, focusCell } from '@/components/education-plan/planUi';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
 import { domainRoman, numberGoals } from '@/models/education-plan/goalTable';
 import {
@@ -481,7 +481,7 @@ export function ThemePlanBody({
                       };
                       // Enter: chèn dòng trống ngay dưới rồi đưa con trỏ xuống (dòng trống không có chỉ số nên không dời thẻ)
                       const enterRow = (e, k) => {
-                        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                        if (!enterKey(e)) return;
                         e.preventDefault();
                         const tr = e.currentTarget.closest('tr');
                         if (k < rows.length - 1) {
