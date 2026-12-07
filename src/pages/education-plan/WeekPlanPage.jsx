@@ -30,9 +30,9 @@ import {
   DAY_SECTIONS,
   WEEKDAY_LABELS,
   branchNumber,
-  activityBody,
   cardText,
   cardsOf,
+  assignLine,
   cellKey,
   coverageOf,
   createBlocker,
@@ -487,20 +487,21 @@ export function WeekPlanInner({
   // FR-014: "Tạo thẻ từ hoạt động này" — kế hoạch chủ đề còn sửa được thì thêm thẻ vào đó (lưu chủ đề trước); đang sửa tuần
   // theo kế hoạch giáo dục ngày thì thẻ lưu kèm bản tuần của hồ sơ, nhãn "bổ sung theo kế hoạch giáo dục ngày"
   const dossierMode = dayPage && weekEditableRef.editable;
-  // Thẻ mới thêm vào ô, giữ các hoạt động khác; replace = lượt xếp cũ (thẻ đã mất) được thay bằng thẻ mới
-  const placeCard = (r, day, card, replace = null) =>
+  // Thẻ mới gán cho đúng dòng vừa bấm (Tiền 08/12/2026), giữ chữ cô viết và các dòng khác của ô; replace = lượt xếp cũ (thẻ đã mất)
+  const placeCard = (r, day, card, line, replace = null) =>
     update((d) => {
       const key = cellKey(r.key, day);
       if (dossierMode) d.dossierCards = [...(d.dossierCards || []), card];
+      const pick = { id: card.id, cardId: card.id, goalIds: card.goalIds, text: cardText(card) };
       const kept = (d.picks?.[key] || []).filter((p) => (p.cardId ?? p.id) !== replace);
-      d.picks = { ...(d.picks || {}), [key]: [...kept, { id: card.id, cardId: card.id, goalIds: card.goalIds, text: cardText(card) }] };
+      d.picks = { ...(d.picks || {}), [key]: assignLine(kept, line, pick) };
       d.grid[r.key] ||= rowCell(d, r);
       return d;
     });
   const createCard = async (card) => {
-    const { r, day, replace } = cardFor;
+    const { r, day, text, replace } = cardFor;
     setCardFor(null);
-    if (dossierMode) return placeCard(r, day, card, replace);
+    if (dossierMode) return placeCard(r, day, card, text, replace);
     if (!themeDoc?.permissions?.canEdit) return toast('Kế hoạch chủ đề đã khóa, chưa thêm được hoạt động', 'warn');
     const out = await saveClassDoc('theme', {
       ...themeDoc,
@@ -512,15 +513,15 @@ export function WeekPlanInner({
         card,
       ],
     });
-    if (out) placeCard(r, day, card, replace);
+    if (out) placeCard(r, day, card, text, replace);
   };
-  // Gán MT cho thẻ đã chọn mà chưa có MT (Tiền 08/12/2026): thẻ bổ sung của hồ sơ sửa trong bản tuần, thẻ chủ đề lưu vào kế hoạch chủ đề
-  // Thẻ không còn trong kế hoạch chủ đề ⇒ tạo thẻ mới từ tên hoạt động, thay lượt xếp cũ
-  const editCard = (r, day, pick) => {
+  // Gắn MT cho thẻ đang chọn ở một dòng (Tiền 08/12/2026): thẻ bổ sung của hồ sơ sửa trong bản tuần, thẻ chủ đề lưu vào kế hoạch
+  // chủ đề; thẻ không còn ⇒ tạo thẻ mới từ chữ của dòng, thay lượt xếp cũ
+  const editCard = (r, day, pick, line) => {
     const id = pick.cardId ?? pick.id;
     const card = cards.find((c) => c.id === id);
     if (card) setCardEdit(card);
-    else setCardFor({ r, day, text: activityBody(pick.text || ''), replace: id });
+    else setCardFor({ r, day, text: line, replace: id });
   };
   const saveCardEdit = async (card) => {
     setCardEdit(null);

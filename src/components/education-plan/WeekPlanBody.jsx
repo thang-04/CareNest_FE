@@ -20,8 +20,12 @@ import {
   WEEKDAY_LABELS,
   activitiesForRow,
   activityBody,
+  assignLine,
+  cellLinesOf,
   copyMergedRows,
-  unlinkedLines,
+  insertCellLine,
+  picksOfLine,
+  setCellLine,
   addDays,
   cellKey,
   dayDraftFromWeek,
@@ -53,92 +57,141 @@ import { applyCellChanges } from '@/models/education-plan/aiEdit.mjs';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 
 /**
- * Ô của kế hoạch tuần có gợi ý hoạt động từ kế hoạch chủ đề (lọc theo loại giờ của dòng). Chọn gợi ý thì ghi nội dung
- * vào ô và nhớ MT của hoạt động; vẫn gõ tự do được. MT đã nhớ hiện thành nhãn dưới ô.
+ * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán" để chọn thẻ
+ * của kế hoạch chủ đề (giữ chữ cô viết) hoặc tạo thẻ mới. MT luôn theo thẻ (BE:EDU-78). Ô chọn dưới cùng thêm nhanh thẻ thành dòng mới.
  */
 function ActivityCell({
   editable,
   suggestions,
   picks,
-  text,
+  value,
+  onChange,
+  label,
+  placeholder,
+  head = null,
   onPick,
+  onAssign,
   flagOf = () => null,
   goalsOfPick = (p) => (p.goalId != null ? [{ id: p.goalId, no: p.goalNo }] : []),
   onCreateCard = null,
   onEditCard = null,
   changed = false,
-  children,
 }) {
   const ref = useRef(null);
+  const [open, setOpen] = useState(null);
   const pickedIds = new Set(picks.map((p) => p.cardId ?? p.id));
-  // Dòng Hoạt động học: chỉ xét phần Đề tài (ô Môn không phải hoạt động)
-  const loose = editable ? unlinkedLines(text, picks) : [];
-  const focusPicker = () => (ref.current?.querySelector('select') || ref.current?.querySelector('.ga-cell-input'))?.focus();
+  const lines = cellLinesOf(value, editable);
+  const lineOf = (line) => {
+    const list = picksOfLine(picks, line);
+    return list.find((p) => goalsOfPick(p).length) || list[0] || null;
+  };
+  const used = new Set(lines.map(lineOf).filter(Boolean));
+  const loose = picks.filter((p) => !used.has(p));
+  // Mã MT bấm xem chi tiết; ô đỏ (BE:EDU-26) khi MT đổi / bị bỏ ở kế hoạch năm mới; thẻ chưa có MT ⇒ null
+  const mtTag = (p, key) => {
+    const goals = goalsOfPick(p);
+    const flag = goals.map((g) => flagOf(g.id)).find(Boolean);
+    if (flag)
+      return (
+        <span key={key} className="btn btn--outline-danger btn--sm" title={flag.message}>
+          {flag.label} !
+        </span>
+      );
+    if (!goals.length) return null;
+    return (
+      <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
+        <GoalLinks goals={goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+      </span>
+    );
+  };
+  const focusLine = (k) => requestAnimationFrame(() => ref.current?.querySelector(`[data-line="${k}"]`)?.focus());
+  const enter = (e, k) => {
+    if (!enterKey(e)) return;
+    e.preventDefault();
+    if (k < lines.length - 1) onChange(insertCellLine(lines, k));
+    focusLine(k + 1);
+  };
+  const groups = [
+    ['Cùng loại giờ', suggestions.filter((a) => !a.other)],
+    ['Khác', suggestions.filter((a) => a.other)],
+  ].filter(([, list]) => list.length);
   return (
     <div ref={ref} className="ga-act-cell">
-      {children}
-      {/* Nhãn MT và "Chưa gắn MT" cùng một kiểu nút, luôn ở góc trái dưới của ô (Tiền 20/10). Ô có chữ mà chưa gắn MT
-          thì không có gì để đánh giá trẻ: bấm để mở gợi ý */}
-      {(picks.length > 0 || loose.length > 0) && (
-        <div className="ga-act-cell__foot">
-          {picks.map((p, i) => {
-            // Chip của lượt xếp: MT theo thẻ (FR-019, FR-026); ô đỏ (BE:EDU-26) khi MT đổi / bị bỏ ở kế hoạch năm mới
-            const goals = goalsOfPick(p);
-            const flag = goals.map((g) => flagOf(g.id)).find(Boolean);
-            // Mã MT: bấm được ⇒ chữ xanh gạch chân, chỉ xem ⇒ chữ xanh (Tiền 14/11/2026); cảnh báo giữ nút viền đỏ
-            const warn = !!flag || !goals.length;
-            const cls = warn ? 'btn btn--outline-danger btn--sm' : editable ? 'link-btn ga-mt-link' : 'ga-goal-code';
-            const mts = goals.map((g) => g.label ?? `MT${g.no}`).join(', ');
-            const label = flag ? `${flag.label} !` : mts || 'Chưa gắn MT';
-            const key = `${p.cardId ?? p.id ?? 'typed'}-${i}`;
-            // Không còn × trên nhãn (Tiền 08/12/2026): bỏ hoạt động bằng cách xóa chữ trong ô; bấm mã MT xem chi tiết MT
-            if (!flag && goals.length)
-              return (
-                <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
-                  <GoalLinks goals={goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
-                </span>
-              );
-            // Nhãn cảnh báo ghi kèm tên hoạt động để biết dòng nào chưa có MT (Tiền 08/12/2026)
-            const named = flag ? label : `${label} · ${clip(activityBody(p.text || ''))}`;
-            return editable && !flag ? (
-              <Fragment key={key}>
-                <button type="button" className={cls} title={`${p.text}: thẻ chưa gắn MT`} onClick={focusPicker}>
-                  {named}
-                </button>
-                {/* Thẻ đã chọn nhưng chưa có MT: sửa chính thẻ đó để gắn MT, MT theo thẻ (BE:EDU-78) */}
-                {onEditCard && (
-                  <button type="button" className="btn btn--sm btn--outline-primary" onClick={() => onEditCard(p)}>
-                    Gán mục tiêu
+      {head}
+      {!editable && !lines.length && <Cell editable={false} value="" />}
+      {lines.map((line, k) => {
+        const p = line.trim() ? lineOf(line) : null;
+        const tag = p && mtTag(p, 'mt');
+        return (
+          <Fragment key={k}>
+            <div className="row row--middle gap-1">
+              <div className="spacer">
+                <Cell
+                  editable={editable}
+                  value={line}
+                  label={`${label}, dòng ${k + 1}`}
+                  placeholder={k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : undefined}
+                  data-line={k}
+                  onChange={(v) => onChange(setCellLine(lines, k, v))}
+                  onKeyDown={(e) => enter(e, k)}
+                />
+              </div>
+              {tag ||
+                (editable && line.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--outline-danger"
+                    title="Chọn hoạt động của kế hoạch chủ đề để dòng có mục tiêu"
+                    aria-expanded={open === k}
+                    onClick={() => setOpen(open === k ? null : k)}
+                  >
+                    Gán
                   </button>
-                )}
-              </Fragment>
-            ) : (
-              <span key={key} className={cls} title={flag ? flag.message : p.text}>
-                {named}
-              </span>
-            );
-          })}
-          {/* Từng dòng gõ tay chưa ứng với hoạt động nào: cảnh báo đúng dòng, gán bằng cách tạo thẻ (FR-014) */}
-          {editable &&
-            loose.map((line, i) => (
-              <Fragment key={`loose-${i}`}>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--outline-danger"
-                  title={`${line}: chọn hoạt động từ gợi ý để ô nhớ MT (dùng cho kế hoạch ngày và đánh giá trẻ)`}
-                  onClick={focusPicker}
-                >
-                  Chưa gắn MT · {clip(line)}
-                </button>
-                {onCreateCard && (
-                  <button type="button" className="btn btn--sm btn--outline-primary" onClick={() => onCreateCard(line)}>
-                    Gán mục tiêu
-                  </button>
-                )}
-              </Fragment>
-            ))}
-        </div>
-      )}
+                ))}
+            </div>
+            {editable && open === k && (
+              <div className="ga-act-cell__foot">
+                <div className="ga-act-pick">
+                  <SelectField
+                    autoFocus
+                    value=""
+                    aria-label={`Gán mục tiêu cho dòng ${k + 1}`}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setOpen(null);
+                      if (v === 'new') onCreateCard?.(line.trim());
+                      else if (v === 'edit') onEditCard?.(p, line.trim());
+                      else {
+                        const a = suggestions.find((x) => String(x.id) === v);
+                        if (a) onAssign(line, a);
+                      }
+                    }}
+                  >
+                    <option value="">Chọn hoạt động để gán mục tiêu…</option>
+                    {groups.map(([group, list]) => (
+                      <optgroup key={group} label={group}>
+                        {list.map((a) => (
+                          <option key={a.id} value={String(a.id)} title={a.text}>
+                            {a.goalLabels?.length ? a.goalLabels.join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    {/* Thẻ đang chọn ở dòng chưa có MT: gắn MT cho chính thẻ đó (MT theo thẻ, BE:EDU-78) */}
+                    {p && onEditCard && <option value="edit">Gắn mục tiêu cho hoạt động đang chọn…</option>}
+                    {onCreateCard && <option value="new">+ Tạo thẻ mới từ dòng này…</option>}
+                  </SelectField>
+                  <span className="ga-act-pick__label" aria-hidden="true">
+                    <span>Chọn hoạt động để gán mục tiêu…</span>
+                  </span>
+                </div>
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+      {/* Lượt xếp không ứng với dòng nào (vd. chữ ở ô Môn) vẫn hiện MT để không mất dấu */}
+      {loose.some((p) => mtTag(p, 'x')) && <div className="ga-act-cell__foot">{loose.map((p, i) => mtTag(p, `${p.id}-${i}`))}</div>}
       {changed && <div className="text-xs text-warning ga-goal-table__pad">Khác bản theo kỳ</div>}
       {/* Gợi ý từ kế hoạch chủ đề là ô chọn mặc định (Tiền 13/11/2026, thay khung nổi 21/10): chọn = thêm vào ô, bỏ bằng cách xóa chữ (08/12/2026).
           Thẻ khác loại giờ của dòng (cả thẻ "chưa rõ") ở nhóm "Khác" (FR-019) */}
@@ -213,8 +266,6 @@ function LabelTable({ rows, editable = false }) {
   );
 }
 
-const clip = (s, max = 28) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
-
 // Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
 const OPTION_MAX = 60;
 const shortText = (text) => {
@@ -285,6 +336,14 @@ export function WeekTab({
       } else g.days[day] = add(g.days[day]);
       return d;
     });
+  // Gán thẻ cho một dòng đã gõ (Tiền 08/12/2026): giữ chữ, dòng nhận MT của thẻ
+  const assign = (r, day, line, a) =>
+    update((d) => {
+      const key = cellKey(r.key, day);
+      if (d.unlinked?.[key]) d.unlinked[key] = d.unlinked[key].filter((x) => x !== a.id);
+      d.picks = { ...(d.picks || {}), [key]: assignLine(d.picks?.[key] || [], line, pickOf(a)) };
+      return d;
+    });
   // FR-009: một thẻ xếp được nhiều ô, nhiều tuần nên luôn gợi ý đủ thẻ
   const cellProps = (r, day) => ({
     editable: typeof day === 'number' ? dayEditable(day) : editable,
@@ -293,15 +352,9 @@ export function WeekTab({
     goalsOfPick,
     changed: !!changedCells?.has(cellKey(r.key, day)),
     onCreateCard: onCreateCard && ((text) => onCreateCard(r, day, text)),
-    onEditCard: onEditCard && ((p) => onEditCard(r, day, p)),
-    text: (() => {
-      const g = rowCell(draft, r);
-      if (day === 'all') return g.common;
-      if (day === 'extra') return g.extra;
-      const v = g.days[day];
-      return typeof v === 'string' ? v : v?.topic || '';
-    })(),
+    onEditCard: onEditCard && ((pick, line) => onEditCard(r, day, pick, line)),
     onPick: (a) => pick(r, day, a),
+    onAssign: (line, a) => assign(r, day, line, a),
     flagOf,
   });
   return (
@@ -422,21 +475,20 @@ export function WeekTab({
                       </td>
                       {merged ? (
                         <td colSpan={5} className={editable ? 'ga-cell-editable' : ''}>
-                          <ActivityCell {...cellProps(r, 'all')}>
-                            <Cell
-                              editable={editable}
-                              value={g.common}
-                              label={`${r.label} cả tuần`}
-                              onChange={(v) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).common = v), d))}
-                            />
-                          </ActivityCell>
+                          <ActivityCell
+                            {...cellProps(r, 'all')}
+                            value={g.common}
+                            label={`${r.label} cả tuần`}
+                            onChange={(v) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).common = v), d))}
+                          />
                         </td>
                       ) : (
                         g.days.map((v, i) => (
                           <td key={i} className={editable && dayEditable(i) ? 'ga-cell-editable' : ''}>
-                            <ActivityCell {...cellProps(r, i)}>
-                              {r.key === 'hoc' ? (
-                                <>
+                            {r.key === 'hoc' ? (
+                              <ActivityCell
+                                {...cellProps(r, i)}
+                                head={
                                   <Cell
                                     editable={dayEditable(i)}
                                     value={v.subject}
@@ -444,23 +496,20 @@ export function WeekTab({
                                     placeholder="Môn / lĩnh vực"
                                     onChange={(x) => update((d) => ((d.grid.hoc.days[i].subject = x), d))}
                                   />
-                                  <Cell
-                                    editable={dayEditable(i)}
-                                    value={v.topic}
-                                    label={`Đề tài ${WEEKDAY_LABELS[i]}`}
-                                    placeholder="Đề tài"
-                                    onChange={(x) => update((d) => ((d.grid.hoc.days[i].topic = x), d))}
-                                  />
-                                </>
-                              ) : (
-                                <Cell
-                                  editable={dayEditable(i)}
-                                  value={v}
-                                  label={`${r.label} ${WEEKDAY_LABELS[i]}`}
-                                  onChange={(x) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).days[i] = x), d))}
-                                />
-                              )}
-                            </ActivityCell>
+                                }
+                                value={v.topic}
+                                label={`Đề tài ${WEEKDAY_LABELS[i]}`}
+                                placeholder="Đề tài"
+                                onChange={(x) => update((d) => ((d.grid.hoc.days[i].topic = x), d))}
+                              />
+                            ) : (
+                              <ActivityCell
+                                {...cellProps(r, i)}
+                                value={v}
+                                label={`${r.label} ${WEEKDAY_LABELS[i]}`}
+                                onChange={(x) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).days[i] = x), d))}
+                              />
+                            )}
                           </td>
                         ))
                       )}
@@ -472,15 +521,13 @@ export function WeekTab({
                           <div className="ga-goal-table__pad text-sm">{r.label} (cả tuần)</div>
                         </td>
                         <td colSpan={5}>
-                          <ActivityCell {...cellProps(r, 'extra')}>
-                            <Cell
-                              editable={editable}
-                              value={g.extra}
-                              label={`${r.label} cả tuần`}
-                              placeholder={r.extraLabel}
-                              onChange={(v) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).extra = v), d))}
-                            />
-                          </ActivityCell>
+                          <ActivityCell
+                            {...cellProps(r, 'extra')}
+                            value={g.extra}
+                            label={`${r.label} cả tuần`}
+                            placeholder={r.extraLabel}
+                            onChange={(v) => update((d) => (((d.grid[r.key] ||= rowCell(d, r)).extra = v), d))}
+                          />
                         </td>
                       </tr>
                     )}
