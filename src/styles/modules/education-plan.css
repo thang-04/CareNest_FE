@@ -1122,15 +1122,12 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   --tone-fg: var(--color-danger-fg);
   --tone-line: var(--color-danger);
 }
-/* Toàn màn hình không còn header ứng dụng: thanh đầu trang dính sát mép trên, không bị đẩy xuống cắt ngang nội dung */
+/* Toàn màn hình: ẩn thanh đầu trang (không che nội dung); thoát bằng Esc hoặc nút ở cụm nút góc dưới */
 .ga-teaching:fullscreen {
   overflow: auto;
-  padding: var(--space-4) var(--space-6) var(--space-6);
+  padding: var(--space-4) var(--space-6) var(--space-16);
 }
-.ga-teaching:fullscreen .ga-sticky-head {
-  top: 0;
-  background: var(--color-surface-muted);
-}
+.ga-teaching:fullscreen .ga-sticky-head,
 .ga-teaching:fullscreen .ga-teaching-meta {
   display: none;
 }
@@ -1165,15 +1162,6 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 .ga-teaching-nav .ga-teaching-activity.is-selected {
   border-color: var(--tone-line);
   background: var(--tone-bg);
-}
-.ga-teaching-activity__text {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.ga-teaching-activity__name {
-  font-size: var(--fs-lg);
-  line-height: 1.4;
 }
 .ga-teaching-icon {
   display: inline-flex;
@@ -1248,14 +1236,20 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   white-space: pre-wrap;
 }
 .ga-teaching-controls {
-  justify-content: space-between;
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-4);
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: var(--z-sticky);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
-.ga-teaching-controls button {
-  min-height: var(--space-12);
-  padding: 0 var(--space-6);
-  font-size: var(--fs-lg);
+/* Chừa chỗ cuối trang cho cụm nút cố định */
+.ga-teaching {
+  padding-bottom: var(--space-16);
 }
 @media (prefers-reduced-motion: reduce) {
   .ga-teaching-steps li.is-current {
@@ -1278,12 +1272,6 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   .ga-teaching-icon--lg {
     width: var(--space-12);
     height: var(--space-12);
-  }
-}
-/* Điện thoại không có phím mũi tên: ẩn gợi ý phím (chữ thừa giữa 2 nút điều hướng) */
-@media (max-width: 767px) {
-  .ga-teaching-hint {
-    display: none;
   }
 }
 

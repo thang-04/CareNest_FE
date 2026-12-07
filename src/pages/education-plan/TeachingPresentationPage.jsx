@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
-import { PageHead, Notice, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { PageHead, Notice } from '@/components/education-plan/eduUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LearningResourceViewer } from '@/components/education-plan/LearningResourceViewer';
@@ -154,7 +154,7 @@ function Presentation() {
       </div>
       <div className="ga-teaching-meta">
         <p className="page__desc">
-          {cls.name} · {date} <EduStatusBadge status={doc.status} doc={doc} />
+          {cls.name} · {date}
         </p>
         {doc.status !== 'approved' && doc.status !== 'APPROVED' && (
           <Notice tone="info">Đây là bản chưa hoàn tất phê duyệt. Chế độ dạy học không thay đổi trạng thái hồ sơ.</Notice>
@@ -176,10 +176,7 @@ function Presentation() {
                 <span className="ga-teaching-icon" aria-hidden>
                   <Icon size={24} />
                 </span>
-                <span className="ga-teaching-activity__text">
-                  <span className="ga-teaching-mt">{plainLabel(a.label)}</span>
-                  <span className="ga-teaching-activity__name">{a.text || 'Chưa có nội dung'}</span>
-                </span>
+                <span className="ga-teaching-mt">{plainLabel(a.label)}</span>
               </Button>
             );
           })}
@@ -223,13 +220,18 @@ function Presentation() {
               <LearningResourceViewer key={chosen?.id || activity.key} user={user} docKey={doc.id} resource={chosen} />
             </>
           )}
+          {/* Cố định góc dưới phải, cỡ nút thường; toàn màn hình thì nút thoát nằm ở đây vì thanh đầu trang ẩn (Tiền 07/12/2026) */}
           <nav className="ga-teaching-controls" aria-label="Điều hướng hoạt động">
-            <Button size="lg" icon={ArrowLeft} disabled={safeIndex === 0} onClick={() => move(-1)}>
+            {isFull && (
+              <Button size="sm" icon={Minimize} onClick={toggleFull}>
+                Thoát toàn màn hình
+              </Button>
+            )}
+            <Button size="sm" icon={ArrowLeft} disabled={safeIndex === 0} onClick={() => move(-1)} title="Phím ←">
               Hoạt động trước
             </Button>
-            <span className="muted ga-teaching-hint">Phím ← → để chuyển hoạt động</span>
-            <Button size="lg" variant="primary" disabled={safeIndex >= activities.length - 1} onClick={() => move(1)}>
-              Hoạt động tiếp <ArrowRight size={18} aria-hidden />
+            <Button size="sm" variant="primary" disabled={safeIndex >= activities.length - 1} onClick={() => move(1)} title="Phím →">
+              Hoạt động tiếp <ArrowRight size={15} aria-hidden />
             </Button>
           </nav>
         </section>
