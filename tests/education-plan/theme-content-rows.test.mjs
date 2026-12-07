@@ -72,3 +72,28 @@ test('EDU-114: gõ vào dòng trống giữa dời ref các dòng sau; xóa ch�
   );
   assert.equal(remapContentRefs(cards, '10', before, contentRowsOf(setContentRow(before, 0, 'Hát to'), true)), cards);
 });
+
+test('Kế hoạch tuần (Tiền 08/12/2026): xóa chữ hoạt động trong ô thì bỏ MT của nó; gõ lại thì tự gắn lại', async () => {
+  const { emptyWeekPlan, linkTypedActivities, pickOf, rowCell, weekRows, cellKey } = await import(
+    '../../src/models/education-plan/classPlan.js'
+  );
+  const r = weekRows().find((x) => x.key !== 'hoc' && !x.canMerge) || weekRows().find((x) => x.key !== 'hoc');
+  const a = { id: 'c1', goalIds: ['5'], text: 'Trò chuyện: Trò chuyện về cây xanh', slots: [r.key] };
+  const doc = emptyWeekPlan({ classId: 1, yearPlanId: 1, weekStart: '2026-12-07', weekNo: 1, themeId: 1 });
+  const g = (doc.grid[r.key] ||= rowCell(doc, r));
+  g.allWeek = false;
+  const key = cellKey(r.key, 0);
+  g.days[0] = 'Trò chuyện về cây xanh\nHát';
+  doc.picks = { [key]: [pickOf(a)] };
+  linkTypedActivities(doc, [a]);
+  assert.equal(doc.picks[key].length, 1);
+  g.days[0] = 'Hát';
+  linkTypedActivities(doc, [a]);
+  assert.equal(doc.picks[key].length, 0);
+  g.days[0] = 'Hát\nTrò chuyện về cây xanh';
+  linkTypedActivities(doc, [a]);
+  assert.deepEqual(
+    doc.picks[key].map((p) => p.id),
+    ['c1'],
+  );
+});

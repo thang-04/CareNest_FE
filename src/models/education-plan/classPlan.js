@@ -818,7 +818,6 @@ const normText = (s) =>
  * ngày và đánh giá trẻ có đúng MT. Một thẻ xếp được nhiều ô, nhiều tuần (FR-009).
  */
 export function linkTypedActivities(doc, activities, canEditCell = () => true) {
-  if (!activities.length) return doc;
   weekRows().forEach((r) => {
     const g = rowCell(doc, r);
     const merged = r.canMerge && g.allWeek;
@@ -831,9 +830,15 @@ export function linkTypedActivities(doc, activities, canEditCell = () => true) {
     cells.forEach(([day, text]) => {
       if (!canEditCell(day)) return;
       const t = ` ${normText(text)} `;
-      if (!t.trim()) return;
       const key = cellKey(r.key, day);
-      const list = doc.picks?.[key] || [];
+      // Bỏ hoạt động khỏi ô bằng cách xóa chữ (Tiền 08/12/2026): chữ không còn ⇒ MT của nó cũng bỏ; sửa chữ ⇒ mất MT tới khi khớp lại
+      const kept = (doc.picks?.[key] || []).filter((p) => {
+        const body = normText(activityBody(p.text || ''));
+        return !!p.cornerId || body.length < 6 || t.includes(` ${body} `);
+      });
+      if (doc.picks?.[key] && kept.length !== doc.picks[key].length) doc.picks[key] = kept;
+      if (!t.trim()) return;
+      const list = kept;
       const add = activitiesForRow(activities, r.key).filter((a) => {
         const body = normText(activityBody(a.text));
         // Cô đã bỏ MT này khỏi ô (unlinked) thì không tự gắn lại

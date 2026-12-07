@@ -61,7 +61,6 @@ function ActivityCell({
   picks,
   text,
   onPick,
-  onUnpick,
   flagOf = () => null,
   goalsOfPick = (p) => (p.goalId != null ? [{ id: p.goalId, no: p.goalNo }] : []),
   onCreateCard = null,
@@ -70,6 +69,7 @@ function ActivityCell({
 }) {
   const ref = useRef(null);
   const pickedIds = new Set(picks.map((p) => p.cardId ?? p.id));
+  const focusPicker = () => (ref.current?.querySelector('select') || ref.current?.querySelector('.ga-cell-input'))?.focus();
   return (
     <div ref={ref} className="ga-act-cell">
       {children}
@@ -87,16 +87,16 @@ function ActivityCell({
             const mts = goals.map((g) => g.label ?? `MT${g.no}`).join(', ');
             const label = flag ? `${flag.label} !` : mts || 'Chưa gắn MT';
             const key = `${p.cardId ?? p.id ?? 'typed'}-${i}`;
-            return editable ? (
-              <button
-                key={key}
-                type="button"
-                className={cls}
-                title={flag ? flag.message : `${p.text} (bấm để bỏ khỏi ô)`}
-                aria-label={`Bỏ ${label} khỏi ô`}
-                onClick={() => onUnpick(p.cardId ?? p.id)}
-              >
-                {label} ×
+            // Không còn × trên nhãn (Tiền 08/12/2026): bỏ hoạt động bằng cách xóa chữ trong ô; bấm mã MT xem chi tiết MT
+            if (!flag && goals.length)
+              return (
+                <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
+                  <GoalLinks goals={goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+                </span>
+              );
+            return editable && !flag ? (
+              <button key={key} type="button" className={cls} title={`${p.text}: thẻ chưa gắn MT`} onClick={focusPicker}>
+                {label}
               </button>
             ) : (
               <span key={key} className={cls} title={flag ? flag.message : p.text}>
@@ -109,7 +109,7 @@ function ActivityCell({
               type="button"
               className="btn btn--sm btn--outline-danger"
               title="Chọn hoạt động từ gợi ý để ô nhớ MT (dùng cho kế hoạch ngày và đánh giá trẻ)"
-              onClick={() => (ref.current?.querySelector('select') || ref.current?.querySelector('.ga-cell-input'))?.focus()}
+              onClick={focusPicker}
             >
               Chưa gắn MT
             </button>
@@ -123,7 +123,7 @@ function ActivityCell({
         </div>
       )}
       {changed && <div className="text-xs text-warning ga-goal-table__pad">Khác bản theo kỳ</div>}
-      {/* Gợi ý từ kế hoạch chủ đề là ô chọn mặc định (Tiền 13/11/2026, thay khung nổi 21/10): chọn = thêm vào ô, bỏ bằng nhãn MT ×.
+      {/* Gợi ý từ kế hoạch chủ đề là ô chọn mặc định (Tiền 13/11/2026, thay khung nổi 21/10): chọn = thêm vào ô, bỏ bằng cách xóa chữ (08/12/2026).
           Thẻ khác loại giờ của dòng (cả thẻ "chưa rõ") ở nhóm "Khác" (FR-019) */}
       {editable && suggestions.length > 0 && (
         <div className="ga-act-cell__foot">
@@ -164,24 +164,6 @@ function ActivityCell({
   );
 }
 
-// Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
-const OPTION_MAX = 60;
-const shortText = (text) => {
-  const s = String(text || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return s.length > OPTION_MAX ? `${s.slice(0, OPTION_MAX - 1).trimEnd()}…` : s;
-};
-
-/** Bỏ dòng đầu tiên trùng `line` (bỏ khoảng trắng hai đầu) khỏi ô chữ; không có dòng đó ⇒ null. */
-const dropLine = (text, line) => {
-  const lines = String(text || '').split('\n');
-  const i = lines.findIndex((l) => l.trim() && l.trim() === String(line || '').trim());
-  if (i < 0) return null;
-  lines.splice(i, 1);
-  return lines.join('\n');
-};
-
 /* Nội dung giáo án một tuần (kế hoạch tuần, kế hoạch ngày) dùng ở trang soạn và trang duyệt kế hoạch giáo dục ngày. */
 
 const AIMS = [
@@ -213,6 +195,15 @@ function LabelTable({ rows, editable = false }) {
     </div>
   );
 }
+
+// Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
+const OPTION_MAX = 60;
+const shortText = (text) => {
+  const s = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s.length > OPTION_MAX ? `${s.slice(0, OPTION_MAX - 1).trimEnd()}…` : s;
+};
 
 /** Phần lớn của trang soạn: thẻ thu gọn được. */
 function Section({ title, children }) {
@@ -274,38 +265,6 @@ export function WeekTab({
       } else g.days[day] = add(g.days[day]);
       return d;
     });
-  const unpick = (r, day, id) =>
-    rawUpdate((d) => {
-      const key = cellKey(r.key, day);
-      const p = (d.picks?.[key] || []).find((x) => (x.cardId ?? x.id) === id);
-      d.picks = { ...(d.picks || {}), [key]: (d.picks?.[key] || []).filter((x) => x !== p) };
-      // Bỏ MT thì bỏ luôn dòng hoạt động đã ghi khi chọn; dòng cô đã sửa thì giữ chữ và không tự gắn lại MT
-      const g = d.grid[r.key];
-      const body = p ? activityBody(p.text) : '';
-      let removed = false;
-      const drop = (obj, field, line) => {
-        const next = obj && !removed ? dropLine(obj[field], line) : null;
-        if (next != null) {
-          obj[field] = next;
-          removed = true;
-        }
-      };
-      if (g && body) {
-        if (day === 'all') drop(g, 'common', body);
-        else if (day === 'extra') drop(g, 'extra', body);
-        else if (r.key === 'hoc') {
-          const cell = g.days[day];
-          const colon = body.indexOf(':');
-          drop(cell, 'topic', body);
-          if (colon > 0) {
-            drop(cell, 'topic', body.slice(colon + 1).trim());
-            if (removed && !cell.topic?.trim() && cell.subject?.trim() === body.slice(0, colon).trim()) cell.subject = '';
-          }
-        } else drop(g.days, day, body);
-      }
-      if (!removed) d.unlinked = { ...(d.unlinked || {}), [key]: [...new Set([...(d.unlinked?.[key] || []), id])] };
-      return d;
-    });
   // FR-009: một thẻ xếp được nhiều ô, nhiều tuần nên luôn gợi ý đủ thẻ
   const cellProps = (r, day) => ({
     editable: typeof day === 'number' ? dayEditable(day) : editable,
@@ -322,7 +281,6 @@ export function WeekTab({
       return typeof v === 'string' ? v : `${v?.subject || ''}${v?.topic || ''}`;
     })(),
     onPick: (a) => pick(r, day, a),
-    onUnpick: (id) => unpick(r, day, id),
     flagOf,
   });
   return (
