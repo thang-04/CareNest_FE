@@ -395,7 +395,7 @@ function ThemePlanInner() {
           setField={setField}
           flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           added={draft.sourceDocKey ? addedGoalIds(version.changes) : null}
-          suggestActivities={editable ? suggestActivityCards : null}
+          suggestActivities={editable ? (body) => suggestActivityCards({ ...body, classId }) : null}
           rewriteContents={editable ? (body) => rewriteClassContents({ ...body, classId, yearPlanId: yearPlan.id }) : null}
           missingGoals={missingGoals}
           unsaved={saver.unsaved}

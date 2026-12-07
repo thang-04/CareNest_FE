@@ -17,6 +17,8 @@ export default function ActivityCardEditor({
   goals,
   contentsOf,
   defaultGoalIds = [],
+  // Bấm + ở một dòng nội dung (Tiền 08/12/2026): chỉ tích sẵn dòng đó
+  defaultRefs = null,
   defaultName = '',
   defaultSlot = '',
   usedCells = 0,
@@ -32,6 +34,7 @@ export default function ActivityCardEditor({
   const [refs, setRefs] = useState(
     () =>
       card?.contentRefs ||
+      defaultRefs ||
       defaultGoalIds.map(String).flatMap((id) => {
         const g = goals.find((x) => String(x.id) === id);
         return g ? contentLinesOf(contentsOf(g)).map((_, i) => `${id}:${i}`) : [];

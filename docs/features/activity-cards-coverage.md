@@ -55,3 +55,12 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Tiền 13/11/2026 (đồng bộ trang): bỏ "Kiểu hiển thị" (dạng cây) ở kế hoạch chủ đề. Tab Bảng phủ MT: thẻ "Bảng phủ mục tiêu" thu gọn được (theo "Thu gọn tất cả"), dòng đếm "Đã phủ x/y mục tiêu" ở đầu thẻ, ô "Lọc mục tiêu" trong thẻ (không ở hàng lọc trang). Kế hoạch ngày: menu "Lấy / gợi ý" (Lấy từ kế hoạch tuần, Dùng lại bài đã soạn, AI gợi ý tiến trình) ở trái hàng nút cạnh "Dạy học ngày này"; "III. Học liệu theo mục hoạt động" thu gọn được.
 - **Tiền 06/12/2026 (BE:EDU-114, bấm gợi ý lại):** gửi kèm tên thẻ đã có của từng MT (`existing`) để AI không lặp; bấm ngôi sao của một MT khi MT đó còn thẻ AI chưa ✓/✗ thì bỏ các thẻ nháp đó và thay bằng lượt mới.
 - **Tiền 08/12/2026 (BE:EDU-115):** ô "Tình hình lớp" trong hộp AI viết lại nội dung đổi thành "Yêu cầu cho AI (không bắt buộc)", ghi tự do (tình hình lớp, rút gọn, đổi đồ dùng…). API vẫn gửi trường `situation`; BE đưa vào prompt với khóa `teacherRequest`.
+
+## Bảng theo dòng nội dung (BE:EDU-114, Tiền 08/12/2026)
+
+- Bảng mục tiêu ở kế hoạch chủ đề kẻ một hàng cho mỗi dòng nội dung; cột TT và Mục tiêu gộp dọc. Mỗi dòng một ô nhập; Enter chèn dòng trống bên dưới; dòng trống cuối ("+ Thêm dòng nội dung") để gõ thêm.
+- Ô Hoạt động của hàng hiện thẻ gắn dòng đó; thẻ gắn nhiều dòng hiện lặp ở mỗi dòng. Hàng "Chung" cuối mục tiêu: thẻ không gắn dòng, nút + và ✨ cả mục tiêu, nút viết lại cả mục tiêu (EDU-115).
+- Mỗi hàng có ✨ viết lại dòng (EDU-115), + thêm thẻ (chọn sẵn dòng đó), ✨ gợi ý hoạt động chỉ cho dòng đó.
+- Mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI" (không bắt buộc); FE gửi kèm `classId` để BE che tên trẻ.
+- Sửa chữ làm dời chỉ số dòng ⇒ ref thẻ dời theo; xóa hết chữ một dòng ⇒ thẻ mất ref tới dòng đó (về "Chung" nếu không còn dòng nào).
+- Bản in / xuất file giữ mẫu cũ.

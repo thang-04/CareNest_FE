@@ -587,6 +587,52 @@ export const contentLinesOf = (text) =>
     .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
     .filter(Boolean);
 
+/**
+ * BE:EDU-114 (Tiền 08/12/2026): hàng của ô Nội dung khi kẻ bảng theo dòng. `index` = chỉ số dòng có chữ (khớp contentRefs
+ * "goalId:i"), null với dòng trống. Đang soạn thì giữ dòng trống đang gõ dở và luôn có một dòng trống cuối để gõ thêm.
+ */
+export function contentRowsOf(text, editable) {
+  const raw = String(text || '')
+    .split('\n')
+    // Chỉ bỏ gạch đầu dòng; giữ dấu cách cuối để đang gõ không bị nuốt
+    .map((l) => l.replace(/^[\s\-–•+*]+/, ''));
+  let next = 0;
+  const rows = raw.map((t) => ({ text: t, index: t.trim() ? next++ : null }));
+  if (!editable) return rows.filter((r) => r.index != null).map((r) => ({ ...r, text: r.text.trim() }));
+  while (rows.length && !rows[rows.length - 1].text.trim()) rows.pop();
+  return [...rows, { text: '', index: null }];
+}
+
+/** Ghi lại một hàng (theo vị trí trong contentRowsOf đang soạn) vào chữ ô Nội dung dạng "- dòng"; không cho xuống dòng trong một hàng. */
+export function setContentRow(editableRows, at, value) {
+  const lines = editableRows.map((r, i) => (i === at ? String(value).replace(/\s*\n\s*/g, ' ') : r.text));
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return lines.map((l) => (l.trim() ? `- ${l.trimStart()}` : '')).join('\n');
+}
+
+/**
+ * Sửa một hàng làm đổi chỉ số dòng có chữ (gõ vào dòng trống giữa, xóa hết chữ một dòng) ⇒ dời contentRefs "goalId:i"
+ * của thẻ theo vị trí hàng; dòng bị xóa chữ thì bỏ ref tới nó. Không đổi gì ⇒ trả lại đúng mảng cũ.
+ */
+export function remapContentRefs(cards, goalId, before, after) {
+  const prefix = `${goalId}:`;
+  const map = new Map(before.filter((r) => r.index != null).map((r) => [r.index, after[before.indexOf(r)]?.index ?? null]));
+  let changed = false;
+  const next = cards.map((c) => {
+    const refs = c.contentRefs || [];
+    if (!refs.some((x) => x.startsWith(prefix))) return c;
+    const out = refs.flatMap((x) => {
+      if (!x.startsWith(prefix)) return [x];
+      const i = map.get(Number(x.slice(prefix.length)));
+      return i == null ? [] : [`${prefix}${i}`];
+    });
+    if (out.join('|') === refs.join('|')) return c;
+    changed = true;
+    return { ...c, contentRefs: out };
+  });
+  return changed ? next : cards;
+}
+
 /** Gợi ý cho một dòng của kế hoạch tuần (FR-019): thẻ đúng loại giờ trước, các thẻ khác (cả "chưa rõ") ở nhóm "Khác". */
 export const activitiesForRow = (activities, rowKey) => [
   ...activities.filter((a) => a.slots.includes(rowKey)),
