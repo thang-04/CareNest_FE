@@ -32,7 +32,6 @@ import {
   branchNumber,
   cardText,
   cardsOf,
-  assignLine,
   cellKey,
   coverageOf,
   createBlocker,
@@ -486,20 +485,18 @@ export function WeekPlanInner({
   // FR-014: "Tạo thẻ từ hoạt động này" — kế hoạch chủ đề còn sửa được thì thêm thẻ vào đó (lưu chủ đề trước); đang sửa tuần
   // theo kế hoạch giáo dục ngày thì thẻ lưu kèm bản tuần của hồ sơ, nhãn "bổ sung theo kế hoạch giáo dục ngày"
   const dossierMode = dayPage && weekEditableRef.editable;
-  // Thẻ mới gán cho đúng dòng vừa bấm (Tiền 08/12/2026), giữ chữ cô viết và các dòng khác của ô
-  const placeCard = (r, day, card, line) =>
+  const placeCard = (r, day, card) =>
     update((d) => {
       const key = cellKey(r.key, day);
       if (dossierMode) d.dossierCards = [...(d.dossierCards || []), card];
-      const pick = { id: card.id, cardId: card.id, goalIds: card.goalIds, text: cardText(card) };
-      d.picks = { ...(d.picks || {}), [key]: assignLine(d.picks?.[key] || [], line, pick) };
+      d.picks = { ...(d.picks || {}), [key]: [{ id: card.id, cardId: card.id, goalIds: card.goalIds, text: cardText(card) }] };
       d.grid[r.key] ||= rowCell(d, r);
       return d;
     });
   const createCard = async (card) => {
-    const { r, day, text } = cardFor;
+    const { r, day } = cardFor;
     setCardFor(null);
-    if (dossierMode) return placeCard(r, day, card, text);
+    if (dossierMode) return placeCard(r, day, card);
     if (!themeDoc?.permissions?.canEdit) return toast('Kế hoạch chủ đề đã khóa, chưa thêm được hoạt động', 'warn');
     const out = await saveClassDoc('theme', {
       ...themeDoc,
@@ -511,7 +508,7 @@ export function WeekPlanInner({
         card,
       ],
     });
-    if (out) placeCard(r, day, card, text);
+    if (out) placeCard(r, day, card);
   };
   // FR-017: ô khác bản theo kỳ (người duyệt và người soạn đều thấy); R5: bản theo kỳ đã đổi sau khi bắt đầu sửa
   const dayWeekNow = dayPage && savedDay?.week ? savedDay.week : null;

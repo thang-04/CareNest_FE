@@ -813,42 +813,6 @@ const normText = (s) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/** Dòng của một ô kế hoạch tuần (Tiền 08/12/2026): đang soạn giữ dòng trống giữa và luôn có một dòng trống cuối để gõ thêm. */
-export function cellLinesOf(text, editable) {
-  const lines = String(text || '').split('\n');
-  if (!editable) return lines.filter((l) => l.trim());
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  return [...lines, ''];
-}
-
-/** Ghi lại dòng thứ k (theo cellLinesOf đang soạn); value có xuống dòng (dán nhiều dòng) thì thành nhiều dòng. */
-export function setCellLine(lines, k, value) {
-  const next = lines
-    .map((l, i) => (i === k ? String(value) : l))
-    .join('\n')
-    .split('\n');
-  while (next.length && !next[next.length - 1].trim()) next.pop();
-  return next.join('\n');
-}
-
-/** Chèn dòng trống ngay dưới dòng k. */
-export const insertCellLine = (lines, k) => [...lines.slice(0, k + 1), '', ...lines.slice(k + 1)].join('\n');
-
-/** Lượt xếp ứng với một dòng: dòng đã gán tay (p.line) trùng, hoặc dòng chứa nội dung của thẻ (cả phần sau "Môn:"). */
-export function picksOfLine(picks, line) {
-  const t = normText(line);
-  if (!t) return [];
-  return picks.filter((p) => {
-    if (p.line && normText(p.line) === t) return true;
-    const b = activityBody(p.text || '');
-    const c = b.indexOf(':');
-    return [b, c > 0 ? b.slice(c + 1) : ''].map(normText).some((x) => x && (x === t || (x.length >= 6 && ` ${t} `.includes(` ${x} `))));
-  });
-}
-
-/** Gán thẻ cho một dòng, giữ chữ cô viết: bỏ lượt cũ của dòng đó, thêm lượt mới nhớ dòng. */
-export const assignLine = (picks, line, pick) => [...picks.filter((p) => !picksOfLine([p], line).length), { ...pick, line: line.trim() }];
-
 /**
  * Ô gõ tay (không chọn gợi ý): thẻ của kế hoạch chủ đề có nội dung nằm trong chữ của ô thì tự nhớ như đã chọn, để kế hoạch
  * ngày và đánh giá trẻ có đúng MT. Một thẻ xếp được nhiều ô, nhiều tuần (FR-009).
@@ -870,7 +834,7 @@ export function linkTypedActivities(doc, activities, canEditCell = () => true) {
       // Bỏ hoạt động khỏi ô bằng cách xóa chữ (Tiền 08/12/2026): chữ không còn ⇒ MT của nó cũng bỏ; sửa chữ ⇒ mất MT tới khi khớp lại
       const kept = (doc.picks?.[key] || []).filter((p) => {
         const body = normText(activityBody(p.text || ''));
-        return !!p.cornerId || body.length < 6 || t.includes(` ${body} `) || (!!p.line && t.includes(` ${normText(p.line)} `));
+        return !!p.cornerId || body.length < 6 || t.includes(` ${body} `);
       });
       if (doc.picks?.[key] && kept.length !== doc.picks[key].length) doc.picks[key] = kept;
       if (!t.trim()) return;
