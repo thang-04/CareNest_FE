@@ -125,7 +125,7 @@ function ActivityCell({
         return (
           <Fragment key={k}>
             {/* MT / "Gán" ngay sau chữ của dòng, cách một khoảng (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
-            <div className="row row--wrap row--middle gap-2">
+            <div className="row row--wrap row--middle gap-1">
               <Cell
                 editable={editable}
                 value={line}
@@ -268,7 +268,7 @@ function LabelTable({ rows, editable = false }) {
 
 // Độ rộng ô nhập một dòng theo số chữ (giá trị động); dài hơn ô thì xuống dòng trong ô
 const lineWidth = (line, placeholder = '') => ({
-  width: `${Math.max(String(line).length, String(placeholder || '').length, 4) + 2}ch`,
+  width: `${Math.max(String(line).length, String(placeholder || '').length, 4) + 1}ch`,
   maxWidth: '100%',
 });
 
