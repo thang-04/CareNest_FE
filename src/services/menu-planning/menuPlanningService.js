@@ -47,10 +47,6 @@ export const getFoods = (filters, user) => catalogRepo.listFoods(filters, user);
 export const getFoodById = (id, user) => catalogRepo.getFood(id, user);
 export const saveFood = (id, payload, user) => catalogRepo.saveFood(id, payload, user);
 // Lịch sử giá và hợp đồng NCC (NUT-27) chỉ có ở BE thật, bản demo không mô phỏng
-export const getFoodPrices = (foodId) => nutritionCatalogApi.getFoodPrices(foodId);
-export const adjustFoodPrice = (foodId, payload) => nutritionCatalogApi.adjustFoodPrice(foodId, payload);
-export const updateFoodPrice = (foodId, priceId, payload) => nutritionCatalogApi.updateFoodPrice(foodId, priceId, payload);
-export const deleteFoodPrice = (foodId, priceId) => nutritionCatalogApi.deleteFoodPrice(foodId, priceId);
 export const getSupplierFoods = (supplierId, date) => nutritionCatalogApi.getSupplierFoods(supplierId, date);
 export const getActiveSuppliers = (user) => getSuppliers({ status: 'ACTIVE' }, user);
 export const applySupplierContract = (supplierId, payload) => nutritionCatalogApi.applySupplierContract(supplierId, payload);

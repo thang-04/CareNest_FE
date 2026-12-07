@@ -214,9 +214,8 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
       storage: ['FRESH', 'DRY'].includes(p.storage) ? p.storage : defaultStorageOf(p.group),
       note: text(p.note),
       allergenIds: await allergenIdsOf(p.allergens || []),
-      // Khi sửa, giá hoặc NCC khác hiện tại ⇒ BE thêm mức giá mới hiệu lực từ ngày này (NUT-27)
+      // Khi sửa, giá hoặc NCC khác hiện tại ⇒ BE đổi ngay và ghi lịch sử kèm lý do (NUT-27)
       supplierId: blank(p.supplierId) ? null : Number(p.supplierId),
-      effectiveFrom: blank(p.effectiveFrom) ? null : p.effectiveFrom,
       priceReason: blank(p.priceReason) ? null : text(p.priceReason),
     };
   };
@@ -322,14 +321,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
   });
   const supplier = withFields(SUPPLIER_FIELDS);
   // Tên trường lỗi BE trùng tên ô form
-  const price = withFields({});
   const contract = withFields({});
-  const toPriceRequest = (p) => ({
-    supplierId: blank(p.supplierId) ? null : Number(p.supplierId),
-    price: numOrNull(p.price),
-    effectiveFrom: p.effectiveFrom || null,
-    reason: text(p.reason),
-  });
 
   /* ---------- cấu hình nhóm tuổi (thiết lập dinh dưỡng) ---------- */
   const toVersion = (v) => ({
@@ -585,28 +577,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
         return toSupplier(saved);
       }),
 
-    /* lịch sử giá và hợp đồng NCC (NUT-27) */
-    getFoodPrices: (foodId) => client.get(`/nutrition/foods/${foodId}/prices`),
-
-    adjustFoodPrice: (foodId, payload) =>
-      price(async () => {
-        const saved = await client.post(`/nutrition/foods/${foodId}/prices`, toPriceRequest(payload));
-        notifyChanged();
-        return saved;
-      }),
-
-    updateFoodPrice: (foodId, priceId, payload) =>
-      price(async () => {
-        const saved = await client.put(`/nutrition/foods/${foodId}/prices/${priceId}`, toPriceRequest(payload));
-        notifyChanged();
-        return saved;
-      }),
-
-    async deleteFoodPrice(foodId, priceId) {
-      await client.delete(`/nutrition/foods/${foodId}/prices/${priceId}`);
-      notifyChanged();
-    },
-
+    /* hợp đồng NCC (NUT-27) */
     getSupplierFoods: (supplierId, date) => client.get(`/nutrition/suppliers/${supplierId}/foods`, { params: params({ date }) }),
 
     applySupplierContract: (supplierId, payload) =>

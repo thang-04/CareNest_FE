@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { FormField } from '@/components/form/FormField';
 import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useActiveSuppliers } from '@/hooks/menu-planning/useMenuPlanning';
-import { DateInput } from '@/components/form/DateInput';
 import { fixedPurchaseUnit } from '@/utils/menu-planning/foodUnits';
-import { todayInput } from '@/utils/format';
 import {
   ALLERGENS,
   FOOD_GROUP_LABELS,
@@ -241,29 +239,19 @@ export function FoodEditor({ f }) {
             />
           </FormField>
           {priceChanged && (
-            <>
-              <FormField
-                label="Ngày hiệu lực của giá mới"
-                required
-                error={show('effectiveFrom')}
-                hint="Từ hôm nay trở đi; các ngày trước đó giữ giá cũ"
-              >
-                <DateInput value={form.effectiveFrom} min={todayInput()} onChange={(v) => set('effectiveFrom', v)} />
-              </FormField>
-              <FormField
-                label="Lý do đổi giá / nhà cung cấp"
-                error={show('priceReason')}
-                hint="Bắt buộc khi ngày hiệu lực nằm trong hạn hợp đồng hiện hành"
-              >
-                <TextField
-                  className="input"
-                  value={form.priceReason}
-                  maxLength={300}
-                  onChange={(e) => set('priceReason', e.target.value)}
-                  onBlur={blur('priceReason')}
-                />
-              </FormField>
-            </>
+            <FormField
+              label="Lý do đổi giá / nhà cung cấp"
+              error={show('priceReason')}
+              hint="Giá mới áp dụng ngay khi lưu; bắt buộc ghi lý do khi nhà cung cấp đang trong hạn hợp đồng"
+            >
+              <TextField
+                className="input"
+                value={form.priceReason}
+                maxLength={300}
+                onChange={(e) => set('priceReason', e.target.value)}
+                onBlur={blur('priceReason')}
+              />
+            </FormField>
           )}
         </div>
       </section>
