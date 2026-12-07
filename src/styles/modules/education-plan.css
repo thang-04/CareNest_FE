@@ -1254,6 +1254,41 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   line-height: 1.25;
   white-space: pre-wrap;
 }
+.ga-teaching-combined {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-lg);
+  color: var(--color-text-muted);
+}
+/* Các bước tiến hành: hàng thẻ đánh số theo màu của mục */
+.ga-teaching-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.ga-teaching-flow li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.ga-teaching-flow__no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  font-weight: 700;
+}
 .ga-teaching-controls {
   position: sticky;
   bottom: var(--space-4);

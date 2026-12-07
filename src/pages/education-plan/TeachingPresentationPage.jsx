@@ -7,7 +7,7 @@ import { PageHead, Notice } from '@/components/education-plan/eduUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LearningResourceViewer } from '@/components/education-plan/LearningResourceViewer';
-import { DAY_SECTIONS } from '@/models/education-plan/classPlan';
+import { DAY_SECTIONS, dayDraftFromWeek } from '@/models/education-plan/classPlan';
 import { resourcesOf } from '@/models/education-plan/learningResources.mjs';
 import { learningResourceService } from '@/services/education-plan/learningResourceService';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
@@ -31,15 +31,27 @@ export default function TeachingPresentationPage() {
   return <Presentation key={`${classId}/${themeId}/${query.get('date')}/${query.get('plan') || ''}`} />;
 }
 
-/** Tên hiển thị của một mục: tên dòng hoạt động đầu tiên, không có thì mục đích. */
-const sectionTitle = (section) =>
-  (section?.rows || []).map((r) => (r.name || '').trim()).find(Boolean) || (section?.aims || '').trim() || '';
+/**
+ * Trình chiếu chỉ cần tên hoạt động (từ kế hoạch tuần, như ô "Hoạt động chính/kết hợp" của trang soạn) và tên các bước
+ * tiến hành; không hiện mục đích yêu cầu, việc của trẻ, ghi chú, mã MT (Tiền 07/12/2026).
+ */
+const activitiesOf = (dayContent, fromWeek) =>
+  DAY_SECTIONS.map((s) => {
+    const fw = fromWeek?.[s.key];
+    return {
+      key: s.key,
+      label: s.label,
+      text: (s.key === 'hoc' ? fw?.main || fw?.name : fw?.name)?.trim() || '',
+      combined: s.key === 'hoc' ? fw?.combined?.trim() || '' : '',
+      steps: (dayContent.sections?.[s.key]?.rows || []).map((r) => (r.title || r.name || '').trim()).filter(Boolean),
+    };
+  });
 
 // Dạy học/trình chiếu chỉ theo một ngày (nghiệp vụ 12/11/2026); học liệu theo mục của kế hoạch giáo dục ngày (BE:EDU-81)
 function Presentation() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
-  const { user, dayPlans } = useEducationPlan();
+  const { user, dayPlans, weekPlans } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan } = ctx;
   const theme = yearPlan?.themes.find((t) => t.id === themeId);
@@ -62,10 +74,12 @@ function Presentation() {
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
-  const activities = useMemo(
-    () => (dayContent ? DAY_SECTIONS.map((s) => ({ key: s.key, label: s.label, text: sectionTitle(dayContent.sections?.[s.key]) })) : []),
-    [dayContent],
-  );
+  const activities = useMemo(() => {
+    if (!dayContent) return [];
+    const week = weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan?.id && w.weekStart === weekKey && w.grid);
+    const day = doc.days.findIndex((d) => d.date === date);
+    return activitiesOf(dayContent, week && day >= 0 ? dayDraftFromWeek(week, day) : null);
+  }, [dayContent, weekPlans, classId, yearPlan?.id, weekKey, doc, date]);
   useEffect(() => {
     if (!doc) return undefined;
     let alive = true;
@@ -197,8 +211,21 @@ function Presentation() {
             <div>
               <p className="ga-teaching-mt">{plainLabel(activity.label)}</p>
               <h1 className="ga-teaching-title">{activity.text || plainLabel(activity.label)}</h1>
+              {activity.combined && <p className="ga-teaching-combined">Kết hợp: {activity.combined}</p>}
             </div>
           </div>
+          {activity.steps.length > 0 && (
+            <ol className="ga-teaching-flow" aria-label="Các bước tiến hành">
+              {activity.steps.map((step, i) => (
+                <li key={`${i}-${step}`}>
+                  <span className="ga-teaching-flow__no" aria-hidden>
+                    {i + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
           {error ? (
             <Notice>Chưa tải được học liệu: {error}</Notice>
           ) : loading ? (
