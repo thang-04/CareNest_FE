@@ -220,7 +220,7 @@ function Presentation() {
               <LearningResourceViewer key={chosen?.id || activity.key} user={user} docKey={doc.id} resource={chosen} />
             </>
           )}
-          {/* Cố định góc dưới phải, cỡ nút thường; toàn màn hình thì nút thoát nằm ở đây vì thanh đầu trang ẩn (Tiền 07/12/2026) */}
+          {/* Bám góc dưới phải trong khung trình chiếu (không đè chân trang), cỡ nút thường; toàn màn hình thì nút thoát nằm ở đây vì thanh đầu trang ẩn (Tiền 07/12/2026) */}
           <nav className="ga-teaching-controls" aria-label="Điều hướng hoạt động">
             {isFull && (
               <Button size="sm" icon={Minimize} onClick={toggleFull}>

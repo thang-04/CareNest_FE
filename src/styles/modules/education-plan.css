@@ -1125,7 +1125,7 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 /* Toàn màn hình: ẩn thanh đầu trang (không che nội dung); thoát bằng Esc hoặc nút ở cụm nút góc dưới */
 .ga-teaching:fullscreen {
   overflow: auto;
-  padding: var(--space-4) var(--space-6) var(--space-16);
+  padding: var(--space-8);
 }
 .ga-teaching:fullscreen .ga-sticky-head,
 .ga-teaching:fullscreen .ga-teaching-meta {
@@ -1236,21 +1236,18 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   white-space: pre-wrap;
 }
 .ga-teaching-controls {
-  position: fixed;
-  right: var(--space-6);
-  bottom: var(--space-6);
+  position: sticky;
+  bottom: var(--space-4);
   z-index: var(--z-sticky);
-  margin: 0;
+  width: fit-content;
+  margin: var(--space-6) 0 0 auto;
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
 }
-/* Chừa chỗ cuối trang cho cụm nút cố định */
-.ga-teaching {
-  padding-bottom: var(--space-16);
-}
+
 @media (prefers-reduced-motion: reduce) {
   .ga-teaching-steps li.is-current {
     transform: none;
