@@ -155,7 +155,7 @@ test('semester theme picker shows the active subject and limits choices to the o
     onGo() {},
   };
   const html = renderToStaticMarkup(React.createElement(SemesterThemePicker, pickerProps));
-  // Không ghi chữ trạng thái trên nút: đã có kế hoạch tô xanh (lớp --saved), đang mở chỉ có aria-current
+  // Không ghi chữ trạng thái trên nút: đã có kế hoạch có dấu tích (lớp --saved), đang mở chỉ có aria-current
   assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><\/button>/);
   assert.match(html, /ga-class-plan-picker__choice--saved"[^>]*aria-label="Ngày của cô giáo: Đã có kế hoạch"/);
   assert.doesNotMatch(html, /class="[^"]*--saved"[^>]*aria-label="Bé đến trường/);

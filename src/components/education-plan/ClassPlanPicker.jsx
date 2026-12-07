@@ -1,5 +1,6 @@
 import { SelectField } from '@/components/form/Field';
 import { Button } from '@/components/ui/Button';
+import { CircleCheck } from '@/components/ui/icons';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 
 const savedKeys = (plans, classId, yearPlanId, key) =>
@@ -76,13 +77,14 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
           return (
             <Button
               key={item.id}
-              // Tiền 07/12/2026: không ghi chữ trạng thái; đã có kế hoạch tô xanh, chưa soạn để trắng, đang mở có viền
+              // Tiền 07/12/2026: không ghi chữ trạng thái; đã có kế hoạch có dấu tích xanh, chưa soạn không dấu, đang mở nền xanh dương nhạt
               className={`ga-class-plan-picker__choice${item.saved ? ' ga-class-plan-picker__choice--saved' : ''}`}
               aria-current={active ? 'true' : undefined}
               aria-label={`${item.label}: ${item.status}${active ? ', đang mở' : ''}`}
               title={`${item.label} · ${item.status}`}
               onClick={() => go(item.id)}
             >
+              {item.saved && <CircleCheck size={16} className="ga-class-plan-picker__check" aria-hidden />}
               <span className="fw-600 ga-class-plan-picker__label">{item.label}</span>
             </Button>
           );
