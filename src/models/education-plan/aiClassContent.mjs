@@ -47,6 +47,8 @@ export function applyRewrite({ requestGoals, current, cards, matches }) {
     rows[asked.id] = formatContentLines(lines);
     pending[asked.id] = {
       before: now.text,
+      // Viết lại một dòng ⇒ chỉ tô dòng đó; null = cả mục tiêu
+      lineIndex: asked.lineIndex,
       sources: [...new Set((asked.lineIndex == null ? mine : mine.slice(0, 1)).map((m) => m.source || 'AI'))],
       refs: mine.map((m) => m.ref).filter(Boolean),
       removed,

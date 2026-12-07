@@ -80,6 +80,13 @@ function ContentAi({ goal, lines, pending, busy, onAsk, onKeep, onDrop }) {
   if (pending)
     return (
       <div className="ga-goal-table__pad">
+        {/* Viết lại một dòng: chỉ tô xanh dòng chờ ✓/✗ để không nhầm các dòng giữ nguyên (Tiền 08/12/2026) */}
+        {pending.lineIndex != null &&
+          lines.map((line, i) => (
+            <div key={`${i}-${line}`} className={`text-sm${i === pending.lineIndex ? ' ga-history-line--add' : ' muted'}`}>
+              {i + 1}. {line}
+            </div>
+          ))}
         <div className="text-sm muted">Gợi ý AI · {pending.sources.map((s) => AI_CONTENT_SOURCE_LABELS[s] || s).join(', ')}</div>
         <RagRefLine refs={[...new Map(pending.refs.map((r) => [r.id, r])).values()]} />
         <AiPick label={`Nội dung ${goal.label}`} onKeep={onKeep} onDrop={onDrop} />
@@ -469,7 +476,9 @@ export function ThemePlanBody({
                             {flagOf(g.id) && <div className="field__error">{flagOf(g.id).message}</div>}
                           </div>
                         </td>
-                        <td className={`${editable ? 'ga-cell-editable' : ''}${contentPending[g.id] ? ' ga-cell--ai' : ''}`}>
+                        <td
+                          className={`${editable ? 'ga-cell-editable' : ''}${contentPending[g.id] && contentPending[g.id].lineIndex == null ? ' ga-cell--ai' : ''}`}
+                        >
                           <Cell
                             editable={editable}
                             value={rowOf(g).contents}
