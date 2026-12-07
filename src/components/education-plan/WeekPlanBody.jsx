@@ -222,9 +222,11 @@ function LabelTable({ rows, editable = false }) {
 }
 
 // Độ rộng ô nhập một dòng theo số chữ (giá trị động); dài hơn ô thì xuống dòng trong ô
+// Cộng đệm trái của ô nhập (đệm phải bỏ để MT sát chữ); +1ch bù chữ rộng (m, w) cho chữ không xuống dòng
 const lineWidth = (line, placeholder = '') => ({
-  width: `${Math.max(String(line).length, String(placeholder || '').length, 4)}ch`,
+  width: `calc(${Math.max(String(line).length, String(placeholder || '').length, 2) + 1}ch + var(--space-3))`,
   maxWidth: '100%',
+  paddingRight: 0,
 });
 
 // Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
