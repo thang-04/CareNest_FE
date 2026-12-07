@@ -87,8 +87,21 @@ export const longDay = (iso, i) => `${WEEKDAY_LONG[i]}, ngày ${iso.slice(8, 10)
  * khi đợt nghỉ phủ cả Thứ 2 → Thứ 6; nghỉ vài ngày thì vẫn là tuần học, offDays ghi tên đợt nghỉ của ngày đó (BE:EDU-41).
  * Mỗi phần tử: { type: 'week', no, start, end, theme, offDays } | { type: 'break', start, end, label, theme }.
  */
+// Gọi nhiều lần mỗi lần vẽ (thanh chủ đề, tiến độ, lịch nhánh tạo object mới mỗi lần): nhớ theo chủ đề + đợt nghỉ
+// ponytail: giữ 20 lịch gần nhất, đủ cho một màn
+const yearWeeksCache = new Map();
 export const yearWeeks = (plan) => {
   if (!plan) return [];
+  const key = JSON.stringify([plan.breaks || [], plan.themes || []]);
+  let rows = yearWeeksCache.get(key);
+  if (!rows) {
+    rows = buildYearWeeks(plan);
+    if (yearWeeksCache.size >= 20) yearWeeksCache.delete(yearWeeksCache.keys().next().value);
+    yearWeeksCache.set(key, rows);
+  }
+  return rows;
+};
+const buildYearWeeks = (plan) => {
   const breaks = plan.breaks || [];
   const themes = [...(plan.themes || [])].filter((t) => t.start && t.end).sort((a, b) => a.start.localeCompare(b.start));
   const rows = [];
