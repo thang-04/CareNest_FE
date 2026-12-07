@@ -124,23 +124,23 @@ function ActivityCell({
         const tag = p && mtTag(p, 'mt');
         return (
           <Fragment key={k}>
-            <div className="row row--middle gap-1">
-              <div className="spacer">
-                <Cell
-                  editable={editable}
-                  value={line}
-                  label={`${label}, dòng ${k + 1}`}
-                  placeholder={k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : undefined}
-                  data-line={k}
-                  onChange={(v) => onChange(setCellLine(lines, k, v))}
-                  onKeyDown={(e) => enter(e, k)}
-                />
-              </div>
+            {/* MT / "Gán" ngay sau chữ của dòng, cách một khoảng (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
+            <div className="row row--wrap row--middle gap-2">
+              <Cell
+                editable={editable}
+                value={line}
+                label={`${label}, dòng ${k + 1}`}
+                placeholder={k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : undefined}
+                data-line={k}
+                style={editable ? lineWidth(line, k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : '') : undefined}
+                onChange={(v) => onChange(setCellLine(lines, k, v))}
+                onKeyDown={(e) => enter(e, k)}
+              />
               {tag ||
                 (editable && line.trim() && (
                   <button
                     type="button"
-                    className="btn btn--sm btn--outline-danger"
+                    className="link-btn ga-mt-link"
                     title="Chọn hoạt động của kế hoạch chủ đề để dòng có mục tiêu"
                     aria-expanded={open === k}
                     onClick={() => setOpen(open === k ? null : k)}
@@ -265,6 +265,12 @@ function LabelTable({ rows, editable = false }) {
     </div>
   );
 }
+
+// Độ rộng ô nhập một dòng theo số chữ (giá trị động); dài hơn ô thì xuống dòng trong ô
+const lineWidth = (line, placeholder = '') => ({
+  width: `${Math.max(String(line).length, String(placeholder || '').length, 4) + 2}ch`,
+  maxWidth: '100%',
+});
 
 // Danh sách xổ của ô chọn gốc rộng theo dòng dài nhất ⇒ rút gọn chữ để không tràn sang sidebar; chữ đủ ở title
 const OPTION_MAX = 60;
