@@ -30,3 +30,24 @@ test('thiếu ngày nhập hoặc mã thực phẩm thì không sinh số lô', 
   assert.equal(autoLotNo('2026-11-25', ''), '');
   assert.equal(autoLotNo('25/11/2026', 'TP001'), '');
 });
+
+const { validateReceiptForm, emptyLine } = await import('@/utils/kitchen/stockReceiptForm');
+const { validateDryIntakeForm } = await import('@/utils/kitchen/dryIntakeForm');
+
+const filled = (foodId, lotNo, over = {}) =>
+  emptyLine({ foodId, lotNo, expiryDate: '2027-01-01', purchaseQty: '1', unitPrice: '1000', ...over });
+
+test('hai dòng trùng số lô bị báo lỗi kể cả khác thực phẩm, không phân biệt hoa thường', () => {
+  const form = { campusId: '1', supplierId: '1', receivedDate: '2026-12-07', note: '', lines: [filled('1', 'L1'), filled('2', ' l1 ')] };
+  const errors = validateReceiptForm(form);
+  assert.equal(errors['lines.0.lotNo'], undefined);
+  assert.ok(errors['lines.1.lotNo']);
+  assert.deepEqual(validateReceiptForm({ ...form, lines: [filled('1', 'L1'), filled('2', 'L2')] }), {});
+});
+
+test('kiểm nhận hàng khô: chỉ dòng đạt mới thành lô nên chỉ dòng đạt bị so trùng số lô', () => {
+  const form = { supplierId: '1', note: '', lines: [filled('1', 'L1', { passed: true }), filled('2', 'L1', { passed: true })] };
+  assert.ok(validateDryIntakeForm(form)['lines.1.lotNo']);
+  const rejected = { ...form, lines: [form.lines[0], filled('2', 'L1', { passed: false, note: 'Trả lại' })] };
+  assert.deepEqual(validateDryIntakeForm(rejected), {});
+});
