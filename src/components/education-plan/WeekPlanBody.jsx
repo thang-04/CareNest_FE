@@ -64,6 +64,7 @@ function ActivityCell({
   flagOf = () => null,
   goalsOfPick = (p) => (p.goalId != null ? [{ id: p.goalId, no: p.goalNo }] : []),
   onCreateCard = null,
+  onEditCard = null,
   changed = false,
   children,
 }) {
@@ -95,9 +96,17 @@ function ActivityCell({
                 </span>
               );
             return editable && !flag ? (
-              <button key={key} type="button" className={cls} title={`${p.text}: thẻ chưa gắn MT`} onClick={focusPicker}>
-                {label}
-              </button>
+              <Fragment key={key}>
+                <button type="button" className={cls} title={`${p.text}: thẻ chưa gắn MT`} onClick={focusPicker}>
+                  {label}
+                </button>
+                {/* Thẻ đã chọn nhưng chưa có MT (Tiền 08/12/2026): sửa chính thẻ đó để gắn MT, MT theo thẻ (BE:EDU-78) */}
+                {onEditCard && (
+                  <button type="button" className="btn btn--sm btn--outline-primary" onClick={() => onEditCard(p.cardId ?? p.id)}>
+                    Gán mục tiêu
+                  </button>
+                )}
+              </Fragment>
             ) : (
               <span key={key} className={cls} title={flag ? flag.message : p.text}>
                 {label}
@@ -228,6 +237,7 @@ export function WeekTab({
   goals = [],
   flagOf = () => null,
   onCreateCard = null,
+  onEditCard = null,
   changedCells = null,
 }) {
   // Mỗi lần sửa bảng tuần: ô gõ tay trùng tên thẻ của kế hoạch chủ đề thì tự nhớ thẻ (một thẻ xếp được nhiều ô — FR-009)
@@ -273,6 +283,7 @@ export function WeekTab({
     goalsOfPick,
     changed: !!changedCells?.has(cellKey(r.key, day)),
     onCreateCard: onCreateCard && ((text) => onCreateCard(r, day, text)),
+    onEditCard,
     text: (() => {
       const g = rowCell(draft, r);
       if (day === 'all') return g.common;

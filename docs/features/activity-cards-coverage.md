@@ -66,3 +66,4 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Bản in / xuất file giữ mẫu cũ.
 - **Tiền 08/12/2026 (BE:EDU-115):** bỏ mục "Viết lại nội dung" cho cả chủ đề khỏi menu AI đầu bảng; menu AI chỉ còn "Gợi ý hoạt động cho nội dung chưa có". Viết lại chỉ theo mục tiêu (✨ hàng "Chung") hoặc từng dòng.
 - **Tiền 08/12/2026 (BE:EDU-78, thay "bỏ bằng nhãn MT ×" 13/11):** nhãn MT dưới ô kế hoạch tuần không còn ×; bấm mã MT mở chi tiết MT; "Chưa gắn MT" đưa con trỏ tới ô chọn hoạt động. Xóa chữ hoạt động trong ô ⇒ MT của nó tự bỏ; sửa chữ khác tên thẻ ⇒ mất MT tới khi khớp lại.
+- **Tiền 08/12/2026 (BE:EDU-78):** hoạt động chọn từ thẻ chưa gắn MT ⇒ cạnh "Chưa gắn MT" có nút "Gán mục tiêu" mở hộp sửa thẻ đó; lưu vào kế hoạch chủ đề (khóa ⇒ báo), thẻ bổ sung của hồ sơ sửa trong bản tuần.

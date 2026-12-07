@@ -132,6 +132,7 @@ export function WeekPlanInner({
   const [preview, setPreview] = useState(null);
   // BE:EDU-96: khung Kiểm tra tiêu chí gửi duyệt
   const [cardFor, setCardFor] = useState(null);
+  const [cardEdit, setCardEdit] = useState(null);
   // Chỗ DayTab đặt menu "Lấy / gợi ý nội dung" ở trái hàng nút
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
   const weekEditableRef = useRef({ editable: false }).current;
@@ -510,6 +511,22 @@ export function WeekPlanInner({
     });
     if (out) placeCard(r, day, card);
   };
+  // Gán MT cho thẻ đã chọn mà chưa có MT (Tiền 08/12/2026): thẻ bổ sung của hồ sơ sửa trong bản tuần, thẻ chủ đề lưu vào kế hoạch chủ đề
+  const editCard = (id) => {
+    const card = cards.find((c) => c.id === id);
+    if (card) setCardEdit(card);
+  };
+  const saveCardEdit = async (card) => {
+    setCardEdit(null);
+    if ((draft.dossierCards || []).some((c) => c.id === card.id))
+      return update((d) => ((d.dossierCards = d.dossierCards.map((c) => (c.id === card.id ? card : c))), d));
+    if (!themeDoc?.permissions?.canEdit) return toast('Kế hoạch chủ đề đã khóa, chưa gán được mục tiêu', 'warn');
+    const list = normalizeTheme(
+      themeDoc,
+      goals.map((g) => g.id),
+    );
+    await saveClassDoc('theme', { ...themeDoc, activities: list.map((c) => (c.id === card.id ? card : c)) });
+  };
   // FR-017: ô khác bản theo kỳ (người duyệt và người soạn đều thấy); R5: bản theo kỳ đã đổi sau khi bắt đầu sửa
   const dayWeekNow = dayPage && savedDay?.week ? savedDay.week : null;
   const changedCells = dayPage && (dayWeekNow || weekEditableRef.editable) ? new Set(weekDiff(semesterView(), draft)) : null;
@@ -819,6 +836,7 @@ export function WeekPlanInner({
                 summary={summary}
                 changedCells={changedCells}
                 onCreateCard={weekEditableRef.editable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
+                onEditCard={weekEditableRef.editable ? editCard : null}
               />
             )}
           </>
@@ -835,6 +853,7 @@ export function WeekPlanInner({
             summary={summary}
             goals={goals}
             onCreateCard={sharedEditable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
+            onEditCard={sharedEditable ? editCard : null}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           />
         ) : (
@@ -869,6 +888,15 @@ export function WeekPlanInner({
             themeName: week.theme.name,
             goalIds: (dayDraftFromWeek(draft, day, goals, cards)[key]?.goals || []).map((g) => g.id),
           })}
+        />
+      )}
+      {cardEdit && (
+        <ActivityCardEditor
+          card={cardEdit}
+          goals={goals}
+          contentsOf={(g) => themeRowOf(themeDoc, g).contents}
+          onSave={saveCardEdit}
+          onClose={() => setCardEdit(null)}
         />
       )}
       {cardFor && (
