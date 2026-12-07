@@ -392,10 +392,10 @@ export function WeekTab({
               <button
                 type="button"
                 className="btn btn--outline-primary btn--sm"
-                title="Chép các dòng cả tuần (Đón trẻ, Trò chuyện, Thể dục sáng, Hoạt động góc, Trả trẻ…) còn trống từ tuần trước"
+                title="Chép các ô ghi chung cả tuần (Đón trẻ, Thể dục sáng, Hoạt động góc…) từ tuần trước. Ô đã ghi giữ nguyên."
                 onClick={() => update((d) => copyMergedRows(d, prevWeek))}
               >
-                Lấy dòng cả tuần từ tuần trước
+                Chép từ tuần trước
               </button>
             )}
           </div>
