@@ -118,7 +118,7 @@ function ActivityCell({
         return (
           <Fragment key={k}>
             {/* MT / "Gán mục tiêu" ngay sau chữ của dòng, cách khoảng hai dấu cách (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
-            <div className="row row--wrap row--middle">
+            <div className="row row--wrap row--middle" style={{ columnGap: '0.3em' }}>
               <Cell
                 editable={editable}
                 value={line}
@@ -222,9 +222,11 @@ function LabelTable({ rows, editable = false }) {
 }
 
 // Độ rộng ô nhập một dòng theo số chữ (giá trị động); dài hơn ô thì xuống dòng trong ô
-// Cộng đệm trái của ô nhập (đệm phải bỏ để MT sát chữ); +1ch bù chữ rộng (m, w) cho chữ không xuống dòng
+// Ô nhập rộng đúng bằng chữ (field-sizing) để MT cách chữ như một dấu cách; trình duyệt cũ ước theo số ký tự
+const FIT_WIDTH = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
 const lineWidth = (line, placeholder = '') => ({
-  width: `calc(${Math.max(String(line).length, String(placeholder || '').length, 2) + 1}ch + var(--space-3))`,
+  width: FIT_WIDTH ? 'auto' : `calc(${Math.max(String(line).length, String(placeholder || '').length, 2) + 1}ch + var(--space-3))`,
+  minWidth: '2ch',
   maxWidth: '100%',
   paddingRight: 0,
 });
