@@ -9,8 +9,7 @@ import { DayWeekPicker, SemesterThemePicker } from '@/components/education-plan/
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { ChalkboardTeacher, Copy, FileDown, ListChecks, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
-import { ReviewAssistPanel } from '@/components/education-plan/ReviewAssistPanel';
+import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
@@ -132,7 +131,6 @@ export function WeekPlanInner({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [preview, setPreview] = useState(null);
   // BE:EDU-96: khung Kiểm tra tiêu chí gửi duyệt
-  const [assistOpen, setAssistOpen] = useState(false);
   const [cardFor, setCardFor] = useState(null);
   // Chỗ DayTab đặt menu "Lấy / gợi ý nội dung" ở trái hàng nút
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
@@ -649,12 +647,6 @@ export function WeekPlanInner({
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
             {dayPage && (
               <>
-                {/* BE:EDU-96: khung Kiểm tra bên phải */}
-                {dossier && (
-                  <Button variant="outline-primary" size="sm" icon={ListChecks} onClick={() => setAssistOpen(true)}>
-                    Kiểm tra
-                  </Button>
-                )}
                 <ActionsMenu items={pageTools} />
                 {reviewTurn && (
                   <ReviewActions
@@ -725,7 +717,6 @@ export function WeekPlanInner({
               </Button>
             )}
             {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
-            {dayPage && dossier && <ReviewAssistPanel open={assistOpen} onClose={() => setAssistOpen(false)} dossierKey={dossier.id} />}
           </div>
         </ResponsiveToolbar>
         {planPicker}
