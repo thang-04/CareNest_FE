@@ -356,7 +356,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     (annual &&
       themes.some((theme) => hasNewPastThemeStart(theme, savedThemes.current, calendarToday)) &&
       'Ngày bắt đầu chủ đề không được trước hôm nay.') ||
-    themeScheduleIssue(themes, form.breaks) ||
+    themeScheduleIssue(themes, form.breaks, annual ? yearOption : null) ||
     durationTheme ||
     branchScheduleIssue(form.branchTemplates || [], form.breaks, durationPolicy?.branch);
   // Đã bấm Gửi duyệt / Ban hành: từ lúc này mới báo đỏ điều kiện gửi (thiếu ngày EDU-52, mục tiêu thiếu nội dung)
@@ -371,11 +371,14 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       if (form.ageGroupId && dupGoal) e.ageGroupId = `Nhóm tuổi này đã có ${pageLabel.toLowerCase()}. Mở kế hoạch đã có để chỉnh sửa.`;
     }
     if (s === 1) {
-      const requiredIssue = submissionRequirementsIssue({
-        ...form,
-        planLevel,
-        durationPolicySnapshot: durationPolicy,
-      });
+      const requiredIssue = submissionRequirementsIssue(
+        {
+          ...form,
+          planLevel,
+          durationPolicySnapshot: durationPolicy,
+        },
+        yearOption,
+      );
       if (requiredIssue) {
         const isThemeIssue =
           annual &&
@@ -1375,6 +1378,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             hideGoals={annual}
             branchTemplates={form.branchTemplates || []}
             durationPolicy={durationPolicy}
+            semesters={annual ? yearOption : null}
             readOnly={!annual}
             fixedFields={!annual}
             branchEditable={!annual}

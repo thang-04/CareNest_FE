@@ -2,7 +2,8 @@ import { themeGapIssue } from './goalTable.js';
 import { BranchLabel } from './branchTemplateSchedule.mjs';
 
 // EDU-66/69/71/120: hỗ trợ người soạn; backend vẫn quyết định gửi duyệt.
-export function submissionRequirementsIssue(plan) {
+// year: năm học có ngày học kỳ (BE:EDU-122), thiếu thì chỉ dò trống giữa các chủ đề
+export function submissionRequirementsIssue(plan, year = null) {
   const annual = (plan.planType || plan.planLevel) === 'SCHOOL_YEAR';
   const themes = plan.themes || [];
   const goals = (plan.domains || []).flatMap((domain) => (domain.rows || []).filter((row) => row.kind === 'goal' && row.text?.trim()));
@@ -11,7 +12,7 @@ export function submissionRequirementsIssue(plan) {
     if (named < 9) return 'Cần tối thiểu 9 chủ đề.';
     const missing = themes.find((theme) => !theme.start || !theme.end);
     if (missing) return `Chủ đề "${missing.name || missing.abbr}" cần đủ ngày bắt đầu và kết thúc.`;
-    const gap = themeGapIssue(themes, plan.breaks || []);
+    const gap = themeGapIssue(themes, plan.breaks || [], year);
     if (gap) return gap;
     const branch = (plan.branchTemplates || []).find((item) => !item.startDate || !item.endDate);
     if (branch) return `${BranchLabel(branch)} cần đủ ngày bắt đầu và kết thúc.`;

@@ -66,6 +66,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     refreshGoal,
     unlockGoal,
     eduConfig,
+    yearOption,
   } = useEducationPlan();
   const goals = allGoals.filter((g) => levelOf(g) === planLevel);
   const [preview, setPreview] = useState(null);
@@ -200,7 +201,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     // HT ban hành thẳng từ Nháp qua cùng kiểm tra như khi gửi (BE publishByPrincipal)
     const sending = action === 'submit' || (apiAction === 'publish' && draftLike);
     if (sending) {
-      const issue = submissionRequirementsIssue({ ...g, planLevel });
+      const issue = submissionRequirementsIssue({ ...g, planLevel }, yearOption);
       if (issue) {
         toast(issue, 'warn');
         return null;
@@ -439,6 +440,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           newItems={g.newItems}
           hideGoals={annual}
           fixedFields={!annual}
+          semesters={annual ? yearOption : null}
           branchTemplates={g.branchTemplates || []}
           themes={themes}
           breaks={g.breaks || []}

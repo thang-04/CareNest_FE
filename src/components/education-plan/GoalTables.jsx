@@ -26,6 +26,7 @@ import {
   themeGoalIds,
   overlappingBreaks,
   overlappingThemes,
+  semesterWeekCounts,
   themeGapIssue,
   weekCount,
   weekdayOf,
@@ -1268,6 +1269,7 @@ export function ThemeEventTable({
   durationPolicy = null,
   reviewItems = [],
   newItems = [],
+  semesters = null,
 }) {
   const readOnly = viewOnly || fixedFields;
   const branchReadOnly = (viewOnly || fixedFields) && !branchEditable;
@@ -1439,13 +1441,20 @@ export function ThemeEventTable({
     </div>
   );
   const sugCount = themeSug.size + breakSug.size;
-  const gapIssue = readOnly ? null : themeGapIssue(themes, breaks);
+  const gapIssue = readOnly ? null : themeGapIssue(themes, breaks, semesters);
+  // BE:EDU-122: tổng tuần học theo lịch học kỳ, chỉ để người lập đối chiếu, không chặn
+  const weekCounts = semesterWeekCounts(breaks, semesters);
   // EDU-52: bấm Ban hành mà chủ đề chưa chọn ngày thì báo tại ô ngày còn trống
   const missingDate = (value) =>
     !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-sm text-danger text-right">Chọn ngày</div>;
 
   return (
     <div className="stack ga-theme-event-tables">
+      {weekCounts && (
+        <p className="muted text-sm text-right">
+          Tổng: {weekCounts.s1 + weekCounts.s2} tuần học (HK1: {weekCounts.s1}, HK2: {weekCounts.s2})
+        </p>
+      )}
       {gapIssue && (
         <p className="text-danger text-sm text-right ga-date-gap" role="alert">
           {gapIssue}
