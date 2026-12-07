@@ -201,7 +201,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     // HT ban hành thẳng từ Nháp qua cùng kiểm tra như khi gửi (BE publishByPrincipal)
     const sending = action === 'submit' || (apiAction === 'publish' && draftLike);
     if (sending) {
-      const issue = submissionRequirementsIssue({ ...g, planLevel }, yearOption);
+      const issue = submissionRequirementsIssue({ ...g, planLevel });
       if (issue) {
         toast(issue, 'warn');
         return null;

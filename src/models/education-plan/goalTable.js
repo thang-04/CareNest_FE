@@ -285,27 +285,20 @@ export const overlappingBreaks = (item, breaks) => {
 export const hasNewPastThemeStart = (theme, savedThemes, today) =>
   Boolean(theme.start && theme.start < today && !savedThemes.some((saved) => saved.id === theme.id && saved.start === theme.start));
 
-const semestersConfigured = (year) => !!(year?.semester1Start && year?.semester1End && year?.semester2Start && year?.semester2End);
-
-/**
- * Kiểm tra khoảng trống ngày học (Thứ 2 đến Thứ 6) chưa thuộc chủ đề nào. BE:EDU-122: năm đã cấu hình học kỳ ⇒ dò từ đầu
- * HK1 tới cuối HK2, bỏ ngày giữa hai học kỳ; chưa cấu hình ⇒ chỉ dò giữa các chủ đề (EDU-39).
- */
-export const themeGapIssue = (themes, breaks = [], year = null) => {
+/** Kiểm tra khoảng trống ngày học (Thứ 2 đến Thứ 6) giữa các chủ đề liên tiếp. */
+export const themeGapIssue = (themes, breaks = []) => {
   const dated = (themes || []).filter((t) => t.start && t.end && t.start <= t.end).sort((a, b) => a.start.localeCompare(b.start));
-  const semesters = semestersConfigured(year) && dated.length > 0;
-  if (!semesters && dated.length < 2) return null;
+  if (dated.length < 2) return null;
 
-  const minStart = semesters ? year.semester1Start : dated[0].start;
-  const maxEnd = semesters ? year.semester2End : dated.reduce((max, t) => (t.end > max ? t.end : max), dated[0].end);
+  const minStart = dated[0].start;
+  const maxEnd = dated.reduce((max, t) => (t.end > max ? t.end : max), dated[0].end);
 
   let gapStart = null;
   let gapEnd = null;
 
   for (let d = minStart; d <= maxEnd; d = addDays(d, 1)) {
     const w = weekdayOf(d);
-    const betweenSemesters = semesters && d > year.semester1End && d < year.semester2Start;
-    if (w >= 1 && w <= 5 && !betweenSemesters) {
+    if (w >= 1 && w <= 5) {
       const inTheme = dated.some((t) => d >= t.start && d <= t.end);
       const inBreak = (breaks || []).some((b) => b.start && d >= b.start && d <= (b.end || b.start));
       if (!inTheme && !inBreak) {
@@ -331,6 +324,8 @@ export const themeGapIssue = (themes, breaks = [], year = null) => {
   return null;
 };
 
+const semestersConfigured = (year) => !!(year?.semester1Start && year?.semester1End && year?.semester2Start && year?.semester2End);
+
 /**
  * BE:EDU-122: số tuần học mỗi học kỳ theo lịch năm học, chỉ để hiển thị; tuần nghỉ trọn Thứ 2 → Thứ 6 (EDU-41) không tính.
  * Năm chưa cấu hình học kỳ ⇒ null.
@@ -348,13 +343,36 @@ export const semesterWeekCounts = (breaks = [], year = null) => {
   return { s1: count(year.semester1Start, year.semester1End), s2: count(year.semester2Start, year.semester2End) };
 };
 
-/** Lỗi lịch chủ đề kiểm khi gửi / ban hành (EDU-39, EDU-40, EDU-122); nháp vẫn lưu được (EDU-23). */
-export const themeScheduleIssue = (themes, breaks = [], year = null) => {
+/**
+ * BE:EDU-122 (phương án A): ngày học trước chủ đề đầu (từ đầu HK1) và sau chủ đề cuối (tới cuối HK2), ngoài đợt nghỉ và ngoài
+ * khoảng giữa hai học kỳ. Chỉ cảnh báo, không chặn gửi. Trả [{ start, end }] (tối đa 2 khoảng); không có học kỳ/chủ đề ⇒ [].
+ */
+export const semesterEdgeGaps = (themes, breaks = [], year = null) => {
+  const dated = (themes || []).filter((t) => t.start && t.end && t.start <= t.end);
+  if (!semestersConfigured(year) || !dated.length) return [];
+  const first = dated.reduce((min, t) => (t.start < min ? t.start : min), dated[0].start);
+  const last = dated.reduce((max, t) => (t.end > max ? t.end : max), dated[0].end);
+  const teachingDays = (from, to) => {
+    const days = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      const w = weekdayOf(d);
+      const between = d > year.semester1End && d < year.semester2Start;
+      if (w >= 1 && w <= 5 && !between && !breakOn(breaks || [], d)) days.push(d);
+    }
+    return days;
+  };
+  return [teachingDays(year.semester1Start, addDays(first, -1)), teachingDays(addDays(last, 1), year.semester2End)]
+    .filter((days) => days.length)
+    .map((days) => ({ start: days[0], end: days.at(-1) }));
+};
+
+/** Lỗi lịch chủ đề kiểm khi gửi / ban hành (EDU-39, EDU-40); nháp vẫn lưu được (EDU-23). */
+export const themeScheduleIssue = (themes, breaks = []) => {
   const misaligned = themes.find((t) => !isWholeWeekTheme(t));
   if (misaligned) return `Chủ đề "${misaligned.name || misaligned.abbr}" phải bắt đầu vào Thứ 2 và kết thúc vào Thứ 6.`;
   const overlapped = themes.find((t) => overlappingThemes(t, themes).length > 0);
   if (overlapped) return `Chủ đề "${overlapped.name || overlapped.abbr}" trùng thời gian với chủ đề khác.`;
-  const gap = themeGapIssue(themes, breaks, year);
+  const gap = themeGapIssue(themes, breaks);
   if (gap) return gap;
   return null;
 };

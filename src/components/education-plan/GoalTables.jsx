@@ -26,6 +26,7 @@ import {
   themeGoalIds,
   overlappingBreaks,
   overlappingThemes,
+  semesterEdgeGaps,
   semesterWeekCounts,
   themeGapIssue,
   weekCount,
@@ -1441,9 +1442,10 @@ export function ThemeEventTable({
     </div>
   );
   const sugCount = themeSug.size + breakSug.size;
-  const gapIssue = readOnly ? null : themeGapIssue(themes, breaks, semesters);
-  // BE:EDU-122: tổng tuần học theo lịch học kỳ, chỉ để người lập đối chiếu, không chặn
+  const gapIssue = readOnly ? null : themeGapIssue(themes, breaks);
+  // BE:EDU-122: tổng tuần học theo học kỳ và ngày học đầu/cuối năm chưa có chủ đề — chỉ cảnh báo, không chặn gửi
   const weekCounts = semesterWeekCounts(breaks, semesters);
+  const edgeGaps = semesterEdgeGaps(themes, breaks, semesters);
   // EDU-52: bấm Ban hành mà chủ đề chưa chọn ngày thì báo tại ô ngày còn trống
   const missingDate = (value) =>
     !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-sm text-danger text-right">Chọn ngày</div>;
@@ -1453,6 +1455,13 @@ export function ThemeEventTable({
       {weekCounts && (
         <p className="muted text-sm text-right">
           Tổng: {weekCounts.s1 + weekCounts.s2} tuần học (HK1: {weekCounts.s1}, HK2: {weekCounts.s2})
+        </p>
+      )}
+      {edgeGaps.length > 0 && (
+        <p className="text-warning text-sm text-right">
+          Chưa có chủ đề cho ngày học{' '}
+          {edgeGaps.map((g) => (g.start === g.end ? fmtDate(g.start) : `${fmtDate(g.start)} – ${fmtDate(g.end)}`)).join(' và ')}. Nếu là
+          tuần ôn tập, sơ kết, tổng kết… hãy khai báo đợt nghỉ.
         </p>
       )}
       {gapIssue && (
