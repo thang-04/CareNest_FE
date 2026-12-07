@@ -93,8 +93,9 @@ export default function ImportChildrenPage() {
         }),
       },
     }));
-  const rows = draft.preview.rows.map((row) => ({
+  const rows = draft.preview.rows.map((row, index) => ({
     ...row,
+    ordinal: index + 1,
     errors: [...row.errors, ...(row.selectionError ? [row.selectionError] : [])],
   }));
   const errorRows = rows.filter((r) => r.errors.length > 0);
@@ -107,7 +108,14 @@ export default function ImportChildrenPage() {
         validRows.map((r) => r.payload),
         user,
         draft.campusId || undefined,
-        { schoolYearId: draft.schoolYearId, ...(draft.startDate ? { startDate: draft.startDate } : {}) },
+        {
+          file: draft.file,
+          recipients: Object.fromEntries(
+            validRows.map((r) => [r.rowNo, r.payload.child.guardians.find((g) => g.accountRecipient)?.idNumber || '']),
+          ),
+          schoolYearId: draft.schoolYearId,
+          ...(draft.startDate ? { startDate: draft.startDate } : {}),
+        },
       );
       clearImportDraft();
       setImported(result);
@@ -134,7 +142,7 @@ export default function ImportChildrenPage() {
           <div className="stack gap-1">
             <div className="row row--wrap gap-2">
               <h2 className="card__title">Kết quả kiểm tra</h2>
-              <span className="chip chip--blue">{rows.length} dòng</span>
+              <span className="chip chip--blue">{rows.length} trẻ</span>
               <span className="chip chip--green">{validRows.length} hợp lệ</span>
               {errorRows.length > 0 && <span className="chip chip--red">{errorRows.length} dòng lỗi</span>}
             </div>
@@ -172,7 +180,12 @@ export default function ImportChildrenPage() {
           <table className="table table--grid table--compact">
             <thead>
               <tr>
-                <th className="center">Dòng</th>
+                <th scope="col" className="center">
+                  STT
+                </th>
+                <th scope="col" className="center nowrap">
+                  Dòng Excel
+                </th>
                 <th>Họ tên trẻ</th>
                 <th>Ngày sinh</th>
                 <th>Giới tính</th>
@@ -191,8 +204,12 @@ export default function ImportChildrenPage() {
                 const a = r.payload.declaration.allergies;
                 return (
                   <tr key={r.rowNo} className={r.errors.length ? 'tr-row-error' : ''}>
+                    <td className="center">{r.ordinal}</td>
                     <td className="center">{r.rowNo}</td>
-                    <td className="fw-600">{c.fullName || <span className="muted">(trống)</span>}</td>
+                    <td className="fw-600">
+                      {r.photos?.child && <img className="tr-import-portrait" src={r.photos.child} alt={`Ảnh trẻ dòng ${r.rowNo}`} />}
+                      {c.fullName || <span className="muted">(trống)</span>}
+                    </td>
                     <td className="nowrap">
                       {c.dateOfBirth ? formatDate(c.dateOfBirth) : r.raw.dateOfBirth || <span className="muted">(trống)</span>}
                     </td>
@@ -200,6 +217,9 @@ export default function ImportChildrenPage() {
                     <td>
                       {c.guardians.map((guardian, index) => (
                         <div key={index}>
+                          {r.photos?.[`guardian${index}`] && (
+                            <img className="tr-import-portrait" src={r.photos[`guardian${index}`]} alt={`Ảnh ${guardian.fullName}`} />
+                          )}
                           {guardian.fullName} <span className="muted">({guardian.relation})</span>
                         </div>
                       ))}
@@ -237,7 +257,7 @@ export default function ImportChildrenPage() {
                       {r.payload.declaration.mealRegistered === false ? (
                         <span className="muted">Không báo ăn</span>
                       ) : a.state === DECLARATION_STATE.REPORTED ? (
-                        a.items.join(', ')
+                        a.text || a.items?.join(', ') || <AllergyStateBadge status={a.state} />
                       ) : (
                         <AllergyStateBadge status={a.state} />
                       )}

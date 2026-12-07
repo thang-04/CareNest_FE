@@ -262,15 +262,14 @@ export const childrenApi = {
     }));
   },
   // schoolYearId, startDate: nhập vào năm sau đã mở chuẩn bị (CHD-11); bỏ trống ⇒ năm đang hoạt động
-  importChildren: async (rows, _user, campusId, { schoolYearId, startDate } = {}) =>
-    read(
-      axiosClient.post('/children/enrollments/import', {
-        rows: rows.map((row) => enrollmentPhotoRequest(row).body),
-        campusId,
-        schoolYearId: await toBeSchoolYear(schoolYearId),
-        startDate,
-      }),
-    ),
+  importChildren: async (_rows, _user, campusId, { schoolYearId, startDate, file, recipients } = {}) => {
+    if (!file || !/\.xlsx$/i.test(file.name)) throw new Error('Chọn lại file .xlsx có ảnh trẻ và từng phụ huynh đã khai báo.');
+    const settings = { campusId, schoolYearId: await toBeSchoolYear(schoolYearId), startDate };
+    const form = new FormData();
+    form.append('file', file);
+    form.append('settings', new Blob([JSON.stringify({ ...settings, recipients })], { type: 'application/json' }));
+    return read(axiosClient.post('/children/enrollments/import', form));
+  },
   // G94-180/CHD-14: effectiveDate = ngày vào lớp / ngày chuyển lớp (ngày tương lai = lịch chuyển)
   placeChild: (childId, body) => read(axiosClient.post(`/children/${childId}/placement`, body)),
   // Hủy lịch chuyển / lớp chưa bắt đầu (BE 400 ô classId khi không có lịch)

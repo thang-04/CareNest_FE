@@ -39,11 +39,12 @@ Actor: Hiệu trưởng/Phó hiệu trưởng có quyền tiếp nhận hiện c
 
 ## Thử tiếp nhận bằng file Excel
 
-1. Ở **Danh sách trẻ → Nhập từ Excel**, bấm **Tải file mẫu**. [File XLSX](../../public/templates/tiep-nhan-tre-mau.xlsx) có hồ sơ giả lập **Bé Mẫu An** ở dòng 2 của trang **Danh sách trẻ**. Bản mẫu cũ chỉ có tiêu đề nên API xem trước báo `File không có dữ liệu` nếu tải lên ngay.
+1. Ở **Danh sách trẻ → Nhập từ Excel**, bấm **Tải file mẫu**. [File XLSX](../../public/templates/tiep-nhan-tre-mau.xlsx) có Minh An, Bảo Ngọc và Gia Huy ở các dòng 2–4 của trang **Danh sách trẻ**. Mỗi trẻ và mỗi phụ huynh đều có ảnh minh họa. Gia Huy có hai phụ huynh, mẹ được chọn nhận tài khoản.
+   Chèn ảnh từ thiết bị vào cột **Ảnh trẻ** và cột **Ảnh phụ huynh** của từng người đã khai báo rồi gửi nguyên file `.xlsx`. Ảnh nổi lấy ô ở góc trên trái. Màn xem trước hiển thị ảnh theo từng người. Mỗi ảnh JPG, PNG hoặc WEBP tối đa 2 MB, cả file tối đa 10 MB.
 2. Trên môi trường dev, chọn năm **2026–2027**, **Cơ sở 1** và ngày đi học hợp lệ trong năm. Với dữ liệu như ảnh test ngày 28/11/2026, chọn **30/11/2026** nếu ngày này xuất hiện hợp lệ trong form.
-3. Tải file lên và bấm **Tải lên và kiểm tra**. Màn xem trước hiển thị một dòng hợp lệ. Khi xác nhận nhập trên dev, trẻ xuất hiện với trạng thái **Chờ xếp lớp**.
+3. Tải file lên và bấm **Tải lên và kiểm tra**. Với file mẫu, **STT** là 1–3 và **Dòng Excel** là 2–4 do dòng 1 là tiêu đề. Khi lọc lỗi, hai số vẫn giữ nguyên để đối chiếu với file. Khi xác nhận nhập trên dev, trẻ xuất hiện với trạng thái **Chờ xếp lớp**.
 
-Xóa hoặc thay thế dòng giả lập trước khi nhập hồ sơ thật. Nếu đã lưu hồ sơ mẫu, lần nhập lại cùng hồ sơ sẽ bị báo trùng.
+Xóa ba dòng mẫu cùng ảnh minh họa trước khi nhập hồ sơ thật. Nếu đã lưu hồ sơ mẫu, lần nhập lại cùng hồ sơ sẽ bị báo trùng.
 
 ## Kiểm chứng
 Kết quả lệnh và browser sau source cuối ghi tại docs/quality/VERIFICATION.md. Browser dùng dữ liệu tổng hợp, chạy UI thật ở 1440/375; không tuyên bố kiểm FE nối BE thật.

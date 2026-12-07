@@ -65,6 +65,14 @@
   }
 }
 
+.tr-import-portrait {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
 /* Form trong hộp xác nhận Cho nghỉ học: hộp căn giữa chữ, form căn trái */
 .tr-withdraw-form {
   text-align: left;

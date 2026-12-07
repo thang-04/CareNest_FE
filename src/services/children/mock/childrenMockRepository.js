@@ -1426,15 +1426,14 @@ export const childrenMockRepository = {
       return {
         supported: false,
         fileName: name,
-        message:
-          'Bản chạy thử chỉ đọc được file .csv. File Excel (.xlsx) sẽ do máy chủ đọc khi nối backend. Hãy lưu file Excel dưới dạng "CSV UTF-8" rồi tải lên lại.',
+        message: 'Bản chạy thử đọc được .xlsx hoặc .csv. Hãy lưu file .xls thành .xlsx rồi tải lên lại.',
         rows: [],
       };
     }
     if (!/\.(csv|xlsx)$/i.test(name))
       invalid({ file: 'Chỉ nhận file .xlsx hoặc .csv theo mẫu của trường' }, 'Định dạng file không được hỗ trợ.');
     const parsed = /\.xlsx$/i.test(name)
-      ? readEnrollmentTable(await (await import('read-excel-file/browser')).default(file))
+      ? readEnrollmentTable(await (await import('read-excel-file/browser')).readSheet(file))
       : readEnrollmentCsv(await file.text());
     const { missingColumns, rows } = parsed;
     if (missingColumns.length) invalid({ file: `Thiếu cột: ${missingColumns.join(', ')}` }, 'File không đúng mẫu tiếp nhận trẻ.');

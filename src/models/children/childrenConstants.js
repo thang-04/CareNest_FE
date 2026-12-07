@@ -227,6 +227,8 @@ export const IMPORT_COLUMNS = [
     { key: 'email' + n, label: 'Email phụ huynh ' + n, required: false },
   ]),
   { key: 'accountRecipientIdNumber', label: 'CCCD phụ huynh nhận tài khoản', required: false },
+  { key: 'childPhoto', label: 'Ảnh trẻ', required: false },
+  ...[1, 2, 3].map((n) => ({ key: 'photo' + n, label: 'Ảnh phụ huynh ' + n, required: false })),
 ];
 
 export const MEASUREMENT_FIELD_LABELS = {
