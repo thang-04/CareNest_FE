@@ -46,7 +46,6 @@ import {
   pickOf,
   resolveGoals,
   rowCell,
-  teachingDayUnlinked,
   weekRows,
 } from '@/models/education-plan/classPlan';
 import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
@@ -683,8 +682,6 @@ export function DayTab({
   const hoc = draft.grid.hoc?.days?.[index] || {};
   const dayGoalIds = dayGoalsOf(draft, cards)[index];
   const dayGoals = dayGoalIds.map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
-  // Hoạt động gõ tay ở ô tuần của ngày: không có MT để đánh giá (FR-010, US6-AS2)
-  const typedRows = new Set(teachingDayUnlinked(draft, index).map((u) => u.id.split('/')[1]));
   // MT trong ngày đổi / bị bỏ ở kế hoạch năm mới (BE:EDU-26): nêu bằng chữ, sửa ở ô của kế hoạch tuần
   const dayFlags = [...new Set(dayGoalIds)].map((id) => flagOf(id)).filter(Boolean);
   const setSec = (key, field, v) => update((x) => ((x.days[index].sections[key][field] = v), x));
@@ -941,7 +938,6 @@ export function DayTab({
                             ))}
                           </div>
                         )}
-                        {typedRows.has(s.row) && <p className="text-danger text-sm">Có hoạt động chưa gắn MT</p>}
                         {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}
                       </div>
                     </th>

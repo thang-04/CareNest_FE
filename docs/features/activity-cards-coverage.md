@@ -36,7 +36,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Tab "Kế hoạch tuần" sửa được khi kế hoạch giáo dục chủ đề chứa chủ đề đã ban hành, kế hoạch giáo dục ngày còn sửa được và trước ngày bắt đầu chủ đề;
   ngoài khoảng đó chỉ xem. Lưu cùng nút Lưu của giáo án ngày (khóa `week` của `day`, chỉ khi khác bản theo kỳ).
 - Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
-- Mỗi ngày: dòng "MT trong ngày" (chip MT); mục có hoạt động gõ tay có chip "chưa gắn MT"; ô a) còn trống được điền sẵn
+- Mỗi ngày: dòng "MT trong ngày" (chip MT); ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
 - Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
 
@@ -69,3 +69,4 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - **Tiền 08/12/2026 (BE:EDU-78):** hoạt động chọn từ thẻ chưa gắn MT ⇒ cạnh "Chưa gắn MT" có nút "Gán mục tiêu" mở hộp sửa thẻ đó; lưu vào kế hoạch chủ đề (khóa ⇒ báo), thẻ bổ sung của hồ sơ sửa trong bản tuần.
 - **Tiền 08/12/2026 (sửa):** nhãn "Chưa gắn MT" ghi kèm tên hoạt động/dòng (vd. "Chưa gắn MT · Hát bài Lý cây xanh"); mỗi dòng gõ tay chưa ứng với hoạt động nào có nhãn + "Gán mục tiêu" riêng (cả khi ô đã có hoạt động khác). Thẻ đã chọn mà không còn trong kế hoạch chủ đề ⇒ "Gán mục tiêu" mở hộp tạo thẻ mới (tên điền sẵn) thay lượt cũ. Tạo thẻ từ ô giữ các hoạt động khác của ô.
 - **Tiền 08/12/2026 (chốt lại, thay hai dòng trên về nhãn dưới ô):** ô kế hoạch tuần mỗi dòng một ô nhập (Enter chèn dòng, dòng trống cuối "+ Thêm dòng"); MT của dòng ở cuối dòng. Dòng chưa có MT ⇒ nút ngắn "Gán" mở ô chọn: thẻ cùng loại giờ / Khác (giữ chữ, lượt xếp nhớ `line`), "Gắn mục tiêu cho hoạt động đang chọn…" (sửa thẻ; thẻ không còn ⇒ tạo thẻ mới thay lượt cũ), "+ Tạo thẻ mới từ dòng này…". Không còn nhãn/nút "Chưa gắn MT", "Gán mục tiêu" dưới ô.
+- **Tiền 08/12/2026:** kế hoạch ngày bỏ thông báo "Có hoạt động chưa gắn MT" ở từng mục; gắn MT ở dòng của kế hoạch tuần ("Gán mục tiêu").
