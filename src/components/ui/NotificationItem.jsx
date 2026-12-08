@@ -54,7 +54,7 @@ const ICONS = {
 export function NotificationItem({ notification, to, onClick }) {
   const meta = notificationMeta(notification.type, notification.typeLabel);
   const Icon = ICONS[meta.icon] || Bell;
-  const className = ['notif-item', `notif-item--${meta.tone}`, notification.read && 'notif-item--read'].filter(Boolean).join(' ');
+  const className = ['notif-item', `notif-item--${meta.tone}`, notification.read ? 'notif-item--read' : 'notif-item--unread'].join(' ');
   const content = (
     <>
       <span className="notif-item__icon" aria-hidden="true">

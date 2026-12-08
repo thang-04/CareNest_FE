@@ -960,14 +960,16 @@
   top: 0;
   z-index: var(--z-base);
 }
-.notif-panel__all {
+/* layout.css nạp trước components.css ⇒ cần thêm .notif-panel để thắng padding/border: none của .link-btn */
+.notif-panel .notif-panel__all {
   display: block;
   width: 100%;
   padding: var(--space-3);
   border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
   text-align: center;
 }
-.notif-panel__all:hover:not(:disabled) {
+.notif-panel .notif-panel__all:hover:not(:disabled) {
   background: var(--color-primary-soft);
   text-decoration: none;
 }

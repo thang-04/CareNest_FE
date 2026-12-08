@@ -1552,7 +1552,7 @@ tr.sortable-item--moved > td {
 }
 
 /* Dòng thông báo (NotificationItem): chuông ở header và trang Thông báo.
-   Chưa đọc = chấm + tiêu đề đậm + ô icon có màu; không tô nền cả dòng để giữ tương phản. */
+   Chưa đọc = nền xanh nhạt + chấm + tiêu đề đậm; đã đọc = nền trắng, chữ nhạt. */
 .notif-item {
   display: flex;
   align-items: flex-start;
@@ -1576,6 +1576,16 @@ tr.sortable-item--moved > td {
   background: var(--color-surface-hover);
   color: var(--color-text);
   text-decoration: none;
+}
+.notif-item--unread {
+  background: var(--notif-unread-bg);
+}
+.notif-item--unread:hover {
+  background: var(--notif-unread-bg-hover);
+}
+/* Ô icon tông xanh trùng nền dòng chưa đọc ⇒ đổi nền trắng để ô vẫn nổi */
+.notif-item--unread.notif-item--primary .notif-item__icon {
+  background: var(--color-surface);
 }
 .notif-item:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -1644,6 +1654,9 @@ tr.sortable-item--moved > td {
 /* Khung danh sách thông báo: thanh lọc + tiêu đề ngày (Hôm nay / Hôm qua / Trước đó) */
 .notif-list {
   overflow: hidden;
+}
+.notif-list__filters {
+  border-bottom: 1px solid var(--color-border);
 }
 .notif-tabs {
   padding: var(--space-2) var(--space-4);

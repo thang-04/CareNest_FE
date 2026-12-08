@@ -15,8 +15,9 @@ const toUi = (n) => ({
 
 export const createNotificationApi = (client) => ({
   list: async () => ((await client.get('/me/notifications'))?.items || []).map(toUi),
-  feed: async () => {
-    const result = await client.get('/me/notifications');
+  // BE: GET /me/notifications?limit= (mặc định 50, tối đa 100, mới nhất trước)
+  feed: async (_userId, { limit } = {}) => {
+    const result = await client.get('/me/notifications', limit ? { params: { limit } } : undefined);
     return { items: (result?.items || []).map(toUi), unreadCount: result?.unreadCount ?? 0 };
   },
   detail: async (id) => toUi(await client.get(`/me/notifications/${id}`)),
