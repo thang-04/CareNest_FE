@@ -464,7 +464,8 @@ export const educationPlanApi = {
   suggestActivityCards: (input) => axiosClient.post('/education-plans/ai/activities', input),
   // BE:EDU-96 — tiêu chí gửi duyệt đạt / chưa đạt (khung Kiểm tra)
   // BE:EDU-95 — sửa giáo án ngày theo một câu yêu cầu: trả danh sách ô cũ → mới, không lưu
-  editDayByRequest: (docKey, prompt) => axiosClient.post(`/education-plans/ai/class-docs/day/${docKey}/edit`, { prompt }),
+  editDayByRequest: (docKey, prompt, dayIndex = null) =>
+    axiosClient.post(`/education-plans/ai/class-docs/day/${docKey}/edit`, { prompt, ...(dayIndex == null ? {} : { dayIndex }) }),
   // BE:EDU-103 — gom nội dung vào chủ đề của kế hoạch tổ (song song theo lĩnh vực, ~40–60s): timeout riêng dài hơn mặc định
   matchThemeContents: (planId, body) =>
     axiosClient.post(`/education-plans/ai/team-plans/${serverId(planId)}/theme-content-map`, body, { timeout: AI_MATCH_TIMEOUT }),

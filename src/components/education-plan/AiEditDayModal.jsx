@@ -14,7 +14,7 @@ import { editDayByRequest } from '@/services/education-plan/educationPlanService
  * BE:EDU-95 "Sửa theo yêu cầu": cô gõ một câu, AI trả các ô cũ → mới; cô chọn ô rồi bấm Áp dụng (chưa lưu, như sửa tay).
  * AI đọc bản đã lưu nên cần Lưu trước; ô cô sửa sau đó không bị ghi đè (applyCellChanges bỏ qua).
  */
-export function AiEditDayModal({ open, docKey, unsaved, onApply, onClose }) {
+export function AiEditDayModal({ open, docKey, dayIndex = null, dayLabel = '', unsaved, onApply, onClose }) {
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const aiRun = useAiRun();
@@ -37,7 +37,7 @@ export function AiEditDayModal({ open, docKey, unsaved, onApply, onClose }) {
     setError('');
     const live = aiRun.begin();
     try {
-      const res = await editDayByRequest(docKey, prompt.trim());
+      const res = await editDayByRequest(docKey, prompt.trim(), dayIndex);
       if (!live()) return;
       setChanges(res.changes || []);
       setPicked(new Set((res.changes || []).map((c) => c.path)));
@@ -87,6 +87,8 @@ export function AiEditDayModal({ open, docKey, unsaved, onApply, onClose }) {
     >
       <div className="stack">
         <AiDraftTag />
+        {/* Chỉ sửa ngày đang mở (Tiền 08/12/2026) */}
+        {dayLabel && <p className="text-sm">AI chỉ sửa giáo án {dayLabel}.</p>}
         {unsaved && <Notice tone="info">Bấm Lưu trước: AI đọc giáo án đã lưu của tuần này.</Notice>}
         <TextAreaField
           label="Yêu cầu"

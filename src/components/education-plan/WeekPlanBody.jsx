@@ -53,6 +53,7 @@ import { SelectField } from '@/components';
 import { AiEditDayModal } from '@/components/education-plan/AiEditDayModal';
 import { applyCellChanges } from '@/models/education-plan/aiEdit.mjs';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
+import { AiClassContentModal } from '@/components/education-plan/AiClassContentModal';
 
 /**
  * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán mục tiêu" mở hộp thẻ
@@ -590,7 +591,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
           const Row = r.trail ? 'tr' : SortableRow;
           return (
             <Row key={r.id} {...(r.trail ? {} : { id: r.id })}>
-              <td className={editable ? 'ga-cell-editable' : ''}>
+              <td className={editable && !r.trail && `${r.id}:title` in aiCells ? 'ga-cell--ai' : editable ? 'ga-cell-editable' : ''}>
                 <LimitedCell
                   editable={editable}
                   max={NAME_MAX}
@@ -601,6 +602,13 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                   data-focus={`step-${r.id}`}
                   onKeyDown={r.trail ? undefined : titleKeys(i)}
                 />
+                {editable && !r.trail && `${r.id}:title` in aiCells && (
+                  <AiPick
+                    label={`tên bước dòng ${i + 1}`}
+                    onKeep={() => onAiKeep(`${r.id}:title`)}
+                    onDrop={() => onAiDrop(`${r.id}:title`)}
+                  />
+                )}
               </td>
               {STEP_FIELDS.map(([f, name]) => {
                 const aiKey = `${r.id}:${f}`;
@@ -726,7 +734,7 @@ export function DayTab({
   // AI gợi ý theo từng hoạt động (Tiền 25/11/2026): nút ở đầu mỗi mục; AI soạn đúng các bước (tên dòng) của mục, chỉ điền
   // ô trống "Hoạt động của cô/trẻ", đánh dấu chờ ✓/✗
   const DEFAULT_STEPS = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
-  const aiSteps = async (s) => {
+  const aiSteps = async (s, request = '') => {
     const sec = d.sections[s.key];
     const fw = fromWeek[s.key];
     const named = (sec.rows || []).map((r) => r.title?.trim() || '');
@@ -746,6 +754,7 @@ export function DayTab({
         goals: (fw.goals || []).map((g) => g.text),
         activity: s.label.replace(/^\d+\.\s*/, ''),
         steps: steps.map((t, n) => t || `Bước ${n + 1}`),
+        ...(request ? { classId: draft.classId, request } : {}),
       });
       if (!live()) return;
       setAiRefs(res?.refs || []);
@@ -766,7 +775,7 @@ export function DayTab({
           });
         });
         // Đánh dấu chờ ✓/✗ (gộp, chạy lại vẫn cùng kết quả)
-        setAiCells((cells) => ({ ...cells, ...Object.fromEntries(filled.map(({ id, f, v }) => [`${id}:${f}`, v])) }));
+        setAiCells((cells) => ({ ...cells, ...Object.fromEntries(filled.map(({ id, f, v }) => [`${id}:${f}`, { v, before: '' }])) }));
         return x;
       });
       if (!(res?.rows?.length || res?.a)) notify('AI chưa có gợi ý cho hoạt động này, cô tự soạn hoặc thử lại sau', 'warn');
@@ -779,16 +788,33 @@ export function DayTab({
     }
   };
   const keepAiCell = (key) => setAiCells(({ [key]: _, ...rest }) => rest);
-  // Bỏ: chỉ xóa ô cô chưa sửa lại sau khi AI điền
+  // Bỏ: trả lại chữ cũ, chỉ khi cô chưa sửa lại ô sau khi AI điền. Khóa ô: `<id dòng>:<ô>` hoặc `<mục>:aims|prep`
   const dropAiCell = (key) => {
     const [id, f] = key.split(':');
+    const { v, before } = aiCells[key];
     update((x) => {
-      const r = DAY_SECTIONS.flatMap((sec) => x.days[index].sections[sec.key].rows || []).find((y) => y.id === id);
-      if (r && r[f] === aiCells[key]) r[f] = '';
+      const secs = x.days[index].sections;
+      const target =
+        secs[id] && !Array.isArray(secs[id]) && (f === 'aims' || f === 'prep')
+          ? secs[id]
+          : DAY_SECTIONS.flatMap((sec) => secs[sec.key].rows || []).find((y) => y.id === id);
+      if (target && target[f] === v) target[f] = before;
       return x;
     });
     keepAiCell(key);
   };
+  // "Sửa theo yêu cầu": ô AI vừa đổi được tô xanh kèm ✓/✗ như gợi ý tiến trình (Tiền 08/12/2026)
+  const markEdited = (doc, changes) =>
+    setAiCells((cells) => {
+      const next = { ...cells };
+      changes.forEach((c) => {
+        const [, , , sec, f, j, rf] = c.path.split('.');
+        const key = f === 'rows' ? `${doc.days[index].sections[sec].rows[Number(j)]?.id}:${rf}` : `${sec}:${f}`;
+        next[key] = { v: c.after, before: c.before ?? '' };
+      });
+      return next;
+    });
+  const [stepsAsk, setStepsAsk] = useState(null);
   const missing = DAY_SECTIONS.filter((s) => emptySections.includes(s.key));
   // Lấy / dùng lại / AI gợi ý của ngày ở card "I. Kế hoạch giáo dục ngày" (Tiền 18/11/2026); ≤2 mục hiện thẳng nút
   const toolsMenu = (
@@ -825,7 +851,7 @@ export function DayTab({
       {Object.keys(aiCells).length > 0 && (
         <div className="row row--wrap gap-2">
           <AiDraftTag />
-          <span className="text-sm">Tiến trình giờ học do AI gợi ý: bấm ✓ giữ, ✗ bỏ ở từng ô; Lưu là giữ hết.</span>
+          <span className="text-sm">Ô tô xanh do AI điền/sửa: bấm ✓ giữ, ✗ bỏ ở từng ô; Lưu là giữ hết.</span>
           {aiRefs.length > 0 && <RagRefLine refs={aiRefs} />}
         </div>
       )}
@@ -838,14 +864,8 @@ export function DayTab({
       {dayGoals.length > 0 && (
         <p className="text-sm">
           MT trong ngày: {/* Chữ xanh, cách nhau dấu phẩy như Bảng phủ MT (Tiền 13/11/2026) */}
-          {dayGoals.map((g, i) => (
-            <Fragment key={g.id}>
-              {i > 0 && ', '}
-              <span className="ga-goal-code" title={g.text}>
-                {g.label ?? `MT${g.no}`}
-              </span>
-            </Fragment>
-          ))}
+          {/* Bấm mã MT xem chi tiết như kế hoạch tuần (Tiền 08/12/2026) */}
+          <GoalLinks goals={dayGoals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
         </p>
       )}
       {dayFlags.map((f) => (
@@ -866,10 +886,27 @@ export function DayTab({
           </p>
         )}
         {aiBusy && <AiWorkingOverlay lock onCancel={cancelAi} text="AI đang gợi ý tiến trình giờ học…" />}
+        {/* Mọi nút AI cho cô gõ thêm yêu cầu (không bắt buộc), Tiền 08/12/2026 */}
+        {stepsAsk && (
+          <AiClassContentModal
+            scopeLabel={stepsAsk.label.replace(/^\d+\.\s*/, '')}
+            title="AI gợi ý tiến trình"
+            note="AI chỉ điền ô Hoạt động của cô/trẻ còn trống; bấm ✓ giữ, ✗ bỏ ở từng ô."
+            submitLabel="Gợi ý"
+            onClose={() => setStepsAsk(null)}
+            onSubmit={(request) => {
+              const s = stepsAsk;
+              setStepsAsk(null);
+              aiSteps(s, request);
+            }}
+          />
+        )}
         {aiDocKey && (
           <AiEditDayModal
             open={aiEditOpen}
             docKey={aiDocKey}
+            dayIndex={index}
+            dayLabel={longDay(d.date, index)}
             unsaved={unsaved}
             onClose={() => setAiEditOpen(false)}
             onApply={(picked) => {
@@ -878,9 +915,10 @@ export function DayTab({
                 result = applyCellChanges(x, picked);
                 return result.doc;
               });
+              if (result?.applied.length) markEdited(result.doc, result.applied);
               const skipped = result?.skipped.length || 0;
               setAiEditNote(
-                `AI đã đổi ${picked.length - skipped} ô${skipped ? `, bỏ qua ${skipped} ô bạn vừa sửa` : ''}. Xem lại rồi bấm Lưu.`,
+                `AI đã đổi ${picked.length - skipped} ô (tô xanh): bấm ✓ giữ, ✗ trả lại chữ cũ${skipped ? `; bỏ qua ${skipped} ô bạn vừa sửa` : ''}. Xem lại rồi bấm Lưu.`,
               );
             }}
           />
@@ -916,7 +954,7 @@ export function DayTab({
                               icon={Sparkles}
                               loading={aiBusy === s.key}
                               disabled={!!aiBusy || aiRun.cooling}
-                              onClick={() => aiSteps(s)}
+                              onClick={() => setStepsAsk(s)}
                             >
                               AI gợi ý
                             </Button>
@@ -928,14 +966,7 @@ export function DayTab({
                         {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
                         {fw.goals.length > 0 && (
                           <div className="ga-cell-text">
-                            {fw.goals.map((g, i) => (
-                              <Fragment key={g.id}>
-                                {i > 0 && ', '}
-                                <span className="ga-goal-code" title={g.text}>
-                                  {g.label ?? `MT${g.no}`}
-                                </span>
-                              </Fragment>
-                            ))}
+                            <GoalLinks goals={fw.goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
                           </div>
                         )}
                         {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}
@@ -954,13 +985,23 @@ export function DayTab({
                         <td className={editable ? 'cell--fixed' : ''}>
                           <div className="ga-goal-table__pad fw-600">{name}</div>
                         </td>
-                        <td colSpan={editable ? cols - 2 : cols - 1} className={editable ? 'ga-cell-editable' : ''}>
+                        <td
+                          colSpan={editable ? cols - 2 : cols - 1}
+                          className={editable && `${s.key}:${f}` in aiCells ? 'ga-cell--ai' : editable ? 'ga-cell-editable' : ''}
+                        >
                           <LimitedCell
                             editable={editable}
                             value={sec[f]}
                             label={`${s.label} – ${aria}`}
                             onChange={(v) => setSec(s.key, f, v)}
                           />
+                          {editable && `${s.key}:${f}` in aiCells && (
+                            <AiPick
+                              label={`${s.label} – ${aria}`}
+                              onKeep={() => keepAiCell(`${s.key}:${f}`)}
+                              onDrop={() => dropAiCell(`${s.key}:${f}`)}
+                            />
+                          )}
                         </td>
                         {editable && (
                           <td className="cell--actions">
