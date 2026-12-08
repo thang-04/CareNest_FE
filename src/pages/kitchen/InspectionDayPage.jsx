@@ -1,17 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, Printer, Unlock } from '@/components/ui/icons';
+import { ClipboardCheck, Printer } from '@/components/ui/icons';
 import { Breadcrumb, Button, EmptyState, ErrorState, LoadingState, LockNote } from '@/components';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
-import {
-  ApprovalDecisionDialog,
-  ApprovalNotice,
-  ApprovalRequestDialog,
-  ApprovalStatusBadge,
-  InspectionApprovalQueue,
-} from '@/components/kitchen/inspection/InspectionApproval';
 import { InspectionStatusBadge } from '@/components/kitchen/inspection/InspectionBadges';
 import { InspectionFormModal } from '@/components/kitchen/inspection/InspectionFormModal';
 import { InspectionPrintDialog } from '@/components/kitchen/inspection/InspectionPrintDialog';
@@ -22,13 +15,12 @@ import { useFoodSamples } from '@/hooks/kitchen/useKitchenRecords';
 import { pendingSampleCount } from '@/utils/kitchen/kitchenRecords';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import {
-  APPROVAL_STATUS,
-  INSPECTION_APPROVAL_REQUIRED,
   INSPECTION_FORMS,
   INSPECTION_TAB,
   INSPECTION_TAB_LABELS,
   INSPECTION_TAB_ORDER,
   INSPECTION_VARIANT_FORMS,
+  PAST_EDIT_REASON_MIN,
 } from '@/models/kitchen/inspectionConstants';
 import { KITCHEN_RECORD_PAGES } from '@/models/kitchen/kitchenRecordConstants';
 import {
@@ -45,7 +37,6 @@ import {
   toggleColumn,
   validateForm,
 } from '@/utils/kitchen/inspectionForm';
-import { approvalActionLabel } from '@/utils/kitchen/inspectionApproval';
 import { actionsMissing } from '@/utils/kitchen/inspectionRules';
 import { inspectionLabels, labelPrintBlock, serveLabelData } from '@/utils/kitchen/inspectionExport';
 import { kitchenCrumbs } from '@/utils/kitchen/breadcrumbs';
@@ -64,13 +55,10 @@ const EMPTY_HINT = {
 };
 const clockOf = () => devNow().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-function FormCard({ tab, data, date, campusId, onOpen, onRequest, onRevoke }) {
+function FormCard({ tab, data, date, campusId, onOpen }) {
   const signed = hasValidSignature(data) && data.status === 'SIGNED';
   const sig = data.signature;
   const empty = !data.rows.length;
-  const { approval } = data;
-  // HT đang mở sẵn mẫu này cho PHT hoặc cho chính mình thì được thu hồi (INS-05)
-  const canRevoke = approval.canSelfOpen && approval.status === APPROVAL_STATUS.APPROVED && !approval.locked;
   return (
     <section className="card kr-card">
       <div className="card__body kr-card__body">
@@ -84,7 +72,6 @@ function FormCard({ tab, data, date, campusId, onOpen, onRequest, onRevoke }) {
           </div>
           <div className="kr-card__badges">
             <InspectionStatusBadge status={data.status} />
-            {approval.status && <ApprovalStatusBadge status={approval.status} />}
           </div>
         </div>
         <p className="text-sm">{INSPECTION_FORMS[tab].hint}</p>
@@ -104,18 +91,11 @@ function FormCard({ tab, data, date, campusId, onOpen, onRequest, onRevoke }) {
             {signed && ` · Chốt bởi ${sig.signedByName} lúc ${formatDateTime(sig.signedAt)}`}
           </div>
         )}
-        <ApprovalNotice approval={approval} />
         <div className="kr-card__actions">
           {/* Mẫu rỗng vẫn xem được ở chế độ chỉ đọc; chỉ khóa khi có quyền sửa mà chưa có dòng nào để điền */}
           <Button variant="primary" disabledReason={empty && data.canEdit ? EMPTY_HINT[tab] : undefined} onClick={() => onOpen(tab)}>
             {data.canEdit ? 'Mở biểu mẫu' : 'Xem biểu mẫu'}
           </Button>
-          {approval.canRequest && (
-            <Button icon={Unlock} onClick={() => onRequest(tab)}>
-              {approvalActionLabel(approval)}
-            </Button>
-          )}
-          {canRevoke && <Button onClick={() => onRevoke(tab)}>Thu hồi quyền mở</Button>}
         </div>
       </div>
     </section>
@@ -157,8 +137,7 @@ function LabelCard({ date, labelData, onPrint }) {
  * Kiểm thực ba bước M1–M3 (P-27): PHT điền bốn mẫu theo ngày và điểm trường, mở từng mẫu toàn màn hình như biểu mẫu giấy, lưu nháp
  * (tự lưu sau 20 giây) rồi chốt (ghi tên người ký hoặc để trống để ký tay trên bản in) khi đã chọn đủ Đạt / Không đạt. Mẫu đã ký bị khóa, "Sửa lại" cần lý do.
  * Món, bữa, số suất, nhà cung cấp, hạn dùng do hệ thống điền sẵn; bếp ghi lưu mẫu trên App. Quyền ghi theo cờ `canEdit` BE trả.
- * Ngày đã qua (INS-05): mẫu chỉ xem cho tới khi Hiệu trưởng duyệt mở; PHT gửi yêu cầu theo từng mẫu, Hiệu trưởng duyệt ở hàng chờ
- * đầu trang hoặc tự mở. Trạng thái khóa và hạn mở do BE trả, Web không tự tính từ ngày trên máy.
+ * Ngày đã qua (INS-05): vẫn ghi được, không cần duyệt; lưu nháp phải kèm lý do ghi bù (BE kiểm và ghi vào lịch sử biên bản).
  */
 export default function InspectionDayPage() {
   const [params, setParams] = useSearchParams();
@@ -178,8 +157,9 @@ export default function InspectionDayPage() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [labelPrint, setLabelPrint] = useState(false);
   const [conflict, setConflict] = useState(null);
-  // Hộp gửi yêu cầu mở mẫu ngày cũ / thu hồi quyền mở: { tab, mode: 'request' | 'revoke' } (INS-05)
-  const [approvalDialog, setApprovalDialog] = useState(null);
+  // Lý do ghi bù theo từng mẫu khi xem ngày đã qua (INS-05); gửi kèm mỗi lần lưu nháp
+  const [pastReasons, setPastReasons] = useState({});
+  const isPast = date < today;
   const [savedAt, setSavedAt] = useState('');
   const stamps = useRef({});
 
@@ -210,24 +190,12 @@ export default function InspectionDayPage() {
   const dirtyOf = (key) => !!day.data && !!forms[key] && day.data.tabs[key].canEdit && isFormDirty(key, day.data.tabs[key], forms[key]);
   const anyDirty = INSPECTION_TAB_ORDER.some(dirtyOf);
 
-  const refreshQuietly = async () => {
-    try {
-      await day.reload({ silent: true });
-    } catch {
-      // Nạp lại chỉ để cập nhật trạng thái khóa; lỗi mạng đã được báo ở thao tác vừa thất bại
-    }
-  };
-  // BE từ chối vì ngày đã qua chưa được HT mở (INS-05; ví dụ quyền mở vừa hết hạn, bị thu hồi hoặc qua 00:00 khi đang sửa): báo lý do
-  // và nạp lại trạng thái để mẫu chuyển sang chỉ xem; phần đang gõ giữ nguyên trên màn, không ghi đè
-  const failWrite = async (err, title) => {
-    toast.error(err, title);
-    if (err.errorCode === INSPECTION_APPROVAL_REQUIRED) await refreshQuietly();
-  };
-
   // `quiet` = lưu ngầm, không báo thành công. `explainInvalid`: lưu ngầm trước thao tác người dùng bấm (In, Ký, Lưu và rời)
   // vẫn phải báo khi ô nhập sai, nếu không nút như không chạy; chỉ tự lưu theo giờ mới im lặng hẳn
   const saveTab = async (key, { quiet = false, explainInvalid = !quiet } = {}) => {
     const found = validateForm(key, forms[key]);
+    const reason = isPast ? (pastReasons[key] || '').trim() : undefined;
+    if (isPast && reason.length < PAST_EDIT_REASON_MIN) found.reason = 'Nhập lý do ghi bù cho ngày đã qua (ít nhất 3 ký tự).';
     setErrors(found);
     if (Object.keys(found).length) {
       if (explainInvalid) toast.error('Kiểm tra lại các ô được đánh dấu.', 'Chưa lưu được');
@@ -236,16 +204,14 @@ export default function InspectionDayPage() {
     setBusy(true);
     try {
       // `version` = phiên bản đang sửa: BE từ chối (409) nếu có người lưu trước thay vì ghi đè
-      await day.save(key, { ...formToRequest(key, forms[key]), version: day.data.tabs[key].version });
+      await day.save(key, { ...formToRequest(key, forms[key]), version: day.data.tabs[key].version, reason });
       await day.reload({ silent: true });
       setSavedAt(clockOf());
       if (!quiet) toast.success('Đã lưu nháp.');
       return true;
     } catch (err) {
-      // 409: có người lưu hoặc ký mẫu này trước (BE kiểm phiên bản) — hỏi tải bản mới, không ghi đè và không thử lại liên tục.
-      // Cùng 409 nhưng mã 6116 là ngày cũ chưa được HT mở, không phải xung đột phiên bản
-      if (err.errorCode === INSPECTION_APPROVAL_REQUIRED) await failWrite(err, 'Chưa lưu được');
-      else if (err.status === 409) setConflict(key);
+      // 409: có người lưu hoặc ký mẫu này trước (BE kiểm phiên bản) — hỏi tải bản mới, không ghi đè và không thử lại liên tục
+      if (err.status === 409) setConflict(key);
       else {
         if (err.details) setErrors(err.details);
         toast.error(err, 'Chưa lưu được');
@@ -282,7 +248,7 @@ export default function InspectionDayPage() {
       toast.success('Đã chốt mẫu.');
       return true;
     } catch (err) {
-      await failWrite(err, 'Chưa chốt được');
+      toast.error(err, 'Chưa chốt được');
       return false;
     } finally {
       setBusy(false);
@@ -297,41 +263,7 @@ export default function InspectionDayPage() {
       toast.success('Đã mở khóa. Sửa xong thì ký lại.');
       return true;
     } catch (err) {
-      await failWrite(err, 'Chưa mở khóa được');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Ngày cũ (INS-05): PHT gửi yêu cầu chờ HT duyệt, HT gửi thì mở ngay; sau đó nạp lại để thẻ và biểu mẫu theo trạng thái BE trả
-  const requestApproval = async (tab, input) => {
-    setBusy(true);
-    try {
-      const result = await day.requestApproval(tab, input);
-      await refreshQuietly();
-      toast.success(result.selfOpened ? 'Đã mở mẫu để sửa. Sửa xong thì ký.' : 'Đã gửi yêu cầu, chờ Hiệu trưởng duyệt.');
-      return true;
-    } catch (err) {
-      toast.error(err, 'Chưa gửi được yêu cầu');
-      // 409: mẫu đã có yêu cầu chờ hoặc đang mở ở nơi khác ⇒ nạp lại cho thẻ hiện đúng trạng thái
-      await refreshQuietly();
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const revokeApproval = async (tab, { note }) => {
-    setBusy(true);
-    try {
-      await day.decide(day.data.tabs[tab].approval.id, 'revoke', { note });
-      await refreshQuietly();
-      toast.success('Đã thu hồi quyền mở. Mẫu về chỉ xem.');
-      return true;
-    } catch (err) {
-      toast.error(err, 'Chưa thu hồi được');
-      await refreshQuietly();
+      toast.error(err, 'Chưa mở khóa được');
       return false;
     } finally {
       setBusy(false);
@@ -393,20 +325,6 @@ export default function InspectionDayPage() {
   };
 
   const campusName = campus.campuses.find((c) => String(c.id) === String(campus.campusId))?.name;
-  const campusNameOf = (id) => campus.campuses.find((c) => String(c.id) === String(id))?.name || 'Điểm trường';
-  // Từ hàng chờ của HT sang đúng ngày và điểm trường của yêu cầu; một lần đổi tham số để không ghi đè nhau
-  const openApprovalDay = (item) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('date', item.date);
-        if (campus.canPick) next.set('campusId', String(item.campusId));
-        next.delete('form');
-        return next;
-      },
-      { replace: true },
-    );
-
   let body;
   if (campus.error) body = <ErrorState error={campus.error} onRetry={campus.reload} />;
   else if (campus.loading) body = <LoadingState />;
@@ -416,21 +334,10 @@ export default function InspectionDayPage() {
   else
     body = (
       <>
-        {day.data.canDecide && (
-          <InspectionApprovalQueue campusNameOf={campusNameOf} onOpenDay={openApprovalDay} onDecided={refreshQuietly} />
-        )}
         <div className="kr-cards">
           {INSPECTION_TAB_ORDER.map((key) => (
             <Fragment key={key}>
-              <FormCard
-                tab={key}
-                data={day.data.tabs[key]}
-                date={date}
-                campusId={campus.campusId}
-                onOpen={openForm}
-                onRequest={(tab) => setApprovalDialog({ tab, mode: 'request' })}
-                onRevoke={(tab) => setApprovalDialog({ tab, mode: 'revoke' })}
-              />
+              <FormCard tab={key} data={day.data.tabs[key]} date={date} campusId={campus.campusId} onOpen={openForm} />
               {/* Thứ tự mẫu theo QĐ 1246: nhãn M4 đứng sau M3, trước sổ M5 */}
               {key === INSPECTION_TAB.SERVE && (
                 <LabelCard
@@ -484,6 +391,11 @@ export default function InspectionDayPage() {
           onSaveQuiet={() => saveTab(open, { quiet: true, explainInvalid: true })}
           onSign={(signerName) => signTab(open, signerName)}
           onReopen={(reason) => reopenTab(open, reason)}
+          pastReason={isPast ? pastReasons[open] || '' : null}
+          onPastReason={(value) => {
+            setPastReasons((prev) => ({ ...prev, [open]: value }));
+            clearError('reason');
+          }}
           {...handlers}
         />
       )}
@@ -506,25 +418,6 @@ export default function InspectionDayPage() {
         onConfirm={reloadConflict}
         onClose={() => setConflict(null)}
       />
-      {day.data && approvalDialog?.mode === 'request' && (
-        <ApprovalRequestDialog
-          tab={approvalDialog.tab}
-          date={date}
-          selfOpen={day.data.tabs[approvalDialog.tab].approval.canSelfOpen}
-          busy={busy}
-          onConfirm={(input) => requestApproval(approvalDialog.tab, input)}
-          onClose={() => setApprovalDialog(null)}
-        />
-      )}
-      {day.data && approvalDialog?.mode === 'revoke' && (
-        <ApprovalDecisionDialog
-          mode="revoke"
-          context={{ tab: approvalDialog.tab, date, ...day.data.tabs[approvalDialog.tab].approval }}
-          busy={busy}
-          onConfirm={(input) => revokeApproval(approvalDialog.tab, input)}
-          onClose={() => setApprovalDialog(null)}
-        />
-      )}
       {labelPrint && day.data && (
         <InspectionPrintDialog
           tab="m4"

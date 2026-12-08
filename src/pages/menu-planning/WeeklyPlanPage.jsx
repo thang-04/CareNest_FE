@@ -206,11 +206,11 @@ export default function WeeklyPlanPage() {
   };
 
   const savedDay = (date) => saved?.days.find((d) => d.date === date);
-  const amend = async ({ reason, note }) => {
+  const amend = async ({ reason }) => {
     setBusy(true);
     setAmendError('');
     try {
-      const day = { ...savedDay(amendDraft.date), items: amendDraft.items, note };
+      const day = { ...savedDay(amendDraft.date), items: amendDraft.items };
       const next = await mealPlanApi.amendDay(week, day, reason);
       planQ.setData(next);
       setAmendDraft(null);
@@ -517,7 +517,6 @@ export default function WeeklyPlanPage() {
           title={dayTitle(amendDraft.date)}
           beforeItems={savedDay(amendDraft.date)?.items}
           afterItems={amendDraft.items}
-          initialNote={savedDay(amendDraft.date)?.note}
           busy={busy}
           error={amendError}
           onConfirm={amend}
