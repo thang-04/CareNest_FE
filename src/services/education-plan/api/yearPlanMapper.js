@@ -142,6 +142,8 @@ export const toUiGoal = (detail, refs) => {
     sentAt: localDate(detail.sentAt ?? detail.sentBy?.at),
     createdBy: detail.owner?.name || '',
     owner: actor(detail.owner),
+    // EDU-21 (Tiền 08/12/2026): cột Người soạn hiện người soạn cuối
+    lastAuthor: actor(detail.lastAuthor),
     sentBy: actor(detail.sentBy),
     issued: actor(detail.issued),
     editing: null,

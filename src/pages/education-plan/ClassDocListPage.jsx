@@ -136,7 +136,12 @@ export default function ClassDocListPage({ kind }) {
                 render: (d) => AGE_GROUPS.find((g) => String(g.id) === String(classOf(d.classId)?.ageGroupId))?.name || '—',
               },
               { key: 'sent', header: 'Ngày gửi', className: 'nowrap', render: (d) => fmtDate(submitEntryOf(d)?.at) },
-              { key: 'author', header: 'Người soạn', className: 'min-w-150', render: (d) => submitEntryOf(d)?.by || '—' },
+              {
+                key: 'author',
+                header: 'Người soạn',
+                className: 'min-w-150',
+                render: (d) => d.lastAuthorName || submitEntryOf(d)?.by || '—',
+              },
               {
                 key: 'status',
                 header: 'Trạng thái',

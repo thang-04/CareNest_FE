@@ -27,7 +27,7 @@ const ageName = (id) => AGE_GROUPS.find((a) => a.id === id)?.name || '—';
 
 /** Người soạn kế hoạch (chỉ người này sửa khi còn nháp) và người gửi Phó HT duyệt. */
 function Owner({ plan }) {
-  const o = plan.owner || (plan.createdBy ? { name: plan.createdBy } : null);
+  const o = plan.lastAuthor || plan.owner || (plan.createdBy ? { name: plan.createdBy } : null);
   return (
     <div className="text-xs">
       <div>{o ? `${o.name}${o.title ? ` (${o.title})` : ''}` : '—'}</div>

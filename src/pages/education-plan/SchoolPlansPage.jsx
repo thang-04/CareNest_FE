@@ -85,7 +85,7 @@ export default function SchoolPlansPage() {
           scope: ageName(g.ageGroupId),
           ageGroupId: g.ageGroupId,
           detail: `${g.summary ? g.goalCount : allGoalItems(g).length} mục tiêu · ${g.summary ? g.themeCount : (g.themes || []).length} chủ đề`,
-          by: g.owner?.name || g.createdBy,
+          by: g.lastAuthor?.name || g.owner?.name || g.createdBy,
           at: fmtDate(g.sentAt),
           status: g.status,
           doc: g,
