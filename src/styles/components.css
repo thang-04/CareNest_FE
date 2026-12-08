@@ -1534,6 +1534,144 @@ tr.sortable-item--moved > td {
   font-size: var(--fs-lg);
   margin-top: var(--space-2);
 }
+/* Bản gọn cho chỗ hẹp (dropdown, panel): EmptyState size="sm" */
+.state--sm {
+  gap: var(--space-1-5);
+  padding: var(--space-6) var(--space-4);
+}
+.state--sm .state__art {
+  width: calc(var(--space-16) * 1.5);
+  height: var(--space-16);
+}
+.state--sm .state__title {
+  font-size: var(--fs-md);
+  margin-top: 0;
+}
+.state--sm .state__desc {
+  font-size: var(--fs-sm);
+}
+
+/* Dòng thông báo (NotificationItem): chuông ở header và trang Thông báo.
+   Chưa đọc = chấm + tiêu đề đậm + ô icon có màu; không tô nền cả dòng để giữ tương phản. */
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.notif-item:last-child {
+  border-bottom: 0;
+}
+.notif-item:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.notif-item:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.notif-item__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.notif-item--warning .notif-item__icon {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+.notif-item--danger .notif-item__icon {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+.notif-item--read .notif-item__icon {
+  background: var(--color-secondary);
+  color: var(--color-text-muted);
+}
+.notif-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.notif-item__title {
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.notif-item--read .notif-item__title {
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+}
+.notif-item__msg {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+.notif-item__meta {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+.notif-item__dot {
+  flex-shrink: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-top: var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+/* Khung danh sách thông báo: thanh lọc + tiêu đề ngày (Hôm nay / Hôm qua / Trước đó) */
+.notif-list {
+  overflow: hidden;
+}
+.notif-tabs {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.notif-day {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.notif-item--skeleton {
+  cursor: default;
+}
+.notif-item--skeleton:hover {
+  background: var(--color-surface);
+}
+.notif-item--skeleton .notif-item__icon {
+  height: var(--space-8);
+  border-radius: var(--radius-sm);
+}
+.notif-item--skeleton .notif-item__body .skeleton:first-child {
+  width: 55%;
+}
+.notif-item--skeleton .notif-item__body .skeleton + .skeleton {
+  width: 85%;
+}
 /* Trang trạng thái (404/403/500/chunk): card phủ hết chiều cao vùng nội dung (trừ header, breadcrumb, footer), nội dung căn giữa */
 .status-page {
   display: flex;
