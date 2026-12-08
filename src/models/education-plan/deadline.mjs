@@ -69,7 +69,12 @@ export const BLOCKED_TEXT = {
 };
 
 /** BE:EDU-118: lý do chưa soạn được giáo án ngày mới (dayComposeBlocked của hồ sơ chủ đề), null = soạn được. */
-export function dayComposeText(dossier) {
+export function dayComposeText(dossier, semesterNo) {
+  if (!dossier) {
+    return semesterNo
+      ? `Kế hoạch giáo dục chủ đề của học kỳ ${semesterNo} chưa được duyệt.`
+      : 'Chưa xác định được học kỳ của chủ đề.';
+  }
   if (dossier?.dayComposeBlocked === 'SEMESTER_UNKNOWN') return 'Chưa xác định được học kỳ của chủ đề.';
   if (dossier?.dayComposeBlocked === 'SEMESTER_NOT_RELEASED')
     return `Kế hoạch giáo dục chủ đề của học kỳ ${dossier.themeSemesterNo} chưa được duyệt.`;

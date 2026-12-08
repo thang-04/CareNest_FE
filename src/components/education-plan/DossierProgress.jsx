@@ -4,7 +4,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Card } from '@/components/education-plan/eduUi';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
-import { ddmm, WEEKDAY_LABELS, yearWeeks } from '@/models/education-plan/classPlan';
+import { ddmm, draftedDayCount, WEEKDAY_LABELS, yearWeeks } from '@/models/education-plan/classPlan';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 
 // Thứ trong tuần của một ngày YYYY-MM-DD (Thứ 2 = 0)
@@ -33,7 +33,7 @@ export function DossierProgress({ classId, themeId, weekStart, missing, missingW
     here: w.start === weekStart,
     missing: missing.filter((m) => weekOf(m.date)?.start === w.start),
     missingWeek: missingWeeks.includes(w.start),
-    done: dayPlans.some((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === w.start),
+    drafted: draftedDayCount(dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === w.start), w.offDays),
   }));
 
   return (
@@ -83,13 +83,13 @@ export function DossierProgress({ classId, themeId, weekStart, missing, missingW
                   <span className="field__error">
                     <AlertTriangle size={14} aria-hidden /> Thiếu {r.missing.map(itemText).join('; ')}
                   </span>
-                ) : r.done ? (
+                ) : r.drafted > 0 ? (
                   <span className="text-success text-sm nowrap">
-                    <CheckCircle2 size={14} aria-hidden /> Đã có giáo án
+                    <CheckCircle2 size={14} aria-hidden /> {r.drafted} ngày đã soạn
                   </span>
                 ) : (
                   <span className="muted text-sm nowrap">
-                    <Circle size={14} aria-hidden /> Chưa soạn
+                    <Circle size={14} aria-hidden /> 0 ngày đã soạn
                   </span>
                 ),
             },

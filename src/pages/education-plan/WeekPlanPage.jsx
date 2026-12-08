@@ -49,6 +49,7 @@ import {
   prefillDayAims,
   rowCell,
   sectionHasContent,
+  semesterChoices,
   themeActivities,
   themeGoalBlocks,
   todayIso,
@@ -122,6 +123,7 @@ export function WeekPlanInner({
     classThemePlans,
     themeDossiers,
     semesterPackages,
+    yearOption,
     saveClassDoc,
     actOnClassDoc,
     toast,
@@ -142,7 +144,7 @@ export function WeekPlanInner({
   const savedWeek = weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan?.id && w.weekStart === weekStart) || null;
   const savedDay = dayPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan?.id && w.weekStart === weekStart) || null;
   // Bản mock cũ chưa tách giáo án ngày: mọi thứ vẫn nằm ở giáo án tuần
-  const split = dayPlans.length > 0 || themeDossiers.length > 0;
+  const split = dayPage || semesterPackages.length > 0 || dayPlans.length > 0 || themeDossiers.length > 0;
   const days = mode === 'days';
   const saved = split && days ? savedDay : savedWeek;
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:${dayPage ? 'day' : 'theme'}:${classId}`);
@@ -410,7 +412,10 @@ export function WeekPlanInner({
   );
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
   const namedBranches = branch ? [branch] : branchPlans;
-  const composeBlocked = dayPage && !saved ? dayComposeText(dossier) : null;
+  const composeBlocked = dayPage && !saved
+    ? dayComposeText(dossier, semester?.semesterNo ?? semesterChoices(yearOption, [week.theme], [])
+        .find((s) => s.themeIds.includes(String(week.theme.id)))?.semesterNo)
+    : null;
   const lock =
     !saved &&
     (createBlocker(

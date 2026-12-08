@@ -2,6 +2,8 @@
 
 Nguồn nghiệp vụ: spec 005 (CareNest_BE/specs/005-day-plan-shared-template/spec.md), bản chuẩn `nghiep_vu_chuan/ke_hoach_giao_duc.md` mục "Mẫu chung kế hoạch tuần + giáo án ngày" và "Hiển thị trạng thái, mở hạn, bộ lọc, thông báo kiểm tra" (Tiền 11/11/2026); rule EDU-16, EDU-27 (SUPERSEDED), EDU-74, EDU-76 tại [business rules](../../../CareNest_BE/docs/business/BUSINESS_RULES.md).
 
+- **Tiền 09/12/2026 (EDU-22, EDU-79, EDU-98, EDU-118).** Danh sách và chi tiết khóa Soạn giáo án mới khi chủ đề chưa có hồ sơ, kèm lý do theo học kỳ. Giáo án ngày đã lưu vẫn mở được. Tiến độ đếm ngày dạy đã có nội dung. Lưu riêng phần chuẩn bị của tuần rồi mở lại vẫn hiện **0 ngày đã soạn**.
+
 - **Kế hoạch tuần** (`/education/class/:classId/weeks/:weekStart`): I. Mục đích (không bắt buộc), II. Chuẩn bị 3 ô Đối với cô / trẻ / phụ huynh, III. bảng Thứ 2–6 (có dòng "Ăn, ngủ"; BE:EDU-119 30/11/2026: dòng Góc soạn trực tiếp như ngoài trời/chiều, bỏ mục IV bảng góc; mục góc của giáo án ngày lấy từ dòng Góc), ~~IV. bảng Hoạt động góc (Góc | Nội dung | Mục đích, yêu cầu | Chuẩn bị | Cách tiến hành; MT gắn ở từng góc; "Chép bảng góc tuần trước" khi bảng trống)~~.
 - **Kế hoạch giáo dục ngày** (`/education/day-plans/:classId`): mỗi ngày "I. Kế hoạch giáo dục ngày" 4 mục cố định (học / ngoài trời / góc / chiều), mỗi mục a) Mục đích, yêu cầu; b) Chuẩn bị; c) Tiến hành (bảng dòng có tên tùy chọn, thêm/xóa/đổi thứ tự; mục học tạo sẵn 3 dòng gợi ý xóa được). Phần "Đánh giá trẻ trên ngày" đã bỏ (Tiền 25/11/2026); phần II là Học liệu theo mục hoạt động. Bỏ hẳn ô "Kế hoạch điều chỉnh và bổ sung". Xuất file một file cả tuần: Chuẩn bị tuần → bảng góc → Thứ 2…6.
 - **Trạng thái**: nhãn duyệt (Nháp / Chờ duyệt / Bị trả lại / Đã ban hành) và nhãn hạn ("Hạn: …") luôn ở hai chỗ riêng.

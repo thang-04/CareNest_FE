@@ -321,6 +321,22 @@ export const sectionHasContent = (sec) =>
   !!sec &&
   (hasText(sec.aims) || hasText(sec.prep) || (sec.rows || []).some((r) => hasText(r.teacher) || hasText(r.child) || hasText(r.note)));
 
+/** EDU-98: chỉ tính nội dung của ngày dạy, kể cả giáo án dùng bố cục cũ. */
+export function draftedDayCount(doc, offDays = []) {
+  return (doc?.days || []).filter((day, index) => {
+    if (!day || offDays[index]) return false;
+    const sections = day.sections;
+    return sections
+      ? Object.entries(sections).some(([key, section]) => {
+          const generated = day.prefilled?.includes(key) && day.pulled?.[`${key}.aims`] === section?.aims;
+          return sectionHasContent(generated ? { ...section, aims: '' } : section);
+        })
+      : hasText(day.aims) || hasText(day.prep) || Object.values(day.steps || {}).some((row) =>
+          [row?.teacher, row?.child, row?.note].some(hasText),
+        );
+  }).length;
+}
+
 /** Ô của một dòng trong bảng tuần; dòng thêm vào cấu hình sau khi soạn giáo án thì trả ô trống. */
 export const rowCell = (doc, r) =>
   doc.grid[r.key] || {
