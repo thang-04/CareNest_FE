@@ -15,12 +15,16 @@ import { Button, Checkbox, EmptyState, ErrorState, LoadingState, LockNote, PageH
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { WeekPicker } from '@/components/form/WeekPicker';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
+import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { MealPlanGrid } from '@/components/menu-planning/MealPlanGrid';
+import { TemplateWeekApplyModal } from '@/components/menu-planning/TemplateWeekApplyModal';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { MealPlanStatusBadge } from '@/components/menu-planning/MenuBadges';
 import { PublishWeekDialog } from '@/components/menu-planning/PublishWeekDialog';
 import { MenuAiWeekModal } from '@/components/menu-planning/MenuAiWeekModal';
 import { WeeklyMenuExportModal } from '@/components/menu-planning/WeeklyMenuExportModal';
 import { useActiveDishes, useBeAgeGroups, useMealPlan, useWeekHolidays } from '@/hooks/menu-planning/useMealPlan';
+import { useMenuTemplates } from '@/hooks/menu-planning/useMenuTemplates';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { mealPlanApi } from '@/services/mealPlanApi';
 import {
@@ -45,6 +49,14 @@ import {
   sharedSessions,
   syncSharedMeals,
 } from '@/utils/menu-planning/mealPlanGrid';
+import {
+  applyTemplateDay,
+  applyTemplateWeek,
+  dayBlockItemCount,
+  TEMPLATE_KIND,
+  templateItemsForDate,
+  templateKind,
+} from '@/utils/menu-planning/menuTemplateGrid';
 import { weeklyCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { formatDateTime, todayInput } from '@/utils/format';
 import '@/styles/modules/menu-planning.css';
@@ -73,6 +85,10 @@ export default function WeeklyPlanPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [publishError, setPublishError] = useState('');
+  // Mẫu ngày chờ xác nhận thay món: { day, template, count }
+  const [pending, setPending] = useState(null);
+  // Mẫu tuần/tháng chờ chọn tuần của mẫu và xác nhận điền cả tuần
+  const [weekTemplate, setWeekTemplate] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   // Ngày đang mở ở modal Sửa ngày / ngày nguồn khi chép (yyyy-mm-dd)
   const [editingDay, setEditingDay] = useState(null);
@@ -103,6 +119,11 @@ export default function WeeklyPlanPage() {
   const shared = [...new Set(blocks.filter((other) => other !== block).flatMap((other) => sharedSessions(plan, block, other)))];
   const withSync = (before, after) => (syncMeals ? syncSharedMeals(before, after, plan, block) : after);
   const editDraft = (fn) => setDraft((d) => withSync(d, fn(d)));
+  const templatesQ = useMenuTemplates({ block, status: 'ACTIVE' });
+  const templates = editable ? templatesQ.data || [] : [];
+  // Ô chọn ở từng ngày chỉ liệt kê mẫu ngày; mẫu tuần, tháng áp cho cả tuần ở ô riêng
+  const dayTemplates = templates.filter((t) => templateKind(t.items) === TEMPLATE_KIND.DAY);
+  const weekTemplates = templates.filter((t) => templateKind(t.items) !== TEMPLATE_KIND.DAY);
 
   const dayTitle = (date) => {
     const i = draft?.days.findIndex((d) => d.date === date) ?? -1;
@@ -122,6 +143,27 @@ export default function WeeklyPlanPage() {
           balance,
         ]
       : [...amendAction, { label: 'Xem món trong ngày', icon: Info, onClick: () => setEditingDay(day.date) }, balance];
+  };
+
+  const fillDay = (day, template) => {
+    editDraft((d) => applyTemplateDay(d, day.date, template));
+    toast.success('Đã điền món theo mẫu.');
+  };
+  const fillWeek = (template, weekNo) => {
+    editDraft((d) => applyTemplateWeek(d, template, weekNo));
+    toast.success('Đã điền món cả tuần theo mẫu.');
+  };
+  // Ngày đã có món của khối ⇒ hỏi trước khi thay bằng mẫu (agent chọn 2026-11-04, xem plan)
+  const pickTemplate = (day, template) => {
+    if (!template) return;
+    // Bộ 4 tuần lấy Tuần 1 cùng thứ; thứ này chưa có món thì không thay gì, báo rõ thay vì xóa món đang có
+    if (templateItemsForDate(template, day.date).length === 0) {
+      toast.error('Mẫu chưa có món cho thứ này.', 'Chưa điền được theo mẫu');
+      return;
+    }
+    const count = dayBlockItemCount(draft, day.date, block);
+    if (count > 0) setPending({ day, template, count });
+    else fillDay(day, template);
   };
 
   const save = async () => {
@@ -240,6 +282,17 @@ export default function WeeklyPlanPage() {
           {plan.publishedAt && <span className="text-sm muted">Công bố lúc {formatDateTime(plan.publishedAt)}</span>}
         </div>
         <div className="row td-week-toolbar__actions">
+          {editable && block && weekTemplates.length > 0 && (
+            <SearchSelect
+              size="sm"
+              value=""
+              placeholder="Áp mẫu cả tuần"
+              ariaLabel="Áp mẫu tuần hoặc tháng cho cả tuần"
+              disabled={busy}
+              options={weekTemplates.map((t) => ({ value: String(t.id), label: t.name, hint: t.seasonLabel || undefined }))}
+              onChange={(id) => setWeekTemplate(weekTemplates.find((t) => String(t.id) === id) || null)}
+            />
+          )}
           {MENU_AI_ENABLED && editable && block && (
             <Button disabled={busy} onClick={() => setAiOpen(true)}>
               <Sparkles size={16} /> AI gợi ý
@@ -330,6 +383,8 @@ export default function WeeklyPlanPage() {
               busy={busy}
               onEdit={editDraft}
               dayLink={plan.status === MEAL_PLAN_STATUS.NONE ? undefined : (day) => `/kitchen/market-day?date=${day.date}`}
+              templates={dayTemplates}
+              onPickTemplate={pickTemplate}
               dayActions={plan.status === MEAL_PLAN_STATUS.NONE && !editable ? undefined : dayActions}
               holidays={holidayMap}
             />
@@ -352,6 +407,36 @@ export default function WeeklyPlanPage() {
           week={week}
           defaultPreparer={user?.fullName || user?.name || ''}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+      <ConfirmationModal
+        open={!!pending}
+        title="Thay món của ngày này?"
+        message={
+          pending
+            ? `Ngày đang có ${pending.count} món của khối ${MEAL_BLOCK_LABELS[block] || block}. Dùng mẫu "${pending.template.name}" sẽ thay toàn bộ các món đó, kể cả món đã sửa tay.${syncMeals && shared.length ? ' Bữa chung của khối còn lại cũng đổi theo.' : ''}`
+            : ''
+        }
+        confirmLabel="Thay bằng mẫu"
+        cancelLabel="Giữ món hiện tại"
+        onConfirm={() => {
+          fillDay(pending.day, pending.template);
+          setPending(null);
+        }}
+        onClose={() => setPending(null)}
+      />
+      {weekTemplate && draft && (
+        <TemplateWeekApplyModal
+          template={weekTemplate}
+          draft={draft}
+          block={block}
+          blockLabel={MEAL_BLOCK_LABELS[block] || block}
+          syncNote={syncMeals && shared.length ? ' Bữa chung của khối còn lại cũng đổi theo.' : ''}
+          onApply={(weekNo) => {
+            fillWeek(weekTemplate, weekNo);
+            setWeekTemplate(null);
+          }}
+          onClose={() => setWeekTemplate(null)}
         />
       )}
       {MENU_AI_ENABLED && editable && block && (

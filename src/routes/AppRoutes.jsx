@@ -190,6 +190,8 @@ const WeeklyMenuDetailPage = lazyPage(() => import('@/pages/menu-planning/Weekly
 const WeeklyMenuFormPage = lazyPage(() => import('@/pages/menu-planning/WeeklyMenuFormPage'));
 const NutritionBalancePage = lazyPage(() => import('@/pages/menu-planning/NutritionBalancePage'));
 const WeeklyPlanPage = lazyPage(() => import('@/pages/menu-planning/WeeklyPlanPage'));
+const MenuTemplateListPage = lazyPage(() => import('@/pages/menu-planning/MenuTemplateListPage'));
+const MenuTemplateEditorPage = lazyPage(() => import('@/pages/menu-planning/MenuTemplateEditorPage'));
 const MenuPlanListPage = lazyPage(() => import('@/pages/menu-planning/MenuPlanListPage'));
 const MenuPlanDetailPage = lazyPage(() => import('@/pages/menu-planning/MenuPlanDetailPage'));
 const R = ROLES;
@@ -201,6 +203,7 @@ const CATALOG_EDITORS = LEADERS;
 // Bán trú nối BE (hub, kế hoạch tuần, kho khô): build mock (VITE_USE_MOCK mặc định) giữ màn demo cũ, không có mock cho contract mới.
 const BOARDING_API = !isDemoModule('day-board');
 const MEAL_PLAN_API = !isDemoModule('meal-plan');
+const TEMPLATE_API = !isDemoModule('menu-template');
 const DRY_STOCK_API = !isDemoModule('dry-stock');
 const FRESH_GOODS_API = !isDemoModule('fresh-goods');
 // Kiểm thực M1–M3 đã có BE /inspections/*: dùng màn thật, chỉ còn trang chờ khi module này vẫn demo.
@@ -428,16 +431,33 @@ export function AppRoutes() {
             <Route path="suppliers/new" element={<Navigate to="/menu/suppliers" replace />} />
             <Route path="suppliers/:id" element={only(LEADERS, <SupplierDetailPage />)} />
             <Route path="suppliers/:id/edit" element={<SupplierRedirect />} />
-            {/* Bản nối BE đã bỏ mẫu thực đơn (05/12/2026): link cũ về Thực đơn tuần */}
-            <Route path="templates/*" element={<Navigate to={MEAL_PLAN_API ? '/menu/weekly' : '/menu/menus'} replace />} />
+            {/* Mẫu thực đơn một ngày trên BE (NUT-13) */}
+            <Route
+              path="templates"
+              element={TEMPLATE_API ? only(LEADERS, <MenuTemplateListPage />) : <Navigate to="/menu/menus" replace />}
+            />
+            <Route
+              path="templates/new"
+              element={TEMPLATE_API ? only(LEADERS, <MenuTemplateEditorPage />) : <Navigate to="/menu/menus" replace />}
+            />
+            <Route
+              path="templates/:id"
+              element={TEMPLATE_API ? only(LEADERS, <MenuTemplateEditorPage />) : <Navigate to="/menu/menus" replace />}
+            />
             <Route path="statistics" element={<LegacyStatisticsRedirect />} />
             {/* Hiệu trưởng và Phó hiệu trưởng thao tác bán trú trong bản demo; BE vẫn kiểm quyền khi nối API. */}
-            <Route path="menus" element={MEAL_PLAN_API ? <Navigate to="/menu/weekly" replace /> : only(LEADERS, <MenuListPage />)} />
-            <Route path="menus/new" element={only(LEADERS, MEAL_PLAN_API ? <Navigate to="/menu/weekly" replace /> : <MenuFormPage />)} />
-            <Route path="menus/:id" element={only(LEADERS, MEAL_PLAN_API ? <Navigate to="/menu/weekly" replace /> : <MenuDetailPage />)} />
+            <Route path="menus" element={TEMPLATE_API ? <Navigate to="/menu/templates" replace /> : only(LEADERS, <MenuListPage />)} />
+            <Route
+              path="menus/new"
+              element={only(LEADERS, TEMPLATE_API ? <Navigate to="/menu/templates/new" replace /> : <MenuFormPage />)}
+            />
+            <Route
+              path="menus/:id"
+              element={only(LEADERS, TEMPLATE_API ? <Navigate to="/menu/templates" replace /> : <MenuDetailPage />)}
+            />
             <Route
               path="menus/:id/edit"
-              element={only(LEADERS, MEAL_PLAN_API ? <Navigate to="/menu/weekly" replace /> : <MenuFormPage />)}
+              element={only(LEADERS, TEMPLATE_API ? <Navigate to="/menu/templates" replace /> : <MenuFormPage />)}
             />
             <Route
               path="allergy-menus"
