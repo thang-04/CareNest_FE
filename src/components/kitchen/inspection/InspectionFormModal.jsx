@@ -72,8 +72,9 @@ export function InspectionFormModal({
   const jumpToMissingAction = () => jumpTo(missingAction[0], '[data-cell$=":note"]');
   // Sổ M5: BE chặn ký khi còn mẫu của ngày chờ duyệt (6140) ⇒ tắt nút sẵn và nói lý do
   const sampleBlock = tab === 'sample' ? sampleSignBlock(pendingSamples) : '';
-  const cannotSign = missing.length > 0 || missingAction.length > 0 || !!sampleBlock;
+  const cannotSign = missing.length > 0 || missingAction.length > 0 || !!sampleBlock || !!data.signBlockedReason;
   const signHint =
+    data.signBlockedReason ||
     sampleBlock ||
     (missing.length
       ? `Còn ${missing.length} dòng chưa chọn Đạt / Không đạt`

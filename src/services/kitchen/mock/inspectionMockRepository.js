@@ -163,6 +163,7 @@ const tabView = (tab, skeleton, record, canEdit) => {
     // Mẫu đã ký bị khóa; chỉ "Sửa lại" (kèm lý do) mới mở khóa
     canEdit: canEdit && !signed,
     canReopen: canEdit && signed,
+    signBlockedReason: '',
   };
 };
 

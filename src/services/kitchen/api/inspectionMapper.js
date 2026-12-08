@@ -41,6 +41,8 @@ export const mapSheet = (sheet, { canEdit }) => {
     // Mẫu đã ký bị khóa; chỉ "Sửa lại" (kèm lý do) mới mở khóa. Ngày đã qua vẫn ghi được, lưu kèm lý do (INS-05)
     canEdit: !!canEdit && !signed,
     canReopen: !!canEdit && signed,
+    // BE nêu lý do chưa ký được (vd. sổ báo ăn chưa xác nhận); null ⇒ ký được
+    signBlockedReason: signed ? '' : sheet.signBlockedReason || '',
   };
 };
 
