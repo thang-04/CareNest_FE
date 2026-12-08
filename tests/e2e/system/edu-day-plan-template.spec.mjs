@@ -38,7 +38,7 @@ test.beforeAll(async () => {
     const starts = docs.weekPlans
       .filter((w) => String(w.classId) === String(cls.id) && String(w.themeId) === String(week.themeId))
       .map((w) => `'${w.weekStart}'`);
-    sql(`delete from edu_class_docs where kind='day' and classroom_id=${cls.id} and week_start in (${starts.join(',')})`);
+    sql(`delete from edu_day_plans where classroom_id=${cls.id} and week_start in (${starts.join(',')})`);
   }
 });
 

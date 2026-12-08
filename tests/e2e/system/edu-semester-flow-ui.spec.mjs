@@ -123,8 +123,8 @@ test.beforeAll(async () => {
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');
   // Chạy lại được: đưa hai kế hoạch giáo dục chủ đề về Nháp, bỏ lần gửi/mở hạn của lần chạy trước (dữ liệu dev do bộ test tạo)
   sql(
-    `update edu_class_docs set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
-      `where kind='semester' and classroom_id=${cls.id}`,
+    `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
+      `where classroom_id=${cls.id}`,
   );
   // Đặt tên mọi tuần học của chủ đề bắt đầu ở HK2 (nhánh 1 tuần), chừa đúng một tuần trống để giao diện nhập tên trước khi
   // chọn ngày. Chủ đề HK1 giữ nguyên: gói HK1 đã qua ngày bắt đầu nên khóa, chỉ sửa được sau khi PHT mở khóa (ST-003-08).

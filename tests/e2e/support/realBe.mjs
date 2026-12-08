@@ -140,20 +140,44 @@ export const ids = () => {
   };
 };
 
+/**
+ * Xóa tài liệu lớp và kế hoạch tổ/năm theo danh sách id (SQL con). Tài liệu lớp tách bảng theo loại (V233–V239):
+ * lịch nhánh, gói học kỳ, kế hoạch chủ đề, kế hoạch tuần, hồ sơ chủ đề, giáo án ngày, bản ban hành.
+ */
+export function deletePlans(teams, years) {
+  const days = `select id from edu_day_plans where team_plan_id in (${teams})`;
+  sql(
+    `begin;` +
+      `delete from edu_resource_attachments where day_plan_id in (${days});` +
+      `delete from edu_week_resource_attachments where day_plan_id in (${days});` +
+      `delete from daily_activity_results where week_plan_id in (select id from edu_week_plans where team_plan_id in (${teams}));` +
+      `delete from edu_class_doc_releases where semester_package_id in (select id from edu_semester_packages where team_plan_id in (${teams})) ` +
+      `or day_dossier_id in (select id from edu_day_dossiers where team_plan_id in (${teams}));` +
+      `delete from edu_day_plans where team_plan_id in (${teams});` +
+      `delete from edu_day_dossiers where team_plan_id in (${teams});` +
+      `delete from edu_week_plans where team_plan_id in (${teams});` +
+      `update edu_theme_plans set semester_package_id = null, source_doc_id = null where team_plan_id in (${teams});` +
+      `delete from edu_theme_plans where team_plan_id in (${teams});` +
+      `delete from edu_semester_packages where team_plan_id in (${teams});` +
+      `delete from edu_branch_calendars where team_plan_id in (${teams});` +
+      `delete from edu_team_review_items where team_plan_id in (${teams}) or source_plan_id in (${years});` +
+      `delete from edu_team_plans where id in (${teams});` +
+      `delete from edu_year_plans where id in (${years});` +
+      `commit;`,
+  );
+}
+
 /** Xóa dữ liệu bộ test để lại (chỉ kế hoạch có tiêu đề [E2E] và phân công có ngày đánh dấu). */
 export function cleanup() {
   const { year, ageGroup } = ids();
-  const testYearPlans = `select id from edu_year_plans where title like '${E2E.titlePrefix}%'`;
+  const years = `select id from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup}`;
+  // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
+  const teams =
+    `select id from edu_team_plans where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${years})) ` +
+    `and school_year_id = ${year} and age_group_id = ${ageGroup}`;
+  deletePlans(teams, years);
   sql(
-    // Kế hoạch năm và tổ tách bảng (edu_year_plans / edu_team_plans); tài liệu lớp trỏ qua team_plan_id hoặc school_year_plan_id
-    // V128: học liệu gắn giáo án ở edu_resource_attachments (thay edu_learning_resources)
-    `delete from edu_resource_attachments where class_doc_id in (select d.id from edu_class_docs d ` +
-      `left join edu_team_plans t on t.id = d.team_plan_id left join edu_year_plans y on y.id = d.school_year_plan_id ` +
-      `where t.title like '${E2E.titlePrefix}%' or y.title like '${E2E.titlePrefix}%' or t.curriculum_source_plan_id in (${testYearPlans}));` +
-      // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
-      `delete from edu_team_plans where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${testYearPlans})) and school_year_id = ${year} and age_group_id = ${ageGroup};` +
-      `delete from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup};` +
-      `delete from staff_assignments where valid_from = '${E2E.markerDate}' and staff_role = 'AGE_GROUP_TEAM_LEADER';` +
+    `delete from staff_assignments where valid_from = '${E2E.markerDate}' and staff_role = 'AGE_GROUP_TEAM_LEADER';` +
       // Khôi phục phân công Tổ trưởng bị tạm ngưng (dời valid_from +100 năm) về đúng ngày cũ
       `update staff_assignments set valid_from = valid_from - interval '100 years', valid_to = valid_to - interval '100 years' where staff_role = 'AGE_GROUP_TEAM_LEADER' and valid_from >= '2100-01-01';`,
   );
