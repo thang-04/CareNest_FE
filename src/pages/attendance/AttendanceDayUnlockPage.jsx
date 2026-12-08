@@ -485,7 +485,7 @@ export default function AttendanceDayUnlockPage() {
         title="Mở lại điểm danh cho lớp?"
         message={
           confirming
-            ? `${confirming.className}, ngày ${formatDate(confirming.date)}, mở đến ${formatDateTime(confirming.validUntil)}. Số suất đã xác nhận không tự thay đổi; thay đổi điểm danh cần xác nhận lại.`
+            ? `${confirming.className}, ngày ${formatDate(confirming.date)}, mở đến ${formatDateTime(confirming.validUntil)}. Cô sửa được Có mặt / Vắng; số suất đã xác nhận giữ nguyên.`
             : ''
         }
         confirmLabel="Xác nhận mở lại"

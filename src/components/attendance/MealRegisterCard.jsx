@@ -188,7 +188,10 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
         {reconfirm && canSeeMealReconfirmNotice(user) && (
           <div className="alert alert--warning mb-12" role="status">
             <AlertTriangle size={18} />
-            <div>Số suất đã thay đổi sau khi xác nhận (mở lại điểm danh). Cần xác nhận lại; bếp vẫn dùng số đã xác nhận trước đó.</div>
+            <div>
+              Sổ còn số chờ chưa được xác nhận lại; bếp vẫn dùng số đã xác nhận trước đó. Điểm danh mở lại sau khi xác nhận không đổi số
+              suất.
+            </div>
           </div>
         )}
         {status === 'OPEN' && (
