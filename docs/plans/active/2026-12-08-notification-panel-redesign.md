@@ -185,3 +185,14 @@ Thiết kế đã chốt qua brainstorming 08/12/2026 (hướng A + soát UI/UX)
 - User chọn chỉ map `ATTENDANCE`: prefix `ATTENDANCE_` → `ATTENDANCE` trong `src/utils/notificationLabel.mjs`; vẫn khớp `ATTENDANCE_REMINDER`, `ATTENDANCE_DAY_UNLOCKED` của BE và thêm loại `ATTENDANCE` của mock. 3 loại mock còn lại giữ "Thông báo hệ thống".
 - Test: `tests/notifications/*.test.mjs` → 73 pass, 0 fail (thêm assert ATTENDANCE).
 - Preview Giáo viên: "Nhắc điểm danh" hiện "Điểm danh · 3 giờ trước".
+
+### 2026-12-08 — Phase 4: góp ý vòng 2 (chờ review)
+
+- Commit: chưa commit
+- User duyệt hướng C, 3 bộ lọc (nhóm, khoảng thời gian, tìm kiếm), 20 dòng/trang; đảo quyết định cũ: tin chưa đọc **có** nền màu.
+- Nút "Xem tất cả" dính sát: `layout.css` nạp trước `components.css` nên `.link-btn` xóa padding/border ⇒ selector `.notif-panel .notif-panel__all` + nền `--color-surface-muted`.
+- Token component `--notif-unread-bg`/`--notif-unread-bg-hover` (`tokens.css`); `NotificationItem` thêm `notif-item--unread`; ô icon tông xanh trên nền chưa đọc đổi nền trắng.
+- `limit` đi qua `useNotifications({ limit })` → service → API (`?limit=`); mock xử lý như BE (mặc định 50, tối đa 100). Trang gọi `limit=100`, chuông giữ mặc định.
+- `utils/notifications/filterNotifications.mjs`: lọc trạng thái, nhóm, khoảng ngày lịch (`calendarDaysAgo` export từ `format.js`), từ khóa không dấu. Trang: `useFilterParams` (URL), `FilterChips`, `Pagination` 20 dòng, EmptyState khi không khớp có nút đặt lại.
+- Task BE: G94-582 (BE-FEAT-55) thêm page/size/unread/type/from/to/q cho `GET /me/notifications`.
+- Test: 75 pass, 0 fail. Preview: chuông đã kiểm (footer padding 12px + đường kẻ, nền chưa đọc rgb(226,242,253), đã đọc trắng); trang lọc/phân trang chưa kiểm trên preview vì công cụ trình duyệt bị ngắt giữa chừng.

@@ -105,7 +105,7 @@ const WEEKDAY_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const DAY_MS = 86400000;
 
 /** Số ngày lịch địa phương từ value tới now (0 = cùng ngày, 1 = hôm qua); NaN khi value sai. */
-const calendarDaysAgo = (value, now) => {
+export const calendarDaysAgo = (value, now = devNow()) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return NaN;
   const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

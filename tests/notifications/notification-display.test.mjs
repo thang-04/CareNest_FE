@@ -64,3 +64,42 @@ test('meta theo nhóm: nhãn BE thắng, icon/tông theo prefix, type lạ có m
   assert.equal(notificationMeta('ATTENDANCE').icon, 'attendance', 'mock dùng ATTENDANCE không gạch dưới');
   assert.equal(notificationMeta('ATTENDANCE_REMINDER').label, 'Điểm danh');
 });
+
+test('lọc theo trạng thái, nhóm, khoảng ngày lịch và từ khóa không dấu', async () => {
+  const { filterNotifications, notificationGroupOptions } = await import('../../src/utils/notifications/filterNotifications.mjs');
+  const items = [
+    { id: 1, type: 'LEADER_MEAL', title: 'Sổ báo ăn chưa xác nhận', message: 'Quá giờ chốt', read: false, createdAt: iso(2026, 12, 8, 9) },
+    { id: 2, type: 'MENU_PUBLISHED', title: 'Thực đơn tuần', message: 'Đã công bố', read: true, createdAt: iso(2026, 12, 2, 9) },
+    { id: 3, type: 'MENU_PUBLISHED', title: 'Thực đơn tháng', message: 'Đã công bố', read: false, createdAt: iso(2026, 11, 1, 9) },
+  ];
+  const ids = (filters) => filterNotifications(items, filters, NOW).map((n) => n.id);
+  assert.deepEqual(ids({}), [1, 2, 3]);
+  assert.deepEqual(ids({ status: 'unread' }), [1, 3]);
+  assert.deepEqual(ids({ group: 'Thực đơn' }), [2, 3]);
+  assert.deepEqual(ids({ range: 'today' }), [1]);
+  assert.deepEqual(ids({ range: '7d' }), [1, 2], '02/12 là ngày thứ 7 tính cả hôm nay 08/12');
+  assert.deepEqual(ids({ range: '30d' }), [1, 2]);
+  assert.deepEqual(ids({ q: 'so bao an' }), [1], 'tìm không dấu');
+  assert.deepEqual(ids({ q: 'CÔNG BỐ', status: 'unread' }), [3]);
+  assert.deepEqual(
+    notificationGroupOptions(items).map((o) => o.value),
+    ['Nhắc việc', 'Thực đơn'],
+  );
+});
+
+test('trang Thông báo xin tối đa 100 tin qua tham số limit; chuông giữ mặc định BE', async () => {
+  const { createNotificationApi } = await import('../../src/services/notificationApi.mjs');
+  const calls = [];
+  const api = createNotificationApi({
+    get: async (path, config) => {
+      calls.push([path, config?.params?.limit]);
+      return { items: [], unreadCount: 0 };
+    },
+  });
+  await api.feed();
+  await api.feed('u1', { limit: 100 });
+  assert.deepEqual(calls, [
+    ['/me/notifications', undefined],
+    ['/me/notifications', 100],
+  ]);
+});
