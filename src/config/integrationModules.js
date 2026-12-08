@@ -161,6 +161,7 @@ export const INTEGRATION_MODULES = {
       '/kitchen/stock-receipts',
       '/kitchen/stock-history',
       '/kitchen/stock-shortfalls',
+      '/kitchen/stock-returns',
       '/kitchen/stock-write-offs',
     ],
     files: ['src/services/dryStockApi.js'],

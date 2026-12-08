@@ -239,44 +239,51 @@ test('xuất kho: trả NCC POST /returns kèm supplierId, xuất hủy POST /wr
   const lotOil = toLot({ id: '42', food: OIL, remaining: 1500, supplierId: '3' });
   const lotById = { 41: lotRice, 42: lotOil };
   const client = fakeClient({
+    'POST /nutrition/stock/returns': { id: '1', code: 'XT-1' },
     'POST /nutrition/stock/write-offs': { id: '2', code: 'XH-1' },
   });
   const api = createDryStockApi({ client });
   const form = {
     campusId: '1',
-    reason: '  Bao bì rách ',
+    supplierId: '3',
+    reason: '  Giao thừa ',
     lines: [
       { lotId: '41', qty: '2.5' },
       { lotId: '42', qty: '3' }, // đúng tồn hiện (3 chai) ⇒ gửi nguyên tồn gốc của lô
     ],
   };
 
-  await api.createDisposal(form, lotById);
-  assert.equal(client.calls[0].url, '/nutrition/stock/write-offs');
+  await api.createDisposal('SUPPLIER_RETURN', form, lotById);
+  assert.equal(client.calls[0].url, '/nutrition/stock/returns');
   assert.deepEqual(client.calls[0].body, {
     campusId: '1',
-    reason: 'Bao bì rách',
+    supplierId: '3',
+    reason: 'Giao thừa',
     lines: [
       { lotId: '41', quantity: 2500 },
       { lotId: '42', quantity: 1500 },
     ],
   });
 
+  await api.createDisposal('WRITE_OFF', form, lotById);
+  assert.equal(client.calls[1].url, '/nutrition/stock/write-offs');
+  assert.equal('supplierId' in client.calls[1].body, false);
+
   assert.throws(
-    () => toDisposalRequest({ ...form, lines: [{ lotId: '99', qty: '1' }] }, lotById),
+    () => toDisposalRequest('WRITE_OFF', { ...form, lines: [{ lotId: '99', qty: '1' }] }, lotById),
     (err) => !!err.details['lines.0.lotId'],
   );
 });
 
-test('lịch sử kho: mọi loại bút toán BE (kể cả xuất hủy) có nhãn tiếng Việt và nằm trong bộ lọc', async () => {
+test('lịch sử kho: mọi loại bút toán BE (kể cả trả NCC, xuất hủy) có nhãn tiếng Việt và nằm trong bộ lọc', async () => {
   const { STOCK_MOVEMENT_TYPES, STOCK_MOVEMENT_LABELS } = await import('@/models/kitchen/kitchenConstants');
-  for (const type of ['RECEIPT', 'DEDUCT', 'ADJUST', 'SHORTFALL_DEDUCT', 'RECEIPT_CANCEL', 'WRITE_OFF']) {
+  for (const type of ['RECEIPT', 'DEDUCT', 'ADJUST', 'SHORTFALL_DEDUCT', 'RECEIPT_CANCEL', 'SUPPLIER_RETURN', 'WRITE_OFF']) {
     assert.ok(STOCK_MOVEMENT_TYPES.includes(type), `thiếu ${type} trong bộ lọc`);
     assert.ok(STOCK_MOVEMENT_LABELS[type] && STOCK_MOVEMENT_LABELS[type] !== type, `thiếu nhãn ${type}`);
   }
 });
 
-test('module dry-stock khai source api với năm route kho và file adapter', () => {
+test('module dry-stock khai source api với sáu route kho và file adapter', () => {
   const mod = INTEGRATION_MODULES['dry-stock'];
   assert.equal(mod.source, 'api');
   assert.deepEqual(mod.routes, [
@@ -284,6 +291,7 @@ test('module dry-stock khai source api với năm route kho và file adapter', (
     '/kitchen/stock-receipts',
     '/kitchen/stock-history',
     '/kitchen/stock-shortfalls',
+    '/kitchen/stock-returns',
     '/kitchen/stock-write-offs',
   ]);
   assert.deepEqual(mod.files, ['src/services/dryStockApi.js']);

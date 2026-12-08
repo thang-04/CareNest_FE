@@ -139,13 +139,14 @@ export const RECEIPT_STATUS = { DRAFT: 'DRAFT', CONFIRMED: 'CONFIRMED', CANCELLE
 export const RECEIPT_STATUS_LABELS = { DRAFT: 'Nháp', CONFIRMED: 'Đã xác nhận nhập', CANCELLED: 'Đã hủy' };
 
 // Loại biến động kho khô (BE StockMovementType)
-export const STOCK_MOVEMENT_TYPES = ['RECEIPT', 'DEDUCT', 'ADJUST', 'SHORTFALL_DEDUCT', 'RECEIPT_CANCEL', 'WRITE_OFF'];
+export const STOCK_MOVEMENT_TYPES = ['RECEIPT', 'DEDUCT', 'ADJUST', 'SHORTFALL_DEDUCT', 'RECEIPT_CANCEL', 'SUPPLIER_RETURN', 'WRITE_OFF'];
 export const STOCK_MOVEMENT_LABELS = {
   RECEIPT: 'Nhập kho',
   DEDUCT: 'Trừ theo suất',
   ADJUST: 'Điều chỉnh suất',
   SHORTFALL_DEDUCT: 'Trừ phần thiếu',
   RECEIPT_CANCEL: 'Hủy phiếu',
+  SUPPLIER_RETURN: 'Trả nhà cung cấp',
   WRITE_OFF: 'Xuất hủy',
 };
 
@@ -162,17 +163,14 @@ export const CONTRACT_STATUS_LABELS = {
 
 export const NOTE_MAX = 500;
 
-// Xuất kho khô: lô hết hạn hoặc hư hỏng xuất hủy kèm lý do (BE NUT-30). Khác RETURN (hoàn kho, cộng tồn).
-export const DISPOSAL_KIND = { WRITE_OFF: 'WRITE_OFF' };
-export const DISPOSAL_LABEL = 'Xuất kho (hết hạn, hư hỏng)';
+// Xuất kho khô: lô còn hạn trả lại NCC; lô hết hạn hoặc hư hỏng xuất hủy kèm lý do (BE NUT-29, NUT-30). Khác RETURN (hoàn kho, cộng tồn).
+export const DISPOSAL_KIND = { SUPPLIER_RETURN: 'SUPPLIER_RETURN', WRITE_OFF: 'WRITE_OFF' };
+export const DISPOSAL_KIND_LABELS = { SUPPLIER_RETURN: 'Xuất kho cho NCC', WRITE_OFF: 'Xuất kho (hết hạn, hư hỏng)' };
 export const DISPOSAL_REASON_MIN = 3;
-export const DISPOSAL_REASON_HINTS = [
-  'Hết hạn sử dụng',
-  'Hư hỏng do bảo quản',
-  'Ẩm mốc / côn trùng',
-  'Bao bì rách, đổ vỡ',
-  'Trả lại nhà cung cấp',
-];
+export const DISPOSAL_REASON_HINTS = {
+  SUPPLIER_RETURN: ['Giao thừa so với đơn đặt', 'Sai quy cách', 'Chất lượng không đạt'],
+  WRITE_OFF: ['Hết hạn sử dụng', 'Hư hỏng do bảo quản', 'Ẩm mốc / côn trùng', 'Bao bì rách, đổ vỡ'],
+};
 
 // Giữ mã lịch sử và widget bếp cũ, không mở lại luồng chế biến/bàn giao mới.
 export const PREP_STATUS = { WAITING: 'WAITING', COOKING: 'COOKING', READY_FOR_HANDOVER: 'READY_FOR_HANDOVER' };

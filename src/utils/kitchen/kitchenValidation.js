@@ -4,6 +4,7 @@ import {
   MEAL_SESSIONS as LEGACY_PREP_SESSIONS,
   PREP_STATUS_ORDER,
   NOTE_MAX,
+  DISPOSAL_KIND,
   DISPOSAL_REASON_MIN,
 } from '@/models/kitchen/kitchenConstants';
 
@@ -132,11 +133,13 @@ export const validateForecastCells = (cells) => {
 };
 
 /**
- * Phiếu xuất hủy kho khô: nhận lô hết hạn hoặc còn hạn bị hư hỏng; mỗi phiếu một lý do.
- * `lotById`: lô của điểm trường { id → { qty } }.
+ * Phiếu xuất kho khô: trả NCC chỉ lô còn hạn và đúng NCC đã giao; xuất hủy nhận lô hết hạn hoặc còn hạn bị hư hỏng; mỗi phiếu một lý do.
+ * `lotById`: lô của điểm trường { id → { qty, expiryDate, supplierName } }; `supplierName`: NCC đã chọn (trả NCC).
  */
-export const validateStockDisposal = ({ reason, lines }, { lotById }) => {
+export const validateStockDisposal = ({ kind, supplierId, reason, lines }, { lotById, today, supplierName = '' }) => {
   const errors = {};
+  const isReturn = kind === DISPOSAL_KIND.SUPPLIER_RETURN;
+  if (isReturn && !supplierId) errors.supplierId = 'Chọn nhà cung cấp nhận hàng trả.';
   const text = String(reason || '').trim();
   if (text.length < DISPOSAL_REASON_MIN) errors.reason = `Nhập lý do (từ ${DISPOSAL_REASON_MIN} ký tự).`;
   else if (tooLong(text)) errors.reason = `Lý do tối đa ${NOTE_MAX} ký tự.`;
@@ -147,7 +150,13 @@ export const validateStockDisposal = ({ reason, lines }, { lotById }) => {
     if (!line.lotId) errors[`lines.${i}.lotId`] = 'Chọn lô.';
     else if (!lot) errors[`lines.${i}.lotId`] = 'Lô không còn trong kho.';
     else if (seen.has(line.lotId)) errors[`lines.${i}.lotId`] = 'Lô đã chọn ở dòng khác.';
-    else seen.add(line.lotId);
+    else {
+      seen.add(line.lotId);
+      const expired = !!lot.expiryDate && lot.expiryDate < today;
+      if (isReturn && expired) errors[`lines.${i}.lotId`] = 'Lô đã hết hạn: dùng "Xuất kho (hết hạn, hư hỏng)".';
+      else if (isReturn && supplierName && lot.supplierName && lot.supplierName !== supplierName)
+        errors[`lines.${i}.lotId`] = 'Lô này không do nhà cung cấp đã chọn giao.';
+    }
     const qty = num(line.qty);
     if (!(qty > 0)) errors[`lines.${i}.qty`] = 'Nhập lớn hơn 0';
     else if (lot && qty > lot.qty) errors[`lines.${i}.qty`] = `Tối đa ${lot.qty}`;
