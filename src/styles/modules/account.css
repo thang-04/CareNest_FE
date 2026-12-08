@@ -326,13 +326,6 @@
 }
 
 /* Notification detail */
-/* Danh sách thông báo: cắt nền hàng theo góc card; viền focus vẽ vào trong để không bị cắt */
-.ac-notif-list {
-  overflow: hidden;
-}
-.ac-notif-list .notif-item:focus-visible {
-  outline-offset: -2px;
-}
 
 .ac-notif__meta {
   gap: var(--space-2);

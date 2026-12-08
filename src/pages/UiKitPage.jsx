@@ -13,6 +13,7 @@ import {
   Inbox,
 } from '@/components/ui/icons';
 import * as AppIcons from '@/components/ui/icons';
+import { NotificationItem, NotificationSkeleton } from '@/components/ui/NotificationItem';
 import { useToast } from '@/contexts/ToastContext';
 import { useAiRun } from '@/hooks/useAiRun';
 import { LottiePlayer } from '@/components/ui/LottiePlayer';
@@ -208,6 +209,7 @@ const NAV = [
   ['alerts', 'Thông báo'],
   ['table', 'Bảng & thẻ'],
   ['states', 'Loading / Empty / Error'],
+  ['notifications', 'Dòng thông báo'],
   ['tabs', 'Tab & chọn điểm trường'],
   ['flow', 'Tiến trình & phân trang'],
   ['overlays', 'Modal & Toast'],
@@ -217,6 +219,33 @@ const NAV = [
 
 /** Living style guide: every shared token / component with a copy-paste snippet. */
 const loadDocumentScan = () => import('@/assets/lottie/document-scan.json');
+const minutesAgo = (m) => new Date(Date.now() - m * 60000).toISOString();
+const KIT_NOTIFICATIONS = [
+  {
+    id: 'k1',
+    type: 'LEADER_REMINDER',
+    title: 'Sổ báo ăn chưa xác nhận',
+    message: 'Đã quá giờ chốt, sổ báo ăn hôm nay chưa xác nhận.',
+    read: false,
+    createdAt: minutesAgo(5),
+  },
+  {
+    id: 'k2',
+    type: 'MENU_PUBLISHED',
+    title: 'Thực đơn tuần đã công bố',
+    message: 'Thực đơn tuần tới đã được công bố.',
+    read: false,
+    createdAt: minutesAgo(90),
+  },
+  {
+    id: 'k3',
+    type: 'MEAL_COUNT',
+    title: 'Sĩ số suất ăn đã xác nhận',
+    message: 'Hai điểm trường đã xác nhận sĩ số.',
+    read: true,
+    createdAt: minutesAgo(180),
+  },
+];
 export default function UiKitPage() {
   const toast = useToast();
   const ai = useAiRun();
@@ -950,6 +979,25 @@ export default function UiKitPage() {
             <span className="text-sm muted">Đang đọc file…</span>
           </div>
           {ai.running && <AiWorkingOverlay kind={aiKind} text={aiKind === 'cooking' ? 'Đang nấu thực đơn…' : 'Đang soạn bản nháp…'} />}
+        </Section>
+
+        <Section
+          id="notifications"
+          title="Dòng thông báo"
+          code={`<NotificationItem notification={n} onClick={open} />            /* chuông: button */\n<NotificationItem notification={n} to={notificationTarget(n)} onClick={open} />  /* trang: Link */\n<NotificationSkeleton rows={3} />\n<EmptyState size="sm" title="Chưa có thông báo" />  /* chỗ hẹp: dropdown, panel */`}
+        >
+          <div className="grid-2">
+            <div className="card notif-list">
+              <div className="notif-day">Hôm nay</div>
+              {KIT_NOTIFICATIONS.map((n) => (
+                <NotificationItem key={n.id} notification={n} onClick={() => toast.info(n.title)} />
+              ))}
+            </div>
+            <div className="card notif-list">
+              <NotificationSkeleton rows={2} />
+              <EmptyState size="sm" title="Bạn đã đọc hết thông báo" description="Thông báo mới sẽ hiện ở đây." />
+            </div>
+          </div>
         </Section>
 
         <Section

@@ -101,6 +101,41 @@ export const timeAgo = (value) => {
   return formatDateTime(value);
 };
 
+const WEEKDAY_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const DAY_MS = 86400000;
+
+/** Số ngày lịch địa phương từ value tới now (0 = cùng ngày, 1 = hôm qua); NaN khi value sai. */
+const calendarDaysAgo = (value, now) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return NaN;
+  const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((start(now) - start(date)) / DAY_MS);
+};
+
+/** Mốc ngày của thông báo theo lịch địa phương: 'today' | 'yesterday' | 'older'. */
+export const notificationDayKey = (value, now = devNow()) => {
+  const days = calendarDaysAgo(value, now);
+  if (!(days >= 1)) return 'today';
+  return days === 1 ? 'yesterday' : 'older';
+};
+
+/** Thời gian ngắn cho thông báo: "5 phút trước", "Hôm qua 09:00", "T2 05/12 09:00", "05/12/2026". */
+export const formatNotificationTime = (value, now = devNow()) => {
+  const days = calendarDaysAgo(value, now);
+  if (Number.isNaN(days)) return '—';
+  const date = new Date(value);
+  if (days <= 0) {
+    const minutes = Math.floor((now.getTime() - date.getTime()) / 60000);
+    if (minutes < 1) return 'Vừa xong';
+    if (minutes < 60) return `${minutes} phút trước`;
+    return `${Math.floor(minutes / 60)} giờ trước`;
+  }
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (days === 1) return `Hôm qua ${time}`;
+  if (days < 7) return `${WEEKDAY_SHORT[date.getDay()]} ${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${time}`;
+  return formatDate(value);
+};
+
 export const todayInput = () => {
   const d = devNow();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

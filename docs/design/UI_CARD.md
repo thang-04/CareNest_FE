@@ -26,7 +26,8 @@ Import từ `@/components` trừ khi cột "Từ" ghi khác.
 | Tab | `Tabs` | `@/components/ui/Tabs` |
 | Modal / form trong modal | `Modal` | `@/components` |
 | Hộp xác nhận (xóa, gửi, duyệt) | `ConfirmationModal` (tự khóa nút khi đang chạy) | `@/components` |
-| Đang tải / trống / lỗi ngoài bảng | `LoadingState`, `EmptyState`, `ErrorState` (tự xử lý 401/403/404) | `@/components` |
+| Đang tải / trống / lỗi ngoài bảng | `LoadingState`, `EmptyState` (chỗ hẹp: `size="sm"`), `ErrorState` (tự xử lý 401/403/404) | `@/components` |
+| Dòng thông báo (chuông, trang Thông báo) | `NotificationItem`, `NotificationSkeleton` | `@/components/ui/NotificationItem` |
 | Hiển thị HTML có định dạng từ BE, fallback chữ thường | `RichBody` (lọc HTML trước khi hiển thị) | `@/components` |
 | Che màn khi đang gửi | `SubmitOverlay` | `@/components` |
 | Thông báo kết quả | `useToast()` — lỗi: `toast.error(err, 'Tiêu đề')` | `@/contexts/ToastContext` |

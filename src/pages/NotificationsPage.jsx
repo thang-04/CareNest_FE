@@ -1,18 +1,24 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader, PageToolbar, StatusBadge } from '@/components';
-import { Bell, CheckCheck } from '@/components/ui/icons';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button, EmptyState, ErrorState, PageHeader, PageToolbar } from '@/components';
+import { CheckCheck } from '@/components/ui/icons';
+import { NotificationItem, NotificationSkeleton } from '@/components/ui/NotificationItem';
+import { Tabs } from '@/components/ui/Tabs';
 import { AnnouncementAlert } from '@/components/announcement/announcementUi';
 import { useNotifications } from '@/hooks/useNotifications';
-import { formatDateTime } from '@/utils/format';
-import { notificationTypeLabel } from '@/utils/notificationLabel.mjs';
 import { notificationTarget } from '@/utils/notifications/notificationTarget.mjs';
+import { groupNotificationsByDay } from '@/utils/notifications/groupNotificationsByDay.mjs';
 
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { notifications, unreadCount, loading, error, reload, markRead, markAllRead } = useNotifications();
+  const [tab, setTab] = useState('all');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const groups = useMemo(
+    () => groupNotificationsByDay(tab === 'unread' ? notifications.filter((n) => !n.read) : notifications),
+    [notifications, tab],
+  );
   const open = async (event, notification) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -34,6 +40,33 @@ export default function NotificationsPage() {
     } finally {
       setBusy(false);
     }
+  };
+  const renderList = () => {
+    if (error && !notifications.length) return <ErrorState error={error} onRetry={reload} />;
+    if (loading && !notifications.length) return <NotificationSkeleton rows={5} />;
+    if (!groups.length) {
+      return tab === 'unread' ? (
+        <EmptyState title="Bạn đã đọc hết thông báo" description="Thông báo mới sẽ hiện ở đây." />
+      ) : (
+        <EmptyState
+          title="Chưa có thông báo"
+          description="Thông báo về phê duyệt, phân công và thay đổi liên quan đến bạn sẽ hiện ở đây."
+        />
+      );
+    }
+    return groups.map((group) => (
+      <section key={group.key} aria-label={group.label}>
+        <div className="notif-day">{group.label}</div>
+        {group.items.map((notification) => (
+          <NotificationItem
+            key={notification.id}
+            notification={notification}
+            to={notificationTarget(notification)}
+            onClick={(event) => open(event, notification)}
+          />
+        ))}
+      </section>
+    ));
   };
   return (
     <div className="page page--toolbar announcement-page">
@@ -57,43 +90,20 @@ export default function NotificationsPage() {
         </Button>
       </PageToolbar>
       <AnnouncementAlert>{actionError}</AnnouncementAlert>
-      <section className="card">
-        {error && !notifications.length ? (
-          <ErrorState error={error} onRetry={reload} />
-        ) : loading && !notifications.length ? (
-          <LoadingState />
-        ) : notifications.length === 0 ? (
-          <EmptyState
-            title="Chưa có thông báo"
-            description="Thông báo về phê duyệt, phân công và thay đổi liên quan đến bạn sẽ hiện ở đây."
+      <section className="card notif-list">
+        <div className="notif-tabs">
+          <Tabs
+            variant="pill"
+            ariaLabel="Lọc thông báo"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { key: 'all', label: 'Tất cả' },
+              { key: 'unread', label: 'Chưa đọc', count: unreadCount || null },
+            ]}
           />
-        ) : (
-          <div>
-            {notifications.map((notification) => (
-              <Link
-                key={notification.id}
-                to={notificationTarget(notification)}
-                className={`announcement-inbox-item${notification.read ? '' : ' announcement-inbox-item--unread'}`}
-                onClick={(event) => open(event, notification)}
-              >
-                <span className="announcement-notification">
-                  <span className="announcement-notification__icon">
-                    <Bell size={20} aria-hidden="true" />
-                  </span>
-                  <span className="announcement-notification__content">
-                    <span className="announcement-inbox-item__heading">
-                      <strong>{notification.title}</strong>
-                      <StatusBadge tone="gray" label={notificationTypeLabel(notification.type, notification.typeLabel)} />
-                      {!notification.read && <span className="announcement-inbox-item__unread-dot" role="img" aria-label="Chưa đọc" />}
-                    </span>
-                    <span className="announcement-inbox-item__message">{notification.message}</span>
-                    <span className="announcement-inbox-item__time">{formatDateTime(notification.createdAt)}</span>
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
+        </div>
+        {renderList()}
       </section>
     </div>
   );
