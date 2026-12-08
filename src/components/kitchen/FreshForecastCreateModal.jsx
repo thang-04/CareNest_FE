@@ -137,6 +137,10 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
   const schoolDays = data ? data.days.filter((d) => !d.off).length : 0;
   const dryCount = data?.dryLines?.length ?? 0;
   const unbalanced = data ? data.days.filter((d) => d.balanceMissing) : [];
+  // Ngày học chưa có thực đơn: BE chặn lưu, không coi như ngày nghỉ
+  const noMenu = data ? data.days.filter((d) => d.menuMissing) : [];
+  const noMealDay = data ? !data.days.some((d) => !d.off && !d.menuMissing) : false;
+  const blocked = noMenu.length > 0 || noMealDay || unbalanced.length > 0;
   const views = data
     ? [
         { key: 'fresh', label: 'Hàng tươi cần đặt', count: data.lines.length },
@@ -150,6 +154,18 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     status = (
       <span className="kb-fcm__status" role="status">
         <Spinner small /> Đang tính lượng thực phẩm…
+      </span>
+    );
+  } else if (noMenu.length) {
+    status = (
+      <span className="kb-fcm__status kb-fcm__status--warn" role="status">
+        <AlertTriangle size={16} /> Còn {noMenu.length} ngày học chưa có thực đơn
+      </span>
+    );
+  } else if (noMealDay) {
+    status = (
+      <span className="kb-fcm__status kb-fcm__status--warn" role="status">
+        <AlertTriangle size={16} /> Kỳ này không có ngày nào có bữa ăn
       </span>
     );
   } else if (unbalanced.length) {
@@ -183,7 +199,7 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
             variant="primary"
             icon={Save}
             loading={busy === 'save'}
-            disabled={!data || stale || unbalanced.length > 0 || busy === 'preview'}
+            disabled={!data || stale || blocked || busy === 'preview'}
             onClick={requestSave}
           >
             Lưu bản dự trù
@@ -274,6 +290,20 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
                 <StatCard tone="green" icon={false} label="Hàng tươi cần đặt" value={data.lines.length} />
                 <StatCard tone="orange" icon={false} label="Hàng khô cần nhập thêm" value={dryCount} />
               </div>
+              {noMenu.length > 0 && (
+                <div className="alert alert--warning mb-16" role="alert">
+                  <div>
+                    <b>Chưa có thực đơn, chưa lưu được bản dự trù:</b>
+                    <ul>
+                      {noMenu.map((d) => (
+                        <li key={d.date}>
+                          {formatWeekdayDate(d.date)} · <Link to={`/menu/weekly?week=${schoolWeekStart(d.date)}`}>Lập thực đơn tuần</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
               {unbalanced.length > 0 && (
                 <div className="alert alert--warning mb-16" role="alert">
                   <div>
