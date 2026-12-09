@@ -14,7 +14,7 @@ import { CHILD_IMPORT_TEMPLATE_URL } from '@/utils/children/importTemplate';
 import { childCampusesOf } from '@/utils/children/childrenPermissions';
 import { keepCampusPick } from '@/utils/children/childrenHelpers';
 import { saveImportDraft } from '@/utils/children/importDraft';
-import { intakeYearOptions } from '@/utils/schoolYearPrep';
+import { NO_INTAKE_YEAR, resolveIntakeYear } from '@/utils/schoolYearPrep';
 import { defaultStartDate, startDateError as startDateProblem } from '@/utils/children/startDate';
 import { todayInput } from '@/utils/format';
 
@@ -75,11 +75,7 @@ function ImportGuide() {
 export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
   const { user } = useAuth();
   const { schoolYears } = useSchoolYear();
-  // CHD-11, G94-180/CHD-14: năm tiếp nhận (năm đang hoạt động hoặc năm sau đã mở chuẩn bị) bắt buộc, không chọn sẵn, không theo
-  // header; một ngày bắt đầu đi học cho cả file.
-  const yearOptions = intakeYearOptions(schoolYears);
-  const [yearPick, setYearPick] = useState('');
-  const intakeYear = yearOptions.find((y) => String(y.id) === yearPick) || null;
+  const intakeYear = resolveIntakeYear(schoolYears);
   const { holidays } = useYearHolidays(intakeYear?.id);
   // Điểm trường của năm tiếp nhận (G94-180/CHD-02, user chốt 2026-11-22)
   const md = useMasterData(intakeYear?.id ?? null);
@@ -94,14 +90,10 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
   useEffect(() => {
     if (!md.loading && campusPick && keepCampusPick(campusPick, campusOptions) == null) setCampusPick('');
   }, [md.loading, campusOptions, campusPick]);
-  const [startDate, setStartDate] = useState('');
-  const [startTouched, setStartTouched] = useState(false);
+  const [editedStart, setEditedStart] = useState(null);
+  const startDate =
+    editedStart && editedStart.yearId === intakeYear?.id ? editedStart.value : defaultStartDate(intakeYear, todayInput(), holidays);
   const [dateErrors, setDateErrors] = useState({});
-  // Ngày mặc định tính lại khi ngày nghỉ của năm tải xong (người dùng chưa tự chọn ngày)
-  useEffect(() => {
-    if (intakeYear && !startTouched) setStartDate(defaultStartDate(intakeYear, todayInput(), holidays));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tính lại khi đổi năm hoặc ngày nghỉ tải xong
-  }, [yearPick, holidays]);
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
   const [unsupported, setUnsupported] = useState('');
@@ -128,7 +120,7 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       return;
     }
     const errors = {
-      schoolYearId: intakeYear ? '' : 'Chọn năm học tiếp nhận',
+      schoolYearId: intakeYear ? '' : NO_INTAKE_YEAR,
       startDate: intakeYear ? startDateProblem(startDate, intakeYear, todayInput(), holidays) : '',
     };
     if (errors.schoolYearId || errors.startDate) {
@@ -175,18 +167,10 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       options={
         <>
           <IntakeStartFields
-            schoolYears={schoolYears}
-            yearId={yearPick}
-            onYearChange={(next) => {
-              setYearPick(next ? String(next.id) : '');
-              setStartTouched(false);
-              setStartDate(defaultStartDate(next, todayInput()));
-              setDateErrors({});
-            }}
+            year={intakeYear}
             startDate={startDate}
             onStartDateChange={(value) => {
-              setStartDate(value);
-              setStartTouched(true);
+              setEditedStart({ yearId: intakeYear.id, value });
               setDateErrors((current) => ({ ...current, startDate: undefined }));
             }}
             errors={dateErrors}
@@ -230,7 +214,7 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       onFile={takeFile}
       confirmLabel="Tải lên và kiểm tra"
       idleLabel="Tải lên và kiểm tra"
-      confirmDisabled={!file || tooLarge || isDemoModule('children')}
+      confirmDisabled={!intakeYear || !file || tooLarge || isDemoModule('children')}
       busy={reading}
       onConfirm={check}
       onClose={onClose}

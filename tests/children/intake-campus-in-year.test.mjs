@@ -75,7 +75,7 @@ test('tiếp nhận, nhập Excel lấy điểm trường của năm tiếp nh�
   const page = read('src/pages/children/EnrollChildPage.jsx');
   assert.match(page, /const md = useMasterData\(intakeYear\?\.id \?\? null\);/);
   assert.match(page, /md\.loading \? campusPick : keepCampusPick\(campusPick, campusOptions\)/);
-  assert.match(page, /Điểm trường của bạn không có trong năm học \{yearLabel\}\. Chọn năm học khác hoặc báo Hiệu trưởng\./);
+  assert.match(page, /Điểm trường của bạn không có trong năm học \{yearLabel\}\. Vui lòng liên hệ Hiệu trưởng\./);
   const modal = read('src/components/children/ImportChildrenModal.jsx');
   assert.match(modal, /useMasterData\(intakeYear\?\.id \?\? null\)/);
 });

@@ -235,7 +235,7 @@ export default function ImportChildrenPage() {
                         onChange={(e) => selectRecipient(r.rowNo, e.target.value)}
                         disabled={c.guardians.length === 1}
                       >
-                        <option value="">Chọn phụ huynh</option>
+                        <option value="" hidden disabled />
                         {c.guardians.map((guardian, index) => (
                           <option key={index} value={guardian.idNumber}>
                             {guardian.fullName} · {guardian.relation}

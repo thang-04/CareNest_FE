@@ -1,4 +1,4 @@
-import { formatDate } from '@/utils/format';
+import { formatDate, todayInput } from '@/utils/format';
 
 const findYear = (schoolYears, schoolYear) => schoolYears.find((o) => String(o.id) === String(schoolYear));
 
@@ -17,16 +17,17 @@ export const preparingYearOf = (schoolYears, schoolYear) => {
   return year?.status === 'PLANNED' && year.preparing ? year : null;
 };
 
-/** CHD-11: năm chọn được khi tiếp nhận = năm đang hoạt động + năm sắp diễn ra đang chuẩn bị, giữ thứ tự danh sách. */
-export const intakeYearOptions = (schoolYears) =>
-  schoolYears.filter((o) => o.status === 'ACTIVE' || (o.status === 'PLANNED' && o.preparing));
+export const NO_INTAKE_YEAR = 'Chưa có năm học mở tiếp nhận';
 
-/** Năm tiếp nhận mặc định: năm header nếu tiếp nhận được, không thì năm đang hoạt động. */
-export const defaultIntakeYearId = (schoolYears, schoolYear) => {
-  const options = intakeYearOptions(schoolYears);
-  const picked = options.find((o) => String(o.id) === String(schoolYear));
-  return (picked || options.find((o) => o.status === 'ACTIVE'))?.id ?? null;
-};
+/** CHD-11: BE nhận vào năm đang hoạt động còn hạn hoặc năm kế tiếp đã mở chuẩn bị. */
+export function resolveIntakeYear(schoolYears, today = todayInput()) {
+  const active = schoolYears.find((year) => year.status === 'ACTIVE' && year.endDate >= today);
+  if (active) return active;
+  const next = schoolYears
+    .filter((year) => year.status === 'PLANNED' && year.startDate)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  return next?.preparing && next.endDate >= today ? next : null;
+}
 
 export const lockedYearMessage = (year) =>
   `Năm học ${year.label} ${year.prepDate ? `mở chuẩn bị từ ${formatDate(year.prepDate)}` : 'chưa tới ngày mở chuẩn bị'} – chỉ xem.`;
