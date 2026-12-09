@@ -861,6 +861,18 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   margin-top: auto;
   padding: var(--space-2);
 }
+
+/* Dòng hoạt động trong ô tuần: MT / nút gán sát chữ; ô sửa được thụt vào một bậc (thay style inline, cùng kích thước) */
+.ga-act-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  column-gap: 0.3em;
+}
+.ga-act-line--editable {
+  padding-left: var(--space-3);
+}
 /* Hộp thêm học liệu: hàng "Cách thêm" thẳng lề với danh sách / form bên dưới (trong modal không cần lề của thanh lọc) */
 .ga-resource-picker__bar {
   padding-inline: 0;

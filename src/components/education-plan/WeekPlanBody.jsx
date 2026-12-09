@@ -116,7 +116,7 @@ function ActivityCell({
         return (
           <Fragment key={k}>
             {/* MT / "Gán mục tiêu" ngay sau chữ của dòng, cách khoảng hai dấu cách (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
-            <div className="row row--wrap row--middle" style={{ columnGap: '0.3em', paddingLeft: editable ? 'var(--space-3)' : undefined }}>
+            <div className={`ga-act-line${editable ? ' ga-act-line--editable' : ''}`}>
               <Cell
                 editable={editable}
                 value={line}
