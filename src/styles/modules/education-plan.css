@@ -2121,6 +2121,11 @@ h2.ga-cur-domain__head {
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
+/* Cột Thao tác rỗng (chưa tới lượt duyệt) co còn 1% bề rộng ⇒ tiêu đề không được xuống dòng từng chữ */
+.ga-plan-table thead th.cell--actions {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .table.ga-plan-table thead th.ga-stt {
   padding-left: var(--space-2);
   padding-right: var(--space-2);

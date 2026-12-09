@@ -1102,8 +1102,9 @@ function ThemeGoalPreview({ domains, theme }) {
         >
           <option value="">{goals.length ? `Chọn mục tiêu (${goals.length})` : 'Chưa có mục tiêu'}</option>
           {goals.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.text}
+            <option key={r.id} value={r.id} title={r.text}>
+              {/* Danh sách xổ gốc rộng theo dòng dài nhất ⇒ rút gọn như ô chọn hoạt động ở kế hoạch tuần; chữ đủ hiện ở khối dưới */}
+              {r.text.length > 60 ? `${r.text.slice(0, 59).trimEnd()}…` : r.text}
             </option>
           ))}
         </select>

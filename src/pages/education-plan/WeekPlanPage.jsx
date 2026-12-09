@@ -209,7 +209,18 @@ export function WeekPlanInner({
     },
   });
 
-  const semesterProgress = useSemesterProgress({ ctx, pkg: dayPage ? null : semester, classId, themeId: week?.theme.id, weekStart, saver });
+  const semesterProgress = useSemesterProgress({
+    ctx,
+    pkg: dayPage ? null : semester,
+    classId,
+    themeId: week?.theme.id,
+    weekStart,
+    saver,
+    onRevised: () => {
+      setDirty(false);
+      setEditMode(false);
+    },
+  });
   const guard = useLeaveGuard({
     when: contentEditable && saver.unsaved,
     onSave: saver.save,
@@ -577,10 +588,6 @@ export function WeekPlanInner({
             ]
           : []),
         ...(dossier?.canRevise ? [{ label: 'Tạo phiên bản điều chỉnh', icon: Copy, onClick: () => setConfirmRevise(true) }] : []),
-        // BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả
-        ...(dossier?.canDiscardRevision
-          ? [{ label: 'Xóa phiên bản điều chỉnh', icon: Trash2, onClick: () => setConfirmDiscard(true) }]
-          : []),
       ]
     : [];
 
@@ -680,6 +687,12 @@ export function WeekPlanInner({
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
             {dayPage && (
               <>
+                {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
+                {dossier?.canDiscardRevision && (
+                  <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
+                    Xóa phiên bản điều chỉnh
+                  </Button>
+                )}
                 <ActionsMenu items={pageTools} />
                 {reviewTurn && (
                   <ReviewActions
@@ -693,7 +706,7 @@ export function WeekPlanInner({
               </>
             )}
             {contentEditable && !editMode && (
-              <Button variant="primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
                 {saved ? 'Chỉnh sửa' : 'Soạn'}
               </Button>
             )}
@@ -946,7 +959,8 @@ export function WeekPlanInner({
         confirmLabel="Tạo phiên bản"
         onConfirm={async () => {
           setConfirmRevise(false);
-          await dossierAct('revise');
+          // Tạo phiên bản xong vẫn ở chế độ xem; phải bấm Chỉnh sửa mới sửa được
+          if (await dossierAct('revise')) stopEditing();
         }}
         onClose={() => setConfirmRevise(false)}
       />
