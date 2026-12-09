@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, EduStatusBadge, EmptyState, PageHead, fmtDate } from '@/components/education-plan/eduUi';
+import { Card, EduStatusBadge, EmptyState, PageHead, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
 import { FilterSelect, FilterText } from '@/components/education-plan/planUi';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useAsync } from '@/hooks/useAsync';
@@ -12,7 +12,15 @@ import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
-import { Checkbox } from '@/components/form/Checkbox';
+import {
+  DEFAULT_VERSION_VIEW,
+  OLD_FETCH_SIZE,
+  VERSION_VIEW,
+  VERSION_VIEW_OPTIONS,
+  currentOnlyOf,
+  pageSlice,
+  workingVersionOf,
+} from '@/models/education-plan/versionView.mjs';
 import { DataTable } from '@/components/ui/DataTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 
@@ -42,7 +50,8 @@ export default function ClassDocListPage({ kind }) {
   const [ageGroupId, setAgeGroupId] = useState('');
   const [classId, setClassId] = useState('');
   const [page, setPage] = useState(1);
-  const [showOld, setShowOld] = useState(false);
+  const [view, setView] = useState(DEFAULT_VERSION_VIEW);
+  const oldView = view === VERSION_VIEW.OLD;
   // Mở hồ sơ từ danh sách luôn bắt đầu ở chế độ xem
   useEffect(clearDocEditing, []);
   // BE:EDU-98 ngoại lệ Tổ trưởng / Giáo viên (Tiền 29/11/2026): nhóm tuổi cố định, chỉ đọc (như trang duyệt)
@@ -52,12 +61,32 @@ export default function ClassDocListPage({ kind }) {
   const scopedClassId = groupClasses.some((c) => c.id === classId) ? classId : '';
   const classIds = scopedClassId ? [scopedClassId] : fixed || age ? groupClasses.map((c) => c.id) : [];
   const docs = useAsync(
-    () => getClassDocSummaries(schoolYearId, user, { kinds: [kind], classIds, currentOnly: !showOld, page: page - 1, size: PAGE_SIZE }),
-    [user.id, schoolYearId, kind, page, showOld, classIds.join(',')],
+    () =>
+      getClassDocSummaries(schoolYearId, user, {
+        kinds: [kind],
+        classIds,
+        currentOnly: currentOnlyOf(view),
+        page: oldView ? 0 : page - 1,
+        size: oldView ? OLD_FETCH_SIZE : PAGE_SIZE,
+      }),
+    [user.id, schoolYearId, kind, page, view, classIds.join(',')],
     { enabled: !!schoolYearId && !((fixed || age) && !classIds.length), refreshOnDataChange: true },
   );
-  const items = docs.data?.items || [];
-  const total = docs.data?.totalElements || 0;
+  // Như danh sách kế hoạch năm: đang có phiên bản điều chỉnh (chưa ban hành) thì vẫn thấy một dòng bản đã ban hành còn hiệu lực;
+  // bản mới ban hành rồi thì các bản trước là "Đã được thay thế" (hiện khi chọn Tất cả hoặc Bản cũ). Dữ liệu `releases` do BE trả.
+  const allItems = (docs.data?.items || []).flatMap((d) => {
+    const releases = d.releases || [];
+    const issued = d.status === 'APPROVED';
+    const row = (r, status) => ({ ...d, rowKey: `${d.id}-r${r.id}`, release: r, status, history: [], approvals: undefined });
+    const out = [{ ...d, rowKey: String(d.id), versionNo: workingVersionOf(releases, issued) }];
+    if (!issued && releases.length) out.push(row(releases.at(-1), 'APPROVED'));
+    if (view !== VERSION_VIEW.CURRENT) out.push(...releases.slice(0, -1).map((r) => row(r, 'REPLACED')));
+    return out;
+  });
+  // Bản cũ: dòng đã thay thế và hồ sơ của kế hoạch tổ đã bị thay thế; lọc ở FE rồi tự cắt trang
+  const oldItems = oldView ? allItems.filter((r) => r.status === 'REPLACED' || r.superseded) : [];
+  const items = oldView ? pageSlice(oldItems, page, PAGE_SIZE) : allItems;
+  const total = oldView ? oldItems.length : docs.data?.totalElements || 0;
   const classOf = (id) => classes.find((c) => c.id === id);
   const pick = (set) => (value) => {
     set(value);
@@ -95,10 +124,7 @@ export default function ClassDocListPage({ kind }) {
               onChange={pick(setClassId)}
               options={[{ value: '', label: 'Tất cả' }, ...groupClasses.map((c) => ({ value: c.id, label: c.name }))]}
             />
-            <label className="row gap-2 field">
-              <Checkbox checked={showOld} onChange={(e) => pick(setShowOld)(e.target.checked)} />
-              <span>Xem cả bản cũ</span>
-            </label>
+            <FilterSelect label="Phiên bản" value={view} onChange={pick(setView)} options={VERSION_VIEW_OPTIONS} />
           </div>
         </div>
       </div>
@@ -113,7 +139,8 @@ export default function ClassDocListPage({ kind }) {
           <DataTable
             className="ga-plan-table ga-list-table"
             rows={items}
-            onRowClick={(d) => navigate(meta.to(d))}
+            rowKey="rowKey"
+            onRowClick={(d) => navigate(d.release && kind === 'semester' ? `${meta.to(d)}&release=${d.release.id}` : meta.to(d))}
             // Cùng bộ cột với danh sách kế hoạch năm học/tổ (Tiền 07/12/2026); số mục tiêu BE chưa trả ở danh sách gọn nên chưa có cột
             columns={[
               {
@@ -126,6 +153,7 @@ export default function ClassDocListPage({ kind }) {
                     </div>
                     {/* Tiền 07/12/2026: bỏ dòng phiên bản tổ và các lần ban hành (xem ở trang chi tiết); chỉ đánh dấu bản cũ */}
                     {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
+                    <div className="text-xs text-primary">Phiên bản {d.release ? d.release.version : d.versionNo}</div>
                   </>
                 ),
               },
@@ -135,7 +163,12 @@ export default function ClassDocListPage({ kind }) {
                 className: 'nowrap',
                 render: (d) => AGE_GROUPS.find((g) => String(g.id) === String(classOf(d.classId)?.ageGroupId))?.name || '—',
               },
-              { key: 'sent', header: 'Ngày gửi', className: 'nowrap', render: (d) => fmtDate(submitEntryOf(d)?.at) },
+              {
+                key: 'sent',
+                header: 'Ngày gửi',
+                className: 'nowrap',
+                render: (d) => fmtDate(d.release ? d.release.releasedAt : submitEntryOf(d)?.at),
+              },
               {
                 key: 'author',
                 header: 'Người soạn',
@@ -146,7 +179,8 @@ export default function ClassDocListPage({ kind }) {
                 key: 'status',
                 header: 'Trạng thái',
                 className: 'center nowrap',
-                render: (d) => <EduStatusBadge status={d.status} doc={d} />,
+                render: (d) =>
+                  d.release ? <YearPlanStatusBadge status={d.status} doc={{}} /> : <EduStatusBadge status={d.status} doc={d} />,
               },
             ]}
           />
