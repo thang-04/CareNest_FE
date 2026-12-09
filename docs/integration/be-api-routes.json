@@ -247,7 +247,6 @@
     "PATCH /nutrition/menu-templates/{x}/status",
     "PATCH /nutrition/suppliers/{x}/status",
     "PATCH /parent-accounts/{x}/status",
-    "PATCH /pickups/{x}/handover-time",
     "PATCH /staff-assignments/{x}/end",
     "POST /accounts",
     "POST /accounts/lookup",
