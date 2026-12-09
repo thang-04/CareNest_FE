@@ -11,8 +11,14 @@ test('photo and call flows send no editable handover time', () => {
   const source = readFileSync('src/components/pickup/PickupVerifyFlow.jsx', 'utf8');
   assert.doesNotMatch(source, /handoverTime|type="time"|Giờ trả trẻ/);
   const api = readFileSync('src/services/pickup/api/pickupApi.js', 'utf8');
-  const recordResult = api.slice(api.indexOf('recordPickupResult:'), api.indexOf('correctHandoverTime:'));
-  assert.doesNotMatch(recordResult, /handoverTime/);
+  assert.doesNotMatch(api, /handoverTime/);
+});
+
+test('PCK-04: a saved handover time cannot be corrected', () => {
+  const page = readFileSync('src/pages/pickup/PickupListPage.jsx', 'utf8');
+  assert.doesNotMatch(page, /Sửa giờ|PickupTimeCorrection/);
+  for (const file of ['api/pickupApi.js', 'mock/pickupMockRepository.js', 'pickupService.js'])
+    assert.doesNotMatch(readFileSync(`src/services/pickup/${file}`, 'utf8'), /correctHandoverTime|handover-time/);
 });
 
 test('both handover flows warn about the afternoon attendance cutoff from configuration', () => {

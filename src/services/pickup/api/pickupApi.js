@@ -35,8 +35,6 @@ export const createPickupApi = (client) => ({
         note: note || '',
       }),
     ),
-  correctHandoverTime: async ({ pickupId, handoverTime, reason }) =>
-    toRecord(await client.patch(`/pickups/${pickupId}/handover-time`, { handoverTime, reason })),
   getPickupResults: async ({ date }) => ((await client.get('/pickups', { params: { date } })) || []).map(toRecord),
 });
 

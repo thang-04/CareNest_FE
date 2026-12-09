@@ -161,16 +161,6 @@ export const pickupMockRepository = {
   },
 
   /** #101 Pickup Result (UC 3.16): stores the outcome and notifies the parent. */
-  async correctHandoverTime({ pickupId, handoverTime, reason }) {
-    await delay();
-    return writeDb((db) => {
-      const record = (db.pickups || []).find((r) => r.id === pickupId);
-      if (!record?.handedOverAt) throw new ApiError(404, 'Không tìm thấy lần trả trẻ');
-      if (!String(reason || '').trim()) throw new ApiError(422, 'Nhập lý do sửa giờ trả.');
-      record.handedOverAt = new Date(`${record.date}T${handoverTime}:00+07:00`).toISOString();
-      return clone(record);
-    });
-  },
   async recordPickupResult(form, user) {
     await delay();
     return writeDb((db) => {
