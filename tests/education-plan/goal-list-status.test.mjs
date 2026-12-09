@@ -12,6 +12,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {planLevel, planLevel as levelOf, planRoute, inheritAnnual} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};
 import {currentPlanInYear, currentPlanOf, versionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planVersions.mjs'))};
 import {isReviewTurn} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/reviewTurn.mjs'))};
+import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 export const context={goals:[],schoolYear:'2026',schoolYearId:1,yearOption:{id:1,status:'ACTIVE'},role:'vp',user:{id:'test'},classes:[]};
 const useGoalDetails=()=>({loading:false});const useEducationPlan=()=>context, useNavigate=()=>()=>{};
@@ -20,7 +21,7 @@ const isEduVicePrincipal=()=>context.role===ROLES.VICE_PRINCIPAL, canEduApprove=
 const DEFAULT_WORKFLOW_POLICY={schoolYear:{creators:['vp'],reviewers:['principal']},year:{creators:['leader'],reviewers:['vp']}};
 const allGoalItems=()=>[], clickableRowProps=()=>({}), fmtDate=(value)=>value || '—';
 const Card=({children})=><section>{children}</section>, PageHead=({actions})=><header>{actions}</header>, StatCard=({label,value})=><span data-value={value}>{label}</span>, SearchSubmit=()=>null, EmptyState=({title})=><h2>{title}</h2>;
-const Link=({children,to})=><a href={to}>{children}</a>, Plus=()=>null, RotateCcw=()=>null;
+const Link=({children,to})=><a href={to}>{children}</a>, Plus=()=>null, RotateCcw=()=>null, FilterSelect=({value})=><span data-version-view={value}/>;
 const YearPlanStatusBadge=({status})=><span data-status={status}>{status}</span>;
 const VersionBadge=()=> <span className="chip">Phiên bản màu</span>;
 const useAsync=(fn)=>{ const r=fn(); return {data:r instanceof Promise ? (context.queue ?? null) : r,loading:false,reload:()=>{}}; }, usePolling=()=>{}, getReviewQueue=async()=>[];
@@ -100,10 +101,10 @@ test('hiệu trưởng thấy đúng danh sách BE trả (BE chỉ trả bản �
         plan('moi', 2, 'APPROVED', { planLevel: level, current: true, permissions: {} }),
       ];
       const html = renderToStaticMarkup(React.createElement(GoalListPage, { planLevel: level }));
-      // Tiền 12/11/2026: bản thay thế gom vào "Hiện phiên bản cũ", danh sách mặc định chỉ còn bản đang dùng
+      // Tiền 10/12/2026: ô chọn Phiên bản mặc định Hiện hành, danh sách chỉ còn bản đang dùng
       assert.doesNotMatch(html, />cu</);
       assert.match(html, />moi</);
-      assert.match(html, /Hiện phiên bản cũ \(1\)/);
+      assert.match(html, /data-version-view="current"/);
     }
   } finally {
     Object.keys(context).forEach((key) => delete context[key]);
@@ -114,7 +115,7 @@ test('hiệu trưởng thấy đúng danh sách BE trả (BE chỉ trả bản �
 test('TEAM giữ trạng thái nhưng ẩn phiên bản và chỉ hiện năm cột', () => {
   const html = render([plan('v1', 1), plan('v2', 2), plan('v3', 3, 'EDITING')]);
   assert.equal((html.match(/data-status="REPLACED"/g) || []).length, 0);
-  assert.match(html, /Hiện phiên bản cũ \(1\)/);
+  assert.match(html, /data-version-view="current"/);
   assert.equal((html.match(/data-status="APPROVED"/g) || []).length, 1);
   assert.match(html, /data-status="EDITING"/);
   assert.doesNotMatch(html, /Phiên bản/);
