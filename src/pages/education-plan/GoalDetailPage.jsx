@@ -190,8 +190,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     setCreating(false);
     setModal(null);
     if (plan) {
-      toast(`Đã tạo ${plan.code}. Sửa rồi gửi / ban hành như kế hoạch mới.`);
-      navigate(`${basePath}/${plan.id}/edit`, { replace: true, state: { backTo: basePath } });
+      toast(`Đã tạo ${plan.code}. Bấm Chỉnh sửa để sửa rồi gửi / ban hành như kế hoạch mới.`);
+      // Mở trang xem của bản mới; phải bấm Chỉnh sửa mới vào màn sửa
+      navigate(`${basePath}/${plan.id}`, { replace: true, state: { backTo: basePath } });
     }
   };
 

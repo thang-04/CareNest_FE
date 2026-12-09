@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Circle, Copy, Trash2 } from '@/components/ui/icons';
+import { Button } from '@/components';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { DataTable } from '@/components/ui/DataTable';
 import { Card, Notice } from '@/components/education-plan/eduUi';
@@ -19,7 +20,7 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * Tiến độ học kỳ ở đầu trang kế hoạch giáo dục chủ đề: gửi/duyệt gói học kỳ một lần (cùng đơn vị với trang danh sách),
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
-export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver }) {
+export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver, onRevised }) {
   const { user, classThemePlans, weekPlans, actOnClassDoc, eduConfig } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
@@ -130,6 +131,12 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
   return {
     actions: (
       <>
+        {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
+        {pkg.canDiscardRevision && (
+          <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
+            Xóa phiên bản điều chỉnh
+          </Button>
+        )}
         <ReviewActions
           name={`học kỳ ${pkg.semesterNo}`}
           sendTo={review.sendTo}
@@ -153,13 +160,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           onAct={act}
           variant="btn--outline-primary"
           menu={{
-            after: [
-              ...(pkg.canRevise ? [{ label: 'Tạo phiên bản điều chỉnh', icon: Copy, onClick: () => setConfirmRevise(true) }] : []),
-              // BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả
-              ...(pkg.canDiscardRevision
-                ? [{ label: 'Xóa phiên bản điều chỉnh', icon: Trash2, onClick: () => setConfirmDiscard(true) }]
-                : []),
-            ],
+            after: [...(pkg.canRevise ? [{ label: 'Tạo phiên bản điều chỉnh', icon: Copy, onClick: () => setConfirmRevise(true) }] : [])],
           }}
         />
       </>
@@ -216,7 +217,8 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           confirmLabel="Tạo phiên bản"
           onConfirm={async () => {
             setConfirmRevise(false);
-            await act('revise');
+            // Tạo phiên bản xong vẫn ở chế độ xem; phải bấm Chỉnh sửa mới sửa được
+            if (await act('revise')) onRevised?.();
           }}
           onClose={() => setConfirmRevise(false)}
         />

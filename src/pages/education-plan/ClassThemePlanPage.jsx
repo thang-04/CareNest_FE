@@ -121,7 +121,17 @@ function ThemePlanInner() {
     },
   });
 
-  const semesterProgress = useSemesterProgress({ ctx, pkg: semester, classId, themeId, saver });
+  const semesterProgress = useSemesterProgress({
+    ctx,
+    pkg: semester,
+    classId,
+    themeId,
+    saver,
+    onRevised: () => {
+      setDirty(false);
+      setEditMode(false);
+    },
+  });
   const guard = useLeaveGuard({
     when: canWrite && saver.unsaved,
     onSave: saver.save,
@@ -286,7 +296,7 @@ function ThemePlanInner() {
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
             {canWrite && !editMode && (
-              <Button variant="primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
                 {saved ? 'Chỉnh sửa' : 'Soạn'}
               </Button>
             )}
@@ -372,8 +382,8 @@ function ThemePlanInner() {
       />
       <RejectedNotice status={holder?.status} history={holder?.history} />
       <BlockedNotice doc={semester} author={canComposeClassDocs} />
-      {holder?.status === 'REVIEW' && submitEntryOf(holder)?.note && (
-        // Ghi chú người gửi cho người duyệt (BE spec 002 FR-005)
+      {!semester && holder?.status === 'REVIEW' && submitEntryOf(holder)?.note && (
+        // Ghi chú người gửi cho người duyệt (BE spec 002 FR-005); gói học kỳ đã hiện ghi chú ở semesterProgress.progress
         <Notice tone="info">{`Ghi chú khi gửi (${submitEntryOf(holder).by || '—'}): ${submitEntryOf(holder).note}`}</Notice>
       )}
       {coverageTab && (
