@@ -7,6 +7,7 @@ import { FreshForecastDetail } from '@/components/kitchen/FreshForecastDetail';
 import { FreshForecastList } from '@/components/kitchen/FreshForecastList';
 import { useStockCampus } from '@/hooks/kitchen/useDryStock';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
+import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
 import '@/styles/modules/kitchen.css';
 
 const NewForecast = (props) => <FreshForecastList {...props} autoOpen />;
@@ -25,7 +26,7 @@ export default function FreshForecastPage({ mode = 'list' }) {
     if (!isIsoDate(date) || !isIsoDate(week) || mondayOf(week) !== week || date < week || date > addDays(week, 4)) {
       return <EmptyState title="Ngày dự trù không hợp lệ" description="Mở lại dự trù từ ngày đang xem trên màn Cân đối khẩu phần." />;
     }
-    return <SchoolForecastWorkspace key={`${date}|${week}`} date={date} week={week} />;
+    return <SchoolForecastWorkspace key={`${date}|${week}`} date={date} week={week} campusId={params.get('campusId') || ALL_CAMPUSES} />;
   }
   return <CampusForecastPage mode={mode} />;
 }
