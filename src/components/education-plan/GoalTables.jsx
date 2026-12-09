@@ -26,6 +26,8 @@ import {
   themeGoalIds,
   overlappingBreaks,
   overlappingThemes,
+  semesterEdgeGaps,
+  semesterWeekCounts,
   themeGapIssue,
   weekCount,
   weekdayOf,
@@ -34,7 +36,7 @@ import { fmtDate } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
 import { suggestBreakDates, suggestThemeDates } from '@/models/education-plan/importThemes.mjs';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { NATIVE_FIT, fitHeight } from '@/components/ui/TableCell';
+import { NATIVE_FIT, enterKey, fitHeight, useCellFocus } from '@/components/ui/TableCell';
 import { moveItem } from '@/hooks/useSortableList';
 import { RenumberButton, SortHandle, SortIndex, SortableList, SortableRow } from '@/components/ui/Sortable';
 
@@ -51,7 +53,6 @@ const quoted = (text) => {
   const t = (text || '').trim();
   return t ? ` "${t}"` : '';
 };
-const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing;
 const pastedLines = (e) =>
   (e.clipboardData?.getData('text') || '')
     .split(/\r?\n/)
@@ -70,26 +71,6 @@ function CellInput(props) {
   return <textarea className="ga-cell-input" rows={1} ref={ref} onInput={(e) => fitHeight(e.target)} {...props} />;
 }
 const cellInput = (props) => <CellInput {...props} />;
-
-/** Đặt con trỏ vào ô vừa tạo sau lần vẽ lại; ô trong bảng đo lại chiều cao khi đổi cỡ cửa sổ. */
-function useCellFocus() {
-  const [focusId, setFocusId] = useState(null);
-  useEffect(() => {
-    if (!focusId) return;
-    const el = document.querySelector(`[data-focus="${focusId}"]`);
-    // Dòng mới nằm đúng chỗ đang gõ nên không cuộn trang khi chuyển con trỏ sang ô mới
-    el?.focus({ preventScroll: true });
-    el?.setSelectionRange?.(el.value.length, el.value.length);
-    setFocusId(null);
-  }, [focusId]);
-  useEffect(() => {
-    if (NATIVE_FIT) return undefined;
-    const fitAll = () => document.querySelectorAll('.ga-cell-input').forEach(fitHeight);
-    window.addEventListener('resize', fitAll);
-    return () => window.removeEventListener('resize', fitAll);
-  }, []);
-  return setFocusId;
-}
 
 /** Bấm vào phần trống của ô (dưới ô nhập khi hàng cao hơn) cũng đặt con trỏ vào ô nhập, như bảng tính. */
 // Bấm chỗ nào trong ô (cả dòng báo lỗi, khoảng đệm) cũng vào ô nhập của ô đó, như bảng tính (Tiền 31/10)
@@ -242,12 +223,15 @@ export function GoalTable({
     }
   }
   const cols = 4 + themes.length + (edit ? 1 : 0);
-  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành
-  const dupNames = edit ? duplicateNameIds(domains) : new Set();
+  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành.
+  // Kế hoạch tổ chỉ sửa được nội dung (editContent) nhưng vẫn bị chặn trùng ⇒ vẫn phải báo tại ô
+  const dupNames = editContent ? duplicateNameIds(domains) : new Set();
+  // Ô trùng gắn với dòng báo lỗi để trình đọc màn hình đọc được và bấm thông báo đầu trang thì tới đúng ô
+  const dupAttrs = (id) => (dupNames.has(id) ? { 'aria-invalid': true, 'aria-describedby': `dup-${id}` } : {});
   const mixed = new Set(edit ? mixedSubDomains(domains) : []);
   const dupHint = (id, text) =>
     dupNames.has(id) && (
-      <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+      <div id={`dup-${id}`} className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
         {text}
       </div>
     );
@@ -393,6 +377,7 @@ export function GoalTable({
     cellInput({
       'data-focus': row.id,
       'aria-label': label,
+      ...dupAttrs(row.id),
       placeholder,
       value: row.text,
       onChange: (e) => updateTierText(di, row, e.target.value),
@@ -515,7 +500,7 @@ export function GoalTable({
                 onEnter: () => insertAfter(di, r.id, [make('goal')]),
               })}
               {!r.text.trim() && (
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Chưa nhập mục tiêu giáo dục
                 </div>
               )}
@@ -554,7 +539,7 @@ export function GoalTable({
               const ticked = r.contents.some((c) => c.themes.length);
               askDelete(
                 'Xóa mục tiêu',
-                `Xóa mục tiêu ${no ? `MT${no}` : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
+                `Xóa mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
                 () => removeRow(di, r.id),
               );
             }}
@@ -590,7 +575,7 @@ export function GoalTable({
                   })
                 : dash}
               {showRequired && r.text.trim() && !(r.contents || []).some((c) => c?.text?.trim()) && (
-                <div className="ga-goal-table__pad text-xs text-danger">Mục tiêu cần ít nhất một nội dung</div>
+                <div className="ga-goal-table__pad text-sm text-danger">Mục tiêu cần ít nhất một nội dung</div>
               )}
             </td>
             {themeCells(di, r, null)}
@@ -611,6 +596,7 @@ export function GoalTable({
                   {cellInput({
                     'data-focus': c.id,
                     'aria-label': `Nội dung ${k + 1} của mục tiêu ${no || 'mới'}`,
+                    ...dupAttrs(c.id),
                     placeholder: 'Nhập nội dung',
                     value: c.text,
                     onChange: (e) => mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x))),
@@ -624,7 +610,7 @@ export function GoalTable({
                       onClick={() =>
                         askDelete(
                           'Xóa nội dung',
-                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no ? `MT${no}` : 'mới'}?${
+                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}?${
                             c.themes.length ? ' Dấu tích chủ đề của nội dung này cũng bị bỏ.' : ''
                           }`,
                           () => mapContents(di, r.id, (cs) => cs.filter((x) => x.id !== c.id)),
@@ -638,12 +624,13 @@ export function GoalTable({
                   )}
                 </div>
                 {!c.text.trim() && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                     Chưa nhập nội dung
                   </div>
                 )}
+                {/* BE:EDU-69 (Tiền 06/12/2026): nội dung chưa tích chỉ cảnh báo, không chặn gửi */}
                 {canAssignContents && c.text.trim() && !(c.themes || []).length && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-warning" role="status">
                     Chưa chọn chủ đề thực hiện
                   </div>
                 )}
@@ -693,6 +680,7 @@ export function GoalTable({
     <input
       data-focus={b.sub.id}
       aria-label={label}
+      {...dupAttrs(b.sub.id)}
       size={fitSize(b.sub.text)}
       value={b.sub.text}
       onChange={(e) => patchRow(di, b.sub.id, { text: e.target.value })}
@@ -768,7 +756,7 @@ export function GoalTable({
           <td colSpan={cols} className="ga-goal-table__subband">
             <div className="ga-goal-table__subname">{newSubInput(di, d, true)}</div>
             {mixed.has(d.name) && (
-              <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+              <div className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
                 Lĩnh vực đã có lĩnh vực con: các dòng chưa thuộc lĩnh vực con nào cần một lĩnh vực con
               </div>
             )}
@@ -837,7 +825,7 @@ export function GoalTable({
                     </button>
                   </div>
                   {!gr.group.text.trim() && (
-                    <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                    <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                       Chưa nhập nhóm kết quả mong đợi
                     </div>
                   )}
@@ -849,7 +837,7 @@ export function GoalTable({
             ) : edit && gr.goals.length ? (
               // Mục tiêu chưa thuộc nhóm nào: gõ vào đây để bổ sung nhóm kết quả cho các mục tiêu này
               cellInput({
-                'aria-label': `Bổ sung kết quả mong đợi cho MT${numbers[gr.goals[0].id] || ''}`,
+                'aria-label': `Bổ sung kết quả mong đợi cho ${goalDisplayLabel(gr.goals[0], numbers[gr.goals[0].id])}`,
                 placeholder: GROUP_HINT,
                 value: '',
                 onChange: (e) => addGroupBefore(di, gr.goals[0].id, e.target.value, {}, beforeId),
@@ -884,7 +872,7 @@ export function GoalTable({
             <tr key={`empty-${bi}-${gi}`}>
               {lead()}
               <td colSpan={restSpan} className={isEditing && fixedCells ? 'cell--fixed' : isEditing ? 'ga-cell-editable' : ''}>
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Nhóm kết quả cần ít nhất một mục tiêu
                 </div>
               </td>
@@ -934,6 +922,10 @@ export function GoalTable({
   const headRows = themes.length ? 2 : 1;
   // Ít chủ đề (1–2 cột hẹp) thì nới các cột chủ đề để tiêu đề "Chủ đề thực hiện" nằm gọn, không đè sang cột Xóa
   const themeColStyle = themes.length && themes.length < 3 ? { width: Math.ceil(THEME_HEAD_MIN / themes.length) } : undefined;
+  // Dưới 1280px: giữ chỗ đọc được cho cột nhóm/mục tiêu/nội dung theo số cột chủ đề, thừa thì cuộn ngang trong khung bảng
+  const tableStyle = themes.length
+    ? { '--ga-goal-min': `${160 + 64 + 260 + 240 + Math.max(themes.length * 48, THEME_HEAD_MIN) + (edit ? 56 : 0)}px` }
+    : undefined;
   return (
     <>
       {labelError && (
@@ -944,6 +936,7 @@ export function GoalTable({
       <div className="table-wrap">
         <table
           className={`table ga-plan-table ga-goal-table${fixedCells ? ' ga-curriculum-fixed' : ''}${themes.length ? ' ga-goal-table--themes' : ''}`}
+          style={tableStyle}
           onMouseDown={focusCell}
         >
           <colgroup>
@@ -1207,7 +1200,7 @@ function BranchTemplateNames({
                 {nameCell(t)}
                 <div className="ga-branch-template-dates ga-branch-date-range">{dateCells(t)}</div>
                 {issues.length > 0 && (
-                  <div className="ga-goal-table__pad text-xs text-danger ga-branch-date-errors" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger ga-branch-date-errors" role="alert">
                     {issues.map((issue) => (
                       <div key={issue}>{issue}</div>
                     ))}
@@ -1277,6 +1270,7 @@ export function ThemeEventTable({
   durationPolicy = null,
   reviewItems = [],
   newItems = [],
+  semesters = null,
 }) {
   const readOnly = viewOnly || fixedFields;
   const branchReadOnly = (viewOnly || fixedFields) && !branchEditable;
@@ -1413,7 +1407,7 @@ export function ThemeEventTable({
           errorId={errorId}
         />
         {error && (
-          <div id={errorId} className="text-xs text-danger" role="alert">
+          <div id={errorId} className="text-sm text-danger" role="alert">
             {error}
           </div>
         )}
@@ -1449,12 +1443,27 @@ export function ThemeEventTable({
   );
   const sugCount = themeSug.size + breakSug.size;
   const gapIssue = readOnly ? null : themeGapIssue(themes, breaks);
+  // BE:EDU-122: tổng tuần học theo học kỳ và ngày học đầu/cuối năm chưa có chủ đề — chỉ cảnh báo, không chặn gửi
+  const weekCounts = semesterWeekCounts(breaks, semesters);
+  const edgeGaps = semesterEdgeGaps(themes, breaks, semesters);
   // EDU-52: bấm Ban hành mà chủ đề chưa chọn ngày thì báo tại ô ngày còn trống
   const missingDate = (value) =>
-    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-xs text-danger text-right">Chọn ngày</div>;
+    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-sm text-danger text-right">Chọn ngày</div>;
 
   return (
     <div className="stack ga-theme-event-tables">
+      {weekCounts && (
+        <p className="muted text-sm text-right">
+          Tổng: {weekCounts.s1 + weekCounts.s2} tuần học (HK1: {weekCounts.s1}, HK2: {weekCounts.s2})
+        </p>
+      )}
+      {edgeGaps.length > 0 && (
+        <p className="text-warning text-sm text-right">
+          Chưa có chủ đề cho ngày học{' '}
+          {edgeGaps.map((g) => (g.start === g.end ? fmtDate(g.start) : `${fmtDate(g.start)} – ${fmtDate(g.end)}`)).join(' và ')}. Nếu là
+          tuần ôn tập, sơ kết, tổng kết… hãy khai báo đợt nghỉ.
+        </p>
+      )}
       {gapIssue && (
         <p className="text-danger text-sm text-right ga-date-gap" role="alert">
           {gapIssue}

@@ -19,7 +19,7 @@ import { useThemeClasses, useThemeEvaluation, useThemeList } from '@/hooks/asses
 import { confirmThemeEvaluation, getThemeRevision, saveThemeEvaluation } from '@/services/assessment/assessmentService';
 import { Button } from '@/components/ui/Button';
 import { assessmentCrumbs, SECTIONS } from '@/utils/assessment/breadcrumbs';
-import { themeEvaluationFile } from '@/utils/assessment/themeEvaluationDoc';
+import { goalColumnLabel, themeEvaluationFile } from '@/utils/assessment/themeEvaluationDoc';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { PERMISSIONS } from '@/models/bePermissions';
@@ -149,7 +149,7 @@ export default function ThemeEvaluationPage() {
 
   const exportExcel = () => {
     if (!ev) return;
-    const head = ['STT', 'Họ và tên', ...ev.goals.map((g) => String(g.goalNo ?? '')), 'Đ', 'KĐ'];
+    const head = ['STT', 'Họ và tên', ...ev.goals.map(goalColumnLabel), 'Đ', 'KĐ'];
     exportWithPreview(
       [
         ['BẢNG ĐÁNH GIÁ SỰ PHÁT TRIỂN CỦA TRẺ'],
@@ -308,7 +308,7 @@ export default function ThemeEvaluationPage() {
                         <th>Họ và tên</th>
                         {ev.goals.map((g) => (
                           <th key={g.goalId} className="center" title={g.text}>
-                            MT{g.goalNo}
+                            {g.label ?? `MT${g.goalNo}`}
                           </th>
                         ))}
                         <th className="num">Đ</th>

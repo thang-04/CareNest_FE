@@ -5,6 +5,8 @@ import {
   activityTargets,
   applyRewrite,
   cardsLostByRewrite,
+  existingNames,
+  replacedDrafts,
   restoreCards,
   rewriteRequestGoals,
 } from '../../src/models/education-plan/aiClassContent.mjs';
@@ -44,6 +46,8 @@ test('EDU-115: thay một dòng chỉ gỡ thẻ của dòng đó, ✗ trả l�
     ['a', 'c', 'd'],
   );
   assert.equal(result.pending['10'].before, current['10'].text);
+  // Chỉ dòng được viết lại được tô xanh
+  assert.equal(result.pending['10'].lineIndex, 1);
   assert.deepEqual(
     restoreCards(result.cards, result.pending['10'].removed).map((c) => c.id),
     ['a', 'c', 'd', 'b'],
@@ -63,6 +67,7 @@ test('EDU-115: thay cả mục tiêu; mục tiêu không có gợi ý hoặc đ�
   assert.equal(result.rows['11'], undefined);
   assert.equal(result.skipped, 1);
   assert.deepEqual(result.pending['10'].sources, ['CURRICULUM_C', 'AI']);
+  assert.equal(result.pending['10'].lineIndex, null);
   assert.deepEqual(
     result.cards.map((c) => c.id),
     ['c', 'd'],
@@ -97,4 +102,29 @@ test('EDU-114: thẻ gắn đúng dòng thật; nội dung đổi trong lúc ch�
     [['Gõ phách', ['10:1'], ['10']]],
   );
   assert.equal(skipped, 1);
+});
+
+test('EDU-114 bấm lại: ✨ một MT thay đúng thẻ nháp AI của MT đó, nút chung không thay', () => {
+  const cards = [
+    { id: 'a', name: 'Thể dục sáng', goalIds: ['1'] },
+    { id: 'b', name: 'Nháp MT1', goalIds: ['1'] },
+    { id: 'c', name: 'Nháp MT2', goalIds: ['2'] },
+  ];
+  const pending = { b: null, c: null };
+  assert.deepEqual(
+    replacedDrafts(cards, pending, 1).map((c) => c.id),
+    ['b'],
+  );
+  assert.deepEqual(replacedDrafts(cards, pending, null), []);
+});
+
+test('EDU-114 bấm lại: tên hoạt động đã có của MT, bỏ trống và trùng', () => {
+  const cards = [
+    { id: 'a', name: ' Thể dục sáng ', goalIds: ['1'] },
+    { id: 'b', name: 'Thể dục sáng', goalIds: ['1', '2'] },
+    { id: 'c', name: '', goalIds: ['1'] },
+    { id: 'd', name: 'Đọc thơ', goalIds: ['2'] },
+  ];
+  assert.deepEqual(existingNames(cards, 1), ['Thể dục sáng']);
+  assert.deepEqual(existingNames(cards, '2'), ['Thể dục sáng', 'Đọc thơ']);
 });

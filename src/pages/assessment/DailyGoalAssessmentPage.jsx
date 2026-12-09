@@ -35,7 +35,8 @@ const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinu
 const LEVEL_CLASS = { DAT: 'text-success', CHUA_DAT: 'text-danger fw-600' };
 // Mức của MT ↔ danh sách của BE
 const LISTS = { DAT: 'goalsMet', CHUA_DAT: 'goalsNotMet' };
-const goalName = (g) => (g.goalNo ? `MT${g.goalNo}` : 'MT');
+// Nhãn MT tổ đặt (BE trả label), bản cũ chưa có label thì MT + số
+const goalName = (g) => g.label || (g.goalNo ? `MT${g.goalNo}` : 'MT');
 
 /** Kết quả đã ghi của một trẻ: { [activityKey]: { participation, results: { [goalId]: level } } }; MT chưa chấm thì trống. */
 const fromRow = (r) => ({

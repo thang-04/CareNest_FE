@@ -26,7 +26,9 @@ import {
   classFilterPath,
   ClassPageEmpty,
   FilterSelect,
+  enterKey,
   focusCell,
+  useCellFocus,
   useClassPlanContext,
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
@@ -63,6 +65,9 @@ import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
  * Tháng | Chủ đề (gộp dòng) | Chủ đề nhánh (giáo viên gõ) | Tuần (đánh số cả năm, dòng nghỉ) | Ghi chú.
  * Lịch nhánh gửi/duyệt theo học kỳ ở trang Kế hoạch giáo dục chủ đề (spec 004); trang này chỉ để sửa, không liên kết sang trang khác.
  */
+// EDU-47: Tiền 08/12/2026 tạm ẩn Nhập file chủ đề nhánh trên UI, giữ code để bật lại
+const BRANCH_IMPORT_ENABLED = false;
+
 export default function BranchPlanPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
@@ -275,6 +280,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
       setEditing(true);
     },
   });
+  const setFocusId = useCellFocus();
   const guard = useLeaveGuard({ when: editing && autoOk && saver.unsaved, onSave: saver.save });
   useEffect(() => {
     onEditingChange(editing);
@@ -298,10 +304,9 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
             {
               ...doc,
               durationPolicySnapshot:
-                doc.durationPolicySnapshot ||
-                (eduConfig.durationPolicyAvailable === false
+                eduConfig.durationPolicyAvailable === false
                   ? { mode: 'LEGACY_UNBOUNDED' }
-                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy }),
+                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy },
             },
             yearPlan,
           ));
@@ -399,6 +404,15 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     });
     setPending((p) => (p[week] ? { ...p, [week]: { ...p[week], base: value } } : p));
   };
+  // Enter ở ô tên như bảng kế hoạch năm học / tổ (enterKey, useCellFocus dùng chung):
+  // tên chưa có chữ thì đứng yên; có chữ thì xuống ô tên tuần kế tiếp để nhập nhánh khác
+  const nameKeys = (i) => (e) => {
+    if (!enterKey(e)) return;
+    e.preventDefault();
+    if (!e.target.value.trim()) return;
+    const next = displayRows.slice(i + 1).find((row) => row.type === 'week');
+    if (next) setFocusId(`branch-name-${next.start}`);
+  };
   const rejectAi = (week) => {
     set('names', week, pending[week].prev);
     settle(week);
@@ -489,7 +503,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
         />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác chủ đề nhánh">
           <div className="ga-year-toolbar__group">
-            {editable && (
+            {BRANCH_IMPORT_ENABLED && editable && (
               <button
                 type="button"
                 className="btn btn--sm btn--outline-primary"
@@ -714,6 +728,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
                               onChange={(v) => editName(r.start, v)}
+                              data-focus={`branch-name-${r.start}`}
+                              onKeyDown={nameKeys(i)}
                             />
                             {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
                             {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (
@@ -832,7 +848,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
           )}
         </div>
       </Card>
-      {importContext && (
+      {BRANCH_IMPORT_ENABLED && importContext && (
         <ImportBranchFileModal
           {...importContext}
           user={user}

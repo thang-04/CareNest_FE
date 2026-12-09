@@ -234,4 +234,6 @@ export {
   IconUnderline as Underline,
   IconArrowForwardUp as Redo2,
   IconLinkOff as Unlink,
+  IconMaximize as Maximize,
+  IconMinimize as Minimize,
 } from '@tabler/icons-react';

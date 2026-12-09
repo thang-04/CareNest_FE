@@ -129,6 +129,12 @@ test('BE → UI: id thành chuỗi, mã nhóm tuổi, năm học có gạch dài
   assert.equal(goal.themes[0].start, '2026-09-07');
 });
 
+test('BE → UI: người soạn cuối (EDU-21)', () => {
+  const goal = toUiGoal({ ...detail(), lastAuthor: { userId: 9, name: 'Người soạn cuối', at: null } }, refs);
+  assert.equal(goal.lastAuthor.name, 'Người soạn cuối');
+  assert.equal(goal.owner.userId, 7);
+});
+
 test('UI → BE: id UI tự sinh gửi null, tích chủ đề theo key, lĩnh vực theo id', () => {
   const goal = toUiGoal(detail(), refs);
   goal.themes.push({ id: 'k9x2', name: 'Gia đình', abbr: 'GĐ', start: '', end: '', festivals: '', note: '' });

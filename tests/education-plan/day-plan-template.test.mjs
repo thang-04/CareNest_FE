@@ -262,8 +262,21 @@ test('khôi phục mặc định cấu hình: mọi phần về mặc định, g
   const out = resetEduConfig(cfg);
   assert.deepEqual(out.extraDomains, []);
   assert.deepEqual(out.workflowPolicy, DEFAULT_WORKFLOW_POLICY);
-  assert.deepEqual(out.durationPolicy, { revision: 3, theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } });
+  // BE:EDU-56 số tuần cố định do BE trả, khôi phục không đụng tới
+  assert.deepEqual(out.durationPolicy, cfg.durationPolicy);
   assert.deepEqual(out.weekRows, DEFAULT_WEEK_ROWS);
   assert.equal(out.domainLabels['Phát triển thể chất'], undefined);
   assert.deepEqual([out.canConfigure, out.workflowRevision], [true, 7]);
+});
+
+test('EDU-98: tiến độ bỏ phần tuần, khung ngày trống và ngày nghỉ', () => {
+  const doc = { week: { prep: 'Giấy màu' } };
+  assert.equal(cp.draftedDayCount(doc), 0);
+  doc.days = [cp.emptyDay('2026-12-07'), cp.emptyDay('2026-12-08'), { prep: 'Bút chì' }];
+  cp.prefillDayAims(doc.days[0], { hoc: { aims: 'Mục tiêu lấy từ tuần' } });
+  assert.equal(cp.draftedDayCount(doc), 1);
+  doc.days[1].sections.hoc.aims = 'Nhận biết màu';
+  doc.days[0].sections.hoc.rows[0].teacher = 'Giới thiệu bài';
+  assert.equal(cp.draftedDayCount(doc), 3);
+  assert.equal(cp.draftedDayCount(doc, ['', 'Nghỉ lễ', '']), 2);
 });

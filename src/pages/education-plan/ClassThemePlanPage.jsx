@@ -7,7 +7,7 @@ import { getClassDocRelease, rewriteClassContents, suggestActivityCards } from '
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
-import { ClassFilterBar, ThemeBranchTabs, useClassPlanContext } from '@/components/education-plan/planUi';
+import { ClassFilterBar, ThemeBranchTabs, ThemeTitle, useClassPlanContext } from '@/components/education-plan/planUi';
 import { RejectedNotice, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
@@ -21,12 +21,14 @@ import {
   branchNumber,
   createBlocker,
   emptyThemePlan,
+  goalsWithoutTheme,
   isEditableStatus,
   normalizeTheme,
   themeNumber,
   themeGoalBlocks,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
+import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import { leaderNameOf, themeFile } from '@/utils/education-plan/classPlanDoc';
 import { ThemePlanBody, themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
@@ -72,6 +74,13 @@ function ThemePlanInner() {
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:theme:${classId}`);
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // Đổi lớp/chủ đề trên cùng trang (vd. chọn "Không lưu" khi sang chủ đề khác) thì bỏ nháp cũ, không để nháp chủ đề trước hiện/lưu sang
+  const [docKey, setDocKey] = useState(`${classId}:${themeId}`);
+  if (docKey !== `${classId}:${themeId}`) {
+    setDocKey(`${classId}:${themeId}`);
+    setDraft(null);
+    setDirty(false);
+  }
   // Chỗ ThemePlanBody đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('theme', saved, ctx, classThemePlans, { themeId });
@@ -173,6 +182,15 @@ function ThemePlanInner() {
     );
   }
   const numbers = numberGoals(yearPlan.domains);
+  // BE:EDU-121 (2): MT không còn ở chủ đề nào của lớp; chỉ nhắc khi kế hoạch chủ đề này chưa ban hành
+  const missingGoals =
+    holder?.status === EDU_STATUS.APPROVED
+      ? []
+      : goalsWithoutTheme(yearPlan, numbers, (id) =>
+          id === themeId
+            ? draft?.customTicks
+            : classThemePlans.find((t) => t.classId === classId && t.yearPlanId === yearPlan.id && t.themeId === id)?.customTicks,
+        );
   const blocks = themeGoalBlocks(yearPlan.domains, numbers, themeId, draft?.customTicks);
   // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
   const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || ctx.branchPlan;
@@ -315,18 +333,7 @@ function ThemePlanInner() {
           filters={false}
           footer={
             <>
-              <div className="card__body">
-                {/* Thẻ tên một dòng (Tiền 13/11/2026): lớp, chủ đề đã có ở hàng lọc nên không lặp lại */}
-                <div className="ga-week-hero__name">
-                  {theme.name}
-                  {weeks.length > 0 && (
-                    <span className="ga-week-hero__meta">
-                      {' '}
-                      · {fmtDate(weeks[0].start)} → {fmtDate(weeks[weeks.length - 1].end)} · {weeks.length} tuần
-                    </span>
-                  )}
-                </div>
-              </div>
+              <ThemeTitle yearPlan={yearPlan} theme={theme} />
               <ThemeBranchTabs
                 yearPlan={yearPlan}
                 branchDoc={branch}
@@ -334,8 +341,6 @@ function ThemePlanInner() {
                 classId={classId}
                 current={coverageTab ? 'coverage' : 'theme'}
                 onGo={guard.leave}
-                weeksDisabledReason={saved ? '' : 'Cần lưu kế hoạch giáo dục chủ đề trước khi mở kế hoạch tuần.'}
-                onBlocked={(message) => toast(message, 'warn')}
               />
             </>
           }
@@ -390,8 +395,9 @@ function ThemePlanInner() {
           setField={setField}
           flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           added={draft.sourceDocKey ? addedGoalIds(version.changes) : null}
-          suggestActivities={editable ? suggestActivityCards : null}
+          suggestActivities={editable ? (body) => suggestActivityCards({ ...body, classId }) : null}
           rewriteContents={editable ? (body) => rewriteClassContents({ ...body, classId, yearPlanId: yearPlan.id }) : null}
+          missingGoals={missingGoals}
           unsaved={saver.unsaved}
           notify={toast}
           usedCellsOf={(cardId) =>

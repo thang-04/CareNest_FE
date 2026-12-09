@@ -72,7 +72,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         gs.map((g) => g.id),
       ),
       weeksOfTheme,
-    ).missing.map((g) => `MT${g.no}`);
+    ).missing.map((g) => g.label ?? `MT${g.no}`);
   });
 
   const checked = reported?.id === pkg.id;

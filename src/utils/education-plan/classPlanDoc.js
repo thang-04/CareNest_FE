@@ -256,7 +256,8 @@ export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, week
       const parts = blocks
         .filter((b) => b.domain === domain && b.goals.length)
         .map(
-          (b) => `${b.sub ? `<b><i>* ${esc(b.sub)}:</i></b><br/>` : ''}${b.goals.map((g) => `MT${g.no}. ${esc(g.text)}`).join('<br/>')}`,
+          (b) =>
+            `${b.sub ? `<b><i>* ${esc(b.sub)}:</i></b><br/>` : ''}${b.goals.map((g) => `${esc(g.label ?? `MT${g.no}`)}. ${esc(g.text)}`).join('<br/>')}`,
         );
       return parts.length ? `<tr><td><b>${esc(domainLabel(domain))}</b></td><td>${parts.join('<br/>')}</td></tr>` : '';
     })

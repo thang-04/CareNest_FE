@@ -435,7 +435,6 @@
     "PUT /education-plans/class-docs/day/{x}/learning-resources/order",
     "PUT /education-plans/class-docs/{x}/{x}",
     "PUT /education-plans/config",
-    "PUT /education-plans/duration-policy",
     "PUT /education-plans/goals/{x}",
     "PUT /health-checks/{x}",
     "PUT /health-checks/{x}/children/{x}/exam",

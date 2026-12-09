@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
-import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
+import { actionCount, clickAction, login, spaGo, typedDate } from '../support/ui.mjs';
 
 // System spec 003/004 qua giao diện (BE thật, E2E_PG_DB=carenest_merge): kế hoạch giáo dục chủ đề (nhánh + kế hoạch chủ đề + tuần) gửi/duyệt/
 // trả lại/mở khóa ở trang Kế hoạch giáo dục chủ đề; trang Dự kiến chủ đề - chủ đề nhánh chỉ để sửa; HT lọc nhóm tuổi → lớp (EDU-73/74).
@@ -25,9 +25,15 @@ const isoPlus = (days) => {
 let cls;
 let target; // thứ Hai của tuần duy nhất còn trống tên (tuần học đầu tiên của học kỳ 2)
 
-// PHT/HT thấy bản đang chờ duyệt ở danh sách duyệt (view=REVIEW); danh sách mặc định chỉ có bản đã ban hành
+// PHT/HT thấy bản đang chờ duyệt ở danh sách duyệt (view=REVIEW); danh sách mặc định chỉ có bản đã ban hành.
+// EDU-73: HT xem bản Nháp quá hạn qua màn Kế hoạch quá hạn (/overdue)
+const listOf = (user) => {
+  if (user === U.tl || user === U.tl2) return DOCS;
+  if (user === U.ht) return `${DOCS}/overdue?schoolYearId=${sql(`select school_year_id from classrooms where id = ${Number(cls.id)}`)}`;
+  return `${DOCS}?view=REVIEW`;
+};
 const packageOf = async (user, no) =>
-  (await api(user, 'GET', user === U.tl || user === U.tl2 ? DOCS : `${DOCS}?view=REVIEW`)).data.semesterPackages.find(
+  (await classDocsOf(user, listOf(user))).data.semesterPackages.find(
     (p) => String(p.classId) === String(cls.id) && p.semesterNo === no,
   );
 // Spec 004: kế hoạch giáo dục chủ đề phải đủ kế hoạch chủ đề, kế hoạch tuần mới gửi được ⇒ soạn nhanh phần còn thiếu qua API (trừ tên nhánh)
@@ -51,9 +57,12 @@ const fillPackage = async (no) => {
   // Tải danh sách một lần (mỗi lần ~3 giây trên dữ liệu lớn); phiên bản gói lấy từ kết quả lưu tuần trước
   const root = await packageOf(U.tl, no);
   let dossierVersion = root.version;
+  // Khóa tuần giống Web (classPlan.js): kế hoạch tổ phiên bản > 1 thêm hậu tố _<id kế hoạch>
+  const plan = (await api(U.tl, 'GET', `/education-plans/goals/${root.yearPlanId}`)).data;
+  const suffix = plan?.versionNo > 1 ? `_${root.yearPlanId}` : '';
   for (const m of root.missing || []) {
     if (m.kind !== 'week') continue;
-    const res = await api(U.tl, 'PUT', `${DOCS}/week/wp_${cls.id}_${m.weekStart}`, {
+    const res = await api(U.tl, 'PUT', `${DOCS}/week/wp_${cls.id}_${m.weekStart}${suffix}`, {
       body: {
         classId: String(cls.id),
         yearPlanId: String(root.yearPlanId),
@@ -67,7 +76,7 @@ const fillPackage = async (no) => {
     dossierVersion = res.data?.dossierVersion ?? (await packageOf(U.tl, no)).version;
   }
 };
-const branchOf = async (user) => (await api(user, 'GET', DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
+const branchOf = async (user) => (await classDocsOf(user, DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
 
 // Thêm nhánh 1 tuần cho các tuần học chưa có tên của chủ đề được chọn; fresh ⇒ dựng lại các tuần đó (bỏ tên lần chạy trước)
 const nameWeeks = async (pick, fresh = false) => {
@@ -107,15 +116,15 @@ const nameWeeks = async (pick, fresh = false) => {
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', DOCS);
+  const docs = await classDocsOf(U.tl, DOCS);
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');
   // Chạy lại được: đưa hai kế hoạch giáo dục chủ đề về Nháp, bỏ lần gửi/mở hạn của lần chạy trước (dữ liệu dev do bộ test tạo)
   sql(
-    `update edu_class_docs set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
-      `where kind='semester' and classroom_id=${cls.id}`,
+    `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
+      `where classroom_id=${cls.id}`,
   );
   // Đặt tên mọi tuần học của chủ đề bắt đầu ở HK2 (nhánh 1 tuần), chừa đúng một tuần trống để giao diện nhập tên trước khi
   // chọn ngày. Chủ đề HK1 giữ nguyên: gói HK1 đã qua ngày bắt đầu nên khóa, chỉ sửa được sau khi PHT mở khóa (ST-003-08).
@@ -196,7 +205,7 @@ test('ST-004-02 gói thiếu phần thì chưa gửi được và liệt kê m�
     const goalIds = body.data.details.map((d) => String(d.goalId));
     expect(goalIds.length).toBeGreaterThan(0);
     const pkg = await packageOf(U.tl, 2);
-    const week = (await api(U.tl, 'GET', DOCS)).data.weekPlans
+    const week = (await classDocsOf(U.tl, DOCS)).data.weekPlans
       .filter((w) => String(w.classId) === String(cls.id) && (pkg.themeIds || []).map(String).includes(String(w.themeId)))
       .sort((a, b) => a.weekStart.localeCompare(b.weekStart))[0];
     // Chỉ gửi phần nội dung của kế hoạch tuần (không gửi lại trường hệ thống)
@@ -223,8 +232,9 @@ test('ST-004-03 PHT mở gói từ hàng chờ duyệt, duyệt trên trang Kế
   test.skip((await packageOf(U.vp, 2))?.status !== 'REVIEW', 'kế hoạch giáo dục chủ đề học kỳ 2 chưa ở Chờ duyệt');
   // EDU-54: chuỗi Tổ trưởng → PHT; nhóm tuổi còn Tổ trưởng khác người gửi thì bước Tổ trưởng duyệt trước
   const pending = await packageOf(U.tl, 2);
-  if (pending.review?.waitingRole === 'TEAM_LEADER') {
-    const step = await api(U.tl2, 'POST', `${DOCS}/semester/${pending.id}/actions`, {
+  // Trạng thái chờ bước nào chỉ có ở danh sách của người duyệt; Tổ trưởng là người đang phân công của nhóm tuổi lớp
+  if ((await packageOf(U.vp, 2)).review?.waitingRole === 'TEAM_LEADER') {
+    const step = await api(teamLeaderOfClass(cls.id) || U.tl2, 'POST', `${DOCS}/semester/${pending.id}/actions`, {
       body: { action: 'approve', note: '' },
       headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(pending.version) },
     });
@@ -247,7 +257,7 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
 }) => {
   const pkg = await packageOf(U.tl, 2);
   test.skip(pkg?.status !== 'APPROVED', 'kế hoạch giáo dục chủ đề học kỳ 2 chưa ban hành');
-  const docs = (await api(U.tl, 'GET', DOCS)).data;
+  const docs = (await classDocsOf(U.tl, DOCS)).data;
   const week = docs.weekPlans.find(
     (w) => String(w.classId) === String(cls.id) && (pkg.themeIds || []).map(String).includes(String(w.themeId)),
   );
@@ -315,7 +325,7 @@ test('ST-002-07 HT lọc nhóm tuổi rồi lớp; xem đủ lịch nhánh dự 
   await page.waitForURL((u) => u.pathname === `/education/branches/${cls.id}`);
   await expect(page.getByRole('button', { name: 'Chỉnh sửa' })).toHaveCount(0);
   // EDU-111 (5) (Tiền 25/11/2026, thay phần lịch nhánh của EDU-73): HT đọc lịch nhánh hiện tại ở mọi trạng thái, chỉ xem
-  const branch = (await api(U.ht, 'GET', DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
+  const branch = (await classDocsOf(U.ht, DOCS)).data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   if (branch) {
     expect(branch.releasedView).toBe(true);
     expect(branch.permissions?.canEdit ?? false).toBe(false);
@@ -332,10 +342,24 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   // Spec 005 FR-021a: mở hạn ở màn riêng của Hiệu trưởng
   await login(page, U.ht);
   await spaGo(page, '/education/overdue');
-  const row = page.locator('tr', { hasText: cls.name }).filter({ hasText: 'Học kỳ 1' }).first();
+  // Màn phân trang 5 dòng ⇒ lọc Nhóm tuổi → Lớp, Loại, Học kỳ rồi chọn đúng gói theo mã
+  const age = page.getByRole('combobox', { name: 'Nhóm tuổi' });
+  const klass = page.getByRole('combobox', { name: /^Lớp:?$/ });
+  await expect(age).toBeVisible({ timeout: 30_000 });
+  for (let i = 1; i < (await age.locator('option').count()); i++) {
+    await age.selectOption({ index: i });
+    if (await klass.locator('option', { hasText: cls.name }).count()) break;
+  }
+  await klass.selectOption({ label: cls.name });
+  await page.locator('summary').filter({ hasText: 'Lọc thêm' }).click();
+  await page.getByRole('combobox', { name: 'Loại hồ sơ' }).selectOption('semester');
+  await page.getByRole('combobox', { name: 'Học kỳ' }).selectOption('1');
+  // Bảng Lọc thêm mở đè lên dòng đầu ⇒ đóng trước khi bấm
+  await page.locator('summary').filter({ hasText: 'Lọc thêm' }).click();
+  const row = page.locator('tbody tr').filter({ has: page.locator(`a[href*="deadlineDoc=${pkg.id}"]`) });
   await row.getByRole('button', { name: 'Mở hạn' }).click({ timeout: 30_000 });
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Hạn mới').fill(isoPlus(5));
+  await dialog.getByLabel('Hạn mới').fill(typedDate(isoPlus(5)));
   await dialog.getByLabel('Lý do').fill(`[E2E] Mở hạn ${run}`);
   const extended = page.waitForResponse((r) => r.url().endsWith('/actions'));
   await dialog.getByRole('button', { name: 'Mở hạn' }).click();
@@ -349,18 +373,28 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   await spaGo(tl, `/education/theme-plans/${cls.id}?hk=1`);
   await clickAction(tl, 'Gửi duyệt học kỳ 1');
   const sent = tl.waitForResponse((r) => r.url().endsWith('/actions'));
-  await tl.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt' }).click();
+  await tl.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt', exact: true }).click();
   const res = await sent;
   expect(res.status(), await res.text()).toBe(200);
 
-  expect((await packageOf(U.vp, 1)).status).toBe('REVIEW');
+  const sent1 = await packageOf(U.vp, 1);
+  expect(sent1.status).toBe('REVIEW');
+  // EDU-54: bước Tổ trưởng (đang phân công, khác người gửi) duyệt trước ⇒ tới lượt PHT trả lại
+  if (sent1.review?.waitingRole === 'TEAM_LEADER') {
+    const step = await api(teamLeaderOfClass(cls.id) || U.tl2, 'POST', `${DOCS}/semester/${sent1.id}/actions`, {
+      body: { action: 'approve', note: '' },
+      headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(sent1.version) },
+    });
+    expect(step.status, step.desc).toBe(200);
+  }
   // Đóng các phiên trình duyệt trước: mỗi trang tải toàn bộ chi tiết kế hoạch năm/tổ, ba trang cùng lúc làm nghẽn kết nối
   await tl.context().close();
   await page.close();
   // PHT mở lại trang (dữ liệu trang cũ tải trước lúc GV phụ trách chính gửi)
   const vp = await (await browser.newContext()).newPage();
   await login(vp, U.vp);
-  await spaGo(vp, `/education/theme-plans/${cls.id}?hk=1`);
+  // Đường dẫn như hàng chờ duyệt: có plan + review=1 thì PHT thấy bản đang chờ duyệt
+  await spaGo(vp, `/education/theme-plans/${cls.id}?hk=1&plan=${encodeURIComponent(sent1.yearPlanId)}&review=1`);
   await clickAction(vp, 'Trả lại');
   const back = vp.getByRole('dialog');
   await back.getByRole('button', { name: 'Trả lại' }).click();

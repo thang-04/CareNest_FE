@@ -448,14 +448,15 @@ const leadAcademic = ({ overdue }) => [
   // Tiếp nhận trẻ, Xếp lớp như PHT trên mọi điểm trường (user chốt 2026-10-27)
   group('children', ['childList', 'childEnroll', 'childPlacement', 'parentActivation', 'healthChecks', 'healthTrends', 'growthReport']),
   group('attendance', ['leaveRequests', 'dailyHealthOverview', 'attendanceDayUnlocks']),
+  // Thứ tự các trang kế hoạch giáo dục theo luồng soạn: năm học → tổ → chủ đề nhánh → chủ đề → ngày → duyệt (Tiền giữ 10/12/2026)
   group('education', [
-    'eduPlanReviews',
-    ...(overdue ? ['eduOverdue'] : []),
+    'eduSchoolYear',
     'eduGoals',
+    'eduBranch',
     'eduThemePlans',
     'eduDayPlans',
-    'eduBranch',
-    'eduSchoolYear',
+    'eduPlanReviews',
+    ...(overdue ? ['eduOverdue'] : []),
     'eduCurriculum',
   ]),
   group('assessment', [
@@ -539,7 +540,7 @@ const MENUS = {
     ...inSection(CLASS_SECTION, [
       group('children', ['childList', 'healthChecks', 'healthTrends']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
-      group('education', ['eduPlanReviews', 'eduThemePlans', 'eduBranch', 'eduResources', 'eduGoals', 'eduSchoolYear', 'eduCurriculum']),
+      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduResources', 'eduPlanReviews', 'eduCurriculum']),
       // Tổ trưởng không xem Tổng quan đánh giá lớp (chỉ HT, PHT — user chốt 09/12/2026)
       group('assessment', CLASS_ASSESSMENT),
     ]),
@@ -549,7 +550,7 @@ const MENUS = {
     ...inSection(CLASS_SECTION, [
       group('children', ['childList', 'healthChecks', 'healthTrends', 'childNewYearClass']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
-      group('education', ['eduThemePlans', 'eduBranch', 'eduResources', 'eduGoals', 'eduSchoolYear', 'eduCurriculum']),
+      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduResources', 'eduCurriculum']),
       group('assessment', CLASS_ASSESSMENT),
     ]),
   ],

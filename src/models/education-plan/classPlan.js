@@ -5,6 +5,7 @@
 import { DOMAINS } from '@/models/education-plan/educationPlanConstants';
 import { getEduConfig } from '@/models/education-plan/eduConfig';
 import { weekBreaks } from '@/models/education-plan/goalTable';
+import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 import { devNow } from '@/utils/devClock';
 
 /** Loại tài liệu của lớp (khóa collection trong service). */
@@ -86,8 +87,21 @@ export const longDay = (iso, i) => `${WEEKDAY_LONG[i]}, ngày ${iso.slice(8, 10)
  * khi đợt nghỉ phủ cả Thứ 2 → Thứ 6; nghỉ vài ngày thì vẫn là tuần học, offDays ghi tên đợt nghỉ của ngày đó (BE:EDU-41).
  * Mỗi phần tử: { type: 'week', no, start, end, theme, offDays } | { type: 'break', start, end, label, theme }.
  */
+// Gọi nhiều lần mỗi lần vẽ (thanh chủ đề, tiến độ, lịch nhánh tạo object mới mỗi lần): nhớ theo chủ đề + đợt nghỉ
+// ponytail: giữ 20 lịch gần nhất, đủ cho một màn
+const yearWeeksCache = new Map();
 export const yearWeeks = (plan) => {
   if (!plan) return [];
+  const key = JSON.stringify([plan.breaks || [], plan.themes || []]);
+  let rows = yearWeeksCache.get(key);
+  if (!rows) {
+    rows = buildYearWeeks(plan);
+    if (yearWeeksCache.size >= 20) yearWeeksCache.delete(yearWeeksCache.keys().next().value);
+    yearWeeksCache.set(key, rows);
+  }
+  return rows;
+};
+const buildYearWeeks = (plan) => {
   const breaks = plan.breaks || [];
   const themes = [...(plan.themes || [])].filter((t) => t.start && t.end).sort((a, b) => a.start.localeCompare(b.start));
   const rows = [];
@@ -110,7 +124,7 @@ export const yearWeeks = (plan) => {
 
 /**
  * Mục tiêu của một chủ đề, nhóm theo lĩnh vực và lĩnh vực con như bảng mục tiêu năm:
- * [{ domain, sub, goals: [{ id, no, text, contents: [text] }] }]; chỉ mục tiêu có nội dung được tích vào chủ đề.
+ * [{ domain, sub, goals: [{ id, no, label, text, contents: [text] }] }]; chỉ mục tiêu có nội dung được tích vào chủ đề.
  */
 export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) => {
   const blocks = [];
@@ -137,10 +151,41 @@ export const themeGoalBlocks = (domains, numbers, themeId, customTicks = null) =
         if (!contents.length) return;
         let block = blocks.at(-1);
         if (!block || block.domain !== d.name || block.sub !== sub) blocks.push((block = { domain: d.name, sub, goals: [] }));
-        block.goals.push({ id: r.id, no: numbers[r.id], text: r.text, contents });
+        // label: nhãn tổ tự đặt cho MT (vd. "tc1.1"), không có thì MTn
+        block.goals.push({
+          id: r.id,
+          no: numbers[r.id],
+          label: goalDisplayLabel(r, numbers[r.id]),
+          text: r.text,
+          contents,
+          domain: d.name,
+        });
       });
     });
   return blocks;
+};
+
+/**
+ * BE:EDU-121 (2) (Tiền 06/12/2026): MT có nội dung nhưng không còn ở chủ đề nào của lớp ⇒ [{ id, label, domain, text, contents }].
+ * ticksOf(themeId) = customTicks của bản lớp (đang soạn hoặc đã lưu); không có thì theo kế hoạch tổ.
+ */
+export const goalsWithoutTheme = (plan, numbers, ticksOf) => {
+  const taught = new Set(
+    (plan.themes || []).flatMap((t) =>
+      themeGoalBlocks(plan.domains, numbers, t.id, ticksOf(t.id)).flatMap((b) => b.goals.map((g) => String(g.id))),
+    ),
+  );
+  return DOMAINS.map((name) => plan.domains.find((d) => d.name === name))
+    .filter(Boolean)
+    .flatMap((d) => d.rows.map((r) => ({ ...r, domain: d.name })))
+    .filter((r) => r.kind === 'goal' && numbers[r.id] && r.contents.some((c) => c.text.trim()) && !taught.has(String(r.id)))
+    .map((r) => ({
+      id: r.id,
+      label: goalDisplayLabel(r, numbers[r.id]),
+      domain: r.domain,
+      text: r.text,
+      contents: r.contents.map((c) => c.text.trim()).filter(Boolean),
+    }));
 };
 
 /* ---------- Bản ghi rỗng ---------- */
@@ -276,6 +321,22 @@ export const sectionHasContent = (sec) =>
   !!sec &&
   (hasText(sec.aims) || hasText(sec.prep) || (sec.rows || []).some((r) => hasText(r.teacher) || hasText(r.child) || hasText(r.note)));
 
+/** EDU-98: chỉ tính nội dung của ngày dạy, kể cả giáo án dùng bố cục cũ. */
+export function draftedDayCount(doc, offDays = []) {
+  return (doc?.days || []).filter((day, index) => {
+    if (!day || offDays[index]) return false;
+    const sections = day.sections;
+    return sections
+      ? Object.entries(sections).some(([key, section]) => {
+          const generated = day.prefilled?.includes(key) && day.pulled?.[`${key}.aims`] === section?.aims;
+          return sectionHasContent(generated ? { ...section, aims: '' } : section);
+        })
+      : hasText(day.aims) ||
+          hasText(day.prep) ||
+          Object.values(day.steps || {}).some((row) => [row?.teacher, row?.child, row?.note].some(hasText));
+  }).length;
+}
+
 /** Ô của một dòng trong bảng tuần; dòng thêm vào cấu hình sau khi soạn giáo án thì trả ô trống. */
 export const rowCell = (doc, r) =>
   doc.grid[r.key] || {
@@ -355,7 +416,7 @@ export function createBlocker(
 ) {
   if (kind === CLASS_DOC.BRANCH) return null;
   const theme = classThemePlans.some((t) => t.classId === classId && t.yearPlanId === yearPlanId && t.themeId === themeId);
-  if (kind === CLASS_DOC.WEEK && !theme) return { need: 'theme', message: 'Cần lưu kế hoạch giáo dục chủ đề trước.' };
+  if (kind === CLASS_DOC.WEEK && !theme) return { need: 'theme', message: 'Bấm Soạn ở kế hoạch giáo dục chủ đề, nhập rồi Lưu trước.' };
   // EDU-14 (Tiền 13/11/2026): tuần chưa có tên chủ đề nhánh thì chưa lập kế hoạch tuần; BE chặn lại khi lưu (7112)
   if (kind === CLASS_DOC.WEEK && weekStart && yearPlan) {
     const branchDoc = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlanId) || null;
@@ -509,7 +570,7 @@ export const cardText = (card) => (card.legacy || !card.slot ? card.name : `${sl
 export const pickOf = (a, cornerId) => ({ id: a.id, cardId: a.id, goalIds: a.goalIds, text: a.text, ...(cornerId ? { cornerId } : {}) });
 
 /**
- * Hoạt động gợi ý cho kế hoạch tuần từ thẻ của kế hoạch chủ đề: [{ id, card, goalIds, goalNos, goalId, goalNo, slots, text }].
+ * Hoạt động gợi ý cho kế hoạch tuần từ thẻ của kế hoạch chủ đề: [{ id, card, goalIds, goalNos, goalLabels, goalId, goalNo, slots, text }].
  * source: tài liệu kế hoạch chủ đề, hoặc rowOf(goal) → { activities } (bản cũ). MT ngoài chủ đề bị bỏ khỏi thẻ.
  */
 export function themeActivities(blocks, source, dayWeek = null) {
@@ -523,6 +584,7 @@ export function themeActivities(blocks, source, dayWeek = null) {
       card,
       goalIds,
       goalNos: goalIds.map((id) => byId.get(id).no),
+      goalLabels: goalIds.map((id) => byId.get(id).label ?? `MT${byId.get(id).no}`),
       goalId: goalIds[0] ?? null,
       goalNo: goalIds.length ? byId.get(goalIds[0]).no : null,
       slots: card.legacy ? slotsOf(headOf(card.name)) : card.slot ? [card.slot] : [],
@@ -553,6 +615,52 @@ export const contentLinesOf = (text) =>
     .split('\n')
     .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
     .filter(Boolean);
+
+/**
+ * BE:EDU-114 (Tiền 08/12/2026): hàng của ô Nội dung khi kẻ bảng theo dòng. `index` = chỉ số dòng có chữ (khớp contentRefs
+ * "goalId:i"), null với dòng trống. Đang soạn thì giữ dòng trống đang gõ dở và luôn có một dòng trống cuối để gõ thêm.
+ */
+export function contentRowsOf(text, editable) {
+  const raw = String(text || '')
+    .split('\n')
+    // Chỉ bỏ gạch đầu dòng; giữ dấu cách cuối để đang gõ không bị nuốt
+    .map((l) => l.replace(/^[\s\-–•+*]+/, ''));
+  let next = 0;
+  const rows = raw.map((t) => ({ text: t, index: t.trim() ? next++ : null }));
+  if (!editable) return rows.filter((r) => r.index != null).map((r) => ({ ...r, text: r.text.trim() }));
+  while (rows.length && !rows[rows.length - 1].text.trim()) rows.pop();
+  return [...rows, { text: '', index: null }];
+}
+
+/** Ghi lại một hàng (theo vị trí trong contentRowsOf đang soạn) vào chữ ô Nội dung dạng "- dòng"; không cho xuống dòng trong một hàng. */
+export function setContentRow(editableRows, at, value) {
+  const lines = editableRows.map((r, i) => (i === at ? String(value).replace(/\s*\n\s*/g, ' ') : r.text));
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return lines.map((l) => (l.trim() ? `- ${l.trimStart()}` : '')).join('\n');
+}
+
+/**
+ * Sửa một hàng làm đổi chỉ số dòng có chữ (gõ vào dòng trống giữa, xóa hết chữ một dòng) ⇒ dời contentRefs "goalId:i"
+ * của thẻ theo vị trí hàng; dòng bị xóa chữ thì bỏ ref tới nó. Không đổi gì ⇒ trả lại đúng mảng cũ.
+ */
+export function remapContentRefs(cards, goalId, before, after) {
+  const prefix = `${goalId}:`;
+  const map = new Map(before.filter((r) => r.index != null).map((r) => [r.index, after[before.indexOf(r)]?.index ?? null]));
+  let changed = false;
+  const next = cards.map((c) => {
+    const refs = c.contentRefs || [];
+    if (!refs.some((x) => x.startsWith(prefix))) return c;
+    const out = refs.flatMap((x) => {
+      if (!x.startsWith(prefix)) return [x];
+      const i = map.get(Number(x.slice(prefix.length)));
+      return i == null ? [] : [`${prefix}${i}`];
+    });
+    if (out.join('|') === refs.join('|')) return c;
+    changed = true;
+    return { ...c, contentRefs: out };
+  });
+  return changed ? next : cards;
+}
 
 /** Gợi ý cho một dòng của kế hoạch tuần (FR-019): thẻ đúng loại giờ trước, các thẻ khác (cả "chưa rõ") ở nhóm "Khác". */
 export const activitiesForRow = (activities, rowKey) => [
@@ -658,7 +766,7 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
   ];
   const mtAims = (key) =>
     goalsOf(key)
-      .map((g) => `- MT${g.no}: ${g.text}`)
+      .map((g) => `- ${g.label ?? `MT${g.no}`}: ${g.text}`)
       .join('\n');
   const steps = (items) => items.map((t, n) => `Hoạt động ${n + 1}: ${t}`).join('\n');
   const bullets = (items) => items.map((t) => `- ${t}`).join('\n');
@@ -734,12 +842,47 @@ const normText = (s) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+/** Dòng của một ô kế hoạch tuần (Tiền 08/12/2026): đang soạn giữ dòng trống giữa và luôn có một dòng trống cuối để gõ thêm. */
+export function cellLinesOf(text, editable) {
+  const lines = String(text || '').split('\n');
+  if (!editable) return lines.filter((l) => l.trim());
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return [...lines, ''];
+}
+
+/** Ghi lại dòng thứ k (theo cellLinesOf đang soạn); value có xuống dòng (dán nhiều dòng) thì thành nhiều dòng. */
+export function setCellLine(lines, k, value) {
+  const next = lines
+    .map((l, i) => (i === k ? String(value) : l))
+    .join('\n')
+    .split('\n');
+  while (next.length && !next[next.length - 1].trim()) next.pop();
+  return next.join('\n');
+}
+
+/** Chèn dòng trống ngay dưới dòng k. */
+export const insertCellLine = (lines, k) => [...lines.slice(0, k + 1), '', ...lines.slice(k + 1)].join('\n');
+
+/** Lượt xếp ứng với một dòng: dòng đã gán tay (p.line) trùng, hoặc dòng chứa nội dung của thẻ (cả phần sau "Môn:"). */
+export function picksOfLine(picks, line) {
+  const t = normText(line);
+  if (!t) return [];
+  return picks.filter((p) => {
+    if (p.line && normText(p.line) === t) return true;
+    const b = activityBody(p.text || '');
+    const c = b.indexOf(':');
+    return [b, c > 0 ? b.slice(c + 1) : ''].map(normText).some((x) => x && (x === t || (x.length >= 6 && ` ${t} `.includes(` ${x} `))));
+  });
+}
+
+/** Gán thẻ cho một dòng, giữ chữ cô viết: bỏ lượt cũ của dòng đó, thêm lượt mới nhớ dòng. */
+export const assignLine = (picks, line, pick) => [...picks.filter((p) => !picksOfLine([p], line).length), { ...pick, line: line.trim() }];
+
 /**
  * Ô gõ tay (không chọn gợi ý): thẻ của kế hoạch chủ đề có nội dung nằm trong chữ của ô thì tự nhớ như đã chọn, để kế hoạch
  * ngày và đánh giá trẻ có đúng MT. Một thẻ xếp được nhiều ô, nhiều tuần (FR-009).
  */
 export function linkTypedActivities(doc, activities, canEditCell = () => true) {
-  if (!activities.length) return doc;
   weekRows().forEach((r) => {
     const g = rowCell(doc, r);
     const merged = r.canMerge && g.allWeek;
@@ -752,9 +895,15 @@ export function linkTypedActivities(doc, activities, canEditCell = () => true) {
     cells.forEach(([day, text]) => {
       if (!canEditCell(day)) return;
       const t = ` ${normText(text)} `;
-      if (!t.trim()) return;
       const key = cellKey(r.key, day);
-      const list = doc.picks?.[key] || [];
+      // Bỏ hoạt động khỏi ô bằng cách xóa chữ (Tiền 08/12/2026): chữ không còn ⇒ MT của nó cũng bỏ; sửa chữ ⇒ mất MT tới khi khớp lại
+      const kept = (doc.picks?.[key] || []).filter((p) => {
+        const body = normText(activityBody(p.text || ''));
+        return !!p.cornerId || body.length < 6 || t.includes(` ${body} `) || (!!p.line && t.includes(` ${normText(p.line)} `));
+      });
+      if (doc.picks?.[key] && kept.length !== doc.picks[key].length) doc.picks[key] = kept;
+      if (!t.trim()) return;
+      const list = kept;
       const add = activitiesForRow(activities, r.key).filter((a) => {
         const body = normText(activityBody(a.text));
         // Cô đã bỏ MT này khỏi ô (unlinked) thì không tự gắn lại

@@ -51,7 +51,7 @@ export function SourceItemMark({ itemKind, itemId, reviewItems = [], newItems = 
   const review = reviewItems.find((item) => item.itemKind === itemKind && String(item.itemId) === String(itemId) && !item.resolved);
   if (review)
     return (
-      <div className="text-danger text-xs" role="note">
+      <div className="text-danger text-sm" role="note">
         {itemKind === 'CONTENT' && review.reason === 'SOURCE_CHANGED'
           ? 'Cần kiểm tra dấu tích chủ đề'
           : `Cần rà soát: ${sourceReason(review.reason)}`}

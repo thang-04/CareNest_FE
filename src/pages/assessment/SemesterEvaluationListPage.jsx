@@ -426,7 +426,7 @@ export default function SemesterEvaluationListPage() {
                 {detail.domain?.goals.map((g) => (
                   <tr key={g.goalId}>
                     <td>
-                      MT{g.goalNo} · {g.text}
+                      {g.label ?? `MT${g.goalNo}`} · {g.text}
                       {g.sourceClassName && <span className="muted"> (lớp {g.sourceClassName})</span>}
                     </td>
                     <td className="center">

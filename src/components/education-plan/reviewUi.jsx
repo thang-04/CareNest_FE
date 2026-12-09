@@ -44,6 +44,7 @@ export function ActionsMenu({ items, className = 'btn btn--sm btn--outline-prima
  *   (sendBlocked, không có quyền) thì bấm vẫn được nhưng chỉ hiện thông báo lý do, không mờ nút.
  * - menu (Tiền 14/11/2026): gom gửi duyệt vào một nút "Thao tác" mở danh sách; menu.before/after là các mục khác của
  *   trang (dạng mục RowMenu) đứng trước/sau theo trình tự thao tác. Trả lại / Duyệt luôn là nút riêng (Tiền 18/11/2026).
+ * - iconOnly (Tiền 06/12/2026): nút Trả lại / Duyệt chỉ hiện biểu tượng (dòng bảng trang Duyệt); chữ ở title, aria-label.
  */
 export function ReviewActions({
   name,
@@ -63,6 +64,7 @@ export function ReviewActions({
   unsaved = false,
   onSave,
   menu = null,
+  iconOnly = false,
 }) {
   const [action, setAction] = useState(null);
   const [blocked, setBlocked] = useState(null);
@@ -165,13 +167,27 @@ export function ReviewActions({
         </button>
       )}
       {can.reject && (
-        <button type="button" className={btn('btn--outline-danger')} onClick={() => open('reject')}>
-          <Undo2 size={16} aria-hidden /> Trả lại
+        <button
+          type="button"
+          className={btn('btn--outline-danger')}
+          title={iconOnly ? titles.reject : undefined}
+          aria-label={iconOnly ? titles.reject : undefined}
+          onClick={() => open('reject')}
+        >
+          <Undo2 size={16} aria-hidden />
+          {!iconOnly && ' Trả lại'}
         </button>
       )}
       {can.approve && (
-        <button type="button" className={btn(variant)} onClick={() => open('approve')}>
-          <Check size={16} aria-hidden /> {approveLabel}
+        <button
+          type="button"
+          className={btn(variant)}
+          title={iconOnly ? titles.approve : undefined}
+          aria-label={iconOnly ? titles.approve : undefined}
+          onClick={() => open('approve')}
+        >
+          <Check size={16} aria-hidden />
+          {!iconOnly && ` ${approveLabel}`}
         </button>
       )}
       {action && (

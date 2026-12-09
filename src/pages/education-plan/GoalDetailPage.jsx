@@ -66,6 +66,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     refreshGoal,
     unlockGoal,
     eduConfig,
+    yearOption,
   } = useEducationPlan();
   const goals = allGoals.filter((g) => levelOf(g) === planLevel);
   const [preview, setPreview] = useState(null);
@@ -211,8 +212,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
       return null;
     }
     setActionError('');
-    if (sending && g.durationPolicySnapshot?.mode === 'BOUNDED') {
-      const limits = g.durationPolicySnapshot;
+    // BE:EDU-56 số tuần cố định, BE trả qua cấu hình
+    if (sending && eduConfig?.durationPolicy) {
+      const limits = eduConfig.durationPolicy;
       const issue =
         (g.themes || []).map((t) => durationRangeIssue(t, g.breaks || [], limits.theme, `Chủ đề "${t.name || t.abbr}"`)).find(Boolean) ||
         branchScheduleIssue(g.branchTemplates || [], g.breaks || [], limits.branch);
@@ -438,6 +440,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           newItems={g.newItems}
           hideGoals={annual}
           fixedFields={!annual}
+          semesters={annual ? yearOption : null}
           branchTemplates={g.branchTemplates || []}
           themes={themes}
           breaks={g.breaks || []}
