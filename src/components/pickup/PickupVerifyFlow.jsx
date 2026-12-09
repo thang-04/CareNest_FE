@@ -106,6 +106,7 @@ export function PickupPhotoFlow({ childId, onDone, fullDayPickupFrom = '15:00' }
       onDone?.();
     } catch (err) {
       if (err.details) setErrors(err.details);
+      if (err.details?.guardianPosition) setGuardian(null);
       toast.error(err, 'Không ghi nhận được kết quả');
     } finally {
       setBusy(false);
@@ -158,9 +159,13 @@ export function PickupPhotoFlow({ childId, onDone, fullDayPickupFrom = '15:00' }
                       <div className="fw-600">{g.fullName}</div>
                       <div className="text-sm muted">{g.relation}</div>
                     </div>
-                    <button className="btn btn--outline-primary btn--block" onClick={() => setGuardian(g)}>
-                      <ThumbsUp size={16} /> Khớp ảnh – trả trẻ
-                    </button>
+                    {g.photoUrl ? (
+                      <button className="btn btn--outline-primary btn--block" onClick={() => setGuardian(g)}>
+                        <ThumbsUp size={16} /> Khớp ảnh – trả trẻ
+                      </button>
+                    ) : (
+                      <p className="text-sm muted">Chưa có ảnh để đối chiếu. Dùng nút “Gọi phụ huynh” để xác nhận.</p>
+                    )}
                   </div>
                 ))}
               </div>

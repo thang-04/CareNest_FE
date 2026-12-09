@@ -170,8 +170,13 @@ export const pickupMockRepository = {
       const errors = validatePickupResult(form);
       if (Object.keys(errors).length) throw new ApiError(422, Object.values(errors)[0], errors);
       // Photo match is only possible against a registered guardian (GBR-CP-03).
-      if (form.verification === 'PHOTO_MATCH' && !(child.guardians || []).some((g) => g.fullName === form.pickupPersonName.trim()))
-        throw new ApiError(422, 'Người đón không có trong danh sách phụ huynh đã đăng ký ảnh. Hãy gọi điện xác nhận với phụ huynh.');
+      if (form.verification === 'PHOTO_MATCH') {
+        const guardian = (child.guardians || []).find((g) => g.fullName === form.pickupPersonName.trim());
+        if (!guardian)
+          throw new ApiError(422, 'Người đón không có trong danh sách phụ huynh đã đăng ký ảnh. Hãy gọi điện xác nhận với phụ huynh.');
+        // PCK-03: như BE, phụ huynh chưa có ảnh trên hồ sơ trẻ thì không khớp ảnh được
+        if (!guardian.photoUrl) throw new ApiError(422, 'Phụ huynh chưa có ảnh trên hồ sơ trẻ. Hãy gọi điện xác nhận với phụ huynh.');
+      }
       const today = todayInput();
       const att = attendanceOf(db, child.id, today);
       if (att?.status !== PRESENT)
