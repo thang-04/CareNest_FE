@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useReceiptOrigin } from '@/hooks/kitchen/useReceiptOrigin';
 import { Download, Plus } from '@/components/ui/icons';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
-import { Button, EmptyState, ErrorState, LoadingState, SelectField } from '@/components';
+import { Button, DEFAULT_PAGE_SIZE, EmptyState, ErrorState, LoadingState, Pagination, paginate, SelectField } from '@/components';
+import { SearchSubmit } from '@/components/ui/SearchSubmit';
+import { clampPage, filterReceiptsByKeyword } from '@/utils/kitchen/listFilters';
 import { KbOptionalDateFilter } from '@/components/kitchen/KitchenFilters';
 import { ReceiptStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { useCanManageStock, useReceipts } from '@/hooks/kitchen/useDryStock';
@@ -16,8 +18,17 @@ export function StockReceiptsTab({ campusId }) {
   const navigate = useNavigate();
   const origin = useReceiptOrigin();
   const canManage = useCanManageStock(campusId);
-  const [filters, setFilters] = useState({ status: '', from: '', to: '' });
-  const receipts = useReceipts({ campusId, ...filters });
+  const [filters, setFilters] = useState({ status: '', from: '', to: '', q: '' });
+  const [page, setPage] = useState(1);
+  const { q, ...serverFilters } = filters;
+  const receipts = useReceipts({ campusId, ...serverFilters });
+  const changeFilter = (patch) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setPage(1);
+  };
+  const filtered = filters.status || filters.from || filters.to || q;
+  const rows = filterReceiptsByKeyword(receipts.data, q);
+  const safePage = clampPage(page, rows.length, DEFAULT_PAGE_SIZE);
   const create = (
     <Link className="btn btn--primary" to={`/kitchen/stock-receipts/new?campusId=${campusId}`} state={origin}>
       <Plus size={16} /> Lập phiếu nhập
@@ -27,13 +38,11 @@ export function StockReceiptsTab({ campusId }) {
   let body;
   if (receipts.error) body = <ErrorState error={receipts.error} onRetry={receipts.reload} />;
   else if (receipts.loading || !receipts.data) body = <LoadingState />;
-  else if (!receipts.data.length)
+  else if (!rows.length)
     body = (
       <EmptyState
         title="Chưa có phiếu nhập kho"
-        description={
-          filters.status || filters.from || filters.to ? 'Không có phiếu khớp bộ lọc.' : 'Lập phiếu khi nhận hàng khô từ nhà cung cấp.'
-        }
+        description={filtered ? 'Không có phiếu khớp bộ lọc.' : 'Lập phiếu khi nhận hàng khô từ nhà cung cấp.'}
         action={canManage && create}
       />
     );
@@ -51,7 +60,7 @@ export function StockReceiptsTab({ campusId }) {
             </tr>
           </thead>
           <tbody>
-            {receipts.data.map((r) => (
+            {paginate(rows, safePage).map((r) => (
               <tr
                 key={r.id}
                 className="row-click"
@@ -68,6 +77,7 @@ export function StockReceiptsTab({ campusId }) {
             ))}
           </tbody>
         </table>
+        <Pagination page={safePage} total={rows.length} onChange={setPage} unit="phiếu" />
       </div>
     );
 
@@ -75,7 +85,7 @@ export function StockReceiptsTab({ campusId }) {
     exportWithPreview(
       [
         ['Ngày nhập', 'Nhà cung cấp', 'Số mặt hàng', 'Tổng tiền', 'Trạng thái'],
-        ...(receipts.data || []).map((r) => [
+        ...rows.map((r) => [
           formatDate(r.receivedDate),
           r.supplierName,
           r.lines.length,
@@ -89,12 +99,12 @@ export function StockReceiptsTab({ campusId }) {
   return (
     <section className="card">
       <div className="card__body kb-toolbar kb-toolbar--card">
-        <Button className="kb-export" icon={Download} onClick={exportCsv} disabled={!receipts.data?.length}>
+        <Button className="kb-export" icon={Download} onClick={exportCsv} disabled={!rows.length}>
           Xuất Excel
         </Button>
         <label className="date-filter">
           Trạng thái
-          <SelectField className="select" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}>
+          <SelectField className="select" value={filters.status} onChange={(e) => changeFilter({ status: e.target.value })}>
             <option value="">Tất cả</option>
             {Object.entries(RECEIPT_STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
@@ -103,14 +113,10 @@ export function StockReceiptsTab({ campusId }) {
             ))}
           </SelectField>
         </label>
-        <KbOptionalDateFilter
-          label="Từ ngày"
-          value={filters.from}
-          max={filters.to}
-          onChange={(from) => setFilters((f) => ({ ...f, from }))}
-        />
-        <KbOptionalDateFilter label="Đến ngày" value={filters.to} min={filters.from} onChange={(to) => setFilters((f) => ({ ...f, to }))} />
-        <Button disabled={!filters.status && !filters.from && !filters.to} onClick={() => setFilters({ status: '', from: '', to: '' })}>
+        <KbOptionalDateFilter label="Từ ngày" value={filters.from} max={filters.to} onChange={(from) => changeFilter({ from })} />
+        <KbOptionalDateFilter label="Đến ngày" value={filters.to} min={filters.from} onChange={(to) => changeFilter({ to })} />
+        <SearchSubmit value={q} placeholder="Tìm nhà cung cấp" label="Tìm nhà cung cấp" onSearch={(next) => changeFilter({ q: next })} />
+        <Button disabled={!filtered} onClick={() => changeFilter({ status: '', from: '', to: '', q: '' })}>
           Đặt lại bộ lọc
         </Button>
       </div>

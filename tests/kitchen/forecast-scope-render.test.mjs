@@ -27,7 +27,9 @@ const DateInput = ({value}) => <input aria-label="Ngày" value={value} readOnly 
 const formatQty = String, isIsoDate = () => true;`,
 );
 const bindings = `${fixture}
-import {KbCampusFilter, KbDateFilter} from ${JSON.stringify(filters.url)};
+import {KbCampusFilter, KbDateFilter, KbOptionalDateFilter} from ${JSON.stringify(filters.url)};
+const SelectField = ({value, children, onChange}) => <select value={value} onChange={onChange}>{children}</select>;
+const useFilterParams = (d) => [d, () => {}, () => {}, []], clampPage = (p) => p, filterForecasts = (rows) => rows || [], DEFAULT_PAGE_SIZE = 8;
 const useNavigate = () => () => {}, useSearchParams = () => [new URLSearchParams()];
 const useAuth = () => ({user:{id:'vp'}}), useStockCampus = () => campus;
 const usePageReadOnly = () => ({}), canManageForecastAt = () => true;
@@ -63,6 +65,8 @@ test('campus forecast list actually renders the whole-school filter option', () 
   );
   assert.match(html, /<option value="all">Cả trường<\/option>/);
   assert.match(html, /<option value="1" selected="">Cơ sở 1<\/option>/);
+  assert.match(html, /<option value="current">Đang dùng cho kiểm nhận<\/option>/);
+  assert.match(html, /<option value="replaced">Đã thay thế<\/option>/);
 });
 
 test('whole-school page renders all selected and both campus options even while loading forecasts', () => {
@@ -73,7 +77,9 @@ test('whole-school page renders all selected and both campus options even while 
 });
 
 test('whole-school page opened with a campus selects that campus in the filter', () => {
-  const html = renderToStaticMarkup(createElement(school.SchoolForecastWorkspace, { date: '2026-12-02', week: '2026-11-30', campusId: '2' }));
+  const html = renderToStaticMarkup(
+    createElement(school.SchoolForecastWorkspace, { date: '2026-12-02', week: '2026-11-30', campusId: '2' }),
+  );
   assert.match(html, /<option value="2" selected="">/);
   assert.doesNotMatch(html, /<option value="all" selected="">/);
 });
