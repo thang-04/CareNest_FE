@@ -14,7 +14,15 @@ import { Card, Field, History, Modal, Notice, fmtDateTime } from '@/components/e
 export const SIGNER_SHORT = { TEAM_LEADER: 'Tổ trưởng', VICE_PRINCIPAL: 'Phó HT', PRINCIPAL: 'Hiệu trưởng' };
 
 /** Lần trả lại gần nhất trong lịch sử (tone 'err'). */
-export const lastRejection = (history) => [...(history || [])].reverse().find((h) => h.tone === 'err') || null;
+// Lần trả lại chỉ còn hiệu lực khi sau đó chưa có gửi duyệt/duyệt/ban hành/tạo phiên bản điều chỉnh; bản điều chỉnh chép lịch sử cũ nên không được hiện lại lời trả lại đã xử lý
+const RESOLVED = /^(SUBMIT|APPROVE|ISSUE|CREATE_VERSION|REVISE|REVISE_FUTURE)$|gửi duyệt|duyệt|ban hành|điều chỉnh/i;
+export const lastRejection = (history) => {
+  const items = history || [];
+  const at = items.findLastIndex((h) => h.tone === 'err');
+  if (at < 0) return null;
+  const resolved = items.slice(at + 1).some((h) => h.tone === 'ok' || RESOLVED.test(h.code || '') || RESOLVED.test(h.action || ''));
+  return resolved ? null : items[at];
+};
 
 /**
  * Nút "Thao tác" mở danh sách thao tác của trang (mục dạng RowMenu). Chỉ gom khi có từ 3 thao tác; tối đa 2 thì hiện
