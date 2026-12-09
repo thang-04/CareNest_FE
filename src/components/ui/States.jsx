@@ -40,11 +40,14 @@ export function SkeletonRows({ rows = 5, cols = 6 }) {
   );
 }
 
-/** Màn trống (X2): tranh vẽ nhỏ chọn ngẫu nhiên (ổn định trong ngày theo tiêu đề); prop `icon` cũ được bỏ qua. */
-export function EmptyState({ title = 'Chưa có dữ liệu', description, action }) {
+/**
+ * Màn trống (X2): tranh vẽ nhỏ chọn ngẫu nhiên (ổn định trong ngày theo tiêu đề); prop `icon` cũ được bỏ qua.
+ * `size="sm"`: bản gọn cho chỗ hẹp (dropdown, panel); bỏ trống giữ nguyên cỡ cũ.
+ */
+export function EmptyState({ title = 'Chưa có dữ liệu', description, action, size }) {
   const { emptySceneUrl } = useAppearance();
   return (
-    <div className="state">
+    <div className={size === 'sm' ? 'state state--sm' : 'state'}>
       <div className="state__art" style={{ '--empty-scene': `url('${emptySceneUrl(title)}')` }} aria-hidden="true" />
       <div className="state__title">{title}</div>
       {description && <div className="state__desc">{description}</div>}

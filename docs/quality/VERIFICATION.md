@@ -294,6 +294,7 @@ Lệnh chuẩn: `node scripts/verify.mjs` — chưa có code (`package.json`) �
 | Bug đã sửa | Output test **fail trước fix** + **pass sau fix** (chưa có test runner ⇒ bước kiểm tay ghi rõ, trình duyệt) |
 | Khớp contract BE | Đối chiếu `BE:docs/api/openapi.yaml` (snapshot BE khóa bằng test) + source DTO BE, dẫn `file:line` |
 | Chạy trên trình duyệt | Bước + kết quả `x/y`, môi trường (BE thật hay mock) |
+| Hộp thoại vừa nội dung (đổi/thêm modal, rà UI) | `node scripts/audit-modal-fit.mjs --url <dev server>` → `audit-modal-fit: đo N hộp, 0 lỗi`; đo trong hộp, không chỉ "trang không tràn ngang" (`UI_CARD.md` luật 19) |
 | AI layer nhất quán | `node scripts/check-ai-layer.mjs` exit 0 |
 
 ## Báo cáo cuối task

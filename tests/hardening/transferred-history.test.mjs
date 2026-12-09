@@ -60,6 +60,11 @@ test('nhãn: khoảng học lớp cũ, điểm danh nửa buổi, người ghi',
   assert.equal(recordedText({}), '');
 });
 
+test('tên lớp BE trả đã có chữ "Lớp" ⇒ không lặp "Lớp Lớp"', () => {
+  assert.equal(stayText({ className: 'Lớp Mầm 1', from: '2026-09-01', to: '2026-10-15' }), 'Học lớp Mầm 1 từ 01/09 đến 15/10');
+  assert.equal(recordedText({ className: 'Lớp Mầm 1', name: 'Cô B' }), 'Lớp Mầm 1, người ghi Cô B');
+});
+
 test('BE không trả trẻ ⇒ danh sách rỗng (màn không hiện khung)', () => {
   assert.deepEqual(historyChildren(null), []);
   assert.deepEqual(historyChildren({ children: [] }), []);

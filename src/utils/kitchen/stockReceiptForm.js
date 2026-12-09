@@ -49,7 +49,7 @@ export const autoLotNo = (receivedDate, foodCode) => {
   return m && code ? `L${m[1].slice(2)}${m[2]}${m[3]}-${code}` : '';
 };
 
-/** Số lô gợi ý chưa bị dùng: `base`, rồi `base-2`, `base-3`…; `taken` = tập số lô (chữ thường) đã có của cùng thực phẩm. */
+/** Số lô gợi ý chưa bị dùng: `base`, rồi `base-2`, `base-3`…; `taken` = tập số lô (chữ thường) đã có trong kho hoặc trên phiếu. */
 export const uniqueLotNo = (base, taken) => {
   if (!base) return '';
   let candidate = base;
@@ -62,6 +62,24 @@ export const isAutoLotNo = (lotNo, base) =>
   !!base && (lotNo === base || (String(lotNo).startsWith(`${base}-`) && /^\d+$/.test(String(lotNo).slice(base.length + 1))));
 
 const blank = (v) => v === '' || v == null;
+
+/**
+ * NUT-11: số lô định danh một lô trong kho điểm trường, kể cả khác thực phẩm ⇒ dòng sau trùng số lô dòng trước (không phân biệt
+ * hoa thường) bị báo lỗi. `lotLine` chọn dòng thành lô (kiểm nhận: dòng không đạt không vào kho). BE kiểm lại cả lô đã có trong kho.
+ */
+export const duplicateLotErrors = (lines, lotLine = () => true) => {
+  const errors = {};
+  const seen = new Set();
+  lines.forEach((line, i) => {
+    const key = String(line.lotNo || '')
+      .trim()
+      .toLowerCase();
+    if (!key || !lotLine(line)) return;
+    if (seen.has(key)) errors[`lines.${i}.lotNo`] = 'Số lô trùng với dòng khác trên phiếu';
+    seen.add(key);
+  });
+  return errors;
+};
 
 /** Lỗi theo ô: { campusId, supplierId, receivedDate, lines, 'lines.0.purchaseQty', … }. Rỗng = đủ để gửi. */
 export const validateReceiptForm = (form) => {
@@ -79,7 +97,7 @@ export const validateReceiptForm = (form) => {
     if (blank(line.purchaseQty) || !(Number(line.purchaseQty) > 0)) errors[`lines.${i}.purchaseQty`] = 'Nhập số lượng lớn hơn 0';
     if (blank(line.unitPrice) || !(Number(line.unitPrice) >= 0)) errors[`lines.${i}.unitPrice`] = 'Nhập đơn giá';
   });
-  return errors;
+  return { ...duplicateLotErrors(form.lines), ...errors };
 };
 
 // Tên ô trong lỗi BE (lines[0].quantity) -> ô trên form (lines.0.purchaseQty)

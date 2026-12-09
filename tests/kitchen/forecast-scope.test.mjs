@@ -41,3 +41,14 @@ test('date-only context resolves its own week, invalid query dates fall back to 
   const url = parse('all', { date: 'bad', week: '2026-02-30', today: '2026-11-30' });
   assert.equal(url.searchParams.get('date'), '2026-11-30');
 });
+
+test('whole-school campus filter stays on the school workspace and keeps the period', () => {
+  const context = { week: '2026-12-07', date: '2026-12-09', today: '2026-11-30', school: true };
+  for (const scope of ['all', '1', '2']) {
+    const url = parse(scope, context);
+    assert.equal(url.searchParams.get('scope'), 'school');
+    assert.equal(url.searchParams.get('campusId'), scope);
+    assert.equal(url.searchParams.get('week'), context.week);
+    assert.equal(url.searchParams.get('date'), context.date);
+  }
+});

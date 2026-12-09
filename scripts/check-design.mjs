@@ -105,6 +105,28 @@ export const CHECKS = {
     skip: /^components\/ui\//,
     re: /\bdownloadXlsx\(/g,
   },
+  printModalSize: {
+    label: 'hộp xem trước bản in (.print-modal) phải dùng size="print" — co theo tờ giấy, mở 100% (UI_CARD "Cỡ hộp")',
+    ext: /\.jsx$/,
+    skip: /^components\/ui\//,
+    count(text) {
+      let n = 0;
+      for (const m of text.matchAll(/<Modal\b/g)) {
+        // Thuộc tính có JSX lồng (footer={<… />}) ⇒ đọc tới dấu > ngoài mọi ngoặc nhọn {}
+        let depth = 0;
+        let end = m.index + 6;
+        for (; end < text.length; end++) {
+          const c = text[end];
+          if (c === "{") depth++;
+          else if (c === "}") depth--;
+          else if (c === ">" && depth === 0) break;
+        }
+        const attrs = text.slice(m.index, end);
+        if (/className="[^"]*\bprint-modal\b/.test(attrs) && !/\bsize="print"/.test(attrs)) n++;
+      }
+      return n;
+    },
+  },
   localDateHelper: {
     label: "tự viết addDays/toIso/todayIso — thêm một lần vào utils/format.js rồi dùng chung",
     ext: /\.jsx?$/,

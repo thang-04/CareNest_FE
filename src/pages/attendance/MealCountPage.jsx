@@ -14,14 +14,13 @@ import { CampusFilter } from '@/components/ui/CampusFilter';
 import { DonutChart } from '@/components/charts/MiniCharts';
 import { ClassDateBar } from '@/components/attendance/ClassDateBar';
 import { SelectField } from '@/components/form/Field';
-import { useAttendanceClasses, useMealCounts } from '@/hooks/attendance/useAttendance';
+import { useAttendanceClasses, useAttendanceYear, useMealCounts } from '@/hooks/attendance/useAttendance';
 import { useAgeGroupOptions } from '@/hooks/attendance/useAgeGroupOptions';
 import { useYearCampuses } from '@/hooks/useYearCampuses';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { confirmMealCount } from '@/services/attendance/attendanceService';
 import { ROLES } from '@/models/User';
 import { MEAL_COUNT_TITLE, MEAL_SESSION_LABELS, MEAL_COUNT_STATUS_LABELS } from '@/models/attendance/attendanceConstants';
-import { schoolToday } from '@/utils/attendance/attendanceTime';
 import { attendanceCrumbs } from '@/utils/attendance/breadcrumbs';
 import { dayBySession, dayRegister } from '@/utils/attendance/mealRegister';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
@@ -91,7 +90,8 @@ export default function MealCountPage() {
   const { schoolYear } = useSchoolYear();
   const md = useMasterData(schoolYear);
   const [params, setParams] = useSearchParams();
-  const today = schoolToday();
+  // Năm đã kết thúc thì mặc định ngày cuối năm đó, không phải hôm nay
+  const { defaultDate: today } = useAttendanceYear();
   const date = params.get('date') || today;
   const { data, loading, error, reload } = useMealCounts(date);
   const [confirming, setConfirming] = useState(null);

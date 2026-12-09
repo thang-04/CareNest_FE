@@ -6,7 +6,6 @@ import { saveFood } from '@/services/menu-planning/menuPlanningService';
 import { validateFood, hasErrors } from '@/utils/menu-planning/menuPlanningValidation';
 import { foodUnits, selectNewFoodBaseUnit, selectNewFoodPurchaseUnit } from '@/utils/menu-planning/foodUnits';
 import { MICRONUTRIENTS } from '@/models/menu-planning/menuPlanningConstants';
-import { todayInput } from '@/utils/format';
 
 const EMPTY = {
   name: '',
@@ -19,8 +18,7 @@ const EMPTY = {
   stockUnitSize: 1000,
   unitPrice: '',
   supplierId: '',
-  // Chỉ gửi khi sửa mà giá hoặc NCC đổi: ngày hiệu lực của mức giá mới và lý do (NUT-27)
-  effectiveFrom: '',
+  // Chỉ gửi khi sửa mà giá hoặc NCC đổi: lý do đổi giá (NUT-27)
   priceReason: '',
   wastePct: 0,
   favorite: false,
@@ -39,7 +37,6 @@ const toForm = (f) => ({
   unit: f.unit,
   unitPrice: f.unitPrice ?? '',
   supplierId: f.supplierId ?? '',
-  effectiveFrom: todayInput(),
   priceReason: '',
   origin: f.origin ?? '',
   nutrientSource: f.nutrientSource ?? '',
@@ -72,14 +69,13 @@ export function useFoodForm(id, { onSaved } = {}) {
   // Đã có lô/phiếu nhập: giữ nguyên tỷ lệ đã lưu, không tự đổi
   const locked = !!item?.unitsLocked;
   const payload = { ...form };
-  // Sửa mà giá hoặc NCC khác bản đã tải ⇒ BE thêm mức giá mới: cần ngày hiệu lực và lý do (NUT-27)
+  // Sửa mà giá hoặc NCC khác bản đã tải ⇒ BE đổi ngay và ghi lịch sử; hiện ô lý do (NUT-27)
   const priceChanged =
     !!id &&
     (String(form.unitPrice ?? '') !== String(initial.unitPrice ?? '') ||
       String(form.supplierId ?? '') !== String(initial.supplierId ?? ''));
   const errors = {
     ...validateFood({ ...payload, id }, others),
-    ...(priceChanged && !form.effectiveFrom ? { effectiveFrom: 'Chọn ngày hiệu lực' } : {}),
     ...serverErrors,
   };
   const show = (k) => (submitted || touched[k] ? errors[k] : undefined);

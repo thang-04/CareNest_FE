@@ -233,7 +233,7 @@ export default function FoodSampleQueuePage() {
       <Modal
         open={printing}
         onClose={() => setPrinting(false)}
-        size="xl"
+        size="print"
         className="print-modal"
         title="Sổ lưu và hủy mẫu thức ăn"
         footer={<PrintToolbar sheetRef={sheetRef} fileBase={`So_luu_mau_${from}_${to}`} onClose={() => setPrinting(false)} />}

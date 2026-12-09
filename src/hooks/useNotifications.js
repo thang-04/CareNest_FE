@@ -4,9 +4,10 @@ import { useAsync } from './useAsync';
 import { usePolling } from './usePolling';
 import { getNotificationFeed, markAllNotificationsRead, markNotificationRead } from '@/services/notificationService';
 
-export function useNotifications() {
+/** limit: số thông báo mới nhất lấy về (BE mặc định 50, tối đa 100); bỏ trống = mặc định của BE. */
+export function useNotifications({ limit } = {}) {
   const { user } = useAuth();
-  const { data, loading, error, reload } = useAsync(() => getNotificationFeed(user.id), [user?.id], {
+  const { data, loading, error, reload } = useAsync(() => getNotificationFeed(user.id, { limit }), [user?.id, limit], {
     refreshOnDataChange: true,
     enabled: !!user,
   });

@@ -40,7 +40,7 @@ export function DailyHealthHistoryModal({ open, child, date, history, loading, e
     <Modal
       open={open}
       title={`Sức khỏe trong ngày – ${childNameWithHistory(child?.childName || '', history?.historyStatus || child?.historyStatus)}`}
-      size="lg"
+      size="table"
       onClose={onClose}
       footer={
         <button className="btn" type="button" onClick={onClose}>

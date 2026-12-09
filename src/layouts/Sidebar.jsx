@@ -114,24 +114,21 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, w
     setOpen((o) => (o[label] ? {} : { [label]: true }));
   };
 
-  // Thông báo là module trong menu chính; tài khoản giữ trong khu Chung.
-  const isGeneral = (item) => item.key === 'system';
   // Mục liền nhau cùng `section` (vd. khu Bán trú) gom dưới một nhãn; mục không có section nằm dưới "Menu"
-  const sections = menu
-    .filter((item) => !isGeneral(item))
-    .reduce((acc, item) => {
-      const label = item.section || 'Menu';
-      if (acc.at(-1)?.label === label) acc.at(-1).items.push(item);
-      else acc.push({ label, items: [item] });
-      return acc;
-    }, []);
+  const sections = menu.reduce((acc, item) => {
+    const label = item.section || 'Menu';
+    if (acc.at(-1)?.label === label) acc.at(-1).items.push(item);
+    else acc.push({ label, items: [item] });
+    return acc;
+  }, []);
   const renderItem = (item) => {
     if (!item.children) {
       return (
         <NavLink
           key={item.label}
           to={item.to}
-          end={item.to === '/'}
+          // Link cấp 1 `exact` (vd. Điểm danh & báo ăn) không sáng cùng các màn con /attendance/*
+          end={item.to === '/' || !!item.exact}
           className={({ isActive }) => `nav-item ${isActive ? 'nav-item--active' : ''}`}
           title={item.label}
           onMouseEnter={prefetchItem(item.to)}
@@ -238,16 +235,6 @@ export function Sidebar({ role, collapsed, drawer = false, drawerOpen = false, w
             </nav>
           </Fragment>
         ))}
-        {menu.some(isGeneral) && (
-          <>
-            <div className="sidebar__label" aria-hidden="true">
-              Chung
-            </div>
-            <nav className="sidebar__nav" aria-label="Menu chung">
-              {menu.filter(isGeneral).map(renderItem)}
-            </nav>
-          </>
-        )}
       </div>
       <div className="sidebar__footer">
         <UserMenu collapsed={collapsed} />

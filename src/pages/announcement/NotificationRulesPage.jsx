@@ -74,6 +74,7 @@ export default function NotificationRulesPage() {
         </div>
         <DataTable
           rows={rows}
+          rowKey="type"
           loading={loading}
           error={error}
           onRetry={reload}

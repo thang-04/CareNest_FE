@@ -347,6 +347,10 @@
   --table-stripe: rgba(226, 242, 253, 0.45); /* bảng sọc xen kẽ (R3) */
   --table-preview-stripe: var(--neutral-50);
 
+  /* Dòng thông báo chưa đọc (NotificationItem): nền xanh nhạt để nhận ra ngay, đã đọc giữ nền trắng */
+  --notif-unread-bg: var(--color-primary-soft);
+  --notif-unread-bg-hover: var(--color-primary-soft-hover);
+
   --badge-radius: var(--radius-full); /* badge viên thuốc có icon + viền (B) */
 
   --sidebar-width: 284px; /* vừa nhãn dài nhất của menu ("Thực đơn & dinh dưỡng") + mũi tên */

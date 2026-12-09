@@ -16,19 +16,19 @@ import {
   rowItems,
   setDayNote,
   setDayOff,
+  DAY_NOTE_MAX,
 } from '@/utils/menu-planning/mealPlanGrid';
 import { LUNCH_TYPES } from '@/utils/menu-planning/weekGridLayout';
 import { Checkbox, TextField } from '@/components';
 
-const NOTE_MAX = 200;
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Bảng kế hoạch tuần của một khối như sổ thực đơn: cột là các thứ, mỗi bữa một dải tiêu đề, bữa trưa tách hàng theo loại món,
  * hàng cuối "Lưu ý về dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
  * `onEdit(fn)` nhận hàm biến đổi bản nháp; `editable` false ⇒ chỉ xem (đã công bố hoặc không có quyền sửa).
- * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `dayActions(day, index)`: mục menu "…" đầu cột ngày (Sửa ngày, Chép sang ngày…, Mở ở Cân đối khẩu phần) theo dạng `RowMenu`.
+ * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `holidays`: { [date]: tên đợt nghỉ năm học } — ngày đó hiện nhãn ngày lễ và khóa ô "Nghỉ" (trang đã tự đánh dấu nghỉ).
  */
 export function MealPlanGrid({
@@ -186,20 +186,20 @@ export function MealPlanGrid({
                         <StatusBadge tone="gray" label={`Nghỉ lễ · ${holidays[day.date]}`} />
                       </span>
                     )}
-                    {day.off &&
-                      (editable ? (
-                        <TextField
-                          className="input"
-                          maxLength={NOTE_MAX}
-                          placeholder="Lý do nghỉ"
-                          aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
-                          value={day.note}
-                          disabled={busy}
-                          onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
-                        />
-                      ) : (
-                        <span className="text-xs muted">Nghỉ{day.note ? `: ${day.note}` : ''}</span>
-                      ))}
+                    {day.off && !holidays[day.date] && !(editable && allowOff) && (
+                      <span className="text-xs muted">{day.note ? `Nghỉ · ${day.note}` : 'Nghỉ, không tổ chức ăn'}</span>
+                    )}
+                    {day.off && !holidays[day.date] && editable && allowOff && (
+                      // Lý do nghỉ thêm: phụ huynh và cân đối khẩu phần thấy lý do này
+                      <TextField
+                        value={day.note || ''}
+                        maxLength={DAY_NOTE_MAX}
+                        placeholder="Lý do nghỉ"
+                        aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
+                        disabled={busy}
+                        onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
+                      />
+                    )}
                     {editable && !day.off && templates?.length > 0 && (
                       // NUT-13: chọn mẫu một ngày ⇒ điền món của mẫu vào ngày này (trang hỏi trước nếu ngày đã có món)
                       <SearchSelect

@@ -26,7 +26,8 @@ Import từ `@/components` trừ khi cột "Từ" ghi khác.
 | Tab | `Tabs` | `@/components/ui/Tabs` |
 | Modal / form trong modal | `Modal` | `@/components` |
 | Hộp xác nhận (xóa, gửi, duyệt) | `ConfirmationModal` (tự khóa nút khi đang chạy) | `@/components` |
-| Đang tải / trống / lỗi ngoài bảng | `LoadingState`, `EmptyState`, `ErrorState` (tự xử lý 401/403/404) | `@/components` |
+| Đang tải / trống / lỗi ngoài bảng | `LoadingState`, `EmptyState` (chỗ hẹp: `size="sm"`), `ErrorState` (tự xử lý 401/403/404) | `@/components` |
+| Dòng thông báo (chuông, trang Thông báo) | `NotificationItem`, `NotificationSkeleton` | `@/components/ui/NotificationItem` |
 | Hiển thị HTML có định dạng từ BE, fallback chữ thường | `RichBody` (lọc HTML trước khi hiển thị) | `@/components` |
 | Che màn khi đang gửi | `SubmitOverlay` | `@/components` |
 | Thông báo kết quả | `useToast()` — lỗi: `toast.error(err, 'Tiêu đề')` | `@/contexts/ToastContext` |
@@ -72,6 +73,17 @@ Thiếu component ⇒ thêm vào `src/components/ui` (vùng dùng chung: in bả
     - `disabled` chỉ dùng khi đang gửi hoặc form chưa đủ dữ liệu.
     - Giờ, hạn, lý do lấy từ dữ liệu BE (`can*`, mốc giờ), không tự tính.
     - Màn có đầu trang viết tay (không dùng `PageHeader`) gọi `usePageReadOnly()` và tự đặt `<ReadOnlyTag />`; chưa làm thì `AreaGate` hiện dải chữ dự phòng.
+19. **Cỡ hộp theo nội dung** (user chốt 09/12/2026; hộp quá bé hay quá to, nội dung bị phóng đều là lỗi):
+
+    | Nội dung | `Modal size` |
+    | --- | --- |
+    | Xác nhận, 1–2 câu chữ | `ConfirmationModal` / `sm` |
+    | Form ≤8 ô | `md` (560px, một cột) |
+    | Form >8 ô, chi tiết nhiều khối | `lg` (860px, `form-grid` 2 cột) |
+    | Bảng ≥4 cột | `table` (rộng theo bảng 860–1280px) |
+    | Xem trước bản in (`PrintPaperFit`) | `print` + `className="print-modal"` (co theo tờ giấy, mở 100%, thanh thu phóng; `check-design` chặn) |
+
+    `xl`/`full` chỉ cho trình sửa thật sự rộng (Sửa ngày, Lập dự trù, biểu mẫu kiểm thực, `ImportDialog`). Bên trong hộp: 1–2 bản ghi ⇒ khối nhãn : giá trị thay bảng nhiều cột; không lặp thông tin đã có ở tiêu đề hộp; bảng theo luật bảng (một thông tin một cột). Kiểm trên app: `node scripts/audit-modal-fit.mjs --url <dev server>` (thêm tình huống khi làm hộp mới).
 
 ## 3. Tự kiểm trước khi báo xong
 
@@ -82,6 +94,7 @@ Thiếu component ⇒ thêm vào `src/components/ui` (vùng dùng chung: in bả
 - [ ] Nút Lưu đúng vị trí theo loại màn (luật 14); màn dài có nút ở cả đầu và cuối.
 - [ ] Danh sách: bấm dòng mở chi tiết, dùng được Tab/Enter; xuất Excel có xem trước; nhập tệp qua `ImportDialog`.
 - [ ] Mở màn ở 360, 768, 1440px: không tràn ngang; dùng được bằng bàn phím (Tab, Enter).
+- [ ] Hộp thoại: cỡ đúng luật 19; mở ở 1366 và 1920px không cuộn ngang trong hộp, không thừa khoảng trống lớn, bản in không tự phóng.
 - [ ] Thuật ngữ đúng `DESIGN.md` §10.2; không dữ liệu trẻ thật.
 - [ ] Component chung mới đã có trong `/ui-kit` và bảng mục 1.
 - [ ] Sửa `src/components/ui`, `src/styles/*.css`, layout, route/menu ⇒ đã in bản tác động (`node scripts/ai-layer/impact.mjs <file>`) và được người làm đồng ý.

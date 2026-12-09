@@ -9,15 +9,13 @@ import { MealDayChanges } from '@/components/menu-planning/MealDayChanges';
 // Hỗ trợ nhập liệu; BE vẫn kiểm lại độ dài lý do (P-39)
 const REASON_MIN = 10;
 const REASON_MAX = 500;
-const NOTE_MAX = 300;
 
 /**
- * Bước xác nhận sửa ngoại lệ một ngày đã công bố: xem món đổi, nhập lý do (bắt buộc) và ghi chú ngày. Lưu là có hiệu lực ngay,
+ * Bước xác nhận sửa ngoại lệ một ngày đã công bố: xem món đổi, nhập lý do (bắt buộc). Lưu là có hiệu lực ngay,
  * không qua duyệt; BE báo phụ huynh, bếp và tính lại trừ kho nếu ngày đã chốt suất. `error` là câu BE trả khi từ chối.
  */
-export function AmendDayDialog({ title, beforeItems, afterItems, initialNote, busy, error, onConfirm, onClose }) {
+export function AmendDayDialog({ title, beforeItems, afterItems, busy, error, onConfirm, onClose }) {
   const [reason, setReason] = useState('');
-  const [note, setNote] = useState(initialNote || '');
   const reasonLength = reason.trim().length;
 
   return (
@@ -31,13 +29,7 @@ export function AmendDayDialog({ title, beforeItems, afterItems, initialNote, bu
           <Button onClick={onClose} disabled={busy}>
             Quay lại
           </Button>
-          <Button
-            variant="primary"
-            icon={Save}
-            loading={busy}
-            disabled={reasonLength < REASON_MIN}
-            onClick={() => onConfirm({ reason, note })}
-          >
+          <Button variant="primary" icon={Save} loading={busy} disabled={reasonLength < REASON_MIN} onClick={() => onConfirm({ reason })}>
             Lưu thay đổi
           </Button>
         </>
@@ -69,7 +61,6 @@ export function AmendDayDialog({ title, beforeItems, afterItems, initialNote, bu
           onChange={(e) => setReason(e.target.value)}
           hint={`Ví dụ: nhà cung cấp hết hàng, thực phẩm không đạt. Tối thiểu ${REASON_MIN} ký tự (${reasonLength}/${REASON_MAX}).`}
         />
-        <TextAreaField label="Ghi chú ngày" rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>
   );

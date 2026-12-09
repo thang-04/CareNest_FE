@@ -14,7 +14,6 @@ import {
   getDishById,
   getDishes,
   getFoodById,
-  getFoodPrices,
   getActiveSuppliers,
   getFoods,
   getMenuAccess,
@@ -47,7 +46,6 @@ const itemHook = (loader) =>
 
 export const useFoods = listHook(getFoods);
 export const useFood = itemHook(getFoodById);
-export const useFoodPrices = itemHook((foodId) => getFoodPrices(foodId));
 export const useActiveSuppliers = listHook((_, user) => getActiveSuppliers(user));
 export const useDishes = listHook(getDishes);
 export const useDish = itemHook(getDishById);

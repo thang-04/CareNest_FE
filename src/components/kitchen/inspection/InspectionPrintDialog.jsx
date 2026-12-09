@@ -26,7 +26,7 @@ export function InspectionPrintDialog({ tab, date, campusName, data, sampleData,
     // Hộp vừa đủ xem tờ giấy (không toàn màn hình); `print-modal` để khi in tờ giấy không bị khung modal cắt. M4 nhãn in A4 dọc, các mẫu còn lại A4 ngang
     <Modal
       open
-      size={variant === 'label' ? 'lg' : 'xl'}
+      size="print"
       className="print-modal"
       title={`In / xuất · ${variants.find((v) => v.key === variant)?.label ?? INSPECTION_TAB_LABELS[tab]}`}
       onClose={onClose}

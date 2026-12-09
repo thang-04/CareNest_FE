@@ -100,7 +100,7 @@ export function CopyClassesModal({ open, onClose, target, years }) {
   return (
     <Modal
       open={open}
-      size="lg"
+      size="table"
       title={`Sao chép lớp vào năm học ${target?.name || ''}`}
       onClose={saving ? undefined : () => onClose(false)}
       footer={

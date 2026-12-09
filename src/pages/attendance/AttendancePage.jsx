@@ -371,7 +371,10 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     return () => clearTimeout(timer);
   }, [day]);
   // Ngày cũ sửa được khi PHT đã mở lại riêng lớp cho ngày đó
-  const editable = !!sheet?.canRecord && day?.schoolDay && !day.locked && (date === day.today || !!day.unlock);
+  // ATT-01c: hôm nay chưa tới giờ mở đón trẻ thì chưa điểm danh (BE cũng chặn)
+  const opensAt = sheet?.dropoffOpenFrom;
+  const notOpenYet = !!opensAt && date === day?.today && !day.unlock && !day.locked && day.now < opensAt;
+  const editable = !!sheet?.canRecord && day?.schoolDay && !day.locked && !notOpenYet && (date === day.today || !!day.unlock);
   const selected = rows.find((row) => row.child.id === selectedId);
   const visibleRows = rows.filter((row) => {
     const entry = draft[row.child.id];
@@ -606,18 +609,12 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
           Năm học {year?.label || year?.id} đã kết thúc – chỉ xem điểm danh, báo ăn và sức khỏe.
         </div>
       ) : (
-        (!sheet.schoolDay || day.locked || day.unlock) && <DayLockAlert sheet={{ ...sheet, ...day }} />
+        (!sheet.schoolDay || notOpenYet) && <DayLockAlert sheet={{ ...sheet, ...day, notOpenYet }} />
       )}
       {/* BE trả canRecord=false (vd. HT thu quyền ghi điểm danh): báo rõ thay vì để bảng im lặng không cho chọn */}
       {!yearReadOnly && sheet.schoolDay && sheet.canRecord === false && (
         <div className="alert alert--info mb-12" role="status">
           {VIEW_ONLY_REASON}
-        </div>
-      )}
-      {editable && mealsConfirmed && (
-        <div className="alert alert--info mb-12" role="status">
-          Suất ăn ngày này đã được xác nhận. Cô vẫn sửa được Có mặt / Vắng, số suất giữ nguyên. Nếu thiếu hoặc thừa suất, báo Phó hiệu
-          trưởng.
         </div>
       )}
       {/* Sĩ số và số suất chung một hàng để hai khung bên dưới đủ cao */}
@@ -655,20 +652,24 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
               title={
                 day.locked
                   ? undefined
-                  : day.unlock
-                    ? `Được ${day.unlock.unlockedByName} mở lại đến ${formatDateTime(day.unlock.validUntil)}`
-                    : `Điểm danh và báo ăn trước ${day.cutoff || sheet.cutoff} hôm nay. Sau giờ này dữ liệu bị khóa và sĩ số suất ăn được gửi Phó hiệu trưởng xác nhận.`
+                  : notOpenYet
+                    ? `Điểm danh được từ giờ mở đón trẻ ${opensAt}.`
+                    : day.unlock
+                      ? `Được ${day.unlock.unlockedByName} mở lại đến ${formatDateTime(day.unlock.validUntil)}${day.unlock.reason ? `. Lý do: ${day.unlock.reason}` : ''}`
+                      : `Điểm danh và báo ăn trước ${day.cutoff || sheet.cutoff} hôm nay. Sau giờ này dữ liệu bị khóa và sĩ số suất ăn được gửi Phó hiệu trưởng xác nhận.`
               }
             >
               <StatusBadge
-                tone={day.locked ? 'gray' : 'blue'}
-                icon={day.locked ? Lock : CheckCircle2}
+                tone={day.locked || notOpenYet ? 'gray' : 'blue'}
+                icon={day.locked || notOpenYet ? Lock : CheckCircle2}
                 label={
                   day.locked
                     ? 'Đã khóa'
-                    : day.unlock
-                      ? `Mở lại đến ${formatDateTime(day.unlock.validUntil)}`
-                      : `Đang mở (khóa lúc ${day.cutoff || sheet.cutoff})`
+                    : notOpenYet
+                      ? `Mở đón trẻ lúc ${opensAt}`
+                      : day.unlock
+                        ? `Mở lại đến ${formatDateTime(day.unlock.validUntil)}`
+                        : `Đang mở (khóa lúc ${day.cutoff || sheet.cutoff})`
                 }
               />
             </span>
@@ -720,7 +721,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                   visibleRows.map((row) => {
                     const entry = draft[row.child.id] || { status: '', meals: {} };
                     const absent = isAbsent(entry.status);
-                    const reminder = healthReminder(row);
+                    const reminder = absent ? '' : healthReminder(row);
                     const mealState = mealRowState(row, { editable, baseLocked: !!day?.baseLocked });
                     return (
                       <tr
@@ -1009,6 +1010,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
             presentSaved={selected.record?.status === 'PRESENT' && draft[selectedId]?.status === 'PRESENT'}
             presentDraft={draft[selectedId]?.status === 'PRESENT'}
             canDraft={editable}
+            notOpenYet={notOpenYet}
             attendanceDirty={changed(draft[selectedId], selected.record, sessions)}
             parentBusy={saving}
             onSave={saveSelectedReception}

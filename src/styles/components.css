@@ -948,6 +948,36 @@ tr.sortable-item--moved > td {
 .table--wrap-head th {
   white-space: normal;
 }
+/* Bảng bản chất rộng (nhiều cột nhập, mẫu báo cáo): cuộn ngang trong khung, cột đầu (tên dòng) dính bên trái để luôn biết
+   đang ở dòng nào (user chốt 09/12/2026). Ô gộp cả hàng (tiêu đề nhóm) không dính. --sticky-first-w: rộng cột 1 khi dính 2 cột */
+.table--sticky-first :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]),
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-base);
+  background: var(--color-surface);
+  box-shadow: inset -1px 0 0 var(--color-border);
+}
+/* Dính 2 cột (STT + tên): cột STT rộng cố định để cột tên dính đúng sau nó */
+.table--sticky-2 {
+  --sticky-first-w: 52px;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]) {
+  box-sizing: border-box;
+  width: var(--sticky-first-w);
+  min-width: var(--sticky-first-w);
+  max-width: var(--sticky-first-w);
+  box-shadow: none;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  left: var(--sticky-first-w);
+}
+.table--sticky-first :is(thead tr:first-child, tfoot tr) > :is(:first-child, :nth-child(2)):not([colspan]) {
+  background: var(--table-header-bg);
+}
+.table--sticky-first thead tr:first-child > :is(:first-child, :nth-child(2)) {
+  z-index: calc(var(--z-base) + 1);
+}
 .table input.input,
 .table select.select {
   height: var(--btn-height-sm);
@@ -1345,6 +1375,18 @@ tr.sortable-item--moved > td {
 .modal--xl {
   max-width: 1100px;
 }
+/* Hộp có bảng: rộng theo bảng trong khoảng 860–1280px, không cuộn ngang trên màn ≥1366 (user chốt 09/12/2026) */
+.modal--table {
+  width: fit-content;
+  min-width: min(860px, 100%);
+  max-width: min(1280px, 100%);
+}
+/* Xem trước bản in: hộp co theo tờ giấy (PrintPaperFit đặt bề rộng tờ), không phủ kín màn */
+.modal--print {
+  width: fit-content;
+  min-width: min(560px, 100%);
+  max-width: 100%;
+}
 /* Hộp gần hết khung (biểu mẫu nhập nhiều cột); thân cuộn trong modal */
 .modal-backdrop:has(> .modal--full) {
   padding: var(--space-2);
@@ -1533,6 +1575,157 @@ tr.sortable-item--moved > td {
   color: var(--color-text);
   font-size: var(--fs-lg);
   margin-top: var(--space-2);
+}
+/* Bản gọn cho chỗ hẹp (dropdown, panel): EmptyState size="sm" */
+.state--sm {
+  gap: var(--space-1-5);
+  padding: var(--space-6) var(--space-4);
+}
+.state--sm .state__art {
+  width: calc(var(--space-16) * 1.5);
+  height: var(--space-16);
+}
+.state--sm .state__title {
+  font-size: var(--fs-md);
+  margin-top: 0;
+}
+.state--sm .state__desc {
+  font-size: var(--fs-sm);
+}
+
+/* Dòng thông báo (NotificationItem): chuông ở header và trang Thông báo.
+   Chưa đọc = nền xanh nhạt + chấm + tiêu đề đậm; đã đọc = nền trắng, chữ nhạt. */
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.notif-item:last-child {
+  border-bottom: 0;
+}
+.notif-item:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.notif-item--unread {
+  background: var(--notif-unread-bg);
+}
+.notif-item--unread:hover {
+  background: var(--notif-unread-bg-hover);
+}
+/* Ô icon tông xanh trùng nền dòng chưa đọc ⇒ đổi nền trắng để ô vẫn nổi */
+.notif-item--unread.notif-item--primary .notif-item__icon {
+  background: var(--color-surface);
+}
+.notif-item:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.notif-item__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.notif-item--warning .notif-item__icon {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+.notif-item--danger .notif-item__icon {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+.notif-item--read .notif-item__icon {
+  background: var(--color-secondary);
+  color: var(--color-text-muted);
+}
+.notif-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.notif-item__title {
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.notif-item--read .notif-item__title {
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+}
+.notif-item__msg {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+.notif-item__meta {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+.notif-item__dot {
+  flex-shrink: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-top: var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+/* Khung danh sách thông báo: thanh lọc + tiêu đề ngày (Hôm nay / Hôm qua / Trước đó) */
+.notif-list {
+  overflow: hidden;
+}
+.notif-list__filters {
+  border-bottom: 1px solid var(--color-border);
+}
+.notif-tabs {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.notif-day {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.notif-item--skeleton {
+  cursor: default;
+}
+.notif-item--skeleton:hover {
+  background: var(--color-surface);
+}
+.notif-item--skeleton .notif-item__icon {
+  height: var(--space-8);
+  border-radius: var(--radius-sm);
+}
+.notif-item--skeleton .notif-item__body .skeleton:first-child {
+  width: 55%;
+}
+.notif-item--skeleton .notif-item__body .skeleton + .skeleton {
+  width: 85%;
 }
 /* Trang trạng thái (404/403/500/chunk): card phủ hết chiều cao vùng nội dung (trừ header, breadcrumb, footer), nội dung căn giữa */
 .status-page {
@@ -2204,7 +2397,8 @@ tr.sortable-item--moved > td {
 /* Thanh bước gọn (~70px) như form Lập kế hoạch năm học — mẫu chung cho mọi luồng nhiều bước (góp ý 20/10) */
 .stepper-card {
   padding: var(--space-2) var(--space-6);
-  margin-bottom: var(--space-2);
+  /* Cách card nội dung bên dưới như mọi card khác (8px trông như dính liền) */
+  margin-bottom: var(--space-4);
 }
 .stepper {
   list-style: none;
@@ -2555,6 +2749,7 @@ a.file-row__name:hover {
   position: fixed;
   z-index: var(--z-popover);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--space-1);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -3671,11 +3866,25 @@ button.stat-card .stat-card__label::after {
   box-shadow: var(--shadow-lg);
 }
 
-/* Hành động hàng (RowActions): ≤2 icon + nút "…" */
+/* Hành động hàng (RowActions): ≤3 thao tác hiện thẳng thành icon, nhiều hơn gom vào nút "…" */
 .row-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+/* Icon thao tác dòng có viền để nhìn ra là nút bấm được, không lẫn với icon trang trí (user chốt 09/12/2026) */
+.row-actions .icon-btn {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+/* Thao tác nguy hiểm hiện thẳng trên dòng (Khóa, Xóa…) đỏ sẵn để nhận ra ngay */
+.row-actions .icon-btn--danger:not(:disabled) {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+.row-actions .icon-btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
 }
 /* Nút nghiệp vụ chính đặt liền RowActions trong ô Thao tác (không có .row bọc) vẫn cách đều */
 .cell--actions > .btn + .row-actions,

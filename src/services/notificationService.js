@@ -10,8 +10,8 @@ const api = createNotificationApi(axiosClient);
 const repo = sourceOf('notifications', notificationMockRepository, api);
 
 export const getNotifications = (userId) => repo.list(userId);
-export const getNotificationFeed = async (userId) => {
-  if (repo.feed) return repo.feed(userId);
+export const getNotificationFeed = async (userId, { limit } = {}) => {
+  if (repo.feed) return repo.feed(userId, { limit });
   const items = await repo.list(userId);
   return { items, unreadCount: items.filter((item) => !item.read).length };
 };

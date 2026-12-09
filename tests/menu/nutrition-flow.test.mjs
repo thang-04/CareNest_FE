@@ -68,9 +68,11 @@ test('PHT chưa được giao mảng thực đơn: ẩn các mục thực đơn 
   );
   assert.equal(menuGroupOf(entries, 'boardingToday').to, '/boarding/today');
   assert.ok(menuGroupOf(entries, 'kitchenOps').children.some((c) => c.key === 'mealCount'));
+  // Tổng hợp điểm danh là việc hằng ngày của PHT: link cấp 1, không nằm trong nhóm Điểm danh
+  assert.equal(menuGroupOf(entries, 'attendanceSummary').to, '/attendance/summary');
   assert.deepEqual(
     entries.find((entry) => entry.key === 'attendance').children.map((entry) => entry.key),
-    ['attendanceSummary', 'leaveRequests', 'attendanceDayUnlocks', 'dailyHealthOverview'],
+    ['leaveRequests', 'dailyHealthOverview', 'attendanceDayUnlocks'],
   );
 });
 

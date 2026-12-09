@@ -18,7 +18,7 @@ import { EditHead } from '@/components/ui/EditHead';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { FormField } from '@/components/form/FormField';
-import { ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
 import { NoManageAccess } from '@/components/menu-planning/MenuBadges';
 import { AutoChecks } from '@/components/menu-planning/AutoChecks';
 import { DishQuickAdd } from '@/components/menu-planning/DishQuickAdd';
@@ -301,8 +301,9 @@ export default function MenuFormPage() {
         )}
 
         {!form.ageGroupId ? (
-          <section className="card">
-            <p className="muted td-card-note td-flat">Chọn nhóm tuổi để soạn các bữa.</p>
+          // Cách card trên như khối bữa ăn (td-split-aside); trạng thái chưa có dữ liệu dùng EmptyState, không chữ trơn
+          <section className="card mt-16">
+            <EmptyState size="sm" title="Chọn nhóm tuổi để soạn các bữa" description="Mỗi thực đơn mẫu soạn cho một nhóm tuổi." />
           </section>
         ) : (
           <div className="td-split-aside">

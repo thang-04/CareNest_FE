@@ -29,10 +29,12 @@ export function useGuardianStructure(schoolYear) {
   const query = useGuardianQuery(() => getGuardianStructure(user, schoolYear), [schoolYear]);
   const campuses = query.data?.campuses || [];
   const classrooms = query.data?.classrooms || [];
+  const ageGroups = query.data?.ageGroups || [];
   return {
     ...query,
     campuses,
     classrooms,
+    ageGroups,
     // id từ module trẻ là chuỗi, từ /campuses, /school-structure là số
     campusName: (id) => campuses.find((row) => sameId(row.id, id))?.name || '',
     classroomName: (id) => classrooms.find((row) => sameId(row.id, id))?.name || '',

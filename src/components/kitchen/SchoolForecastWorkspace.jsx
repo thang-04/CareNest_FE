@@ -25,14 +25,13 @@ import { formatDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart } from '@/utils/week';
 
 /** Trang dự trù cả trường của một tuần (mở từ bộ lọc "Cả trường" hoặc nút "Lập bản dự trù tuần" ở Cân đối khẩu phần). */
-export function SchoolForecastWorkspace({ date, week }) {
+export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const campus = useStockCampus();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState('all');
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState(null);
@@ -79,6 +78,9 @@ export function SchoolForecastWorkspace({ date, week }) {
     let no = 0;
     return grouped.flatMap((group) => group.rows.map(({ line }) => ({ ...line, no: ++no, groupLabel: group.label })));
   }, [grouped]);
+  // Cơ sở đang xem lấy từ URL: bộ lọc Điểm trường và thanh tab cùng đổi campusId, ở lại màn cả trường (lọc tại chỗ)
+  const view = campusId === ALL_CAMPUSES ? 'all' : String(campusId);
+  const selectView = (next) => !saving && navigate(forecastScopePath(next, { week, date, school: true }));
   const missing = data?.campuses.filter((campus) => !campus.saved) || [];
   const creatable = missing.filter((campus) => campus.canCreate);
   const create = async () => {
@@ -174,7 +176,7 @@ export function SchoolForecastWorkspace({ date, week }) {
         className="mt-16"
         ariaLabel="Phạm vi dự trù"
         value={view}
-        onChange={setView}
+        onChange={selectView}
         items={[
           { key: 'all', label: 'Cả trường' },
           ...data.campuses.map((campus) => ({ key: String(campus.campusId), label: campus.name })),
@@ -251,7 +253,7 @@ export function SchoolForecastWorkspace({ date, week }) {
       <Modal
         open={printing === 'all' || !!printCampus}
         onClose={() => setPrinting(null)}
-        size="xl"
+        size="print"
         className="print-modal"
         title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Hàng tươi cả trường'}
         footer={
@@ -318,20 +320,14 @@ export function SchoolForecastWorkspace({ date, week }) {
     <div className="page">
       <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, title)} />
       <div className="kb-toolbar">
-        <KbCampusFilter
-          campusId={ALL_CAMPUSES}
-          canPick={campus.canPick}
-          campuses={campus.campuses}
-          allLabel="Cả trường"
-          onChange={(campusId) => !saving && navigate(forecastScopePath(campusId, { week, date }))}
-        />
+        <KbCampusFilter campusId={view} canPick={campus.canPick} campuses={campus.campuses} allLabel="Cả trường" onChange={selectView} />
         <WeekPicker
           value={week}
           thisWeek={schoolWeekStart(todayInput())}
           disabled={saving}
-          onChange={(next) => navigate(forecastScopePath(ALL_CAMPUSES, { week: next, date }))}
+          onChange={(next) => navigate(forecastScopePath(view, { week: next, date, school: true }))}
         />
-        <KbDateFilter value={date} onChange={(next) => !saving && navigate(forecastScopePath(ALL_CAMPUSES, { date: next }))} />
+        <KbDateFilter value={date} onChange={(next) => !saving && navigate(forecastScopePath(view, { date: next, school: true }))} />
       </div>
       <div className="page-actions">
         <Link className="btn" to={`/menu/nutrition?week=${week}&date=${date}&round=1`}>

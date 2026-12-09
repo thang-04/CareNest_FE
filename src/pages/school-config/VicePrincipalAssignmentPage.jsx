@@ -202,7 +202,7 @@ function AssignModal({ row, rows, year, campuses, sharedHolder, onClose }) {
   return (
     <Modal
       open
-      size="lg"
+      size="table"
       title={`Phân công ${row.user.fullName}`}
       onClose={saving ? undefined : () => onClose(false)}
       footer={

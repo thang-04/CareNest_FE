@@ -29,6 +29,7 @@ export function SupplierReceiptsCard({ rows, loading, error, onRetry, onOpen }) 
     {
       key: 'date',
       header: 'Ngày nhập',
+      className: 'center',
       render: (r) => <span className={showCode ? undefined : 'fw-600 text-primary'}>{formatDate(r.date)}</span>,
     },
     { key: 'campusName', header: 'Điểm trường' },

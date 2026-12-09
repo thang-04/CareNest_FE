@@ -163,7 +163,7 @@ export default function StockReceiptEditorPage() {
     loading: supplierFoodsLoading,
     error: supplierFoodsError,
   } = useSupplierFoods(editable ? form?.supplierId : '', form?.receivedDate);
-  // Lô đã vào kho (kể cả hết tồn) để tránh gợi ý số lô trùng; chỉ tải khi đang lập hoặc sửa phiếu
+  // Lô đã vào kho (kể cả hết tồn, mọi thực phẩm) để tránh gợi ý số lô trùng; chỉ tải khi đang lập hoặc sửa phiếu
   const stockLots = useLots({ campusId: editable ? form?.campusId : '', includeEmpty: true });
   // Phiếu nhập chỉ nhận hàng khô: bỏ thực phẩm tươi của nhà cung cấp
   const supplierFoods = useMemo(() => {
@@ -205,12 +205,14 @@ export default function StockReceiptEditorPage() {
   const catalogPrice = (foodId) => supplierPrice(supplierFoods, foodId);
   const codeOfFood = (foodId) =>
     supplierFoods.find((f) => String(f.foodId) === String(foodId))?.code || foodById[String(foodId)]?.code || '';
-  // Số lô (chữ thường) của thực phẩm đã vào kho điểm trường hoặc đã có ở dòng khác trên phiếu
-  const takenLotNos = (foodId, lines, skipIndex) =>
+  // Số lô (chữ thường) đã vào kho điểm trường hoặc đã có ở dòng khác trên phiếu, mọi thực phẩm (NUT-11)
+  const takenLotNos = (lines, skipIndex) =>
     new Set([
-      ...(stockLots.data || []).filter((lot) => String(lot.food?.id) === String(foodId)).map((lot) => String(lot.lotNo).toLowerCase()),
-      ...lines.filter((l, i) => i !== skipIndex && String(l.foodId) === String(foodId) && l.lotNo).map((l) => l.lotNo.trim().toLowerCase()),
+      ...(stockLots.data || []).filter((lot) => lot.lotNo).map((lot) => String(lot.lotNo).toLowerCase()),
+      ...lines.filter((l, i) => i !== skipIndex && l.lotNo).map((l) => l.lotNo.trim().toLowerCase()),
     ]);
+  // Số lô còn là bản tự sinh của thực phẩm đang chọn ở dòng (chưa bị người dùng gõ đè)
+  const hasAutoLotNo = (line, receivedDate) => isAutoLotNo(line.lotNo, autoLotNo(receivedDate, codeOfFood(line.foodId)));
   const setLine = (index, field, value) => {
     setForm((f) => ({
       ...f,
@@ -222,8 +224,8 @@ export default function StockReceiptEditorPage() {
           next.unitPrice = catalogPrice(value);
         // Số lô tự điền theo thực phẩm, thêm đuôi -2, -3… nếu đã có trong phiếu hoặc trong kho; ô trống hoặc còn là số lô tự sinh
         // của thực phẩm trước thì thay, số lô người dùng đã gõ thì giữ (BE vẫn chặn số lô trùng khi lưu)
-        if (field === 'foodId' && (l.lotNo === '' || isAutoLotNo(l.lotNo, autoLotNo(f.receivedDate, codeOfFood(l.foodId)))))
-          next.lotNo = uniqueLotNo(autoLotNo(f.receivedDate, codeOfFood(value)), takenLotNos(value, f.lines, index));
+        if (field === 'foodId' && (l.lotNo === '' || hasAutoLotNo(l, f.receivedDate)))
+          next.lotNo = uniqueLotNo(autoLotNo(f.receivedDate, codeOfFood(value)), takenLotNos(f.lines, index));
         return next;
       }),
     }));
@@ -237,7 +239,8 @@ export default function StockReceiptEditorPage() {
       supplierId: next,
       lines: f.lines.map((l) => {
         if (l.foodId === '') return l;
-        if (!valid.has(String(l.foodId))) return { ...l, foodId: '', unitPrice: '' };
+        // Số lô tự sinh theo thực phẩm bị bỏ cũng xóa, để chọn thực phẩm mới thì sinh lại đúng mã
+        if (!valid.has(String(l.foodId))) return { ...l, foodId: '', unitPrice: '', lotNo: hasAutoLotNo(l, f.receivedDate) ? '' : l.lotNo };
         // Giá còn là giá hợp đồng của nhà cung cấp cũ thì theo nhà cung cấp mới; giá người dùng đã sửa thì giữ
         const keep = l.unitPrice !== '' && String(l.unitPrice) !== catalogPrice(l.foodId);
         return keep ? l : { ...l, unitPrice: supplierPrice(nextFoods, l.foodId) };

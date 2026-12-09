@@ -263,7 +263,7 @@ function NutritionSetupForYear({ schoolYear }) {
             </div>
           </div>
           <div className="table-wrap">
-            <table className="table table--grid td-overview__table">
+            <table className="table table--grid table--wrap-head td-overview__table">
               <thead>
                 <tr>
                   {/* Tổng quan chỉ giữ thông tin để chọn nhóm; khoảng P:L:G và gam quy đổi xem ở tab chi tiết. */}
