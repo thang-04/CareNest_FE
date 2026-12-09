@@ -507,7 +507,8 @@ export default function ParentActivationPage() {
         <Modal
           open={!!openChild}
           title={`Phụ huynh của bé ${openChild.fullName}`}
-          size="lg"
+          // Đã có tài khoản ⇒ khối thông tin, hộp gọn; chưa có ⇒ bảng chọn người nhận cần hộp rộng theo bảng
+          size={openChild.guardians?.length ? 'md' : 'table'}
           className="pa-guardian-modal"
           onClose={() => setOpenChild(null)}
         >

@@ -332,6 +332,28 @@
 .pa-col-pick {
   width: calc(var(--space-16) * 1.5);
 }
+/* Tài khoản đã liên kết: mỗi phụ huynh một khối, hai khối cạnh nhau khi đủ rộng */
+.pa-guardian-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-3);
+}
+.pa-guardian-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.pa-guardian-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
 /* Tên phụ huynh giữ một dòng cạnh chữ cái đầu; hẹp thì bảng cuộn ngang */
 .pa-person {
   flex-wrap: nowrap;

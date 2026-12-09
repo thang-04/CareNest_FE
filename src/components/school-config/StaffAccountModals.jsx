@@ -335,6 +335,7 @@ export function StaffProfileModal({ account, existing, onClose }) {
   return (
     <Modal
       open
+      size="lg"
       title={`Sửa hồ sơ – ${account.fullName}`}
       onClose={saving ? undefined : () => onClose(false)}
       footer={

@@ -23,26 +23,39 @@ export const reserveScrollbarGutter = (scroller) => {
   };
 };
 
+/** Bề rộng trong (trừ padding) của `el`. */
+export const innerWidthOf = (el, styleOf = getComputedStyle) => {
+  const style = styleOf(el);
+  return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+};
+
 /**
- * Hàm đo cho ResizeObserver: phóng/thu tờ giấy (con đầu của `box`) cho vừa bề rộng `frame`.
+ * Hàm đo cho ResizeObserver: phóng/thu tờ giấy (con đầu của `box`) theo bề rộng `frame`.
  * Chỉ ghi DOM khi tỉ lệ hoặc cỡ tờ thật sự đổi để lần ghi không tự kích observer thêm vòng nữa; trả true khi có ghi.
+ * `options`: `availOf(frame)` bề rộng dành cho tờ, `scaleFor(avail, naturalW)` tỉ lệ (mặc định vừa khung, tối đa MAX_SCALE),
+ * `onScale(scale, fit)` báo tỉ lệ đang áp và tỉ lệ vừa khung (cho thanh thu phóng).
  */
-export const createPaperMeasure = (frame, stage, box, styleOf = getComputedStyle) => {
+export const createPaperMeasure = (frame, stage, box, styleOf = getComputedStyle, options = {}) => {
+  const {
+    availOf = (el) => innerWidthOf(el, styleOf),
+    scaleFor = (avail, naturalW) => Math.min(MAX_SCALE, avail / naturalW),
+    onScale,
+  } = options;
   let last = '';
   return () => {
     const sheet = box.firstElementChild;
     if (!sheet) return false;
-    const style = styleOf(frame);
-    const avail = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const avail = availOf(frame);
     const naturalW = sheet.offsetWidth;
     if (!naturalW || avail <= 0) return false;
-    const scale = Math.min(MAX_SCALE, avail / naturalW);
+    const scale = scaleFor(avail, naturalW);
     const key = `${scale}|${naturalW}|${sheet.offsetHeight}`;
     if (key === last) return false;
     last = key;
     box.style.transform = `scale(${scale})`;
     stage.style.width = `${naturalW * scale}px`;
     stage.style.height = `${sheet.offsetHeight * scale}px`;
+    onScale?.(scale, avail / naturalW);
     return true;
   };
 };

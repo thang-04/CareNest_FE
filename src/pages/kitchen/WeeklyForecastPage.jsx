@@ -369,7 +369,7 @@ export default function WeeklyForecastPage() {
         <Modal
           open={printing}
           onClose={() => setPrinting(false)}
-          size="xl"
+          size="print"
           className="print-modal"
           title="Phiếu đặt hàng tuần"
           footer={<PrintToolbar sheetRef={sheetRef} fileBase={`Phieu_dat_hang_tuan_${weekStart}`} onClose={() => setPrinting(false)} />}

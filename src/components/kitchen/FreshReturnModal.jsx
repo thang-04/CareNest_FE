@@ -112,7 +112,7 @@ export function FreshReturnModal({ open, campusName, date, lines = [], busy, onS
   return (
     <Modal
       open={open}
-      size="lg"
+      size="table"
       title="Trả bếp kiểm lại"
       onClose={busy ? undefined : onClose}
       closeOnBackdrop={false}

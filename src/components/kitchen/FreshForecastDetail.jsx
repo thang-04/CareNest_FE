@@ -161,7 +161,7 @@ export function FreshForecastDetail({ campus }) {
         <Modal
           open={printing}
           onClose={() => setPrinting(false)}
-          size="xl"
+          size="print"
           className="print-modal"
           title="Danh sách đặt hàng"
           footer={<PrintToolbar sheetRef={sheetRef} fileBase={`Dat_hang_${forecast.periodFrom}`} onClose={() => setPrinting(false)} />}

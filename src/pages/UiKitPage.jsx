@@ -1102,6 +1102,8 @@ export default function UiKitPage() {
             <button className="btn" onClick={() => setModal('full')}>
               Mở Modal size=&quot;full&quot;
             </button>
+            <Button onClick={() => setModal('table')}>Mở Modal size=&quot;table&quot;</Button>
+            <Button onClick={() => setModal('print')}>Mở Modal size=&quot;print&quot;</Button>
             <button className="btn btn--outline-danger" onClick={() => setConfirm(true)}>
               Mở ConfirmationModal (danger)
             </button>
@@ -1129,7 +1131,33 @@ export default function UiKitPage() {
             </button>
           </div>
           <Modal
-            open={!!modal}
+            open={modal === 'table'}
+            size="table"
+            title='Hộp có bảng (size="table", rộng theo bảng 860–1280px)'
+            onClose={() => setModal(false)}
+            footer={<Button onClick={() => setModal(false)}>Đóng</Button>}
+          >
+            <DataTable columns={DEMO_COLUMNS} rows={DEMO_ROWS} empty={{ title: LABELS.noResults }} />
+          </Modal>
+          <Modal
+            open={modal === 'print'}
+            size="print"
+            title='Xem trước bản in (size="print", mở 100%, có thu phóng)'
+            onClose={() => setModal(false)}
+            footer={<Button onClick={() => setModal(false)}>Đóng</Button>}
+          >
+            <PrintPaperFit>
+              <div className="print-sheet">
+                <PrintHeader />
+                <div className="ps-title">
+                  <h1>TIÊU ĐỀ VĂN BẢN</h1>
+                </div>
+                <p>Nội dung văn bản…</p>
+              </div>
+            </PrintPaperFit>
+          </Modal>
+          <Modal
+            open={modal === true || modal === 'full'}
             size={modal === 'full' ? 'full' : 'md'}
             title={modal === 'full' ? 'Sửa nhiều một lần (size="full")' : 'Tiêu đề modal'}
             onClose={() => setModal(false)}

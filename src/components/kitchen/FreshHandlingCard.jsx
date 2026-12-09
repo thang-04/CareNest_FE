@@ -269,7 +269,7 @@ export function FreshHandlingCard({ round, campusId, campusName, date, canManage
       <Modal
         open={printing}
         onClose={() => setPrinting(false)}
-        size="xl"
+        size="print"
         className="print-modal"
         title="Phiếu chênh lệch hàng tươi"
         footer={<PrintToolbar sheetRef={sheetRef} fileBase={`Phieu_chenh_lech_${date}`} onClose={() => setPrinting(false)} />}
