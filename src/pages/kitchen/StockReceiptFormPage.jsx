@@ -265,7 +265,7 @@ export default function StockReceiptFormPage() {
               </div>
               {errors.items && <div className="field__error kb-card-error">{errors.items}</div>}
               <div className="table-wrap">
-                <table className="table table--grid">
+                <table className="table table--grid table--sticky-first">
                   <thead>
                     <tr>
                       <th className="min-w-220">

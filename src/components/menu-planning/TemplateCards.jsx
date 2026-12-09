@@ -19,6 +19,7 @@ import { RowMenu } from '@/components/ui/RowMenu';
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
+import { Pagination, paginate } from '@/components/ui/Pagination';
 import { RecordStatusBadge } from '@/components/menu-planning/MenuBadges';
 import { TemplateKindModal } from '@/components/menu-planning/TemplateKindModal';
 import { TemplatePreviewModal } from '@/components/menu-planning/TemplatePreviewModal';
@@ -128,6 +129,9 @@ function TemplateCard({ template: t, canCreate, onOpen, onDuplicate, onToggleSta
   );
 }
 
+// Lưới thẻ 3–4 cột: 12 thẻ chia đều hàng
+const CARD_PAGE_SIZE = 12;
+
 /**
  * Mẫu thực đơn dạng lưới thẻ giữa trang: tìm, lọc khối (tab có số đếm), mỗi mẫu một thẻ (khối · mùa, số liệu, món từng bữa).
  * Bấm thẻ gọi `onOpen(id)` để mở modal xem chi tiết.
@@ -137,6 +141,7 @@ export function TemplateCards({ canCreate, onOpen }) {
   const { data, loading, error, reload } = useMenuTemplates();
   const [keyword, setKeyword] = useState('');
   const [block, setBlock] = useState('');
+  const [page, setPage] = useState(1);
   const [copyId, setCopyId] = useState(null);
   const [choosing, setChoosing] = useState(false);
   const { reason: viewOnlyReason } = usePageReadOnly();
@@ -150,6 +155,11 @@ export function TemplateCards({ canCreate, onOpen }) {
     const q = normalizeText(keyword);
     return all.filter((t) => (!block || t.block === block) && (!q || normalizeText(t.name).includes(q)));
   }, [all, keyword, block]);
+  const cardPage = Math.min(page, Math.max(1, Math.ceil(rows.length / CARD_PAGE_SIZE)));
+  const changeBlock = (next) => {
+    setBlock(next);
+    setPage(1);
+  };
   const toggleStatus = async (t) => {
     const next = t.status === RECORD_STATUS.ACTIVE ? RECORD_STATUS.INACTIVE : RECORD_STATUS.ACTIVE;
     try {
@@ -175,14 +185,17 @@ export function TemplateCards({ canCreate, onOpen }) {
   return (
     <>
       <section className="card td-tpl-toolbar">
-        <Tabs items={tabs} value={block} onChange={setBlock} ariaLabel="Lọc theo khối" variant="pill" />
+        <Tabs items={tabs} value={block} onChange={changeBlock} ariaLabel="Lọc theo khối" variant="pill" />
         <label className="td-search td-tpl-toolbar__search">
           <Search size={16} className="muted" />
           <TextField
             className="input"
             placeholder="Tìm mẫu theo tên"
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setPage(1);
+            }}
             aria-label="Tìm mẫu"
           />
         </label>
@@ -208,18 +221,21 @@ export function TemplateCards({ canCreate, onOpen }) {
           />
         </section>
       ) : (
-        <div className="td-tpl-cards td-tpl-cards--page">
-          {rows.map((t) => (
-            <TemplateCard
-              key={t.id}
-              template={t}
-              canCreate={canCreate}
-              onOpen={onOpen}
-              onDuplicate={setCopyId}
-              onToggleStatus={toggleStatus}
-            />
-          ))}
-        </div>
+        <>
+          <div className="td-tpl-cards td-tpl-cards--page">
+            {paginate(rows, cardPage, CARD_PAGE_SIZE).map((t) => (
+              <TemplateCard
+                key={t.id}
+                template={t}
+                canCreate={canCreate}
+                onOpen={onOpen}
+                onDuplicate={setCopyId}
+                onToggleStatus={toggleStatus}
+              />
+            ))}
+          </div>
+          <Pagination page={cardPage} total={rows.length} onChange={setPage} pageSize={CARD_PAGE_SIZE} unit="mẫu" />
+        </>
       )}
       {choosing && <TemplateKindModal onClose={() => setChoosing(false)} />}
       {copyId && (

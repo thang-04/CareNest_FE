@@ -1,4 +1,4 @@
-import { emptyLine, mapReceiptErrors } from './stockReceiptForm';
+import { duplicateLotErrors, emptyLine, mapReceiptErrors } from './stockReceiptForm';
 
 /*
  * Form một đợt hàng khô giao trong ngày (kiểm nhận hàng hôm nay): dòng như phiếu nhập kho, thêm Đạt / Không đạt và ghi chú.
@@ -23,7 +23,7 @@ export const validateDryIntakeForm = (form) => {
     if (blank(line.unitPrice) || !(Number(line.unitPrice) >= 0)) errors[`lines.${i}.unitPrice`] = 'Nhập đơn giá';
     if (!line.passed && !String(line.note || '').trim()) errors[`lines.${i}.note`] = 'Ghi biện pháp xử lý (trả lại, tiêu hủy...)';
   });
-  return errors;
+  return { ...duplicateLotErrors(form.lines, (line) => line.passed), ...errors };
 };
 
 export const mapDryIntakeErrors = mapReceiptErrors;

@@ -349,7 +349,7 @@ export default function DishFormPage() {
               </div>
             )}
             <div className="table-wrap td-recipe-wrap">
-              <table className="table table--grid table--compact table--wrap-head td-recipe">
+              <table className="table table--grid table--compact table--wrap-head table--sticky-first table--sticky-2 td-recipe">
                 <thead>
                   <tr>
                     <th rowSpan={2} className="num cell--fixed">

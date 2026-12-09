@@ -73,6 +73,12 @@ test('chốt không nhập tên: signerName rỗng để bản in chừa chỗ k
   assert.equal(tab.signature.signerName, '');
 });
 
+test('lý do chưa ký được lấy từ BE; mẫu đã ký không còn lý do', async () => {
+  const reason = 'Sổ báo ăn ngày này chưa xác nhận, xác nhận suất ăn xong mới ký được biên bản';
+  assert.equal((await mapSheet(sheet({ signBlockedReason: reason }), { canEdit: true })).signBlockedReason, reason);
+  assert.equal((await mapSheet(sheet(), { canEdit: true })).signBlockedReason, '');
+});
+
 test('ngày: sheets[] thành tabs theo khóa thường kèm canEdit', async () => {
   const day = await mapDay(
     { campusId: 1, date: '2026-11-09', canEdit: false, sheets: [sheet({ tab: 'FRESH' }), sheet({ tab: 'SAMPLE' })] },

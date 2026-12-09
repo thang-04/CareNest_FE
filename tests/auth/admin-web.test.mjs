@@ -22,15 +22,13 @@ const ADMIN = { id: '1', role: ROLES.ADMIN };
 const paths = (role, user) =>
   getMenuForRole(role, user).flatMap((item) => [item.to, ...(item.children || []).map((child) => child.to)]).filter(Boolean);
 
-test('Admin có màn Web: menu chỉ Tài khoản + Hồ sơ + Đổi mật khẩu, không màn nghiệp vụ trẻ', () => {
+test('Admin có màn Web: sidebar chỉ Tài khoản, Hồ sơ + Đổi mật khẩu ở menu tài khoản, không màn nghiệp vụ trẻ', () => {
   assert.equal(ROLE_LABELS[ROLES.ADMIN], 'Quản trị hệ thống');
   const admin = paths(ROLES.ADMIN, ADMIN);
-  assert.ok(admin.includes('/school/staff'));
-  assert.ok(admin.includes('/account/profile'));
-  assert.ok(admin.some((to) => to.includes('password')));
-  assert.ok(!admin.some((to) => to.includes('signature')));
-  assert.ok(!admin.includes('/'));
-  assert.equal(admin.length, 3);
+  assert.deepEqual(admin, ['/school/staff']);
+  const userMenu = readFileSync('src/layouts/UserMenu.jsx', 'utf8');
+  assert.match(userMenu, /navigate\('\/account\/profile'\)/);
+  assert.match(userMenu, /navigate\('\/account\/password'\)/);
   assert.ok(isSystemAdmin(ADMIN));
   assert.ok(!isSystemAdmin({ role: ROLES.PRINCIPAL }));
   assert.ok(canManageOwnAccount(ADMIN));

@@ -1,5 +1,4 @@
-import { CalendarX, Info, Lock, Unlock } from '@/components/ui/icons';
-import { formatDate, formatDateTime } from '@/utils/format';
+import { CalendarX, Info } from '@/components/ui/icons';
 
 /** Shows the cut-off state of the day (MSG22, MSG24). */
 export function DayLockAlert({ sheet }) {
@@ -11,27 +10,17 @@ export function DayLockAlert({ sheet }) {
         <div>Ngày đã chọn không phải ngày học.</div>
       </div>
     );
-  if (sheet.unlock && !sheet.locked)
+  if (sheet.notOpenYet)
     return (
       <div className="alert alert--info mb-16" role="status">
-        <Unlock size={18} />
+        <Info size={18} />
         <div>
-          <b>{sheet.unlock.unlockedByName}</b> đã mở lại điểm danh lớp này đến <b>{formatDateTime(sheet.unlock.validUntil)}</b>.
-          {/* ATT-08: lý do mở lại bắt buộc, hiện cho GV biết cần sửa gì */}
-          {sheet.unlock.reason && <> Lý do: {sheet.unlock.reason}</>}
+          Chưa đến giờ điểm danh. Điểm danh và báo ăn mở từ <b>{sheet.dropoffOpenFrom}</b> hôm nay.
         </div>
       </div>
     );
-  if (sheet.locked)
-    return (
-      <div className="alert alert--warning mb-16">
-        <Lock size={18} />
-        <div>
-          Điểm danh và báo ăn đã khóa sau <b>{sheet.cutoff}</b>
-          {sheet.date === sheet.today ? ' hôm nay' : ` ngày ${formatDate(sheet.date)}`}.
-        </div>
-      </div>
-    );
+  // Giờ khóa đã hiện ở chip trạng thái nên không lặp lại thành banner
+  if (sheet.locked) return null;
   return (
     <div className="alert alert--info mb-16">
       <Info size={18} />

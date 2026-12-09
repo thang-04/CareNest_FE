@@ -28,3 +28,22 @@ export const sortMissingFirst = (children) =>
   [...children].sort((a, b) => Number(hasAccount(a)) - Number(hasAccount(b)) || a.fullName.localeCompare(b.fullName, 'vi'));
 
 export const missingAccount = (child) => !hasAccount(child);
+
+const sameKey = (a, b) => String(a) === String(b);
+
+/**
+ * Gom các lớp (kết quả groupChildrenByClass) theo nhóm tuổi để danh sách lớp dài vẫn dễ tìm.
+ * Nhóm theo thứ tự ageGroups; trong nhóm, lớp còn bé chưa có tài khoản lên đầu (giữ thứ tự gốc).
+ * Lớp không rõ nhóm tuổi và "Chưa xếp lớp" vào nhóm "Khác" ở cuối.
+ */
+export const sectionClassesByAgeGroup = (groups = [], classrooms = [], ageGroups = []) => {
+  const ageOf = (g) => classrooms.find((c) => sameKey(c.id, g.id))?.ageGroupId;
+  const byMissing = (list) => [...list].sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0));
+  const sections = ageGroups
+    .map((ag) => ({ id: String(ag.id), name: ag.shortName || ag.name, classes: byMissing(groups.filter((g) => sameKey(ageOf(g), ag.id))) }))
+    .filter((s) => s.classes.length);
+  const placed = new Set(sections.flatMap((s) => s.classes.map((g) => g.id)));
+  const rest = groups.filter((g) => !placed.has(g.id));
+  if (rest.length) sections.push({ id: 'other', name: 'Khác', classes: byMissing(rest) });
+  return sections.map((s) => ({ ...s, missing: s.classes.reduce((n, g) => n + g.missing, 0) }));
+};

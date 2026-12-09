@@ -78,6 +78,7 @@ export function RoomFormModal({ open, onClose, room, defaultCampusId, campuses, 
   return (
     <Modal
       open={open}
+      size="lg"
       title={room ? `Sửa phòng ${room.room || room.name}` : 'Thêm phòng'}
       onClose={saving ? undefined : () => onClose(false)}
       footer={

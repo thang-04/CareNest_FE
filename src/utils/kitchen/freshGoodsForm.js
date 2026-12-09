@@ -75,12 +75,17 @@ export const markEnough = (form, roundLines, index = null) => ({
   }),
 });
 
-/** Mỗi thực phẩm phải có kết quả; số thực nhận có thể bỏ trống nhưng đã nhập thì là số không âm. */
+/**
+ * Mỗi thực phẩm phải có kết quả; "Đủ" được bỏ trống số thực nhận (BE lấy số cần nhận), "Thiếu"/"Thừa" phải ghi số thực
+ * nhận; đã nhập thì là số không âm.
+ */
 export const validateRoundForm = (form) => {
   const errors = {};
   form.lines.forEach((line, i) => {
     if (!line.result) errors[`lines.${i}.result`] = 'Chọn kết quả';
-    if (!blank(line.receivedQty) && !(Number(line.receivedQty) >= 0)) errors[`lines.${i}.receivedQty`] = 'Nhập số không âm';
+    if (blank(line.receivedQty)) {
+      if (line.result && line.result !== FRESH_CHECK_RESULT.ENOUGH) errors[`lines.${i}.receivedQty`] = 'Nhập số thực nhận';
+    } else if (!(Number(line.receivedQty) >= 0)) errors[`lines.${i}.receivedQty`] = 'Nhập số không âm';
   });
   return errors;
 };

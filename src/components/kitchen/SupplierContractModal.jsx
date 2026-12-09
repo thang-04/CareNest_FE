@@ -110,7 +110,7 @@ export function SupplierContractModal({ supplier, onClose, onSaved }) {
   return (
     <Modal
       open
-      size="lg"
+      size="table"
       title={`Áp dụng hợp đồng mới · ${supplier.name}`}
       onClose={busy ? undefined : onClose}
       closeOnBackdrop={false}

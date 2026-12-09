@@ -188,8 +188,8 @@ export default function DayMarketPage() {
         <Modal
           open={printing}
           onClose={() => setPrinting(false)}
-          size="full"
-          className="kb-print-modal"
+          size="print"
+          className="print-modal"
           title="Bảng đi chợ"
           footer={
             <PrintToolbar

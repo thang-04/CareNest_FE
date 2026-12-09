@@ -168,7 +168,7 @@ export default function ProfileChangeReviewPage() {
             <Button size="sm" variant="primary" icon={Check} onClick={() => setApproving(r)}>
               Duyệt
             </Button>
-            <Button size="sm" icon={X} onClick={() => openReject(r)}>
+            <Button size="sm" variant="outline-danger" icon={X} onClick={() => openReject(r)}>
               Từ chối
             </Button>
           </div>
@@ -201,7 +201,7 @@ export default function ProfileChangeReviewPage() {
               </Link>
               {viewing.canDecide && (
                 <>
-                  <Button icon={X} onClick={() => openReject(viewing)}>
+                  <Button variant="outline-danger" icon={X} onClick={() => openReject(viewing)}>
                     Từ chối
                   </Button>
                   <Button variant="primary" icon={Check} onClick={() => setApproving(viewing)}>

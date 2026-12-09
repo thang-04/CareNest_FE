@@ -23,10 +23,12 @@
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
+/* Danh sách lớp bên trái (cuộn riêng), bảng trẻ bên phải: nhiều lớp vẫn gọn, đổi lớp không phải cuộn trang (user chốt 09/12/2026) */
 .pa-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--card-padding-dense);
   min-width: 0;
 }
 .pa-workspace {
@@ -37,10 +39,14 @@
   margin-left: calc(0px - var(--card-padding-dense));
 }
 .pa-classes {
+  position: sticky;
+  top: var(--space-4);
   display: grid;
-  gap: var(--card-padding-dense);
-  padding: 0 0 var(--card-padding-dense);
-  border-bottom: 1px solid var(--color-border);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  max-height: calc(100vh - var(--space-16) * 2);
+  padding: var(--card-padding-dense) var(--space-3) var(--card-padding-dense) 0;
+  border-right: 1px solid var(--color-border);
 }
 .pa-classes__toolbar {
   display: flex;
@@ -93,32 +99,73 @@
 }
 .pa-classlist {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--space-3);
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
+/* Tiêu đề nhóm tuổi: chữ nhỏ in hoa, bấm để thu gọn */
+.pa-agegroup {
+  display: grid;
+}
+.pa-agegroup__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pa-agegroup__chev {
+  flex-shrink: 0;
+  transition: transform var(--duration-fast) ease;
+}
+.pa-agegroup__head[aria-expanded='false'] .pa-agegroup__chev {
+  transform: rotate(-90deg);
+}
+.pa-agegroup__name {
+  flex: 1;
+  min-width: 0;
+}
+.pa-agegroup__count {
+  font-weight: var(--fw-regular);
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* Mỗi lớp một dòng: tên · số bé · nhãn số bé chưa có tài khoản (hoặc dấu tích) */
 .pa-class {
   display: grid;
-  /* Phần tên giãn hết chỗ thừa ⇒ thanh tiến độ và dòng phụ cùng một độ cao giữa các thẻ trong hàng */
-  grid-template-rows: 1fr auto auto;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto var(--space-6);
+  align-items: center;
+  column-gap: var(--space-3);
   width: 100%;
-  min-height: 100%;
-  padding: var(--card-padding-dense);
-  border: 1px solid var(--color-border);
-  border-radius: var(--tile-radius);
-  background: var(--color-surface);
+  min-height: var(--btn-height);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .pa-class:hover {
-  border-color: var(--color-primary-border);
   background: var(--color-surface-hover);
 }
 .pa-class[aria-current='true'] {
-  border-color: var(--color-primary-border);
+  border-left-color: var(--color-primary);
   background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 .pa-class:focus-visible,
 .pa-seg__item:focus-visible,
@@ -127,54 +174,36 @@
 .pa-todo__link:focus-visible {
   box-shadow: var(--focus-ring);
 }
-/* Tên lớp dài xuống dòng; chấm + số bé luôn thẳng hàng với dòng đầu của tên (baseline) ở mọi thẻ */
-.pa-class__top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-}
 .pa-class__name {
-  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: var(--fw-semibold);
-}
-.pa-class__meta {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: baseline;
-  gap: var(--space-2);
+  overflow: hidden;
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pa-class__meta .pa-dot {
-  align-self: center;
+.pa-class[aria-current='true'] .pa-class__name {
+  font-weight: var(--fw-semibold);
 }
-.pa-class__count,
-.pa-class__sub {
+.pa-class__count {
   color: var(--color-text-muted);
   font-size: var(--fs-sm);
+  white-space: nowrap;
 }
-.pa-class__sub {
+.pa-class__badge {
+  justify-self: center;
+  min-width: var(--space-6);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
   font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--space-6);
+  text-align: center;
 }
-.pa-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-warning);
-}
-.pa-bar {
-  display: block;
-  height: var(--space-1);
-  overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-muted);
-}
-.pa-bar i {
-  display: block;
-  height: 100%;
-  background: var(--color-success);
+.pa-class__ok {
+  justify-self: center;
+  color: var(--color-success);
 }
 .pa-main {
   padding: var(--card-padding-dense) 0 0;
@@ -265,8 +294,9 @@
 .pa-col-status {
   width: 150px;
 }
+/* Nút "Kích hoạt" ngắn và 2 icon vừa 140px; cột thừa rộng làm nút trông lạc giữa ô */
 .pa-col-actions {
-  width: 210px;
+  width: 140px;
 }
 /* Dòng con của một phụ huynh: cùng chiều cao ở cột Phụ huynh, Tài khoản, Thao tác */
 .pa-line {
@@ -277,8 +307,9 @@
 .pa-line + .pa-line {
   border-top: 1px dashed var(--color-border);
 }
+/* Cột Thao tác căn giữa như tiêu đề, nút chữ và "…" thẳng tâm (user chốt 09/12/2026) */
 .pa-line--actions {
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--space-2);
 }
 .pa-guardian-info {
@@ -332,6 +363,28 @@
 .pa-col-pick {
   width: calc(var(--space-16) * 1.5);
 }
+/* Tài khoản đã liên kết: mỗi phụ huynh một khối, hai khối cạnh nhau khi đủ rộng */
+.pa-guardian-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-3);
+}
+.pa-guardian-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.pa-guardian-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
 /* Tên phụ huynh giữ một dòng cạnh chữ cái đầu; hẹp thì bảng cuộn ngang */
 .pa-person {
   flex-wrap: nowrap;
@@ -349,8 +402,19 @@
 }
 
 @media (max-width: 860px) {
+  /* Màn hẹp: danh sách lớp lên trên, cuộn ngang thành hàng chip */
+  .pa-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pa-classes {
+    position: static;
+    max-height: none;
+    padding-right: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
   .pa-classlist {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    max-height: 40vh;
   }
   .pa-main {
     padding: var(--card-padding-dense);

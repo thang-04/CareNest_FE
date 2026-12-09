@@ -35,9 +35,11 @@ const ensureDemoNotifications = () => {
   });
 };
 export const notificationMockRepository = {
-  async feed(userId) {
+  // Giống NotificationServiceImpl#listOf: limit mặc định 50, tối đa 100; unreadCount đếm trên toàn bộ
+  async feed(userId, { limit } = {}) {
     const items = await this.list(userId);
-    return { items, unreadCount: items.filter((item) => !item.read).length };
+    const size = limit > 0 ? Math.min(limit, 100) : 50;
+    return { items: items.slice(0, size), unreadCount: items.filter((item) => !item.read).length };
   },
   async detail(id, userId) {
     ensureDemoNotifications();

@@ -443,6 +443,15 @@ export default function ThemeEvaluationPage() {
                   </Button>
                 </div>
               )}
+              {/* BE trả cả hai quyền = false khi chủ đề quá hạn: nói lý do, tránh cô tưởng lỗi */}
+              {!canEdit &&
+                !canConfirm &&
+                ev.period === 'ENDED' &&
+                ev.status !== 'CONFIRMED' &&
+                classes.find((c) => String(c.classId) === String(currentClassId))?.teaches &&
+                hasBePermission(user, PERMISSIONS.ASSESSMENT_RECORD) && (
+                  <p className="text-muted mt-12">Đã quá hạn đánh giá chủ đề, liên hệ PHT hoặc Hiệu trưởng để mở lại.</p>
+                )}
               {(canEdit || canConfirm) && (
                 <div className="row gap-2 mt-12 sc-end">
                   {revising && (

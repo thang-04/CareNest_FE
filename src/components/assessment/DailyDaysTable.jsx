@@ -23,7 +23,7 @@ export function DailyDaysTable({ days, mealSessions, classId, linkDays }) {
       <table className="table table--grid dg-days">
         <thead>
           <tr>
-            <th>Ngày</th>
+            <th className="center">Ngày</th>
             <th>Lớp ghi nhận</th>
             <th>Sức khỏe</th>
             <th>Ăn</th>
@@ -37,7 +37,7 @@ export function DailyDaysTable({ days, mealSessions, classId, linkDays }) {
         <tbody>
           {days.map((d) => (
             <tr key={d.date}>
-              <td className="nowrap">
+              <td className="center nowrap">
                 {linkDays && (!d.classId || String(d.classId) === String(classId)) ? (
                   <Link to={`/assessment/daily?classId=${classId}&date=${d.date}`} title="Mở đánh giá hằng ngày của ngày này">
                     {formatDate(d.date)}

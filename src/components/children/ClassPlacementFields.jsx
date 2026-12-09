@@ -136,7 +136,8 @@ export function ClassPlacementFields({
                     toggle();
                   }}
                 >
-                  <input type="radio" name="tr-class" value={c.id} checked={isSelected} disabled={isDisabled} />
+                  {/* Chọn qua onClick của label (toggle ở trên) nên radio chỉ hiển thị: readOnly */}
+                  <input type="radio" name="tr-class" value={c.id} checked={isSelected} disabled={isDisabled} readOnly />
                   <span className="tr-class-option__body">
                     <span className="fw-600">{c.name}</span>
                     <span className="muted text-sm">{groupById(c.ageGroupId)?.shortName}</span>

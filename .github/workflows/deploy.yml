@@ -37,15 +37,47 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      # Push do merge PR: mã sau merge giống hệt commit cuối của PR (cùng tree) và commit đó đã verify xanh
+      # ⇒ đã kiểm tra đúng mã này, bỏ qua lượt lặp. Mọi trường hợp khác (PR chưa cập nhật theo nhánh đích,
+      # push thẳng, chạy tay, gọi API lỗi) ⇒ verify đầy đủ.
+      - name: Reuse PR verify result
+        id: reuse
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          skip=false
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\" and .base.ref == \"$BRANCH\")][0].head.sha // empty" || true)
+          if [ -n "$head" ] && git fetch --no-tags --depth=1 origin "$head" 2>/dev/null \
+            && [ "$(git rev-parse "$SHA^{tree}")" = "$(git rev-parse "$head^{tree}")" ]; then
+            result=$(gh api "repos/$REPO/commits/$head/check-runs?check_name=verify&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.completed_at) | last | .conclusion // empty' || true)
+            [ "$result" = "success" ] && skip=true
+          fi
+          echo "PR head: ${head:-none}, skip verify: $skip"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      - if: steps.reuse.outputs.skip != 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       # Giống Dockerfile: plugin-react 4.x chưa khai báo peer vite 8
-      - run: npm ci --legacy-peer-deps
-      - run: npm run verify
+      - if: steps.reuse.outputs.skip != 'true'
+        run: npm ci --legacy-peer-deps
+      - if: steps.reuse.outputs.skip != 'true'
+        run: npm run verify
 
   deploy:
     needs: verify

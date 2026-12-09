@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from '@/components/ui/icons';
-import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '@/components';
+import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, SelectField, StatusBadge } from '@/components';
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { FreshForecastCreateModal } from '@/components/kitchen/FreshForecastCreateModal';
-import { KbCampusFilter } from '@/components/kitchen/KitchenFilters';
+import { KbCampusFilter, KbOptionalDateFilter } from '@/components/kitchen/KitchenFilters';
+import { useFilterParams } from '@/hooks/useFilterParams';
+import { clampPage, filterForecasts } from '@/utils/kitchen/listFilters';
+import { DEFAULT_PAGE_SIZE } from '@/components/ui/Pagination';
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageForecastAt } from '@/utils/kitchen/kitchenPermissions';
 import { useFreshForecasts } from '@/hooks/kitchen/useFreshGoods';
@@ -13,6 +16,8 @@ import { formatDate, formatDateTime } from '@/utils/format';
 import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 
 /** Các bản dự trù đã lưu của một điểm trường, mới nhất trước; mở một bản để xem, in hoặc xóa. */
+const FILTER_DEFAULTS = { status: '', from: '', to: '' };
+
 export function FreshForecastList({ campus, autoOpen = false }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -20,6 +25,13 @@ export function FreshForecastList({ campus, autoOpen = false }) {
   const canManage = canManageForecastAt(user, campus.campusId);
   const { reason: viewOnlyReason } = usePageReadOnly();
   const forecasts = useFreshForecasts(campus.campusId);
+  const [filters, setFilters, resetFilters, activeKeys] = useFilterParams(FILTER_DEFAULTS);
+  const [page, setPage] = useState(1);
+  const changeFilter = (patch) => {
+    setFilters(patch);
+    setPage(1);
+  };
+  const rows = filterForecasts(forecasts.data, { state: filters.status, from: filters.from, to: filters.to });
   // autoOpen: vào từ đường dẫn /forecast/new ⇒ mở sẵn hộp lập bản dự trù
   const [creating, setCreating] = useState(autoOpen && canManage);
   const listPath = `/kitchen/forecast?campusId=${campus.campusId}`;
@@ -44,10 +56,31 @@ export function FreshForecastList({ campus, autoOpen = false }) {
         action={canManage && create}
       />
     );
+  else if (!rows.length)
+    body = (
+      <EmptyState
+        title="Không có bản dự trù khớp bộ lọc"
+        description="Đổi trạng thái hoặc kỳ dự trù để xem bản khác."
+        action={
+          <Button
+            onClick={() => {
+              resetFilters();
+              setPage(1);
+            }}
+          >
+            Đặt lại bộ lọc
+          </Button>
+        }
+      />
+    );
   else
     body = (
       <DataTable
-        rows={forecasts.data}
+        rows={rows}
+        page={clampPage(page, rows.length, DEFAULT_PAGE_SIZE)}
+        onPageChange={setPage}
+        pageSize={DEFAULT_PAGE_SIZE}
+        unit="bản"
         onRowClick={(f) => navigate(`/kitchen/forecast/${f.id}?campusId=${campus.campusId}`)}
         columns={[
           {
@@ -89,6 +122,26 @@ export function FreshForecastList({ campus, autoOpen = false }) {
           allLabel="Cả trường"
           onChange={(campusId) => navigate(forecastScopePath(campusId, { week: params.get('week'), date: params.get('date') }))}
         />
+        <label className="date-filter">
+          Trạng thái
+          <SelectField className="select" value={filters.status} onChange={(e) => changeFilter({ status: e.target.value })}>
+            <option value="">Tất cả</option>
+            <option value="current">Đang dùng cho kiểm nhận</option>
+            <option value="replaced">Đã thay thế</option>
+          </SelectField>
+        </label>
+        <KbOptionalDateFilter label="Kỳ từ ngày" value={filters.from} max={filters.to} onChange={(from) => changeFilter({ from })} />
+        <KbOptionalDateFilter label="Đến ngày" value={filters.to} min={filters.from} onChange={(to) => changeFilter({ to })} />
+        {activeKeys.length > 0 && (
+          <Button
+            onClick={() => {
+              resetFilters();
+              setPage(1);
+            }}
+          >
+            Đặt lại bộ lọc
+          </Button>
+        )}
         <div className="kb-toolbar__end">{create}</div>
       </div>
       <section className="card">{body}</section>

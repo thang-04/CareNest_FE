@@ -31,7 +31,7 @@ export function OverdueClassesCard({ user, campusLabel, schoolYear, campusId = '
       ),
     },
     { key: 'label', header: 'Kỳ' },
-    { key: 'deadline', header: 'Hạn', className: 'nowrap', render: (r) => formatDate(r.deadline) },
+    { key: 'deadline', header: 'Hạn', className: 'center nowrap', render: (r) => formatDate(r.deadline) },
     { key: 'done', header: 'Đã xong', className: 'num', render: (r) => `${r.done}/${r.total}` },
   ];
   return (

@@ -17,6 +17,7 @@ import {
 } from '@/mocks/parentAccountMock';
 import { migrateGuardianAccounts, parentAccountOf } from './guardianCompatibility';
 import { activeYearId } from '@/mocks/roomManagers';
+import { AGE_GROUPS } from '@/models/School';
 
 const accountOf = parentAccountOf;
 const clsOf = (db, child) => db.classes.find((cls) => cls.id === child.classId);
@@ -90,7 +91,11 @@ export const guardianMockRepository = {
     const ids = new Set(campuses.map((campus) => campus.id));
     // Lớp của năm học chọn ở header (G94-437), mặc định năm đang hoạt động
     const year = schoolYear || activeYearId(db);
-    return clone({ campuses, classrooms: db.classes.filter((cls) => ids.has(cls.campusId) && (!year || cls.schoolYear === year)) });
+    return clone({
+      campuses,
+      classrooms: db.classes.filter((cls) => ids.has(cls.campusId) && (!year || cls.schoolYear === year)),
+      ageGroups: AGE_GROUPS.map(({ id, name, shortName }) => ({ id, name, shortName })),
+    });
   },
   async searchChildren({ campusId, schoolYear, page = 0, size = 100 } = {}, actor) {
     const db = await initialize(actor);
