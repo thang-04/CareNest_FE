@@ -49,9 +49,10 @@ test('HT, PHT: Tổng hợp điểm danh lên khu Hằng ngày; Cấu hình trư
     .children.map((child) => child.key);
   assert.deepEqual(school.slice(-2), ['notificationSettings', 'eduSettings']);
   const edu = menuOf(ROLES.PRINCIPAL).find((entry) => entry.key === 'education');
+  // Thứ tự theo luồng soạn của nhánh (Tiền giữ 10/12/2026): năm học → tổ → chủ đề nhánh → chủ đề → ngày → duyệt
   assert.deepEqual(
-    edu.children.slice(0, 2).map((child) => child.key),
-    ['eduPlanReviews', 'eduOverdue'],
+    edu.children.map((child) => child.key),
+    ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduDayPlans', 'eduPlanReviews', 'eduOverdue', 'eduCurriculum'],
   );
 });
 
