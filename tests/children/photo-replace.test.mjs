@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 globalThis.window = new EventTarget();
@@ -111,4 +112,10 @@ test('ảnh demo không hợp lệ giữ nguyên ảnh cũ và giáo viên khôn
     mock.replaceGuardianPhoto(child.id, child.guardians[0].id, invalid, 'Ảnh mới', { id: 'teacher', role: 'TEACHER' }),
     (e) => e.status === 403,
   );
+});
+
+test('màn Sửa hồ sơ cho đổi ảnh trên BE, chỉ ẩn khi giáo viên gửi yêu cầu duyệt', () => {
+  const page = readFileSync('src/pages/children/EditChildPage.jsx', 'utf8');
+  assert.match(page, /const photoEditingEnabled = !proposing;/);
+  assert.doesNotMatch(page, /photosReadOnly|isDemoModule/);
 });

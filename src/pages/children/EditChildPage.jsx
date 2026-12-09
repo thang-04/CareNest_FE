@@ -17,7 +17,6 @@ import { PARENT_ACCOUNT_STATUS, PROFILE_CHANGE_KIND } from '@/models/children/ch
 import { emptyChildProfile } from '@/models/children/childProfile';
 import { portraitFileError } from '@/utils/children/enrollmentPhotos';
 import { saveProfilePhotos } from '@/utils/children/profilePhotos';
-import { isDemoModule } from '@/services/demoSource';
 import { hasErrors, validateChildInfo } from '@/utils/children/childrenValidation';
 import { canEditChild, canProposeChildEdit } from '@/utils/children/childrenPermissions';
 import { useChildYearLock } from '@/hooks/children/useChildYearLock';
@@ -69,8 +68,7 @@ export default function EditChildPage() {
   const child = detail?.child;
   // BE:CHD-11 — GV được cấp quyền: lưu là gửi yêu cầu, hồ sơ đổi khi HT/PHT duyệt
   const proposing = !!child && !canEditChild(child, user) && canProposeChildEdit(child, user);
-  // Bật lại trên BE sau khi hai API đổi ảnh trong PR 154 của BE được triển khai.
-  const photoEditingEnabled = !proposing && isDemoModule('children');
+  const photoEditingEnabled = !proposing;
   const { changes } = useLatestProfileChanges(id, { enabled: proposing });
   const crumbs = childrenCrumbs(childCrumb(child), 'Sửa hồ sơ');
 
@@ -207,8 +205,7 @@ export default function EditChildPage() {
         </div>
         <ChildInfoFields
           sheet
-          photosEnabled={!proposing}
-          photosReadOnly={!photoEditingEnabled}
+          photosEnabled={photoEditingEnabled}
           photoChangeLabel="Đổi ảnh"
           disabled={busy}
           value={form}
