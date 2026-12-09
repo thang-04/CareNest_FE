@@ -111,21 +111,22 @@ export default function CampusListPage() {
                   <th>Phó hiệu trưởng phụ trách</th>
                   <th className="num">Lớp ({schoolYear})</th>
                   <th className="num">Trẻ</th>
-                  <th className="cell--actions">Thao tác</th>
+                  {/* Không có quyền quản lý thì không có thao tác: ẩn cột trống */}
+                  {manage && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <SkeletonRows rows={2} cols={7} />
+                  <SkeletonRows rows={2} cols={manage ? 7 : 6} />
                 ) : shown.length === 0 && campuses.length ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={manage ? 7 : 6}>
                       <EmptyState icon={Building2} title="Không có điểm trường khớp bộ lọc" description="Chọn trạng thái khác để xem." />
                     </td>
                   </tr>
                 ) : campuses.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={manage ? 7 : 6}>
                       <EmptyState
                         icon={Building2}
                         title="Chưa có điểm trường"
@@ -172,43 +173,45 @@ export default function CampusListPage() {
                       </td>
                       <td className="num">{c.classCount}</td>
                       <td className="num">{c.childCount}</td>
-                      <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
-                        <RowActions
-                          edit={manage ? { to: `/school/campuses/${c.id}/edit` } : null}
-                          menu={
-                            manage
-                              ? [
-                                  ...(c.vicePrincipals.length
-                                    ? c.vicePrincipals.map((v) => ({
-                                        label: `Gỡ PHT ${v.fullName}`,
-                                        icon: UserMinus,
-                                        onClick: () => setUnassigning({ campus: c, vp: v }),
-                                      }))
-                                    : c.status !== 'INACTIVE'
-                                      ? [
-                                          {
-                                            label: 'Phân công Phó hiệu trưởng',
-                                            icon: UserPlus,
-                                            to: `/school/vice-principals?year=${schoolYear}`,
-                                          },
-                                        ]
-                                      : []),
-                                  c.status === 'INACTIVE'
-                                    ? { label: 'Hoạt động lại', icon: RotateCcw, onClick: () => setPending(c) }
-                                    : {
-                                        label: 'Ngừng hoạt động',
-                                        icon: PauseCircle,
-                                        danger: true,
-                                        disabled: c.isMain,
-                                        onClick: () => setPending(c),
-                                      },
-                                  { label: 'Xóa điểm trường', icon: Trash2, danger: true, onClick: () => setRemoving(c) },
-                                ]
-                              : []
-                          }
-                          name={c.shortName}
-                        />
-                      </td>
+                      {manage && (
+                        <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
+                          <RowActions
+                            edit={manage ? { to: `/school/campuses/${c.id}/edit` } : null}
+                            menu={
+                              manage
+                                ? [
+                                    ...(c.vicePrincipals.length
+                                      ? c.vicePrincipals.map((v) => ({
+                                          label: `Gỡ PHT ${v.fullName}`,
+                                          icon: UserMinus,
+                                          onClick: () => setUnassigning({ campus: c, vp: v }),
+                                        }))
+                                      : c.status !== 'INACTIVE'
+                                        ? [
+                                            {
+                                              label: 'Phân công Phó hiệu trưởng',
+                                              icon: UserPlus,
+                                              to: `/school/vice-principals?year=${schoolYear}`,
+                                            },
+                                          ]
+                                        : []),
+                                    c.status === 'INACTIVE'
+                                      ? { label: 'Hoạt động lại', icon: RotateCcw, onClick: () => setPending(c) }
+                                      : {
+                                          label: 'Ngừng hoạt động',
+                                          icon: PauseCircle,
+                                          danger: true,
+                                          disabled: c.isMain,
+                                          onClick: () => setPending(c),
+                                        },
+                                    { label: 'Xóa điểm trường', icon: Trash2, danger: true, onClick: () => setRemoving(c) },
+                                  ]
+                                : []
+                            }
+                            name={c.shortName}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

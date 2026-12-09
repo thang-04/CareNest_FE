@@ -948,6 +948,36 @@ tr.sortable-item--moved > td {
 .table--wrap-head th {
   white-space: normal;
 }
+/* Bảng bản chất rộng (nhiều cột nhập, mẫu báo cáo): cuộn ngang trong khung, cột đầu (tên dòng) dính bên trái để luôn biết
+   đang ở dòng nào (user chốt 09/12/2026). Ô gộp cả hàng (tiêu đề nhóm) không dính. --sticky-first-w: rộng cột 1 khi dính 2 cột */
+.table--sticky-first :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]),
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-base);
+  background: var(--color-surface);
+  box-shadow: inset -1px 0 0 var(--color-border);
+}
+/* Dính 2 cột (STT + tên): cột STT rộng cố định để cột tên dính đúng sau nó */
+.table--sticky-2 {
+  --sticky-first-w: 52px;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]) {
+  box-sizing: border-box;
+  width: var(--sticky-first-w);
+  min-width: var(--sticky-first-w);
+  max-width: var(--sticky-first-w);
+  box-shadow: none;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  left: var(--sticky-first-w);
+}
+.table--sticky-first :is(thead tr:first-child, tfoot tr) > :is(:first-child, :nth-child(2)):not([colspan]) {
+  background: var(--table-header-bg);
+}
+.table--sticky-first thead tr:first-child > :is(:first-child, :nth-child(2)) {
+  z-index: calc(var(--z-base) + 1);
+}
 .table input.input,
 .table select.select {
   height: var(--btn-height-sm);
@@ -2367,7 +2397,8 @@ tr.sortable-item--moved > td {
 /* Thanh bước gọn (~70px) như form Lập kế hoạch năm học — mẫu chung cho mọi luồng nhiều bước (góp ý 20/10) */
 .stepper-card {
   padding: var(--space-2) var(--space-6);
-  margin-bottom: var(--space-2);
+  /* Cách card nội dung bên dưới như mọi card khác (8px trông như dính liền) */
+  margin-bottom: var(--space-4);
 }
 .stepper {
   list-style: none;
@@ -3835,11 +3866,25 @@ button.stat-card .stat-card__label::after {
   box-shadow: var(--shadow-lg);
 }
 
-/* Hành động hàng (RowActions): ≤2 icon + nút "…" */
+/* Hành động hàng (RowActions): ≤3 thao tác hiện thẳng thành icon, nhiều hơn gom vào nút "…" */
 .row-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+/* Icon thao tác dòng có viền để nhìn ra là nút bấm được, không lẫn với icon trang trí (user chốt 09/12/2026) */
+.row-actions .icon-btn {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+/* Thao tác nguy hiểm hiện thẳng trên dòng (Khóa, Xóa…) đỏ sẵn để nhận ra ngay */
+.row-actions .icon-btn--danger:not(:disabled) {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+.row-actions .icon-btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
 }
 /* Nút nghiệp vụ chính đặt liền RowActions trong ô Thao tác (không có .row bọc) vẫn cách đều */
 .cell--actions > .btn + .row-actions,

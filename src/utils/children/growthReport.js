@@ -12,30 +12,30 @@ export const GROWTH_REPORT_SUBTITLE = 'Mẫu 5.1 · cân nặng – chiều cao 
 export const GROWTH_SHEET_TITLE = '5.1. Kết quả theo dõi cân nặng - chiều cao - cân nặng/chiều cao (BMI)';
 export const GROWTH_EMPTY_CAMPUS = 'Chưa có kỳ cân đo hoặc đợt khám trong tháng này';
 
-/** Nhóm chỉ số theo mẫu 5.1; warn: số khác 0 tô chữ cảnh báo. */
+/** Nhóm chỉ số theo mẫu 5.1; warn: số khác 0 tô chữ cảnh báo; full: nghĩa đủ của chữ tắt (chú thích khi rê chuột). */
 export const GROWTH_GROUPS = [
   {
     key: 'weight',
     label: 'Theo dõi cân nặng',
     items: [
-      { key: 'weightNormal', label: 'PTBT' },
-      { key: 'underweight', label: 'SDDNC', warn: true },
+      { key: 'weightNormal', label: 'PTBT', full: 'Phát triển bình thường' },
+      { key: 'underweight', label: 'SDDNC', full: 'Suy dinh dưỡng thể nhẹ cân', warn: true },
     ],
   },
   {
     key: 'height',
     label: 'Theo dõi chiều cao',
     items: [
-      { key: 'heightNormal', label: 'PTBT' },
-      { key: 'stunted', label: 'SDDTC', warn: true },
+      { key: 'heightNormal', label: 'PTBT', full: 'Phát triển bình thường' },
+      { key: 'stunted', label: 'SDDTC', full: 'Suy dinh dưỡng thể thấp còi', warn: true },
     ],
   },
   {
     key: 'bmi',
     label: 'Theo dõi cân nặng/chiều cao (BMI)',
     items: [
-      { key: 'bmiNormal', label: 'TS trẻ BT' },
-      { key: 'wasted', label: 'SDD thể GC', warn: true },
+      { key: 'bmiNormal', label: 'TS trẻ BT', full: 'Tổng số trẻ bình thường' },
+      { key: 'wasted', label: 'SDD thể GC', full: 'Suy dinh dưỡng thể gầy còm', warn: true },
       { key: 'overweight', label: 'Thừa cân', warn: true },
       { key: 'obese', label: 'Béo phì', warn: true },
     ],

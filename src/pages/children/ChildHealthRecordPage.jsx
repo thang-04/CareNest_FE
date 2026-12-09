@@ -236,7 +236,9 @@ export default function ChildHealthRecordPage() {
                     TT
                   </th>
                   <th scope="col">Tên đợt khám</th>
-                  <th scope="col">Ngày khám</th>
+                  <th scope="col" className="center">
+                    Ngày khám
+                  </th>
                   <th scope="col">Người nhập</th>
                   <th scope="col">Kết luận sức khỏe</th>
                   <th scope="col" className="cell--actions">
@@ -252,7 +254,7 @@ export default function ChildHealthRecordPage() {
                       <div className="fw-600">{m.campaignName || 'Ngoài đợt khám'}</div>
                       {kindLabelOf(m) && <div className="muted text-xs">{kindLabelOf(m)}</div>}
                     </td>
-                    <td className="nowrap">
+                    <td className="center nowrap">
                       <div>{formatDate(m.date)}</div>
                       <div className="muted text-xs">{formatAgeMonths(m.ageMonths)}</div>
                     </td>

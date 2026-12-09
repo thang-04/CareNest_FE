@@ -246,7 +246,7 @@ export default function DailyAssessmentPage() {
             )
           ) : (
             <div className="table-wrap dg-roll-wrap dg-sheet-wrap">
-              <table className="table table--grid dg-sheet dg-roll">
+              <table className="table table--grid table--sticky-first dg-sheet dg-roll">
                 <thead>
                   <tr className="dg-head-cols">
                     <th className="dg-col-child dg-sticky-col cell--fixed">Trẻ</th>

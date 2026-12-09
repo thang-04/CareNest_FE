@@ -40,7 +40,7 @@ export default function StockReceiptListPage() {
             <thead>
               <tr>
                 <th>Mã phiếu</th>
-                <th>Ngày nhập</th>
+                <th className="center">Ngày nhập</th>
                 <th>Điểm trường</th>
                 <th>Nhà cung cấp</th>
                 <th className="num">Số mặt hàng</th>
@@ -52,7 +52,7 @@ export default function StockReceiptListPage() {
               {data.map((r) => (
                 <tr key={r.id} className="row-click" {...clickableRowProps(() => open(r))}>
                   <td className="fw-600 text-primary">{r.code}</td>
-                  <td>{formatDate(r.date)}</td>
+                  <td className="center">{formatDate(r.date)}</td>
                   <td>{r.campusName}</td>
                   <td>
                     {r.supplierName || <span className="muted">Chưa chọn</span>}

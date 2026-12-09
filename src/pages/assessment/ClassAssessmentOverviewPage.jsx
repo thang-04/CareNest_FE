@@ -283,6 +283,10 @@ export default function ClassAssessmentOverviewPage() {
   const multiDay = (overview?.schoolDays || 0) > 1;
   // Mở lại ngày: HT mọi lớp, PHT lớp điểm trường mình (BE leadsCampus); tổ trưởng chỉ xem
   const canUnlock = (campus) => inLeaderEditScope(campus, user);
+  const canReopen = (r) => canUnlock(r.campusId) && !multiDay && r.lockedDays > 0 && r.reopenedDays === 0;
+  // Không lớp nào có nút "Mở lại ngày" thì ẩn cột Thao tác trống
+  const showActions = rows.some(canReopen);
+  const colCount = (multiCampus ? 5 : 4) + (showActions ? 1 : 0);
   const campusName = (id) => campusOptions.find((c) => String(c.id) === String(id))?.name || id;
   const classOptions = (overview?.classes || []).filter(
     (c) => (!campusId || String(c.campusId) === String(campusId)) && (!ageGroupId || String(c.ageGroupId) === String(ageGroupId)),
@@ -378,15 +382,15 @@ export default function ClassAssessmentOverviewPage() {
                       <th className="num">Đã đánh giá</th>
                       <th>{multiDay ? 'Nhận xét chung mới nhất' : 'Nhận xét chung hôm nay'}</th>
                       <th className="num">Cập nhật</th>
-                      <th className="cell--actions">Thao tác</th>
+                      {showActions && <th className="cell--actions">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {loading || !overview ? (
-                      <SkeletonRows rows={5} cols={multiCampus ? 6 : 5} />
+                      <SkeletonRows rows={5} cols={colCount} />
                     ) : rows.length === 0 ? (
                       <tr>
-                        <td colSpan={multiCampus ? 6 : 5}>
+                        <td colSpan={colCount}>
                           <EmptyState title="Không có lớp phù hợp" />
                         </td>
                       </tr>
@@ -415,17 +419,19 @@ export default function ClassAssessmentOverviewPage() {
                               )}
                             </td>
                             <td className="num">{timeOf(latest?.updatedAt, multiDay)}</td>
-                            <td className="cell--actions">
-                              {canUnlock(r.campusId) && !multiDay && r.lockedDays > 0 && r.reopenedDays === 0 && (
-                                <Link
-                                  className="btn btn--sm"
-                                  to={`/assessment/day-unlocks?classId=${r.classId}&date=${date}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <Unlock size={14} /> Mở lại ngày
-                                </Link>
-                              )}
-                            </td>
+                            {showActions && (
+                              <td className="cell--actions">
+                                {canReopen(r) && (
+                                  <Link
+                                    className="btn btn--sm"
+                                    to={`/assessment/day-unlocks?classId=${r.classId}&date=${date}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <Unlock size={14} /> Mở lại ngày
+                                  </Link>
+                                )}
+                              </td>
+                            )}
                           </tr>
                         );
                       })

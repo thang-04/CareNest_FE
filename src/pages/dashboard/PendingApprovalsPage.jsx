@@ -194,14 +194,16 @@ function ApprovalGroup({ group, showCampus, campusName, onRetry }) {
       ) : (
         <div className="card__body">
           <div className="table-wrap">
-            <table className="table table--grid">
+            <table className="table table--grid table--wrap-head">
               <thead>
                 <tr>
                   <th scope="col">Mã</th>
                   <th scope="col">Nội dung</th>
                   <th scope="col">Người gửi</th>
                   {showCampus && <th scope="col">Điểm trường</th>}
-                  <th scope="col">Chờ từ</th>
+                  <th scope="col" className="center">
+                    Chờ từ
+                  </th>
                   <th scope="col" className="center">
                     Trạng thái
                   </th>
@@ -217,7 +219,7 @@ function ApprovalGroup({ group, showCampus, campusName, onRetry }) {
                     <td>{i.title}</td>
                     <td>{i.by}</td>
                     {showCampus && <td>{(i.campusId && campusName(i.campusId)) || 'Toàn trường'}</td>}
-                    <td className="nowrap">{formatWhen(i.at)}</td>
+                    <td className="center nowrap">{formatWhen(i.at)}</td>
                     <td className="center">
                       <StatusBadge tone="purple" icon={Clock} label={i.statusLabel} />
                     </td>

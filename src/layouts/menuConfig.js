@@ -540,7 +540,8 @@ const MENUS = {
       group('children', ['childList', 'healthChecks', 'healthTrends']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
       group('education', ['eduPlanReviews', 'eduThemePlans', 'eduBranch', 'eduResources', 'eduGoals', 'eduSchoolYear', 'eduCurriculum']),
-      group('assessment', ['assessOverview', ...CLASS_ASSESSMENT]),
+      // Tổ trưởng không xem Tổng quan đánh giá lớp (chỉ HT, PHT — user chốt 09/12/2026)
+      group('assessment', CLASS_ASSESSMENT),
     ]),
   ],
   [ROLES.TEACHER]: () => [

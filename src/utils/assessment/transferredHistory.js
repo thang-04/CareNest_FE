@@ -19,12 +19,18 @@ export const weekRange = (weekStart) => {
 
 const dayMonth = (iso) => (iso ? formatDate(iso).slice(0, 5) : '…');
 
+// Tên lớp BE trả đã có chữ "Lớp" ("Lớp Mầm 1"): bỏ trước khi ghép để không thành "Lớp Lớp Mầm 1"
+const bareClass = (name) => String(name).replace(/^lớp\s+/i, '');
+
 /** "Học lớp Mầm 1 từ 01/09 đến 15/10". */
-export const stayText = (stay) => `Học lớp ${stay?.className || '—'} từ ${dayMonth(stay?.from)} đến ${dayMonth(stay?.to)}`;
+export const stayText = (stay) =>
+  `Học lớp ${stay?.className ? bareClass(stay.className) : '—'} từ ${dayMonth(stay?.from)} đến ${dayMonth(stay?.to)}`;
 
 /** "Lớp …, người ghi …, lúc …": bỏ phần BE không trả. */
 export const recordedText = ({ className, name, at, nameLabel = 'người ghi' }) =>
-  [className && `Lớp ${className}`, name && `${nameLabel} ${name}`, at && `lúc ${formatDateTime(at)}`].filter(Boolean).join(', ');
+  [className && `Lớp ${bareClass(className)}`, name && `${nameLabel} ${name}`, at && `lúc ${formatDateTime(at)}`]
+    .filter(Boolean)
+    .join(', ');
 
 const ATTENDANCE_LABELS = { PRESENT: 'Có mặt', ...ABSENCE_LABELS };
 export const ABSENT_PART_LABELS = { MORNING: 'Nghỉ sáng', AFTERNOON: 'Nghỉ chiều' };

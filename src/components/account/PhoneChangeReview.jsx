@@ -4,6 +4,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { approvePhoneChange, listPhoneChangeRequests, rejectPhoneChange } from '@/services/account/guardianService';
+import { Check, X } from '@/components/ui/icons';
 import { formatDateTime } from '@/utils/format';
 
 export function PhoneChangeReview({ onChanged }) {
@@ -40,21 +41,25 @@ export function PhoneChangeReview({ onChanged }) {
   const columns = [
     { key: 'childName', header: 'Trẻ' },
     { key: 'guardianName', header: 'Phụ huynh' },
-    { key: 'phone', header: 'Số cũ → số mới', render: (r) => `${r.oldPhone} → ${r.newPhone}` },
+    { key: 'phone', header: 'Số cũ → số mới', className: 'center', render: (r) => `${r.oldPhone} → ${r.newPhone}` },
     { key: 'reason', header: 'Lý do' },
     { key: 'requestedByName', header: 'Người gửi' },
-    { key: 'requestedAt', header: 'Thời điểm', render: (r) => formatDateTime(r.requestedAt) },
+    { key: 'requestedAt', header: 'Thời điểm', className: 'center', render: (r) => formatDateTime(r.requestedAt) },
     {
       key: 'actions',
       header: 'Thao tác',
+      className: 'cell--actions',
       render: (r) =>
         r.canDecide && (
           <div className="row gap-2">
-            <Button size="sm" disabled={busy} onClick={() => setApproving(r)}>
+            {/* Duyệt xanh ✓, Từ chối viền đỏ ✕ để phân biệt nhanh (user chốt 09/12/2026) */}
+            <Button size="sm" variant="primary" icon={Check} disabled={busy} onClick={() => setApproving(r)}>
               Duyệt
             </Button>
             <Button
               size="sm"
+              variant="outline-danger"
+              icon={X}
               disabled={busy}
               onClick={() => {
                 setRejecting(r);
@@ -69,16 +74,22 @@ export function PhoneChangeReview({ onChanged }) {
     },
   ];
   return (
-    <section className="card">
-      <h2 className="card__title">Yêu cầu đổi số điện thoại</h2>
-      <DataTable
-        columns={columns}
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        empty={{ title: 'Không có yêu cầu chờ duyệt' }}
-      />
+    <section className="card mt-16" aria-labelledby="phone-change-title">
+      <div className="card__header">
+        <h2 className="card__title" id="phone-change-title">
+          Yêu cầu đổi số điện thoại
+        </h2>
+      </div>
+      <div className="card__body">
+        <DataTable
+          columns={columns}
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          empty={{ title: 'Không có yêu cầu chờ duyệt' }}
+        />
+      </div>
       {rejecting && (
         <Modal
           open

@@ -239,7 +239,7 @@ export default function GrowthReportPage() {
           <ErrorState error={error} onRetry={reload} />
         ) : (
           <div className="table-wrap gr-table-wrap">
-            <table className="table table--grid gr-table">
+            <table className="table table--grid table--sticky-first table--sticky-2 gr-table">
               <caption className="sr-only">
                 {GROWTH_REPORT_TITLE} {monthLabel.toLowerCase()}, {scopeLabel}
               </caption>
@@ -274,7 +274,7 @@ export default function GrowthReportPage() {
                 <tr>
                   {GROWTH_ITEMS.map((it) => (
                     <th key={it.key} colSpan={2} className="center">
-                      {it.label}
+                      {it.full ? <abbr title={it.full}>{it.label}</abbr> : it.label}
                     </th>
                   ))}
                 </tr>
@@ -295,7 +295,9 @@ export default function GrowthReportPage() {
         )}
         {shown && !busy && (
           <div className="gr-notes">
-            {/* Màn hình bỏ ghi chú giải thích (vẫn có trong file Excel); chỉ giữ dòng số trẻ chưa xếp nhóm — luôn là ghi chú cuối. */}
+            {/* Màn hình chỉ giữ dòng giải thích chữ tắt (user chốt 09/12/2026) và dòng số trẻ chưa xếp nhóm (luôn là ghi chú cuối);
+                các ghi chú chuẩn WHO, cách tính vẫn có trong file Excel */}
+            <p className="muted text-xs m-0">{growthReportNotesOf(shown)[0]}</p>
             {shown.total?.unclassified > 0 && <p className="muted text-xs m-0">{growthReportNotesOf(shown).at(-1)}</p>}
             <p className="muted text-xs m-0">Kỳ/đợt dùng cho báo cáo:</p>
             <ul className="gr-notes__sources muted text-xs">

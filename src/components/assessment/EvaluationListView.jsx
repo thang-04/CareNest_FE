@@ -347,7 +347,7 @@ export function EvaluationListView({ kind }) {
                   <th>Kỳ đánh giá</th>
                   {showFlags && <th className="center">Cờ bé ngoan</th>}
                   <th className="center">Trạng thái</th>
-                  <th>Cập nhật</th>
+                  <th className="center">Cập nhật</th>
                   {showActions && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
@@ -404,7 +404,7 @@ export function EvaluationListView({ kind }) {
                         <td className="center">
                           <EvaluationStatusBadge status={e.status} />
                         </td>
-                        <td className="nowrap text-sm">
+                        <td className="center nowrap text-sm">
                           {formatDateTime(e.confirmedAt || e.aiDraft?.generatedAt || e.history.at(-1)?.at)}
                         </td>
                         {showActions && (

@@ -138,7 +138,6 @@ test('không mất màn nào: mỗi vai trò giữ đúng tập đường dẫn 
       '/assessment/children',
       '/assessment/class-ratings',
       '/assessment/daily',
-      '/assessment/overview',
       '/assessment/quality-report',
       '/assessment/rewards',
       '/assessment/semester',
