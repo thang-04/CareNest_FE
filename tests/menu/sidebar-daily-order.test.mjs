@@ -12,13 +12,15 @@ const sectionsOf = (menu) =>
 const topKeys = (menu, section) => menu.filter((entry) => entry.section === section && !entry.children).map((entry) => entry.key);
 const childKeys = (menu) => menu.flatMap((entry) => (entry.children || []).map((child) => child.key));
 const pathsOf = (menu) => menu.flatMap((entry) => (entry.children ? entry.children.map((child) => child.to) : [entry.to]));
-const CLASS_DAILY = ['attendance', 'eduDayPlans', 'assessDaily', 'pickup'];
+const CLASS_DAILY = ['attendance', 'assessDaily', 'pickup'];
 
-test('giáo viên, tổ trưởng: bốn việc hằng ngày là link cấp 1 có biểu tượng, không lặp lại trong nhóm', () => {
+test('giáo viên, tổ trưởng: ba việc hằng ngày là link cấp 1 có biểu tượng, không lặp lại trong nhóm', () => {
   for (const role of [ROLES.TEACHER, ROLES.TEAM_LEADER]) {
     const menu = menuOf(role);
     const daily = topKeys(menu, 'Hằng ngày');
-    assert.deepEqual(daily.slice(-4), CLASS_DAILY, role);
+    assert.deepEqual(daily.slice(-3), CLASS_DAILY, role);
+    // Kế hoạch ngày ở lại trong nhóm Kế hoạch giáo dục, sau Kế hoạch chủ đề (Tiền giữ 10/12/2026)
+    assert.ok(childKeys(menu).indexOf('eduDayPlans') === childKeys(menu).indexOf('eduThemePlans') + 1, `${role}: Kế hoạch ngày trong nhóm`);
     for (const key of CLASS_DAILY) {
       assert.ok(menu.find((entry) => entry.key === key).icon, `${role}: ${key} có biểu tượng`);
       assert.ok(!childKeys(menu).includes(key), `${role}: ${key} không lặp trong nhóm`);
@@ -81,14 +83,11 @@ test('link cấp 1 bị ẩn như mục con khi BE thu hồi quyền hoặc màn
     );
   const none = teacher([]);
   for (const key of ['attendance', 'assessDaily', 'pickup']) assert.ok(!none.some((entry) => entry.key === key), key);
-  assert.ok(
-    none.some((entry) => entry.key === 'eduDayPlans'),
-    'Kế hoạch ngày không gắn mã quyền riêng',
-  );
+  assert.ok(childKeys(none).includes('eduDayPlans'), 'Kế hoạch ngày không gắn mã quyền riêng');
   const vp = menuOf(ROLES.VICE_PRINCIPAL, { campusId: 'c1', bePermissions: [] });
   assert.ok(!vp.some((entry) => entry.key === 'attendanceSummary'));
-  const hidden = getMenuForRole(ROLES.TEACHER, { role: ROLES.TEACHER }, ['eduDayPlans']);
-  assert.ok(!hidden.some((entry) => entry.key === 'eduDayPlans'), 'hiddenItems áp cho link cấp 1');
+  const hidden = getMenuForRole(ROLES.TEACHER, { role: ROLES.TEACHER }, ['pickup']);
+  assert.ok(!hidden.some((entry) => entry.key === 'pickup'), 'hiddenItems áp cho link cấp 1');
 });
 
 test('không còn nhóm Hệ thống; Hồ sơ, Đổi mật khẩu ở menu tài khoản', () => {
@@ -184,10 +183,16 @@ test('không mất màn nào: mỗi vai trò giữ đúng tập đường dẫn 
 
 test('breadcrumb theo menu thật: link cấp 1 không có tên nhóm, mục trong nhóm dùng tên mới', () => {
   const teacher = menuOf(ROLES.TEACHER);
+  const pickup = teacher.find((entry) => entry.key === 'pickup');
+  const top = alignCrumbs([{ label: 'Trang chủ', to: '/' }, { label: 'x' }], teacher, pickup.to);
+  assert.deepEqual(
+    top.map((crumb) => crumb.label),
+    ['Trang chủ', pickup.label],
+  );
   const day = alignCrumbs([{ label: 'Trang chủ', to: '/' }, { label: 'x' }], teacher, '/education/day-plans');
   assert.deepEqual(
     day.map((crumb) => crumb.label),
-    ['Trang chủ', 'Kế hoạch ngày'],
+    ['Trang chủ', 'Kế hoạch giáo dục', 'Kế hoạch ngày'],
   );
   const theme = alignCrumbs([{ label: 'Trang chủ', to: '/' }, { label: 'x' }], teacher, '/education/theme-plans');
   assert.deepEqual(

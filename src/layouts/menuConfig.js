@@ -14,7 +14,6 @@ import {
   CalendarCheck,
   ShieldCheck,
   UserCheck,
-  NotebookPen,
   ClipboardCheck,
   Backpack,
   BarChart3,
@@ -419,12 +418,7 @@ const SETUP_SECTION = 'Thiết lập';
 const inSection = (label, entries) => entries.map((entry) => ({ ...entry, section: label }));
 
 // Việc hằng ngày của giáo viên, tổ trưởng
-const CLASS_DAILY = () => [
-  top('attendance', UserCheck),
-  top('eduDayPlans', NotebookPen),
-  top('assessDaily', ClipboardCheck),
-  top('pickup', Backpack),
-];
+const CLASS_DAILY = () => [top('attendance', UserCheck), top('assessDaily', ClipboardCheck), top('pickup', Backpack)];
 // Đánh giá theo kỳ: tuần → chủ đề → tháng → học kỳ → cuối năm, rồi khen thưởng, xếp loại, hồ sơ
 const CLASS_ASSESSMENT = [
   'assessWeeklyComments',
@@ -540,7 +534,16 @@ const MENUS = {
     ...inSection(CLASS_SECTION, [
       group('children', ['childList', 'healthChecks', 'healthTrends']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
-      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduResources', 'eduPlanReviews', 'eduCurriculum']),
+      group('education', [
+        'eduSchoolYear',
+        'eduGoals',
+        'eduBranch',
+        'eduThemePlans',
+        'eduDayPlans',
+        'eduResources',
+        'eduPlanReviews',
+        'eduCurriculum',
+      ]),
       // Tổ trưởng không xem Tổng quan đánh giá lớp (chỉ HT, PHT — user chốt 09/12/2026)
       group('assessment', CLASS_ASSESSMENT),
     ]),
@@ -550,7 +553,7 @@ const MENUS = {
     ...inSection(CLASS_SECTION, [
       group('children', ['childList', 'healthChecks', 'healthTrends', 'childNewYearClass']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
-      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduResources', 'eduCurriculum']),
+      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduDayPlans', 'eduResources', 'eduCurriculum']),
       group('assessment', CLASS_ASSESSMENT),
     ]),
   ],
