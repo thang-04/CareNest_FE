@@ -71,3 +71,9 @@ test('whole-school page renders all selected and both campus options even while 
   assert.match(html, /<option value="2">Cơ sở 2<\/option>/);
   assert.match(html, /value="2026-12-02"/);
 });
+
+test('whole-school page opened with a campus selects that campus in the filter', () => {
+  const html = renderToStaticMarkup(createElement(school.SchoolForecastWorkspace, { date: '2026-12-02', week: '2026-11-30', campusId: '2' }));
+  assert.match(html, /<option value="2" selected="">/);
+  assert.doesNotMatch(html, /<option value="all" selected="">/);
+});
