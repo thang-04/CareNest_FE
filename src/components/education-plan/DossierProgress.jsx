@@ -33,7 +33,10 @@ export function DossierProgress({ classId, themeId, weekStart, missing, missingW
     here: w.start === weekStart,
     missing: missing.filter((m) => weekOf(m.date)?.start === w.start),
     missingWeek: missingWeeks.includes(w.start),
-    drafted: draftedDayCount(dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === w.start), w.offDays),
+    drafted: draftedDayCount(
+      dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === w.start),
+      w.offDays,
+    ),
   }));
 
   return (

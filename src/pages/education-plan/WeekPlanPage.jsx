@@ -412,10 +412,14 @@ export function WeekPlanInner({
   );
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
   const namedBranches = branch ? [branch] : branchPlans;
-  const composeBlocked = dayPage && !saved
-    ? dayComposeText(dossier, semester?.semesterNo ?? semesterChoices(yearOption, [week.theme], [])
-        .find((s) => s.themeIds.includes(String(week.theme.id)))?.semesterNo)
-    : null;
+  const composeBlocked =
+    dayPage && !saved
+      ? dayComposeText(
+          dossier,
+          semester?.semesterNo ??
+            semesterChoices(yearOption, [week.theme], []).find((s) => s.themeIds.includes(String(week.theme.id)))?.semesterNo,
+        )
+      : null;
   const lock =
     !saved &&
     (createBlocker(

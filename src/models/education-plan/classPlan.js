@@ -331,9 +331,9 @@ export function draftedDayCount(doc, offDays = []) {
           const generated = day.prefilled?.includes(key) && day.pulled?.[`${key}.aims`] === section?.aims;
           return sectionHasContent(generated ? { ...section, aims: '' } : section);
         })
-      : hasText(day.aims) || hasText(day.prep) || Object.values(day.steps || {}).some((row) =>
-          [row?.teacher, row?.child, row?.note].some(hasText),
-        );
+      : hasText(day.aims) ||
+          hasText(day.prep) ||
+          Object.values(day.steps || {}).some((row) => [row?.teacher, row?.child, row?.note].some(hasText));
   }).length;
 }
 
