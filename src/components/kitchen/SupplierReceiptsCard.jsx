@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, DataTable, LoadingState, SelectField } from '@/components';
+import { Button, DataTable, DEFAULT_PAGE_SIZE, LoadingState, SelectField } from '@/components';
 import { KbOptionalDateFilter } from '@/components/kitchen/KitchenFilters';
 import { ReceiptStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { RECEIPT_STATUS_LABELS } from '@/models/kitchen/kitchenConstants';
@@ -100,6 +100,7 @@ export function SupplierReceiptsCard({ rows, loading, error, onRetry, onOpen }) 
           onRowClick={onOpen || undefined}
           page={page}
           onPageChange={setPage}
+          pageSize={DEFAULT_PAGE_SIZE}
           unit="phiếu"
         />
       )}
