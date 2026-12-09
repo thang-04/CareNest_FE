@@ -7,7 +7,17 @@ import { dishTypeClass } from '@/utils/dishTypeClass';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DishInfoModal } from '@/components/menu-planning/DishInfoModal';
 import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, WEEKDAY_LABELS } from '@/models/menu-planning/menuPlanningConstants';
-import { addDish, dayAllergenNotes, gridSections, removeDish, replaceDish, rowItems, setDayNote, setDayOff, DAY_NOTE_MAX } from '@/utils/menu-planning/mealPlanGrid';
+import {
+  addDish,
+  dayAllergenNotes,
+  gridSections,
+  removeDish,
+  replaceDish,
+  rowItems,
+  setDayNote,
+  setDayOff,
+  DAY_NOTE_MAX,
+} from '@/utils/menu-planning/mealPlanGrid';
 import { LUNCH_TYPES } from '@/utils/menu-planning/weekGridLayout';
 import { Checkbox, TextField } from '@/components';
 
