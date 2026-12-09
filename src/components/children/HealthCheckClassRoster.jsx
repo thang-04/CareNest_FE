@@ -110,7 +110,7 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
       </div>
       <FilterChips count={loading ? null : visible.length} unit="trẻ" chips={chips} />
       <div className="table-wrap tr-table-flat">
-        <table className="table table--grid">
+        <table className="table table--grid table--wrap-head">
           <thead>
             <tr>
               <th>Trẻ</th>

@@ -948,6 +948,36 @@ tr.sortable-item--moved > td {
 .table--wrap-head th {
   white-space: normal;
 }
+/* Bảng bản chất rộng (nhiều cột nhập, mẫu báo cáo): cuộn ngang trong khung, cột đầu (tên dòng) dính bên trái để luôn biết
+   đang ở dòng nào (user chốt 09/12/2026). Ô gộp cả hàng (tiêu đề nhóm) không dính. --sticky-first-w: rộng cột 1 khi dính 2 cột */
+.table--sticky-first :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]),
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-surface);
+  box-shadow: inset -1px 0 0 var(--color-border);
+}
+/* Dính 2 cột (STT + tên): cột STT rộng cố định để cột tên dính đúng sau nó */
+.table--sticky-2 {
+  --sticky-first-w: 52px;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :first-child:not([colspan]) {
+  box-sizing: border-box;
+  width: var(--sticky-first-w);
+  min-width: var(--sticky-first-w);
+  max-width: var(--sticky-first-w);
+  box-shadow: none;
+}
+.table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
+  left: var(--sticky-first-w);
+}
+.table--sticky-first :is(thead tr:first-child, tfoot tr) > :is(:first-child, :nth-child(2)):not([colspan]) {
+  background: var(--table-header-bg);
+}
+.table--sticky-first thead tr:first-child > :is(:first-child, :nth-child(2)) {
+  z-index: 2;
+}
 .table input.input,
 .table select.select {
   height: var(--btn-height-sm);

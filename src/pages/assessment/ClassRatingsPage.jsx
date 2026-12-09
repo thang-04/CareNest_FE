@@ -312,7 +312,7 @@ export default function ClassRatingsPage() {
           <ErrorState error={error} onRetry={reload} />
         ) : (
           <div className="table-wrap dg-roll-wrap">
-            <table className="table table--grid table--compact table--wrap-head dg-rating-table dg-roll">
+            <table className="table table--grid table--compact table--wrap-head table--sticky-first table--sticky-2 dg-rating-table dg-roll">
               <thead>
                 <tr>
                   <th className="num">STT</th>

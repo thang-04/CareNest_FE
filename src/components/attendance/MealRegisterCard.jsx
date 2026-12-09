@@ -117,7 +117,7 @@ function MealPanel({ count, md, onReturn, pastUnconfirmed }) {
               <th className="num">Có mặt</th>
               <th className="num">Có mặt buổi {partOf(count.session)}</th>
               <th className="num">Vắng</th>
-              <th className="num">Chưa ĐD</th>
+              <th className="num">Chưa điểm danh</th>
               <th className="num">Số suất</th>
               {actions && <th className="cell--actions">Thao tác</th>}
             </tr>
@@ -267,7 +267,7 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                   <th>Lớp</th>
                   <th className="num">Có mặt</th>
                   <th className="num">Vắng</th>
-                  <th className="num">Chưa ĐD</th>
+                  <th className="num">Chưa điểm danh</th>
                   {day.sessions.map((sKey) => (
                     <th key={sKey} className="num">
                       {MEAL_SESSION_LABELS[sKey]}

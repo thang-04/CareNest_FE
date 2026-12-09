@@ -991,7 +991,8 @@
     flex-direction: column;
     /* Cuộn hết trang: khung nằm khít giữa thanh trên và chân trang */
     height: calc(100dvh - var(--header-height) - var(--space-3) - var(--space-16) * 0.9);
-    min-height: calc(var(--space-16) * 6);
+    /* Khung đủ cao để danh sách thấy ~5 trẻ; màn thấp hơn thì cả trang cuộn (user chốt 09/12/2026) */
+    min-height: calc(var(--space-16) * 9.5);
     padding-bottom: 0;
   }
   .dd-reception-page .dd-reception > section > * {
@@ -1016,7 +1017,8 @@
   .dd-reception-page {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - var(--header-height) - var(--space-16) * 0.95);
+    /* min-height thay height: phần đầu trang dài thì trang được dài ra thay vì ép danh sách còn 2–3 dòng */
+    min-height: calc(100vh - var(--header-height) - var(--space-16) * 0.95);
     padding-bottom: var(--space-2);
   }
   .dd-reception-page > * {
@@ -1024,7 +1026,8 @@
   }
   .dd-reception-page > .dd-reception {
     flex: 1 1 auto;
-    min-height: calc(var(--space-16) * 6);
+    /* Khung đủ cao để danh sách thấy ~5 trẻ (user chốt 09/12/2026) */
+    min-height: calc(var(--space-16) * 9.5);
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }

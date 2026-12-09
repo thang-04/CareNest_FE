@@ -264,7 +264,7 @@ export default function LeaveRequestsPage() {
           <ErrorState error={leaves.error} onRetry={leaves.reload} />
         ) : (
           <div className="table-wrap">
-            <table className="table table--grid">
+            <table className="table table--grid table--wrap-head">
               <thead>
                 <tr>
                   <th>Trẻ</th>

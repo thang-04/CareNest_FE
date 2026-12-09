@@ -410,7 +410,7 @@ export default function AttendanceSummaryPage() {
                           <th className="num">Có mặt</th>
                           <th className="num">Có phép</th>
                           <th className="num">Không phép</th>
-                          <th className="num">Chưa ĐD</th>
+                          <th className="num">Chưa điểm danh</th>
                           <th className="num" title="Trẻ nghỉ buổi sáng theo đơn (buổi chiều tính theo cột Có mặt / Không phép)">
                             Nghỉ sáng
                           </th>

@@ -160,3 +160,10 @@ Báo dư đã biết (ô `rowSpan`, hàng `.notif-item` full-bleed) ghi vào dan
 - Thêm thực đơn mẫu: khối chọn nhóm tuổi dùng `EmptyState` + cách card trên 16px. Thanh bước (`.stepper-card`) cách card dưới 16px (Tiếp nhận trẻ, Tạo năm học).
 - Console: radio Xếp lớp `readOnly`; bảng Quy tắc thông báo `rowKey="type"` — kiểm lại bằng Playwright: hết cảnh báo.
 - Kiểm: eslint sạch; test hardening 208, children 480, assessment 22, menu 329, dashboard 105, kitchen 260 pass, fail 0; vite build OK; đo lại 4 màn: hết L3/L4/L7 (còn 1 báo nhầm L4 "Ghi chú" trong details đóng). Commit: chưa.
+
+### 2026-12-09 — Đợt 3 · A, C (chờ review); B dừng hỏi
+- A: class chung `.table--sticky-first` (+ `.table--sticky-2` dính STT + tên) cho bảng bản chất rộng: Xếp loại nhóm lớp, sửa phiếu nhập kho, Tổng hợp cân đo, nguyên liệu món ăn, Đánh giá hằng ngày. `table--wrap-head` cho Chờ duyệt, Đơn xin nghỉ, phiếu khám lớp, Định mức dinh dưỡng; nút thao tác phiếu khám được xếp chồng khi chật. Đo lại: Chờ duyệt, Đơn xin nghỉ, phiếu khám lớp hết tràn; bảng rộng cuộn trong khung, cột tên dính (ảnh đã xem).
+- C: chữ tắt Tổng hợp cân đo có chú thích khi rê chuột (`<abbr>`) + dòng giải thích dưới bảng; "Chưa ĐD" → "Chưa điểm danh" (Sổ suất ăn, Tổng hợp điểm danh).
+- B: danh sách điểm danh vừa màn hình do NhữĐìnhCần chủ ý làm (G94-179, 29/11: "nút Lưu đứng yên") — B1 đảo quyết định này ⇒ dừng, hỏi user.
+- Kiểm: eslint sạch; test hardening 208, children 480, health 148, assessment 22, menu 329, dashboard 105, kitchen 260 pass, fail 0; vite build OK. Commit: chưa.
+- B (user chọn phương án 3): giữ khung vừa màn hình của G94-179, thêm chiều cao tối thiểu `--space-16 × 9.5` cho khung điểm danh (cả màn cao và màn thấp); trang dùng min-height để dài ra khi cần. Đo 1440×900: danh sách 251px → 615px (thấy đủ 6 trẻ). Hệ quả: ở 1440×900 nút Lưu sức khỏe không còn trong khung nhìn đầu, phải cuộn trang. Cần báo NhữĐìnhCần.

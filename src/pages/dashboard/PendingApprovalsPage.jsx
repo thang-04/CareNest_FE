@@ -194,7 +194,7 @@ function ApprovalGroup({ group, showCampus, campusName, onRetry }) {
       ) : (
         <div className="card__body">
           <div className="table-wrap">
-            <table className="table table--grid">
+            <table className="table table--grid table--wrap-head">
               <thead>
                 <tr>
                   <th scope="col">Mã</th>
