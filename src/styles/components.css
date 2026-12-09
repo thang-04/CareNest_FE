@@ -954,7 +954,7 @@ tr.sortable-item--moved > td {
 .table--sticky-first.table--sticky-2 :is(thead tr:first-child, tbody tr, tfoot tr) > :nth-child(2):not([colspan]) {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: var(--z-base);
   background: var(--color-surface);
   box-shadow: inset -1px 0 0 var(--color-border);
 }
@@ -976,7 +976,7 @@ tr.sortable-item--moved > td {
   background: var(--table-header-bg);
 }
 .table--sticky-first thead tr:first-child > :is(:first-child, :nth-child(2)) {
-  z-index: 2;
+  z-index: calc(var(--z-base) + 1);
 }
 .table input.input,
 .table select.select {
