@@ -130,8 +130,6 @@ export const INTEGRATION_MODULES = {
       'src/services/http/schoolYearIds.js',
     ],
     facades: ['src/services/children/childrenService.js', 'src/services/children/healthCheckService.js'],
-    // G94-180 (PR 154 của BE): màn Sửa hồ sơ chỉ cho đổi ảnh trong chế độ demo trong lúc chờ BE.
-    pending: ['PUT /children/{x}/photo', 'PUT /children/{x}/guardian-photos/{x}'],
   },
   // Đón trẻ trên BE (PickupController); lớp lấy GET /pickups/classes theo quyền PICKUP_RECORD, không qua school-lookup
   pickup: {
