@@ -609,7 +609,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
           Năm học {year?.label || year?.id} đã kết thúc – chỉ xem điểm danh, báo ăn và sức khỏe.
         </div>
       ) : (
-        (!sheet.schoolDay || day.locked) && <DayLockAlert sheet={{ ...sheet, ...day }} />
+        (!sheet.schoolDay || notOpenYet) && <DayLockAlert sheet={{ ...sheet, ...day, notOpenYet }} />
       )}
       {/* BE trả canRecord=false (vd. HT thu quyền ghi điểm danh): báo rõ thay vì để bảng im lặng không cho chọn */}
       {!yearReadOnly && sheet.schoolDay && sheet.canRecord === false && (
@@ -721,7 +721,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                   visibleRows.map((row) => {
                     const entry = draft[row.child.id] || { status: '', meals: {} };
                     const absent = isAbsent(entry.status);
-                    const reminder = healthReminder(row);
+                    const reminder = absent ? '' : healthReminder(row);
                     const mealState = mealRowState(row, { editable, baseLocked: !!day?.baseLocked });
                     return (
                       <tr
@@ -1010,6 +1010,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
             presentSaved={selected.record?.status === 'PRESENT' && draft[selectedId]?.status === 'PRESENT'}
             presentDraft={draft[selectedId]?.status === 'PRESENT'}
             canDraft={editable}
+            notOpenYet={notOpenYet}
             attendanceDirty={changed(draft[selectedId], selected.record, sessions)}
             parentBusy={saving}
             onSave={saveSelectedReception}

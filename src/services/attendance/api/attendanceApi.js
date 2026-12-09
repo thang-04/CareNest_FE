@@ -63,6 +63,7 @@ const toSheet = (data) => {
     mealSessions: data.mealSessions,
     afternoonStart: data.afternoonStart,
     latestAfternoonArrival: data.latestAfternoonArrival,
+    dropoffOpenFrom: data.dropoffOpenFrom,
     canRecord: data.canRecord,
     mealCountStatus: null,
     children,

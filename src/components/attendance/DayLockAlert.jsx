@@ -1,5 +1,4 @@
-import { CalendarX, Info, Lock } from '@/components/ui/icons';
-import { formatDate } from '@/utils/format';
+import { CalendarX, Info } from '@/components/ui/icons';
 
 /** Shows the cut-off state of the day (MSG22, MSG24). */
 export function DayLockAlert({ sheet }) {
@@ -11,16 +10,17 @@ export function DayLockAlert({ sheet }) {
         <div>Ngày đã chọn không phải ngày học.</div>
       </div>
     );
-  if (sheet.locked)
+  if (sheet.notOpenYet)
     return (
-      <div className="alert alert--warning mb-16">
-        <Lock size={18} />
+      <div className="alert alert--info mb-16" role="status">
+        <Info size={18} />
         <div>
-          Điểm danh và báo ăn đã khóa sau <b>{sheet.cutoff}</b>
-          {sheet.date === sheet.today ? ' hôm nay' : ` ngày ${formatDate(sheet.date)}`}.
+          Chưa đến giờ điểm danh. Điểm danh và báo ăn mở từ <b>{sheet.dropoffOpenFrom}</b> hôm nay.
         </div>
       </div>
     );
+  // Giờ khóa đã hiện ở chip trạng thái nên không lặp lại thành banner
+  if (sheet.locked) return null;
   return (
     <div className="alert alert--info mb-16">
       <Info size={18} />
