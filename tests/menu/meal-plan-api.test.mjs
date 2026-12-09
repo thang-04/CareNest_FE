@@ -19,6 +19,7 @@ const {
   removeDish,
   resolveWeekStart,
   rowItems,
+  setDayNote,
   setDayOff,
   toPlanRequest,
 } = await import('@/utils/menu-planning/mealPlanGrid');
@@ -130,17 +131,18 @@ test('AC-2 NUT-13: lưới lưu theo khối, body PUT đúng { days[{ date, off,
       {
         date: DAYS[0],
         off: false,
+        note: null,
         items: [
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '30' },
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '31' },
           { session: 'LUNCH', block: 'NURSERY', dishId: '30' },
         ],
       },
-      { date: DAYS[1], off: false, items: [] },
-      { date: DAYS[2], off: false, items: [] },
-      { date: DAYS[3], off: false, items: [] },
+      { date: DAYS[1], off: false, note: null, items: [] },
+      { date: DAYS[2], off: false, note: null, items: [] },
+      { date: DAYS[3], off: false, note: null, items: [] },
       // Tuần nháp: ngày trống là ngày chưa xếp món (BE không lưu cờ nghỉ)
-      { date: DAYS[4], off: false, items: [] },
+      { date: DAYS[4], off: false, note: null, items: [] },
     ],
   });
   assert.equal(draftFromPlan(bePlan({ status: 'PUBLISHED' })).days[4].off, true);
@@ -175,12 +177,25 @@ test('ngày nghỉ: yêu cầu gửi đi không mang món nhưng bản nháp gi�
   const saved = draftFromPlan(bePlan());
   const draft = setDayOff(saved, DAYS[0], true);
   const request = toPlanRequest(draft).days[0];
-  assert.deepEqual(request, { date: DAYS[0], off: true, items: [] });
+  assert.deepEqual(request, { date: DAYS[0], off: true, note: null, items: [] });
   assert.equal(draft.days[0].items.length, 3);
   assert.equal(isDirty(draft, saved), true);
   const restored = setDayOff(draft, DAYS[0], false);
   assert.equal(isDirty(restored, saved), false);
   assert.equal(isDirty(saved, saved), false);
+});
+
+test('lý do ngày nghỉ thêm: gửi khi nghỉ, bỏ khi học lại; tuần nháp có lý do vẫn hiện là nghỉ', () => {
+  const saved = draftFromPlan(bePlan());
+  const off = setDayNote(setDayOff(saved, DAYS[1], true), DAYS[1], '  Mất điện ');
+  assert.equal(toPlanRequest(off).days[1].note, 'Mất điện');
+  assert.equal(toPlanRequest(setDayOff(off, DAYS[1], false)).days[1].note, null);
+  assert.equal(setDayNote(saved, DAYS[1], 'x'.repeat(300)).days[1].note.length, 200);
+  const plan = bePlan();
+  plan.days[1] = { ...plan.days[1], off: true, note: 'Mất điện' };
+  const reopened = draftFromPlan(plan).days[1];
+  assert.equal(reopened.off, true);
+  assert.equal(reopened.note, 'Mất điện');
 });
 
 test('đồng bộ BE: khối, bữa từng khối theo thứ tự trong ngày, đánh giá gom theo nhóm tuổi', () => {

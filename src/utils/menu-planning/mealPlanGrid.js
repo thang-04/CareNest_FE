@@ -5,9 +5,10 @@ import { isIsoDate } from '@/utils/format';
 
 /*
  * Lưới kế hoạch tuần theo khối (nhà trẻ / mẫu giáo) ↔ body PUT /nutrition/meal-plans/{weekStart}. Bản nháp trên màn
- * giữ đúng dạng BE nhận: days[{ date, off, items[{ session, block, dishId }]}]; thêm dishName, dishType để hiện tên
+ * giữ đúng dạng BE nhận: days[{ date, off, note, items[{ session, block, dishId }]}]; thêm dishName, dishType để hiện tên
  * món đã chọn, các trường này không gửi đi. Đánh giá dinh dưỡng, lỗi chặn do BE tính, màn chỉ nhóm lại để hiển thị.
- * BE không lưu cờ nghỉ: ngày không có món là ngày nghỉ. Tuần nháp coi ngày trống là ngày chưa xếp món để còn sửa được.
+ * BE không lưu cờ nghỉ: ngày không có món là ngày nghỉ. Tuần nháp coi ngày trống là ngày chưa xếp món để còn sửa được,
+ * trừ ngày có lý do nghỉ (`note`): người lập đã chủ động chọn nghỉ.
  */
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -18,7 +19,8 @@ export const resolveWeekStart = (value, today) => (isIsoDate(value) ? mondayOf(v
 export const draftFromPlan = (plan) => ({
   days: (plan?.days || []).map((day) => ({
     date: day.date,
-    off: plan.status === 'PUBLISHED' && !!day.off,
+    off: (plan.status === 'PUBLISHED' && !!day.off) || !!day.note,
+    note: day.note || '',
     items: (day.items || []).map((item) => ({
       session: item.session,
       block: item.block,
@@ -34,6 +36,7 @@ export const toPlanRequest = (draft) => ({
   days: draft.days.map((day) => ({
     date: day.date,
     off: !!day.off,
+    note: day.off ? text(day.note) || null : null,
     items: day.off ? [] : day.items.map(({ session, block, dishId }) => ({ session, block, dishId })),
   })),
 });
@@ -159,6 +162,11 @@ export const balanceHref = ({ week, block, date }) =>
 
 // Bật ngày nghỉ giữ nguyên món đã chọn để bỏ nghỉ thì khôi phục; yêu cầu gửi đi không mang món của ngày nghỉ
 export const setDayOff = (draft, date, off) => updateDay(draft, date, (day) => ({ ...day, off: !!off }));
+
+/** Lý do ngày nghỉ thêm (BE giữ tối đa 200 ký tự, chỉ cho ngày nghỉ). */
+export const DAY_NOTE_MAX = 200;
+export const setDayNote = (draft, date, note) =>
+  updateDay(draft, date, (day) => ({ ...day, note: String(note ?? '').slice(0, DAY_NOTE_MAX) }));
 
 /** Ngày của bản nháp rơi vào đợt nghỉ năm học (SCH-05): { [date]: tên đợt nghỉ }. */
 export const holidayNames = (draft, holidays = []) =>

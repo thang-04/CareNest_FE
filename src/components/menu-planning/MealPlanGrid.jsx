@@ -7,9 +7,9 @@ import { dishTypeClass } from '@/utils/dishTypeClass';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DishInfoModal } from '@/components/menu-planning/DishInfoModal';
 import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, WEEKDAY_LABELS } from '@/models/menu-planning/menuPlanningConstants';
-import { addDish, dayAllergenNotes, gridSections, removeDish, replaceDish, rowItems, setDayOff } from '@/utils/menu-planning/mealPlanGrid';
+import { addDish, dayAllergenNotes, gridSections, removeDish, replaceDish, rowItems, setDayNote, setDayOff, DAY_NOTE_MAX } from '@/utils/menu-planning/mealPlanGrid';
 import { LUNCH_TYPES } from '@/utils/menu-planning/weekGridLayout';
-import { Checkbox } from '@/components';
+import { Checkbox, TextField } from '@/components';
 
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
@@ -176,7 +176,20 @@ export function MealPlanGrid({
                         <StatusBadge tone="gray" label={`Nghỉ lễ · ${holidays[day.date]}`} />
                       </span>
                     )}
-                    {day.off && !holidays[day.date] && <span className="text-xs muted">Nghỉ, không tổ chức ăn</span>}
+                    {day.off && !holidays[day.date] && !(editable && allowOff) && (
+                      <span className="text-xs muted">{day.note ? `Nghỉ · ${day.note}` : 'Nghỉ, không tổ chức ăn'}</span>
+                    )}
+                    {day.off && !holidays[day.date] && editable && allowOff && (
+                      // Lý do nghỉ thêm: phụ huynh và cân đối khẩu phần thấy lý do này
+                      <TextField
+                        value={day.note || ''}
+                        maxLength={DAY_NOTE_MAX}
+                        placeholder="Lý do nghỉ"
+                        aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
+                        disabled={busy}
+                        onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
+                      />
+                    )}
                     {editable && !day.off && templates?.length > 0 && (
                       // NUT-13: chọn mẫu một ngày ⇒ điền món của mẫu vào ngày này (trang hỏi trước nếu ngày đã có món)
                       <SearchSelect
