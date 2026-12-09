@@ -44,6 +44,7 @@ export function DailyHealthPanel({
   presentSaved,
   presentDraft,
   canDraft,
+  notOpenYet = false,
   attendanceDirty,
   parentBusy,
   onSave,
@@ -106,7 +107,9 @@ export function DailyHealthPanel({
   };
   // Đã trả trẻ cho phụ huynh ⇒ khóa ghi sức khỏe của trẻ trong ngày (Cần chốt 24/10/2026)
   const handedOverAt = data?.handedOverAt || null;
-  const editable = !handedOverAt && presentDraft && ((canDraft && !error) || (presentSaved && data?.canRecord)) && !loading && !error;
+  // Chưa tới giờ mở điểm danh: khóa cả ghi sức khỏe, chỉ xem
+  const editable =
+    !notOpenYet && !handedOverAt && presentDraft && ((canDraft && !error) || (presentSaved && data?.canRecord)) && !loading && !error;
   const blockedDraft = dirty && !presentDraft;
   const showForm = (editable || blockedDraft) && (adding || dirty || !data?.entries.length || attendanceDirty);
   const validEntries = (data?.entries || []).filter((entry) => !entry.mistake);
@@ -214,7 +217,9 @@ export function DailyHealthPanel({
         ) : (
           <>
             {handedOverAt ? (
-              <p className="muted text-sm mb-12">Đã trả trẻ lúc {formatDateTime(handedOverAt).split(' ')[1]}</p>
+              <p className="muted text-sm mb-12">
+                Đã trả trẻ lúc {formatDateTime(handedOverAt).split(' ')[1]}. Không thêm hoặc sửa sức khỏe được nữa.
+              </p>
             ) : (
               !editable && (
                 <div className="alert alert--info">
@@ -222,9 +227,11 @@ export function DailyHealthPanel({
                   <div>
                     {blockedDraft
                       ? 'Điểm danh đã thay đổi. Nội dung sức khỏe đang soạn được giữ bên dưới và chưa thể lưu khi trẻ vắng.'
-                      : presentDraft
-                        ? 'Chỉ thêm ghi nhận cho ngày hôm nay. Bạn vẫn có thể xem lịch sử.'
-                        : 'Chọn Có mặt trong danh sách để nhập sức khỏe ngay.'}
+                      : notOpenYet
+                        ? 'Chưa đến giờ mở điểm danh nên chưa ghi nhận sức khỏe được. Bạn vẫn có thể xem lịch sử.'
+                        : presentDraft
+                          ? 'Chỉ thêm ghi nhận cho ngày hôm nay. Bạn vẫn có thể xem lịch sử.'
+                          : 'Chọn Có mặt trong danh sách để nhập sức khỏe ngay.'}
                   </div>
                 </div>
               )
@@ -612,15 +619,11 @@ export function DailyHealthPanel({
       </div>
       {!loading && !error && showForm && (
         <div className="dd-health__actions dd-health__footer">
-          <button className="btn" type="submit" form={FORM_ID} disabled={!dirty || busy || parentBusy || !editable}>
+          {/* Không khóa theo dirty: cô bấm được và thấy lỗi thiếu gì (thân nhiệt, quan sát) thay vì nút xám */}
+          <button className="btn" type="submit" form={FORM_ID} disabled={busy || parentBusy || !editable}>
             <Save size={16} /> {attendanceDirty ? 'Lưu điểm danh & sức khỏe' : 'Lưu lần ghi nhận'}
           </button>
-          <button
-            className="btn btn--primary"
-            type="button"
-            disabled={!dirty || busy || parentBusy || !editable}
-            onClick={() => save(true)}
-          >
+          <button className="btn btn--primary" type="button" disabled={busy || parentBusy || !editable} onClick={() => save(true)}>
             Lưu & trẻ tiếp theo <ArrowRight size={16} />
           </button>
         </div>
