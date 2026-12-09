@@ -115,7 +115,7 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
             <tr>
               <th>Trẻ</th>
               <th>Lần khám trước</th>
-              <th>Phiếu khám</th>
+              <th className="center">Phiếu khám</th>
               <th>Kết luận</th>
               <th>Phụ huynh</th>
               <th className="cell--actions">Thao tác</th>

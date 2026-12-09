@@ -570,7 +570,7 @@ export function AppRoutes() {
             <Route path="periodic/*" element={<Navigate to="/assessment/children" replace />} />
             <Route path="monthly/*" element={<Navigate to="/assessment/children" replace />} />
             {/* BE chỉ cho BGH và tổ trưởng xem tổng quan liên lớp; giáo viên vẫn đánh giá lớp được phân công. */}
-            <Route path="overview" element={only([...LEADERS, R.TEAM_LEADER], <ClassAssessmentOverviewPage />)} />
+            <Route path="overview" element={only(LEADERS, <ClassAssessmentOverviewPage />)} />
             <Route path="quality-report" element={permit([PERMISSIONS.ASSESSMENT_VIEW], <QualityReportPage />)} />
             <Route path="class-ratings" element={permit([PERMISSIONS.ASSESSMENT_VIEW], <ClassRatingsPage />)} />
             <Route path="themes" element={permit([PERMISSIONS.ASSESSMENT_VIEW], <ThemeEvaluationPage />)} />

@@ -1180,6 +1180,11 @@
 .filter-bar.dg-rating-bar {
   align-items: center;
 }
+.dg-rating-bar__out {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
 
 /* Đối chiếu đánh giá hằng ngày ở bảng cuối chủ đề */
 .dg-xcheck {

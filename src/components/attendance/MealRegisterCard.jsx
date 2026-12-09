@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, RotateCcw } from '@/components/ui/icons';
 import { useToast } from '@/contexts/ToastContext';
+import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
@@ -45,11 +46,19 @@ function ClassNameCell({ line }) {
 }
 
 /** "Trả lại GV kiểm tra" (ATT-08, NUT-02): số sai không sửa tay, mở lại điểm danh lớp – ngày để giáo viên sửa. */
+// Lặp trên mọi dòng: viền đỏ nhẹ, chữ ngắn; câu đủ ở tooltip và trình đọc màn hình (user chốt 09/12/2026)
 function ReturnButton({ line, onReturn }) {
   return (
-    <button type="button" className="btn btn--sm" onClick={() => onReturn(line)}>
-      <RotateCcw size={14} /> Trả lại GV kiểm tra
-    </button>
+    <Button
+      size="sm"
+      variant="outline-danger"
+      icon={RotateCcw}
+      title="Trả lại giáo viên kiểm tra điểm danh"
+      aria-label={`Trả lại giáo viên ${line.className} kiểm tra điểm danh`}
+      onClick={() => onReturn(line)}
+    >
+      Trả lại
+    </Button>
   );
 }
 
@@ -314,10 +323,11 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
         )}
         {confirmable.length > 0 && (
           <div className="row mt-12 dd-count__actions">
-            <button
-              className="btn btn--primary"
-              disabled={incomplete.length > 0}
-              title={incomplete.length > 0 ? BLOCKED_HINT : undefined}
+            {/* Lý do khóa hiện thấy được (Button disabledReason), không chỉ trong tooltip */}
+            <Button
+              variant="primary"
+              icon={CheckCircle2}
+              disabledReason={incomplete.length > 0 ? BLOCKED_HINT : undefined}
               onClick={() =>
                 onConfirm({
                   counts: confirmable,
@@ -328,8 +338,8 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                 })
               }
             >
-              <CheckCircle2 size={16} /> {reconfirm ? 'Xác nhận lại' : 'Xác nhận'} tất cả ({confirmable.length} bữa)
-            </button>
+              {reconfirm ? 'Xác nhận lại' : 'Xác nhận'} tất cả ({confirmable.length} bữa)
+            </Button>
           </div>
         )}
       </div>

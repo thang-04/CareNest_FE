@@ -3,7 +3,8 @@ import { Download, Printer, Save, Wand2 } from '@/components/ui/icons';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
-import { EmptyState, ErrorState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
+import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
 import { VersionHistory } from '@/components/assessment/VersionHistory';
 import ThemeEvaluationPreviewModal from '@/components/assessment/ThemeEvaluationPreviewModal';
@@ -225,14 +226,17 @@ export default function ClassRatingsPage() {
   // Bảng dài nhiều màn hình: cùng cặp nút ở đầu trang và cuối trang, không dùng thanh nổi che bảng
   const saveActions = (
     <>
-      {changed.length > 0 && (
-        <button className="btn" onClick={() => setDrafts({})} disabled={saving}>
+      {changed.length > 0 ? (
+        <Button onClick={() => setDrafts({})} disabled={saving}>
           Hủy thay đổi
-        </button>
+        </Button>
+      ) : (
+        // Nút Lưu mờ phải nói vì sao, không để người dùng đoán
+        <span className="muted text-sm">Chưa có thay đổi để lưu</span>
       )}
-      <button className="btn btn--primary" onClick={save} disabled={saving || !changed.length}>
-        {saving ? <Spinner small /> : <Save size={16} />} Lưu xếp loại{changed.length ? ` (${changed.length} lớp)` : ''}
-      </button>
+      <Button variant="primary" icon={Save} loading={saving} disabled={!changed.length} onClick={save}>
+        Lưu xếp loại{changed.length ? ` (${changed.length} lớp)` : ''}
+      </Button>
     </>
   );
 
@@ -281,13 +285,15 @@ export default function ClassRatingsPage() {
               <Wand2 size={16} /> Điền &quot;Tốt&quot; ô trống
             </button>
           )}
-          {/* Lọc, In, Xuất Excel cùng một hàng trên đầu bảng (Cần yêu cầu 10/11/2026) */}
-          <button className="btn" onClick={openPrint} disabled={!rows.length}>
-            <Printer size={16} /> In
-          </button>
-          <button className="btn" onClick={exportExcel} disabled={!rows.length}>
-            <Download size={16} /> Xuất Excel
-          </button>
+          {/* Lọc, In, Xuất Excel cùng một hàng trên đầu bảng (Cần yêu cầu 10/11/2026); In + Xuất Excel đi liền, không rơi lẻ một nút xuống dòng */}
+          <div className="dg-rating-bar__out">
+            <Button icon={Printer} onClick={openPrint} disabled={!rows.length}>
+              In
+            </Button>
+            <Button icon={Download} onClick={exportExcel} disabled={!rows.length}>
+              Xuất Excel
+            </Button>
+          </div>
         </div>
         {/* Kỳ chưa mở chấm (BE OBS-24): HK theo ngày học kỳ, cuối năm từ tháng cuối năm học */}
         {leader && !loading && rows.length > 0 && editable.length === 0 && (

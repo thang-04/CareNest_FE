@@ -189,6 +189,9 @@ export default function AssessmentDayUnlockPage() {
       .filter((u) => yearClassIds.has(String(u.classId)))
       .sort((a, b) => String(b.unlockedAt).localeCompare(String(a.unlockedAt)));
   }, [invalidRange, filters.kind, unlocks, weekUnlocks, evalUnlocks, showEval, yearClassIds]);
+  // Cột Thao tác chỉ có khi còn lần mở lại đang hiệu lực (nút Kết thúc sớm); không thì ẩn cột trống
+  const showActions = shown.some((u) => u.active);
+  const colCount = showActions ? 8 : 7;
   const historyLoading =
     classesLoading ||
     ((!filters.kind || filters.kind === 'DAY') && loading) ||
@@ -467,20 +470,20 @@ export default function AssessmentDayUnlockPage() {
                 <tr>
                   <th className="dg-unlock-history-kind">Loại</th>
                   <th className="dg-unlock-history-class">Lớp</th>
-                  <th className="dg-unlock-history-period">Ngày / kỳ</th>
+                  <th className="center dg-unlock-history-period">Ngày / kỳ</th>
                   <th className="dg-unlock-history-user">Người mở</th>
-                  <th className="dg-unlock-history-opened">Lúc mở</th>
+                  <th className="center dg-unlock-history-opened">Lúc mở</th>
                   <th className="dg-unlock-history-reason">Lý do</th>
                   <th className="center dg-unlock-history-validity">Hiệu lực</th>
-                  <th className="cell--actions dg-unlock-history-actions">Thao tác</th>
+                  {showActions && <th className="cell--actions dg-unlock-history-actions">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
                 {historyLoading && !invalidRange ? (
-                  <SkeletonRows rows={3} cols={8} />
+                  <SkeletonRows rows={3} cols={colCount} />
                 ) : !shown.length ? (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={colCount}>
                       <EmptyState
                         icon={Unlock}
                         title={filtered ? 'Không có lần mở lại phù hợp bộ lọc' : 'Chưa mở lại đánh giá nào'}
@@ -496,7 +499,7 @@ export default function AssessmentDayUnlockPage() {
                         {u.className}
                         {multiCampus && <div className="text-sm muted">{campusLabel(u.campusId)}</div>}
                       </td>
-                      <td className="dg-unlock-history-period">
+                      <td className="center dg-unlock-history-period">
                         {u.kind === 'WEEK'
                           ? `${formatDate(u.weekFrom)} – ${formatDate(u.weekEnd)}`
                           : isEvaluationKind(u.kind)
@@ -504,7 +507,7 @@ export default function AssessmentDayUnlockPage() {
                             : formatDate(u.date)}
                       </td>
                       <td className="dg-unlock-history-user">{u.unlockedByName}</td>
-                      <td className="dg-unlock-history-opened">{formatDateTime(u.unlockedAt)}</td>
+                      <td className="center dg-unlock-history-opened">{formatDateTime(u.unlockedAt)}</td>
                       <td className="dg-unlock-history-reason">{u.reason || '—'}</td>
                       <td className="center dg-unlock-history-validity">
                         <UnlockWindowBadge
@@ -513,34 +516,36 @@ export default function AssessmentDayUnlockPage() {
                         />
                         {u.revokedByName && <div className="text-xs muted">bởi {u.revokedByName}</div>}
                       </td>
-                      <td className="cell--actions dg-unlock-history-actions">
-                        {u.active && (
-                          <RowActions
-                            name={u.className}
-                            menu={[
-                              {
-                                label: 'Kết thúc sớm',
-                                icon: Lock,
-                                danger: true,
-                                onClick: () => revoke(u),
-                                confirm: {
-                                  title: isEvaluationKind(u.kind)
-                                    ? 'Kết thúc mở lại đánh giá?'
-                                    : u.kind === 'WEEK'
-                                      ? 'Kết thúc mở lại nhận xét tuần?'
-                                      : 'Kết thúc mở lại ngày đánh giá?',
-                                  message: isEvaluationKind(u.kind)
-                                    ? `${u.className}, ${u.periodLabel || KIND_LABELS[u.kind]}: kỳ khóa lại, giáo viên không sửa, xác nhận được nữa. Lần mở lại vẫn lưu trong lịch sử.`
-                                    : u.kind === 'WEEK'
-                                      ? `${u.className}, tuần ${formatDate(u.weekFrom)} – ${formatDate(u.weekEnd)}: tuần khóa lại, giáo viên không sửa, gửi nhận xét được nữa. Lần mở lại vẫn lưu trong lịch sử.`
-                                      : `${u.className}, ngày ${formatDate(u.date)}: ngày khóa lại, giáo viên không sửa đánh giá được nữa. Lần mở lại vẫn lưu trong lịch sử.`,
-                                  confirmLabel: 'Kết thúc sớm',
+                      {showActions && (
+                        <td className="cell--actions dg-unlock-history-actions">
+                          {u.active && (
+                            <RowActions
+                              name={u.className}
+                              menu={[
+                                {
+                                  label: 'Kết thúc sớm',
+                                  icon: Lock,
+                                  danger: true,
+                                  onClick: () => revoke(u),
+                                  confirm: {
+                                    title: isEvaluationKind(u.kind)
+                                      ? 'Kết thúc mở lại đánh giá?'
+                                      : u.kind === 'WEEK'
+                                        ? 'Kết thúc mở lại nhận xét tuần?'
+                                        : 'Kết thúc mở lại ngày đánh giá?',
+                                    message: isEvaluationKind(u.kind)
+                                      ? `${u.className}, ${u.periodLabel || KIND_LABELS[u.kind]}: kỳ khóa lại, giáo viên không sửa, xác nhận được nữa. Lần mở lại vẫn lưu trong lịch sử.`
+                                      : u.kind === 'WEEK'
+                                        ? `${u.className}, tuần ${formatDate(u.weekFrom)} – ${formatDate(u.weekEnd)}: tuần khóa lại, giáo viên không sửa, gửi nhận xét được nữa. Lần mở lại vẫn lưu trong lịch sử.`
+                                        : `${u.className}, ngày ${formatDate(u.date)}: ngày khóa lại, giáo viên không sửa đánh giá được nữa. Lần mở lại vẫn lưu trong lịch sử.`,
+                                    confirmLabel: 'Kết thúc sớm',
+                                  },
                                 },
-                              },
-                            ]}
-                          />
-                        )}
-                      </td>
+                              ]}
+                            />
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

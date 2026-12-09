@@ -2367,7 +2367,8 @@ tr.sortable-item--moved > td {
 /* Thanh bước gọn (~70px) như form Lập kế hoạch năm học — mẫu chung cho mọi luồng nhiều bước (góp ý 20/10) */
 .stepper-card {
   padding: var(--space-2) var(--space-6);
-  margin-bottom: var(--space-2);
+  /* Cách card nội dung bên dưới như mọi card khác (8px trông như dính liền) */
+  margin-bottom: var(--space-4);
 }
 .stepper {
   list-style: none;
@@ -3835,11 +3836,25 @@ button.stat-card .stat-card__label::after {
   box-shadow: var(--shadow-lg);
 }
 
-/* Hành động hàng (RowActions): ≤2 icon + nút "…" */
+/* Hành động hàng (RowActions): ≤3 thao tác hiện thẳng thành icon, nhiều hơn gom vào nút "…" */
 .row-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+/* Icon thao tác dòng có viền để nhìn ra là nút bấm được, không lẫn với icon trang trí (user chốt 09/12/2026) */
+.row-actions .icon-btn {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+/* Thao tác nguy hiểm hiện thẳng trên dòng (Khóa, Xóa…) đỏ sẵn để nhận ra ngay */
+.row-actions .icon-btn--danger:not(:disabled) {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+.row-actions .icon-btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
 }
 /* Nút nghiệp vụ chính đặt liền RowActions trong ô Thao tác (không có .row bọc) vẫn cách đều */
 .cell--actions > .btn + .row-actions,
