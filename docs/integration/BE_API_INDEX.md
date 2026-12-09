@@ -8,7 +8,7 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 
 Nguồn: CareNest_BE-school-forecast docs/api/openapi.yaml, worktree chưa commit từ 70e11eda, 2026-11-30
 
-Tổng: 473 endpoint.
+Tổng: 472 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -437,7 +437,6 @@ GET /permission-change-logs · src/main/java/com/carenest/controller/account/Per
 GET /permissions · src/main/java/com/carenest/controller/account/PermissionController.java#getPermissionCatalog
 GET /pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#listResults
 POST /pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#recordResult
-PATCH /pickups/{pickupId}/handover-time · src/main/java/com/carenest/controller/attendance/PickupController.java#correctHandoverTime
 GET /pickups/children/{childId} · src/main/java/com/carenest/controller/attendance/PickupController.java#getChild
 GET /pickups/classes · src/main/java/com/carenest/controller/attendance/PickupController.java#listClasses
 GET /role-permissions · src/main/java/com/carenest/controller/account/PermissionController.java#getRolePermissions
