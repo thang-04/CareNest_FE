@@ -289,7 +289,7 @@ export default function FoodSampleLogPage() {
         <Modal
           open={!!printing}
           onClose={() => setPrinting(null)}
-          size="xl"
+          size="print"
           className="print-modal"
           title={printing === 'label' ? 'Nhãn mẫu thức ăn lưu (Mẫu 4)' : 'Sổ lưu và hủy mẫu (Mẫu 5)'}
           footer={

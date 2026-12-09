@@ -1345,6 +1345,18 @@ tr.sortable-item--moved > td {
 .modal--xl {
   max-width: 1100px;
 }
+/* Hộp có bảng: rộng theo bảng trong khoảng 860–1280px, không cuộn ngang trên màn ≥1366 (user chốt 09/12/2026) */
+.modal--table {
+  width: fit-content;
+  min-width: min(860px, 100%);
+  max-width: min(1280px, 100%);
+}
+/* Xem trước bản in: hộp co theo tờ giấy (PrintPaperFit đặt bề rộng tờ), không phủ kín màn */
+.modal--print {
+  width: fit-content;
+  min-width: min(560px, 100%);
+  max-width: 100%;
+}
 /* Hộp gần hết khung (biểu mẫu nhập nhiều cột); thân cuộn trong modal */
 .modal-backdrop:has(> .modal--full) {
   padding: var(--space-2);
@@ -2706,6 +2718,7 @@ a.file-row__name:hover {
   position: fixed;
   z-index: var(--z-popover);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--space-1);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

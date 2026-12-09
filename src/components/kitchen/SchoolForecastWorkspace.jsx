@@ -251,7 +251,7 @@ export function SchoolForecastWorkspace({ date, week }) {
       <Modal
         open={printing === 'all' || !!printCampus}
         onClose={() => setPrinting(null)}
-        size="xl"
+        size="print"
         className="print-modal"
         title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Hàng tươi cả trường'}
         footer={
