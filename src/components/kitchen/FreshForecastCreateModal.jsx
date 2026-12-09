@@ -134,13 +134,16 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     { key: 'custom', label: modeLabel('Tùy chọn ngày') },
   ];
   const periodError = errors.periodFrom || errors.periodTo;
-  const schoolDays = data ? data.days.filter((d) => !d.off).length : 0;
-  const dryCount = data?.dryLines?.length ?? 0;
+  // Ngày học chưa có thực đơn không phải ngày có bữa
+  const schoolDays = data ? data.days.filter((d) => !d.off && !d.menuMissing).length : 0;
   const unbalanced = data ? data.days.filter((d) => d.balanceMissing) : [];
   // Ngày học chưa có thực đơn: BE chặn lưu, không coi như ngày nghỉ
   const noMenu = data ? data.days.filter((d) => d.menuMissing) : [];
   const noMealDay = data ? !data.days.some((d) => !d.off && !d.menuMissing) : false;
-  const blocked = noMenu.length > 0 || noMealDay || unbalanced.length > 0;
+  const menuBlocked = noMenu.length > 0 || noMealDay;
+  const blocked = menuBlocked || unbalanced.length > 0;
+  // Còn ngày chưa có thực đơn thì lượng hàng khô xem trước chưa có căn cứ: không hiện gợi ý
+  const dryCount = menuBlocked ? 0 : (data?.dryLines?.length ?? 0);
   const views = data
     ? [
         { key: 'fresh', label: 'Hàng tươi cần đặt', count: data.lines.length },
@@ -326,7 +329,12 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
                 ) : (
                   <p className="muted">Kỳ này chưa có thực phẩm tươi cần đặt. Kiểm tra thực đơn của các ngày trong kỳ.</p>
                 ))}
-              {view === 'dry' && <ForecastDryCard forecast={data} className="kb-fcm__dry" />}
+              {view === 'dry' &&
+                (menuBlocked ? (
+                  <p className="muted">Chưa tính hàng khô cần nhập thêm khi còn ngày học chưa có thực đơn.</p>
+                ) : (
+                  <ForecastDryCard forecast={data} className="kb-fcm__dry" />
+                ))}
             </>
           ) : (
             <div className="kb-fcm__placeholder">
