@@ -51,8 +51,9 @@ const toCheckLine = (line) => ({
   ...line,
   purchaseExpectedQty: toPurchaseQuantity(line.expectedQty, line.food),
   purchaseReceivedQty: line.receivedQty == null ? null : toPurchaseQuantity(line.receivedQty, line.food),
-  // Lần 2 theo cân đối: hàng đã nhận lần 1 và lượng đã gọi thêm / trả lại
+  // Lần 1: lượng trong bản đã chốt, để đối chiếu
   ...(line.confirmedQty == null ? {} : { purchaseConfirmedQty: toPurchaseQuantity(line.confirmedQty, line.food) }),
+  // Lần 2 theo cân đối: hàng đã nhận lần 1 và lượng đã gọi thêm / trả lại
   ...(line.round1Qty == null ? {} : { purchaseRound1Qty: toPurchaseQuantity(line.round1Qty, line.food) }),
   ...(line.handlingQty == null ? {} : { purchaseHandlingQty: toPurchaseQuantity(line.handlingQty, line.food) }),
 });

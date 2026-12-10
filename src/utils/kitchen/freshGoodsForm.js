@@ -121,3 +121,6 @@ export const roundState = (round) => {
   if (round.recorded) return 'RECORDED';
   return round.available ? 'PENDING' : 'UNAVAILABLE';
 };
+
+// Lần 1 đối chiếu lượng đã chốt trong bản dự trù; lần 2 không có cột này
+export const showsConfirmedColumn = (round) => round?.round === 1;

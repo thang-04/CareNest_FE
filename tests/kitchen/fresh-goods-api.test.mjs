@@ -372,3 +372,15 @@ test('NUT-11, P-24: bản dự trù kèm hàng khô cần nhập thêm, đổi s
   });
   assert.deepEqual(none.dryLines, []);
 });
+
+test('kiểm nhận lần 1: confirmedQty đổi sang đơn vị mua, null thì không có khóa', async () => {
+  const check = beCheck();
+  check.rounds[0].lines[0].confirmedQty = 1500;
+  check.rounds[0].lines[1].confirmedQty = null;
+  const client = fakeClient({ 'GET /nutrition/fresh-checks': check });
+  const result = await createFreshGoodsApi({ client }).getCheck({ campusId: '1', date: '2026-11-03' });
+  const [rice, egg] = result.rounds[0].lines;
+  assert.equal(rice.purchaseConfirmedQty, 1.5);
+  assert.equal(egg.purchaseConfirmedQty, undefined);
+  assert.equal('purchaseConfirmedQty' in egg, false);
+});
