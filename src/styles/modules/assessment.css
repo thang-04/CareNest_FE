@@ -1185,12 +1185,12 @@
   flex-shrink: 0;
   gap: var(--space-2);
 }
-/* Thông báo trên bảng xếp loại thẳng mép trái/phải với bảng (.card > .table-wrap) */
-.card > .alert.dg-rating-alert {
+/* Thông báo trên bảng xếp loại thẳng mép trái/phải với bảng (bảng thụt như table-wrap trong card) */
+.alert.dg-rating-alert {
   margin: var(--space-4) var(--space-6) 0;
 }
 @media (max-width: 640px) {
-  .card > .alert.dg-rating-alert {
+  .alert.dg-rating-alert {
     margin: var(--space-3) var(--space-4) 0;
   }
 }
