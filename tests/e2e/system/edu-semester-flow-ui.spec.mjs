@@ -211,7 +211,14 @@ test('ST-004-02 gói thiếu phần thì chưa gửi được và liệt kê m�
     );
     const pick = { cardId: '[E2E] phủ MT năm', goalIds, text: '[E2E] Hoạt động phủ MT' };
     const put = await api(U.tl, 'PUT', `${DOCS}/week/${week.id}`, {
-      body: { ...content, picks: Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`hoc.${i}`, [pick]])) },
+      // Thêm thẻ phủ MT vào các thẻ sẵn có của tuần (ghi đè sẽ làm mất MT tuần đó đang dạy)
+      body: {
+        ...content,
+        picks: {
+          ...(week.picks || {}),
+          ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`hoc.${i}`, [...(week.picks?.[`hoc.${i}`] || []), pick]])),
+        },
+      },
       headers: { 'X-Class-Doc-Version': String(week.version), 'X-Dossier-Version': String(pkg.version) },
     });
     expect(put.status, put.desc).toBe(200);

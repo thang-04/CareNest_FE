@@ -16,8 +16,15 @@ const GOALS = '/education-plans/goals';
 const DOCS = '/education-plans/class-docs';
 const ctx = {};
 
-const headers = (revision) => ({ 'X-Plan-Revision': String(revision ?? 0), 'Idempotency-Key': randomUUID(), 'X-Edit-Session': randomUUID() });
-const ok = (res, what) => expect([200, 201], `${what}: ${res.status} ${res.errorCode} ${res.desc} ${JSON.stringify(res.data)?.slice(0, 600)}`).toContain(res.status);
+const headers = (revision) => ({
+  'X-Plan-Revision': String(revision ?? 0),
+  'Idempotency-Key': randomUUID(),
+  'X-Edit-Session': randomUUID(),
+});
+const ok = (res, what) =>
+  expect([200, 201], `${what}: ${res.status} ${res.errorCode} ${res.desc} ${JSON.stringify(res.data)?.slice(0, 600)}`).toContain(
+    res.status,
+  );
 const planAct = async (user, id, call, body = {}) => {
   const plan = (await api(user, 'GET', `${GOALS}/${id}`)).data;
   return api(user, 'POST', `${GOALS}/${id}/${call}`, { body, headers: headers(plan.contentRevision ?? plan.revision) });
@@ -26,17 +33,15 @@ const planAct = async (user, id, call, body = {}) => {
 /** Xóa mọi dữ liệu kế hoạch giáo dục của năm học/nhóm tuổi seed (kể cả tài liệu lớp và kết quả đánh giá theo giáo án). */
 const wipeSeed = (yearId, ageGroupId) =>
   deletePlans(
-    `select id from edu_team_plans where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
-    `select id from edu_year_plans where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
+    `select id from edu_team_plan_docs where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
+    `select id from edu_year_plan_docs where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
   );
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   ctx.yearId = Number(sql(`select id from school_years where name='${SEED.schoolYearName}'`));
   ctx.ageGroupId = SEED.ageGroupDbId;
-  ctx.classes = sql(
-    `select id, name from classrooms where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId} order by name`,
-  )
+  ctx.classes = sql(`select id, name from classrooms where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId} order by name`)
     .split('\n')
     .map((l) => l.split('|'))
     .map(([id, name]) => ({ id: Number(id), name }));
@@ -44,7 +49,9 @@ test.beforeAll(async () => {
 
 test('SEED-01 dọn dữ liệu cũ của năm học/nhóm tuổi seed', async () => {
   wipeSeed(ctx.yearId, ctx.ageGroupId);
-  expect(Number(sql(`select count(*) from edu_year_plans where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId}`))).toBe(0);
+  expect(Number(sql(`select count(*) from edu_year_plan_docs where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId}`))).toBe(
+    0,
+  );
 });
 
 test('SEED-02 PHT lập kế hoạch năm học từ Chương trình GDMN của Bộ (EDU-28, EDU-55); GV không lập được (EDU-02)', async () => {
@@ -70,7 +77,10 @@ test('SEED-03 quá hạn (ngày bắt đầu năm học đã qua) ⇒ gửi bị
   // EDU-109 (4): chỉ HT mở hạn; ngày mới phải sau hôm nay
   expect((await planAct(U.vp, ctx.yearPlanId, 'unlock', { note: 'Mở hạn', deadline: addDays(todayIso(), 10) })).status).toBe(403);
   expect((await planAct(U.ht, ctx.yearPlanId, 'unlock', { note: 'Mở hạn', deadline: todayIso() })).status).toBe(400);
-  ok(await planAct(U.ht, ctx.yearPlanId, 'unlock', { note: 'Mở hạn để lập kế hoạch năm (seed)', deadline: addDays(todayIso(), 20) }), 'HT mở hạn');
+  ok(
+    await planAct(U.ht, ctx.yearPlanId, 'unlock', { note: 'Mở hạn để lập kế hoạch năm (seed)', deadline: addDays(todayIso(), 20) }),
+    'HT mở hạn',
+  );
   ok(await planAct(U.vp, ctx.yearPlanId, 'submit', { note: 'Gửi duyệt kế hoạch năm học' }), 'PHT gửi');
   // EDU-05: người soạn không tự duyệt; EDU-70: PHT soạn chỉ HT duyệt
   expect((await planAct(U.vp, ctx.yearPlanId, 'issue', { note: null })).status).toBeGreaterThanOrEqual(400);
@@ -116,12 +126,18 @@ test('SEED-05 Tổ trưởng tích nội dung vào chủ đề, gửi kế hoạ
   // Chưa tích ⇒ gửi bị chặn vì MT chưa có nội dung nào trong chủ đề (EDU-69) — kiểm sau khi mở hạn
   const draft = (await api(U.tl, 'GET', `${GOALS}/${ctx.teamPlanId}`)).data;
   ok(
-    await api(U.tl, 'PUT', `${GOALS}/${ctx.teamPlanId}`, { body: tickedTeamRequest(draft), headers: headers(draft.contentRevision ?? draft.revision) }),
+    await api(U.tl, 'PUT', `${GOALS}/${ctx.teamPlanId}`, {
+      body: tickedTeamRequest(draft),
+      headers: headers(draft.contentRevision ?? draft.revision),
+    }),
     'TT tích nội dung',
   );
   const blocked = await planAct(U.tl, ctx.teamPlanId, 'submit', { note: null });
   expect(blocked.status, 'quá hạn ⇒ chặn gửi').toBeGreaterThanOrEqual(400);
-  ok(await planAct(U.ht, ctx.teamPlanId, 'unlock', { note: 'Mở hạn kế hoạch tổ (seed)', deadline: addDays(todayIso(), 20) }), 'HT mở hạn tổ');
+  ok(
+    await planAct(U.ht, ctx.teamPlanId, 'unlock', { note: 'Mở hạn kế hoạch tổ (seed)', deadline: addDays(todayIso(), 20) }),
+    'HT mở hạn tổ',
+  );
   // GV không phải tổ trưởng không gửi được kế hoạch tổ (EDU-02, EDU-38)
   expect((await planAct(U.gv2, ctx.teamPlanId, 'submit', { note: null })).status).toBeGreaterThanOrEqual(400);
   ok(await planAct(U.tl, ctx.teamPlanId, 'submit', { note: 'Gửi duyệt kế hoạch tổ' }), 'TT gửi');
@@ -155,6 +171,8 @@ const reviewVersion = async (user, kind, key) => {
 async function saveBranchFromTemplates(user, cls) {
   const team = (await api(user, 'GET', `${GOALS}/${ctx.teamPlanId}`)).data;
   const key = `bp_${cls}_${ctx.teamPlanId}`;
+  // D11/V265: tổ ban hành ⇒ lớp đã có lịch nhánh chép từ tổ; lưu theo phiên bản hiện có (chưa có thì -1)
+  const current = (await classDocs(user)).branchPlans?.find((p) => p.id === key);
   return api(user, 'PUT', `${DOCS}/branch/${key}`, {
     body: {
       classId: String(cls),
@@ -171,7 +189,7 @@ async function saveBranchFromTemplates(user, cls) {
         note: '',
       })),
     },
-    headers: { 'X-Class-Doc-Version': '-1' },
+    headers: { 'X-Class-Doc-Version': String(current?.version ?? -1) },
   });
 }
 
@@ -180,7 +198,13 @@ const themeGoals = (themeId) =>
   ctx.team.domains
     .flatMap((d) => d.rows)
     .filter((r) => r.kind === 'goal' && (r.contents || []).some((c) => (c.themeIds || []).map(String).includes(String(themeId))));
-const cardOf = (g) => ({ id: `c${g.id}`, slot: 'hoc', name: `Hoạt động học: ${g.text.slice(0, 60)}`, goalIds: [String(g.id)], contentRefs: [] });
+const cardOf = (g) => ({
+  id: `c${g.id}`,
+  slot: 'hoc',
+  name: `Hoạt động học: ${g.text.slice(0, 60)}`,
+  goalIds: [String(g.id)],
+  contentRefs: [],
+});
 
 /**
  * Soạn mọi phần còn thiếu của gói học kỳ (EDU-75): kế hoạch chủ đề có một thẻ hoạt động mỗi MT (EDU-78),
@@ -196,7 +220,13 @@ async function fillPackage(user, cls, no) {
     const goals = themeGoals(m.themeId);
     let body;
     if (m.kind === 'theme') {
-      body = { ...base, rows: {}, activities: goals.map(cardOf), envIn: 'Góc xây dựng, góc phân vai, góc sách', envOut: 'Sân trường, vườn cổ tích' };
+      body = {
+        ...base,
+        rows: {},
+        activities: goals.map(cardOf),
+        envIn: 'Góc xây dựng, góc phân vai, góc sách',
+        envOut: 'Sân trường, vườn cổ tích',
+      };
     } else {
       const weeks = weeksOf(m.themeId);
       const slots = weeks.length * 5;
@@ -238,9 +268,15 @@ test('SEED-06 Lớp Chồi 1: lịch nhánh theo mẫu tổ; GV thứ hai không
   expect((await docAct(U.vp, 'semester', pkg.id, v, { action: 'extend', note: 'x', deadline: addDays(todayIso(), 10) })).status).toBe(403);
   expect((await docAct(U.ht, 'semester', pkg.id, v, { action: 'extend', note: ' ', deadline: addDays(todayIso(), 10) })).status).toBe(400);
   expect((await docAct(U.ht, 'semester', pkg.id, v, { action: 'extend', note: 'Lý do', deadline: todayIso() })).status).toBe(400);
-  ok(await docAct(U.ht, 'semester', pkg.id, v, { action: 'extend', note: 'Lớp mới nhận GV (seed)', deadline: addDays(todayIso(), 20) }), 'HT mở hạn');
+  ok(
+    await docAct(U.ht, 'semester', pkg.id, v, { action: 'extend', note: 'Lớp mới nhận GV (seed)', deadline: addDays(todayIso(), 20) }),
+    'HT mở hạn',
+  );
   const fresh = await packageOf(U.tl, ctx.cls1, 1);
-  ok(await docAct(U.tl, 'semester', pkg.id, fresh.version, { action: 'submit', note: 'Gửi duyệt kế hoạch giáo dục chủ đề HK1' }), 'GVCN gửi');
+  ok(
+    await docAct(U.tl, 'semester', pkg.id, fresh.version, { action: 'submit', note: 'Gửi duyệt kế hoạch giáo dục chủ đề HK1' }),
+    'GVCN gửi',
+  );
   // Tổ trưởng là người soạn ⇒ bỏ bước tổ trưởng, chờ PHT (EDU-05, EDU-70)
   const rv = await reviewVersion(U.vp, 'semester', pkg.id);
   expect(rv, 'gói nằm trong hàng chờ PHT').not.toBeUndefined();
@@ -268,8 +304,16 @@ const dayBody = (w, i) => {
           prep: 'Tranh ảnh, video, bút màu',
           rows: [row(`Hoạt động ${d + 1}: ${branch}`, 'Cô giới thiệu, đặt câu hỏi gợi mở', 'Trẻ quan sát, trả lời')],
         },
-        ngoai_troi: { aims: 'Trẻ vận động, quan sát thiên nhiên', prep: 'Sân trường', rows: [row('Quan sát bầu trời', 'Cô hướng dẫn', 'Trẻ quan sát')] },
-        goc: { aims: 'Trẻ chơi đúng vai', prep: 'Đồ chơi các góc', rows: [row('Góc phân vai: gia đình', 'Cô gợi ý vai', 'Trẻ nhận vai, chơi')] },
+        ngoai_troi: {
+          aims: 'Trẻ vận động, quan sát thiên nhiên',
+          prep: 'Sân trường',
+          rows: [row('Quan sát bầu trời', 'Cô hướng dẫn', 'Trẻ quan sát')],
+        },
+        goc: {
+          aims: 'Trẻ chơi đúng vai',
+          prep: 'Đồ chơi các góc',
+          rows: [row('Góc phân vai: gia đình', 'Cô gợi ý vai', 'Trẻ nhận vai, chơi')],
+        },
         chieu: { aims: 'Ôn bài buổi sáng', prep: 'Sách, tranh', rows: [row('Ôn bài hát', 'Cô bắt nhịp', 'Trẻ hát')] },
       },
     })),
@@ -301,11 +345,21 @@ test('SEED-07 Lớp Chồi 1: soạn giáo án ngày chủ đề 1, gửi hồ s
   const w0 = weeksOf(first)[0];
   const d0 = docs.themeDossiers.find((d) => String(d.classId) === String(ctx.cls1) && String(d.themeId) === String(first.id));
   const { _i, ...b0 } = dayBody(w0, 0);
-  expect((await api(U.gv2, 'PUT', `${DOCS}/day/${b0.id}`, { body: b0, headers: { 'X-Class-Doc-Version': '-1', 'X-Dossier-Version': String(d0.version) } })).status).toBeGreaterThanOrEqual(400);
+  expect(
+    (
+      await api(U.gv2, 'PUT', `${DOCS}/day/${b0.id}`, {
+        body: b0,
+        headers: { 'X-Class-Doc-Version': '-1', 'X-Dossier-Version': String(d0.version) },
+      })
+    ).status,
+  ).toBeGreaterThanOrEqual(400);
   await writeDays(U.tl, ctx.cls1, first.id, weeksOf(first));
   await writeDays(U.tl, ctx.cls1, second.id, weeksOf(second).slice(0, 1));
   const dossier = (await classDocs(U.tl)).themeDossiers.find((d) => d.id === d0.id);
-  ok(await docAct(U.tl, 'dossier', dossier.id, dossier.version, { action: 'submit', note: 'Gửi duyệt giáo án chủ đề 1' }), 'gửi hồ sơ chủ đề');
+  ok(
+    await docAct(U.tl, 'dossier', dossier.id, dossier.version, { action: 'submit', note: 'Gửi duyệt giáo án chủ đề 1' }),
+    'gửi hồ sơ chủ đề',
+  );
   const rv = await reviewVersion(U.vp, 'dossier', dossier.id);
   expect(rv, 'hồ sơ trong hàng chờ PHT').not.toBeUndefined();
   const done = await docAct(U.vp, 'dossier', dossier.id, rv, { action: 'approve', note: 'Đồng ý' });
@@ -317,7 +371,14 @@ test('SEED-08 Lớp Chồi 2: lịch nhánh, gói HK1 mở hạn và gửi ⇒ �
   ok(await saveBranchFromTemplates(HOMEROOM2, ctx.cls2), 'GVCN Chồi 2 lưu lịch nhánh');
   await fillPackage(HOMEROOM2, ctx.cls2, 1);
   const pkg = await packageOf(HOMEROOM2, ctx.cls2, 1);
-  ok(await docAct(U.ht, 'semester', pkg.id, await overdueVersion(pkg.id), { action: 'extend', note: 'Mở hạn (seed)', deadline: addDays(todayIso(), 20) }), 'HT mở hạn Chồi 2');
+  ok(
+    await docAct(U.ht, 'semester', pkg.id, await overdueVersion(pkg.id), {
+      action: 'extend',
+      note: 'Mở hạn (seed)',
+      deadline: addDays(todayIso(), 20),
+    }),
+    'HT mở hạn Chồi 2',
+  );
   const fresh = await packageOf(HOMEROOM2, ctx.cls2, 1);
   ok(await docAct(HOMEROOM2, 'semester', pkg.id, fresh.version, { action: 'submit', note: 'Gửi duyệt HK1 Chồi 2' }), 'GVCN Chồi 2 gửi');
   // GV không phải tổ trưởng ⇒ bước đầu là tổ trưởng (EDU-70, cấu hình TEAM_LEADER → VICE_PRINCIPAL)

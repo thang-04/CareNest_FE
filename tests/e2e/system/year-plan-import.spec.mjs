@@ -48,7 +48,7 @@ const logicalRows = (detail) =>
 
 async function availableSlots() {
   // Đọc từ DB: PHT không thấy bản nháp của người khác nên danh sách API thiếu chỗ đã có kế hoạch năm học
-  const occupied = new Set(sql("select school_year_id || ':' || age_group_id from edu_year_plans").split('\n').filter(Boolean));
+  const occupied = new Set(sql("select school_year_id || ':' || age_group_id from edu_year_plan_docs").split('\n').filter(Boolean));
   // Năm đã kết thúc chỉ xem (EDU-89) ⇒ không tạo được kế hoạch
   const closed = new Set(sql("select id::text from school_years where status = 'CLOSED'").split('\n').filter(Boolean));
   // EDU-98: chỉ nhóm tuổi có dữ liệu chương trình của Bộ (nhóm 3–12 tháng của V176 chưa có)
