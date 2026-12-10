@@ -5,6 +5,16 @@ import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { dayShort } from '@/components/kitchen/ForecastBlocks';
 import { formatDate, formatDateTime, formatWeekdayDate } from '@/utils/format';
 
+// Khung bảng in dùng chung cho phiếu đặt hàng và phiếu điều chỉnh
+const PrintSheetTable = ({ head, children }) => (
+  <table className="ps-table">
+    <thead>
+      <tr>{head}</tr>
+    </thead>
+    <tbody>{children}</tbody>
+  </table>
+);
+
 /**
  * Bảng đặt hàng A4 dùng chung các phiếu dự trù. `sections` = [{ key, label?, rows }], dòng `{ food, qty, need?, days? }`
  * (`days` = Map ngày → lượng); `days` của bảng thêm cột từng ngày trước cột lượng; STT chạy liền qua các phần.
@@ -13,9 +23,9 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
   let no = 0;
   const span = 4 + days.length + (needLabel ? 1 : 0) + (note ? 1 : 0);
   return (
-    <table className="ps-table">
-      <thead>
-        <tr>
+    <PrintSheetTable
+      head={
+        <>
           <th>STT</th>
           <th>Thực phẩm</th>
           {days.map((day) => (
@@ -27,36 +37,35 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
           <th>Đơn vị</th>
           {needLabel && <th>{needLabel}</th>}
           {note && <th>Ghi chú nhà cung cấp</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {sections.map((section) => [
-          section.label && (
-            <tr key={`section-${section.key}`}>
-              <th colSpan={span}>{section.label}</th>
-            </tr>
-          ),
-          ...section.rows.map((row) => (
-            <tr key={row.food.id}>
-              <td className="c">{(no += 1)}</td>
-              <td className={days.length ? 'nowrap' : undefined}>{row.food.name}</td>
-              {days.map((day) => {
-                const qty = row.days?.get(day.date);
-                return (
-                  <td key={day.date} className="c">
-                    {qty == null ? '' : fmtQty(qty)}
-                  </td>
-                );
-              })}
-              <td className="c">{fmtQty(row.qty)}</td>
-              <td className="c">{row.food.purchaseUnit}</td>
-              {needLabel && <td className="c">{row.need}</td>}
-              {note && <td className="kb-print-note" />}
-            </tr>
-          )),
-        ])}
-      </tbody>
-    </table>
+        </>
+      }
+    >
+      {sections.map((section) => [
+        section.label && (
+          <tr key={`section-${section.key}`}>
+            <th colSpan={span}>{section.label}</th>
+          </tr>
+        ),
+        ...section.rows.map((row) => (
+          <tr key={row.food.id}>
+            <td className="c">{(no += 1)}</td>
+            <td className={days.length ? 'nowrap' : undefined}>{row.food.name}</td>
+            {days.map((day) => {
+              const qty = row.days?.get(day.date);
+              return (
+                <td key={day.date} className="c">
+                  {qty == null ? '' : fmtQty(qty)}
+                </td>
+              );
+            })}
+            <td className="c">{fmtQty(row.qty)}</td>
+            <td className="c">{row.food.purchaseUnit}</td>
+            {needLabel && <td className="c">{row.need}</td>}
+            {note && <td className="kb-print-note" />}
+          </tr>
+        )),
+      ])}
+    </PrintSheetTable>
   );
 };
 
@@ -134,30 +143,29 @@ export const ForecastAdjustmentPrint = forwardRef(function ForecastAdjustmentPri
             Thay thế các số tương ứng trong đơn đã gửi lúc {formatDateTime(forecast.confirmedAt)} và mọi phiếu điều chỉnh trước. Lập lúc{' '}
             {printedAt}.
           </p>
-          <table className="ps-table">
-            <thead>
-              <tr>
+          <PrintSheetTable
+            head={
+              <>
                 <th>Ngày</th>
                 <th>Thực phẩm</th>
                 <th>ĐVT</th>
                 <th>Đơn đã gửi</th>
                 <th>GIAO THEO SỐ MỚI</th>
                 <th>Chênh</th>
+              </>
+            }
+          >
+            {g.rows.map((r) => (
+              <tr key={`${r.date}-${r.food.id}`}>
+                <td className="c nowrap">{formatDate(r.date)}</td>
+                <td>{r.food.name}</td>
+                <td className="c">{r.food.purchaseUnit}</td>
+                <td className="c">{fmtQty(r.purchaseOrdered)}</td>
+                <td className="c fw-600">{fmtQty(r.purchaseNeeded)}</td>
+                <td className="c nowrap">{signedQty(r.purchaseDiff)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {g.rows.map((r) => (
-                <tr key={`${r.date}-${r.food.id}`}>
-                  <td className="c nowrap">{formatDate(r.date)}</td>
-                  <td>{r.food.name}</td>
-                  <td className="c">{r.food.purchaseUnit}</td>
-                  <td className="c">{fmtQty(r.purchaseOrdered)}</td>
-                  <td className="c fw-600">{fmtQty(r.purchaseNeeded)}</td>
-                  <td className="c nowrap">{signedQty(r.purchaseDiff)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </PrintSheetTable>
           <p>Các mặt hàng và ngày khác giữ nguyên như đơn đã gửi.</p>
           <PrintSignRow
             signers={[
