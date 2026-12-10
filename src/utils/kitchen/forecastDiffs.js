@@ -32,16 +32,22 @@ export function changedLines(forecast) {
     );
 }
 
-// NCC của một ô: theo ngày (BE trả trong byDate), không có thì NCC của dòng
+// NCC của một ô: theo ngày (BE trả trong byDate). Chỉ lấy tên NCC của dòng khi ô đó cùng NCC với dòng, tránh gán nhầm
 function cellSupplier(line, date, names) {
   const id = line?.byDate?.find((c) => c.date === date)?.supplierId ?? line?.supplierId;
-  const name = (id != null && names.get(String(id))) || line?.supplierName || UNASSIGNED_SUPPLIER;
-  return { key: id != null ? String(id) : name, name };
+  const idKey = id != null ? String(id) : null;
+  let name;
+  if (idKey != null && names.has(idKey)) name = names.get(idKey);
+  else if (idKey == null || idKey === String(line?.supplierId)) name = line?.supplierName || UNASSIGNED_SUPPLIER;
+  else name = UNASSIGNED_SUPPLIER;
+  return { key: idKey != null ? `id:${idKey}` : `name:${name}`, name };
 }
 
-export function adjustmentBySupplier(forecast) {
+// supplierNames: id NCC → tên (vd từ useSuppliers); tên truyền vào thắng tên suy ra từ dòng
+export function adjustmentBySupplier(forecast, supplierNames = new Map()) {
   const lines = linesWithDiffs(forecast);
   const names = new Map(lines.filter((l) => l.supplierId != null && l.supplierName).map((l) => [String(l.supplierId), l.supplierName]));
+  for (const [id, name] of supplierNames) names.set(String(id), name);
   const byFood = new Map(lines.map((l) => [String(l.food.id), l]));
   const groups = new Map();
   for (const d of forecast.supplierDiffs || []) {

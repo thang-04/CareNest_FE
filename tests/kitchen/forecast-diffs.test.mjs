@@ -72,6 +72,35 @@ test('groups by supplier of the day', () => {
   assert.deepEqual(adjustmentSummary(groups), { foodCount: 3, supplierCount: 3 });
 });
 
+// Ngày được cấp bởi NCC 30 (không phải NCC chính 20 của dòng): không được mang tên NCC 20
+const substitute = {
+  lines: [
+    {
+      food: VEG,
+      supplierId: '20',
+      supplierName: 'HTX Rau Đường An',
+      byDate: [{ date: '2026-12-18', supplierId: '30' }],
+    },
+  ],
+  supplierDiffs: [diff(VEG, '2026-12-18', 1, 2)],
+};
+
+test('day supplier not on the line is not labelled with the line supplier', () => {
+  const groups = adjustmentBySupplier(substitute);
+  assert.deepEqual(
+    groups.map((g) => g.name),
+    [UNASSIGNED_SUPPLIER],
+  );
+});
+
+test('passed supplier names label the day supplier', () => {
+  const groups = adjustmentBySupplier(substitute, new Map([['30', 'Rau sạch Bình An']]));
+  assert.deepEqual(
+    groups.map((g) => g.name),
+    ['Rau sạch Bình An'],
+  );
+});
+
 test('empty diffs give empty results', () => {
   const none = { lines: forecast.lines, supplierDiffs: [] };
   assert.equal(diffCells(none.supplierDiffs).size, 0);
