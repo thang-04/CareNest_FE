@@ -171,3 +171,19 @@ const overlapsRange = (fromA, toA, from, to) => fromA <= to && toA >= from;`,
   assert.match(taken, /Mở bản dự trù đang có/);
   assert.match(taken, /<button disabled="">Lưu nháp<\/button>/);
 });
+
+test('note-only save keeps a dry order saved earlier and leaves an untouched suggestion to BE', async () => {
+  const tableNames = Object.keys(tables.exports).join(', ');
+  const { draftEditValues, draftUpdateBody } = (
+    await load(
+      'components/kitchen/FreshForecastDetail.jsx',
+      `${ui}
+import { ${tableNames} } from ${JSON.stringify(tables.url)};
+const FreshForecastPrint = () => null, useFreshForecast = () => ({});`,
+    )
+  ).exports;
+  const edited = { ...draftEditValues({ ...draft, dryOrderEdited: true }), note: 'Đổi ghi chú' };
+  assert.deepEqual(draftUpdateBody(edited), { note: 'Đổi ghi chú', dryOrder: draft.dryOrder });
+  const suggested = { ...draftEditValues({ ...draft, dryOrderEdited: false }), note: 'Đổi ghi chú' };
+  assert.deepEqual(draftUpdateBody(suggested), { note: 'Đổi ghi chú', dryOrder: null });
+});

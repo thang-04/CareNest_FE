@@ -30,6 +30,16 @@ import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { personName } from '@/utils/kitchen/stockLots';
 import { formatDate, formatDateTime } from '@/utils/format';
 
+// Giá trị ô sửa ban đầu của bản nháp; hàng khô đã sửa và lưu trước đó (`dryOrderEdited`) coi như đã chạm để không bị gửi null
+export const draftEditValues = (forecast) => ({
+  note: forecast?.note || '',
+  dryOrder: forecast?.dryOrder || [],
+  dryTouched: !!forecast?.dryOrderEdited,
+});
+
+// dryOrder null ⇒ BE quay về gợi ý theo cân đối; chỉ gửi mảng khi PHT đã sửa lượng hàng khô
+export const draftUpdateBody = (values) => ({ note: values.note, dryOrder: values.dryTouched ? values.dryOrder : null });
+
 /**
  * Một bản dự trù: Nháp thì sửa ghi chú + lượng hàng khô đặt, chốt (có xác nhận), xóa; Đã chốt thì chỉ xem, in và báo chênh lệch
  * cần báo NCC do BE tính. Nút sửa/chốt theo cờ `canManage`, nút xóa theo cờ `deletable` của BE.
@@ -45,7 +55,7 @@ export function FreshForecastDetail({ campus }) {
   const [deleteError, setDeleteError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState('');
-  // Bản sửa đang gõ; null = chưa sửa gì. `dryTouched` false ⇒ gửi dryOrder null để BE giữ gợi ý theo cân đối
+  // Bản sửa đang gõ; null = chưa sửa gì
   const [edit, setEdit] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -57,7 +67,7 @@ export function FreshForecastDetail({ campus }) {
   const title = forecast ? `Bản dự trù ${formatDate(forecast.periodFrom)} – ${formatDate(forecast.periodTo)}` : 'Bản dự trù';
   const isDraft = forecast?.status === 'DRAFT';
   const editable = isDraft && !!forecast.canManage;
-  const values = edit || { note: forecast?.note || '', dryOrder: forecast?.dryOrder || [], dryTouched: false };
+  const values = edit || draftEditValues(forecast);
   const missingBalance = isDraft ? forecast.days.filter((d) => d.balanceMissing) : [];
 
   const change = (patch) => setEdit({ ...values, ...patch });
@@ -69,7 +79,7 @@ export function FreshForecastDetail({ campus }) {
   const save = async () => {
     setSaving(true);
     try {
-      const saved = await freshGoodsApi.updateForecast(id, { note: values.note, dryOrder: values.dryTouched ? values.dryOrder : null });
+      const saved = await freshGoodsApi.updateForecast(id, draftUpdateBody(values));
       forecastQ.setData(saved);
       setEdit(null);
       setErrors({});
@@ -90,6 +100,8 @@ export function FreshForecastDetail({ campus }) {
       toast.success('Đã chốt bản dự trù.');
     } catch (err) {
       setConfirmError(err.message);
+      // BE chặn vì dữ liệu đã đổi (vd. mất cân đối lần 1): tải lại ngầm để màn hiện đúng, giữ lỗi trong hộp
+      forecastQ.reload({ silent: true });
     }
   };
 
