@@ -10,11 +10,9 @@ export const matchesKeyword = (text, keyword) => {
 /** Khoảng [fromA, toA] giao [from, to]; chạm mép tính là giao, bỏ trống một đầu thì không chặn đầu đó. */
 export const overlapsRange = (fromA, toA, from, to) => (!to || fromA <= to) && (!from || toA >= from);
 
-const FORECAST_STATE = { current: true, replaced: false };
-
-/** state: '' | 'current' | 'replaced'; bản BE cũ chưa có `current` chỉ hiện khi không lọc trạng thái. */
+/** state: '' | 'DRAFT' | 'CONFIRMED' (trạng thái bản dự trù từ BE). */
 export const filterForecasts = (rows, { state = '', from = '', to = '' } = {}) =>
-  (rows || []).filter((f) => (!state || f.current === FORECAST_STATE[state]) && overlapsRange(f.periodFrom, f.periodTo, from, to));
+  (rows || []).filter((f) => (!state || f.status === state) && overlapsRange(f.periodFrom, f.periodTo, from, to));
 
 export const filterReceiptsByKeyword = (rows, q) => (rows || []).filter((r) => matchesKeyword(r.supplierName, q));
 

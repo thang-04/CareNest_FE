@@ -209,6 +209,35 @@ test('lưu và tính lại gửi counts đã sửa; xem, xóa đúng đường d
   );
 });
 
+test('sửa nháp: PUT note + dryOrder (null = dùng gợi ý), chốt: POST confirm; supplierDiffs đổi sang đơn vị mua', async () => {
+  const client = fakeClient({
+    'PUT /nutrition/fresh-forecasts/5': beForecast({ id: '5', status: 'DRAFT' }),
+    'POST /nutrition/fresh-forecasts/5/confirm': beForecast({
+      id: '5',
+      status: 'CONFIRMED',
+      supplierDiffs: [{ date: '2026-11-03', food: RICE, orderedQty: 3000, neededQty: 4500, diffQty: 1500 }],
+    }),
+    'GET /nutrition/fresh-forecasts/5': beForecast({ id: '5', status: 'CONFIRMED' }),
+  });
+  const api = createFreshGoodsApi({ client });
+  const updated = await api.updateForecast('5', { note: 'Soát', dryOrder: null });
+  assert.equal(updated.status, 'DRAFT');
+  assert.deepEqual(client.calls[0], {
+    method: 'put',
+    url: '/nutrition/fresh-forecasts/5',
+    body: { note: 'Soát', dryOrder: null },
+    params: undefined,
+  });
+  await api.updateForecast('5', { note: ' ', dryOrder: [{ food: RICE, purchaseQuantity: '2' }] });
+  assert.deepEqual(client.calls[1].body, { note: '', dryOrder: [{ foodId: '7', quantity: 2000 }] });
+  const confirmed = await api.confirmForecast('5');
+  assert.equal(client.calls[2].method, 'post');
+  assert.equal(client.calls[2].url, '/nutrition/fresh-forecasts/5/confirm');
+  const [diff] = confirmed.supplierDiffs;
+  assert.deepEqual([diff.purchaseOrdered, diff.purchaseNeeded, diff.purchaseDiff], [3, 4.5, 1.5]);
+  assert.deepEqual((await api.getForecast('5')).supplierDiffs, [], 'BE không trả thì mảng rỗng');
+});
+
 test('số trẻ dự kiến không hợp lệ bị chặn trước khi gọi BE', async () => {
   const client = fakeClient();
   const api = createFreshGoodsApi({ client });
