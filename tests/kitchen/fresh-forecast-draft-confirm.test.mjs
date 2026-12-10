@@ -124,6 +124,11 @@ test('draft with a day missing balance round 1 cannot be confirmed and lists tha
   assert.match(html, /<button disabled="" title="Cân đối lần 1 các ngày: 15\/12\/2026">Chốt bản dự trù<\/button>/);
 });
 
+test('draft whose period has passed cannot be confirmed', async () => {
+  const html = await detailFor({ ...draft, periodFrom: '2026-12-01', periodTo: '2026-12-05' });
+  assert.match(html, /<button disabled="" title="Kỳ đã qua, không chốt được">Chốt bản dự trù<\/button>/);
+});
+
 test('draft without manage right shows no edit or confirm controls', async () => {
   const html = await detailFor({ ...draft, canManage: false, deletable: false });
   assert.doesNotMatch(html, /Chốt bản dự trù|<button[^>]*>Lưu<\/button>|Xóa bản dự trù|aria-label="Lượng đặt/);

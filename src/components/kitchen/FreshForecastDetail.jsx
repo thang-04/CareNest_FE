@@ -28,7 +28,7 @@ import { freshGoodsApi } from '@/services/freshGoodsApi';
 import { NOTE_MAX } from '@/models/kitchen/kitchenConstants';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { personName } from '@/utils/kitchen/stockLots';
-import { formatDate, formatDateTime } from '@/utils/format';
+import { formatDate, formatDateTime, todayInput } from '@/utils/format';
 
 // Giá trị ô sửa ban đầu của bản nháp; hàng khô đã sửa và lưu trước đó (`dryOrderEdited`) coi như đã chạm để không bị gửi null
 export const draftEditValues = (forecast) => ({
@@ -119,6 +119,8 @@ export function FreshForecastDetail({ campus }) {
   let confirmBlocked;
   if (missingBalance.length) confirmBlocked = `Cân đối lần 1 các ngày: ${missingBalance.map((d) => formatDate(d.date)).join(', ')}`;
   else if (edit) confirmBlocked = 'Lưu thay đổi trước khi chốt';
+  // Kỳ đã qua thì không chốt được nữa
+  else if (forecast.periodTo < todayInput()) confirmBlocked = 'Kỳ đã qua, không chốt được';
 
   let content;
   if (forecastQ.error) content = <ErrorState error={forecastQ.error} onRetry={forecastQ.reload} />;

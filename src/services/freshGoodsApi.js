@@ -29,7 +29,7 @@ const toDryLine = (line) => ({
 });
 // Lượng hàng khô đặt cho kỳ (NUT-12): xem trước là gợi ý, đã lưu là số chụp dùng để in và kiểm nhận
 const toDryOrderLine = (line) => ({ ...line, purchaseQuantity: toPurchaseQuantity(line.quantity, line.food) });
-// Chênh lệch hàng khô đã đặt NCC so với cần dùng (bản đã chốt): BE tính, FE chỉ đổi sang đơn vị mua
+// Chênh lệch hàng tươi đã đặt NCC so với cần dùng (bản đã chốt): BE tính, FE chỉ đổi sang đơn vị mua
 const toSupplierDiff = (line) => ({
   ...line,
   purchaseOrdered: toPurchaseQuantity(line.orderedQty, line.food),
