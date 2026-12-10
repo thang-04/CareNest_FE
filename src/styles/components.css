@@ -3543,6 +3543,11 @@ button.stat-card .stat-card__label::after {
   position: absolute;
   right: var(--space-1);
 }
+/* Edge tự thêm nút xem mật khẩu ⇒ trùng nút của PasswordInput */
+.input-group .input::-ms-reveal,
+.input-group .input::-ms-clear {
+  display: none;
+}
 /* Chọn tuần: ‹ [lịch · nhãn tuần] › — lịch gốc neo dưới nút nhãn */
 .week-picker {
   display: inline-flex;
