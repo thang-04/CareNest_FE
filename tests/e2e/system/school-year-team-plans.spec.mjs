@@ -26,7 +26,15 @@ test('Q01/Q03 PHT có nút lập năm học và cột nhánh trắng, Enter thê
     const start = new Date(Date.UTC(2027, 8, 20 + i * 14));
     const end = new Date(Date.UTC(2027, 8, 31 + i * 14));
     const iso = (d) => d.toISOString().slice(0, 10);
-    body.themes.push({ key: `t${i + 2}`, name: `Chủ đề E2E ${i + 2}`, abbr: `E${i + 2}`, startDate: iso(start), endDate: iso(end), festivals: '', note: '' });
+    body.themes.push({
+      key: `t${i + 2}`,
+      name: `Chủ đề E2E ${i + 2}`,
+      abbr: `E${i + 2}`,
+      startDate: iso(start),
+      endDate: iso(end),
+      festivals: '',
+      note: '',
+    });
   }
   body.domains[0].rows[0].contents[0].themeKeys = [];
   // Gửi kế hoạch năm học cần mục tiêu nằm trong một nhóm kết quả mong đợi (requireAnnualContents)
@@ -34,7 +42,7 @@ test('Q01/Q03 PHT có nút lập năm học và cột nhánh trắng, Enter thê
   // Gửi duyệt kiểm lịch chủ đề (7214): nhánh mẫu cần đủ ngày bắt đầu, kết thúc trong khoảng chủ đề
   body.branchTemplates = [{ key: 'b1', themeKey: 't1', name: 'Nhánh gợi ý', startDate: '2027-09-06', endDate: '2027-09-10' }];
   const result = await api(USERS.vp, 'POST', goals, { body, headers: editHeaders(session, 0) });
-  expect(result.status).toBe(201);
+  expect(result.status, result.desc).toBe(201);
   annual = result.data;
   expect(
     (await api(USERS.vp, 'POST', `${goals}/${annual.id}/finish-editing`, { headers: editHeaders(session, annual.revision) })).status,

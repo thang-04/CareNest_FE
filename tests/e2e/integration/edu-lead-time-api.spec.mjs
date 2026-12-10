@@ -45,7 +45,7 @@ test.beforeAll(async () => {
   );
   // Chuỗi đã từng ban hành là khóa cứng, không mở hạn (EDU-76 (4), EDU-112): seed dev có bản ban hành ⇒ xóa để về "chưa từng gửi"
   sql(
-    `delete from edu_class_doc_releases where semester_package_id in ` +
+    `delete from edu_plan_documents where doc_type='RELEASE' and source_id in ` +
       `(select id from edu_semester_packages where classroom_id=${cls.id})`,
   );
   // Lưu lại lịch nhánh (không đổi nội dung) để BE tạo kế hoạch giáo dục chủ đề / kế hoạch giáo dục ngày còn thiếu

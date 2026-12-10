@@ -57,13 +57,16 @@ async function availableSlots() {
     const goals = await api(USERS.vp, 'GET', `/education-plans/curriculum/goals?ageGroupId=${group.id}`);
     if (goals.status === 200 && goals.data.length) withCurriculum.add(group.id);
   }
-  return config.schoolYears
-    .filter((year) => !closed.has(String(year.id)))
-    .flatMap((year) =>
-      config.ageGroups
-        .filter((group) => withCurriculum.has(group.id) && !occupied.has(`${year.id}:${group.id}`))
-        .map((group) => ({ year, group })),
-    );
+  return (
+    config.schoolYears
+      // Chủ đề bắt đầu đúng ngày đầu năm, BE không nhận ngày bắt đầu trước hôm nay ⇒ chỉ năm học chưa bắt đầu
+      .filter((year) => !closed.has(String(year.id)) && year.startDate > new Date().toISOString().slice(0, 10))
+      .flatMap((year) =>
+        config.ageGroups
+          .filter((group) => withCurriculum.has(group.id) && !occupied.has(`${year.id}:${group.id}`))
+          .map((group) => ({ year, group })),
+      )
+  );
 }
 async function addSyntheticYear() {
   const start = Number(sql('select coalesce(max(extract(year from start_date)), 2030)::int + 1 from school_years'));
@@ -144,12 +147,27 @@ test.beforeAll(async () => {
   const cfg = await api(USERS.vp, 'GET', '/education-plans/config');
   expect(cfg.status, cfg.desc).toBe(200);
   config = cfg.data;
+  // EDU-60: GV xem kế hoạch năm học đã ban hành của nhóm tuổi lớp mình dạy (mọi năm, kể cả bản nguồn cũ) ⇒ bản nguồn
+  // (EDU-06) tránh nhóm đó
+  const taught = new Set(
+    sql(
+      'select distinct c.age_group_id from staff_assignments a join classrooms c on c.id = a.classroom_id' +
+        " join user_accounts u on u.id = a.user_id where u.username = 'teacher1'",
+    )
+      .split(/\r?\n/)
+      .filter(Boolean),
+  );
+  const teaches = (slot) => taught.has(String(slot.group.id));
   let slots = await availableSlots();
-  let pair = slots.flatMap((a) => slots.filter((b) => a.year.id !== b.year.id && a.group.id !== b.group.id).map((b) => [a, b]))[0];
+  let pair = slots.flatMap((a) =>
+    slots.filter((b) => a.year.id !== b.year.id && a.group.id !== b.group.id && !teaches(b)).map((b) => [a, b]),
+  )[0];
   while (!pair) {
     await addSyntheticYear();
     slots = await availableSlots();
-    pair = slots.flatMap((a) => slots.filter((b) => a.year.id !== b.year.id && a.group.id !== b.group.id).map((b) => [a, b]))[0];
+    pair = slots.flatMap((a) =>
+      slots.filter((b) => a.year.id !== b.year.id && a.group.id !== b.group.id && !teaches(b)).map((b) => [a, b]),
+    )[0];
     if (ownedYears.length > 2) throw new Error('Không tìm được hai nhóm tuổi cho fixture EDU-24');
   }
   targetYear = pair[0].year;
@@ -173,7 +191,7 @@ test.beforeAll(async () => {
 test.afterAll(() => {
   // Chỉ xóa ID do suite tạo, kể cả beforeAll thất bại giữa chừng.
   try {
-    for (const id of ownedPlans.reverse()) sql(`delete from edu_year_plans where id = ${Number(id)} and title like '${marker}%'`);
+    for (const id of ownedPlans.reverse()) sql(`delete from edu_year_plan_docs where id = ${Number(id)} and title like '${marker}%'`);
   } finally {
     for (const m of ownedMembers)
       sql(`delete from school_year_age_group_members where school_year_id = ${m.yearId} and age_group_id = ${m.groupId}`);
@@ -444,7 +462,7 @@ test('EDU-06 Tổ trưởng không xem kế hoạch năm học của nhóm tuổ
     // Tiền 25/11/2026: Tổ trưởng chỉ xem kế hoạch năm học của nhóm tuổi mình; nhóm khác không thấy, đọc chi tiết bị 403
     expect(await listOf()).not.toContain(source.id);
     expect((await api(USERS.teacher1, 'GET', `${GOALS}/${source.id}`)).status).toBe(403);
-    sql(`update edu_year_plans set status = 'APPROVED' where id = ${Number(source.id)} and title like '${marker}%'`);
+    sql(`update edu_year_plan_docs set status = 'APPROVED' where id = ${Number(source.id)} and title like '${marker}%'`);
     expect(await listOf()).not.toContain(source.id);
     expect((await api(USERS.teacher1, 'GET', `${GOALS}/${source.id}`)).status).toBe(403);
   } finally {

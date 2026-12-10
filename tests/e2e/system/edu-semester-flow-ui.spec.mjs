@@ -33,9 +33,7 @@ const listOf = (user) => {
   return `${DOCS}?view=REVIEW`;
 };
 const packageOf = async (user, no) =>
-  (await classDocsOf(user, listOf(user))).data.semesterPackages.find(
-    (p) => String(p.classId) === String(cls.id) && p.semesterNo === no,
-  );
+  (await classDocsOf(user, listOf(user))).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === no);
 // Spec 004: kế hoạch giáo dục chủ đề phải đủ kế hoạch chủ đề, kế hoạch tuần mới gửi được ⇒ soạn nhanh phần còn thiếu qua API (trừ tên nhánh)
 const fillPackage = async (no) => {
   const pkg = await packageOf(U.tl, no);
@@ -122,10 +120,7 @@ test.beforeAll(async () => {
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');
   // Chạy lại được: đưa hai kế hoạch giáo dục chủ đề về Nháp, bỏ lần gửi/mở hạn của lần chạy trước (dữ liệu dev do bộ test tạo)
-  sql(
-    `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
-      `where classroom_id=${cls.id}`,
-  );
+  sql(`update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` + `where classroom_id=${cls.id}`);
   // Đặt tên mọi tuần học của chủ đề bắt đầu ở HK2 (nhánh 1 tuần), chừa đúng một tuần trống để giao diện nhập tên trước khi
   // chọn ngày. Chủ đề HK1 giữ nguyên: gói HK1 đã qua ngày bắt đầu nên khóa, chỉ sửa được sau khi PHT mở khóa (ST-003-08).
   await nameWeeks((s) => s.startDate >= SEMESTER2_START, true);
@@ -282,15 +277,20 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
     await expect(page.getByRole('tabpanel').locator('textarea:not([disabled])').first()).toBeVisible();
   } else await expect(weekCard.locator('textarea:not([disabled]), input:not([disabled])')).toHaveCount(0);
   // EDU-112 (Tiền 29/11/2026): ô chọn Tuần thay bằng hàng nút "Chuyển tuần"; tuần đang mở đánh dấu aria-current
-  await expect(page.getByRole('navigation', { name: 'Chuyển tuần' }).locator('[aria-current="true"]')).toContainText('Đang mở');
+  // Tiền 07/12/2026: nút tuần không ghi chữ trạng thái; tuần đang mở chỉ nêu trong aria-label
+  await expect(page.getByRole('navigation', { name: 'Chuyển tuần' }).locator('[aria-current="true"]')).toHaveAttribute(
+    'aria-label',
+    /đang mở/,
+  );
   await expect(page.getByText(dmy(week.weekStart)).first()).toBeVisible();
 });
 
 test('ST-004-05 menu tách Kế hoạch giáo dục chủ đề và Kế hoạch giáo dục ngày; đường dẫn cũ chuyển hướng', async ({ page }) => {
   await login(page, U.tl);
   await spaGo(page, '/');
-  await expect(page.getByRole('link', { name: 'Kế hoạch giáo dục chủ đề' }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Kế hoạch giáo dục ngày' }).first()).toBeVisible();
+  // Tên mục menu rút gọn (menuConfig: nhóm "Kế hoạch giáo dục" đứng trước trong breadcrumb)
+  await expect(page.getByRole('link', { name: 'Kế hoạch chủ đề', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Kế hoạch ngày', exact: true }).first()).toBeVisible();
   await spaGo(page, `/education/class/${cls.id}/semesters/2`);
   await page.waitForURL((u) => u.pathname === `/education/theme-plans/${cls.id}` && u.search === '?hk=2');
 });
