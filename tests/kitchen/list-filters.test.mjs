@@ -19,23 +19,22 @@ test('overlapsRange tính chạm mép là giao, bỏ trống thì không chặn'
   assert.equal(overlapsRange('2026-12-01', '2026-12-05', '', ''), true);
 });
 
-test('filterForecasts theo trạng thái, bỏ bản current null khi đang lọc trạng thái', () => {
+test('filterForecasts theo trạng thái Nháp / Đã chốt và theo khoảng ngày', () => {
   const rows = [
-    { id: 1, current: true, periodFrom: '2026-12-01', periodTo: '2026-12-05' },
-    { id: 2, current: false, periodFrom: '2026-11-24', periodTo: '2026-11-28' },
-    { id: 3, current: null, periodFrom: '2026-11-17', periodTo: '2026-11-21' },
+    { id: 1, status: 'DRAFT', periodFrom: '2026-12-01', periodTo: '2026-12-05' },
+    { id: 2, status: 'CONFIRMED', periodFrom: '2026-11-24', periodTo: '2026-11-28' },
   ];
   assert.deepEqual(
-    filterForecasts(rows, { state: 'current' }).map((r) => r.id),
+    filterForecasts(rows, { state: 'DRAFT' }).map((r) => r.id),
     [1],
   );
   assert.deepEqual(
-    filterForecasts(rows, { state: 'replaced' }).map((r) => r.id),
+    filterForecasts(rows, { state: 'CONFIRMED' }).map((r) => r.id),
     [2],
   );
   assert.deepEqual(
-    filterForecasts(rows, {}).map((r) => r.id),
-    [1, 2, 3],
+    filterForecasts(rows, { state: '' }).map((r) => r.id),
+    [1, 2],
   );
   assert.deepEqual(
     filterForecasts(rows, { from: '2026-11-28', to: '2026-12-01' }).map((r) => r.id),

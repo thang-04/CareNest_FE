@@ -45,6 +45,7 @@ const freshGoodsApi = {}, createMissingSchoolForecasts = () => {};
 const formatDate = String, formatDateTime = String, todayInput = () => '2026-11-30';
 const addDays = () => '2026-12-04', schoolWeekStart = x => x, forecastScopePath = () => '/kitchen/forecast';
 const Plus = () => null, Printer = () => null;
+const ForecastStatusBadge = () => null, FORECAST_STATUS_LABELS = {DRAFT: 'Nháp', CONFIRMED: 'Đã chốt'};
 const PrintPaperFit = () => null, PrintToolbar = () => null, FreshForecastPrint = () => null, SchoolForecastPrint = () => null;
 const useFoodGroupMap = () => undefined, groupRoundLines = () => [], FOOD_GROUP_LABELS = {}, fmtQty = String;`;
 const list = (await load('components/kitchen/FreshForecastList.jsx', bindings)).exports;
@@ -65,8 +66,8 @@ test('campus forecast list actually renders the whole-school filter option', () 
   );
   assert.match(html, /<option value="all">Cả trường<\/option>/);
   assert.match(html, /<option value="1" selected="">Cơ sở 1<\/option>/);
-  assert.match(html, /<option value="current">Đang dùng cho kiểm nhận<\/option>/);
-  assert.match(html, /<option value="replaced">Đã thay thế<\/option>/);
+  assert.match(html, /<option value="DRAFT">Nháp<\/option>/);
+  assert.match(html, /<option value="CONFIRMED">Đã chốt<\/option>/);
 });
 
 test('whole-school page renders all selected and both campus options even while loading forecasts', () => {
