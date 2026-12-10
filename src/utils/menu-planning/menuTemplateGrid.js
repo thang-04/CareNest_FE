@@ -1,3 +1,5 @@
+import { MEAL_BLOCK_LABELS } from '@/models/menu-planning/menuPlanningConstants';
+
 /*
  * Thực đơn mẫu một ngày (BE NUT-13, user chốt 2026-11-04): mẫu = khối + nhãn mùa + các bữa → món.
  * Ở kế hoạch tuần, người lập chọn mẫu cho từng ngày; món của mẫu được điền vào bản nháp và vẫn sửa được từng món.
@@ -122,3 +124,14 @@ export const dayCounts = (items = []) =>
 
 /** Món của mẫu → body món của `POST /nutrition/menu-statistics` (tính dinh dưỡng một ngày cho một nhóm tuổi). */
 export const toStatisticsItems = (items = []) => items.map(({ session, dishId }) => ({ session, dishId }));
+
+/** Mẫu chia nhóm theo khối cho tab "Tất cả": thứ tự theo `MEAL_BLOCK_LABELS`, bỏ khối rỗng, khối lạ gom "Khác" cuối. */
+export const groupTemplatesByBlock = (rows = []) => {
+  const known = Object.entries(MEAL_BLOCK_LABELS).map(([key, label]) => ({
+    key,
+    label,
+    items: rows.filter((t) => t.block === key),
+  }));
+  const other = { key: 'OTHER', label: 'Khác', items: rows.filter((t) => !MEAL_BLOCK_LABELS[t.block]) };
+  return [...known, other].filter((g) => g.items.length);
+};
