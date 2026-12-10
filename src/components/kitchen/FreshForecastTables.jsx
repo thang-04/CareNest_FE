@@ -173,15 +173,19 @@ export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = n
                   const d = diffs.get(`${line.food.id}|${day.date}`);
                   return (
                     <td key={day.date} className="num">
-                      {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
-                      {d && d.purchaseDiff !== 0 && (
-                        <span
-                          className={`kb-delta ${d.purchaseDiff > 0 ? 'kb-delta--up' : 'kb-delta--down'}`}
-                          title={`Cần ${fmtQty(d.purchaseNeeded)} ${line.food.purchaseUnit} · đã đặt ${fmtQty(d.purchaseOrdered)} ${line.food.purchaseUnit}`}
-                        >
-                          {d.purchaseDiff > 0 ? '▲' : '▼'} {fmtQty(Math.abs(d.purchaseDiff))}
+                      <div className="kb-qty">
+                        <span className="kb-qty__value">
+                          {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
                         </span>
-                      )}
+                        {d && d.purchaseDiff !== 0 && (
+                          <span
+                            className={`kb-delta ${d.purchaseDiff > 0 ? 'kb-delta--up' : 'kb-delta--down'}`}
+                            title={`Cần ${fmtQty(d.purchaseNeeded)} ${line.food.purchaseUnit} · đã đặt ${fmtQty(d.purchaseOrdered)} ${line.food.purchaseUnit}`}
+                          >
+                            {d.purchaseDiff > 0 ? '▲' : '▼'} {fmtQty(Math.abs(d.purchaseDiff))}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   );
                 })}

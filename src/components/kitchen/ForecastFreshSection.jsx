@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Checkbox, EmptyState, Modal, PrintPaperFit, PrintToolbar, RowMenu } from '@/components';
+import { EmptyState, Modal, PrintPaperFit, PrintToolbar, RowMenu } from '@/components';
+import { Tabs } from '@/components/ui/Tabs';
 import { Printer } from '@/components/ui/icons';
 import { ForecastAdjustmentPrint } from '@/components/kitchen/FreshForecastPrint';
 import { ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
@@ -28,7 +29,9 @@ export function ForecastFreshSection({ forecast, campusName }) {
   );
   const groups = useMemo(() => (hasDiffs ? adjustmentBySupplier(forecast, supplierNames) : []), [forecast, hasDiffs, supplierNames]);
   const diffs = useMemo(() => (hasDiffs ? diffCells(forecast.supplierDiffs) : new Map()), [forecast, hasDiffs]);
-  const lines = hasDiffs ? (onlyChanged ? changedLines(forecast) : linesWithDiffs(forecast)) : forecast.lines;
+  const allLines = hasDiffs ? linesWithDiffs(forecast) : forecast.lines;
+  const changed = hasDiffs ? changedLines(forecast) : [];
+  const lines = hasDiffs && onlyChanged ? changed : allLines;
   const summary = adjustmentSummary(groups);
   const printGroups = printKey === 'all' ? groups : groups.filter((g) => g.key === printKey);
   // Tên file chỉ ASCII; in một NCC thì thêm tên NCC
@@ -36,19 +39,30 @@ export function ForecastFreshSection({ forecast, campusName }) {
   const fileBase = `Dieu_chinh_dat_hang_${forecast.periodFrom}${supplierSlug ? `_${supplierSlug}` : ''}`;
   return (
     <section className="card mb-16">
-      <div className="card__header">
-        <div className="card__title">Hàng tươi cần đặt</div>
-      </div>
-      {hasDiffs && (
-        <div className="alert alert--warning mb-16 kb-delta-bar" role="status">
-          <span className="kb-delta-bar__text">
-            Cân đối đổi sau khi chốt: <b>{summary.foodCount}</b> thực phẩm, <b>{summary.supplierCount}</b> nhà cung cấp cần báo
-          </span>
-          <div className="kb-delta-bar__actions">
-            <label className="row gap-2">
-              <Checkbox checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
-              <span>Chỉ hiện dòng có thay đổi</span>
-            </label>
+      <div className="card__header kb-fresh-head">
+        <div>
+          <div className="card__title">Hàng tươi cần đặt</div>
+          {hasDiffs && (
+            <div className="kb-fresh-head__summary" role="status">
+              <span className="chip chip--orange">Cân đối đổi sau khi chốt</span>
+              <span>
+                <b>{summary.foodCount}</b> thực phẩm · <b>{summary.supplierCount}</b> nhà cung cấp cần báo
+              </span>
+            </div>
+          )}
+        </div>
+        {hasDiffs && (
+          <div className="kb-fresh-head__actions">
+            <Tabs
+              variant="pill"
+              ariaLabel="Lọc dòng thực phẩm"
+              value={onlyChanged ? 'changed' : 'all'}
+              onChange={(key) => setOnlyChanged(key === 'changed')}
+              items={[
+                { key: 'all', label: 'Tất cả', count: allLines.length },
+                { key: 'changed', label: 'Có thay đổi', count: changed.length },
+              ]}
+            />
             <RowMenu
               label="In phiếu điều chỉnh"
               text="In phiếu điều chỉnh"
@@ -59,8 +73,8 @@ export function ForecastFreshSection({ forecast, campusName }) {
               ]}
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {lines.length ? (
         <ForecastLinesTable forecast={forecast} lines={lines} diffs={diffs} />
       ) : (
