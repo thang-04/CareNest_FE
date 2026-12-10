@@ -18,7 +18,11 @@ export const guardianApi = {
       axiosClient.get('/campuses', { params }),
       axiosClient.get('/school-structure', { params }),
     ]);
-    return { campuses, classrooms: structure.classes };
+    // Nhóm tuổi theo thứ tự BE (sortOrder) để gom danh sách lớp theo khối
+    const ageGroups = [...(structure.ageGroups || [])]
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map(({ id, name, shortName }) => ({ id, name, shortName }));
+    return { campuses, classrooms: structure.classes, ageGroups };
   },
   // Một lần gọi cho cả trang: trẻ của năm học (phạm vi như GET /children, AUTH-18) kèm tài khoản của phụ huynh nhận tài khoản.
   // `child.guardians` = phụ huynh trên hồ sơ (như /account-recipient); `account` như /children/{id}/guardians.
@@ -65,5 +69,6 @@ export const guardianApi = {
     axiosClient.post(`/children/${childId}/guardians`, { phone, fullName, relationship, confirmUserId }),
   removeGuardian: (childId, userId) => axiosClient.delete(`/children/${childId}/guardians/${userId}`),
   updateParentStatus: (userId, status) => axiosClient.patch(`/parent-accounts/${userId}/status`, { status }),
+  resendActivationCode: (userId) => axiosClient.post(`/parent-accounts/${userId}/activation-code`),
   resetParentPassword: (userId) => axiosClient.post(`/parent-accounts/${userId}/temporary-password`),
 };

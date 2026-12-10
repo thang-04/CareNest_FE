@@ -10,7 +10,7 @@ test('ST-BRANCH-18 đổi nhánh thành hai tuần, gộp bảng và báo trùng
   const me = (await api(user, 'GET', '/accounts/me')).data;
   const docs = (await api(user, 'GET', '/education-plans/class-docs')).data;
   const cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.userId));
-  expect(cls, 'Cần lớp chủ nhiệm để kiểm tra giao diện soạn').toBeTruthy();
+  expect(cls, 'Cần lớp phụ trách chính để kiểm tra giao diện soạn').toBeTruthy();
   let stored = structuredClone(docs.branchPlans.find((b) => String(b.classId) === String(cls.id)));
   expect(stored).toBeTruthy();
   // EDU-111 (1): chủ đề có gói học kỳ chờ duyệt hoặc hồ sơ chủ đề đã gửi/duyệt thì khóa nhánh ⇒ chỉ thử chủ đề còn sửa được

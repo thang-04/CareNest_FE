@@ -22,8 +22,9 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
  * thẻ Gợi ý nội dung (mục C) chọn mục tiêu đích trong bản đang soạn rồi tích gợi ý. Chỉ đổi bản đang soạn.
  */
 
-export default function CurriculumGoalsModal({ ageGroupId, form, onClose, onImportGoals, onAddContents }) {
-  const data = useCurriculum(ageGroupId);
+export default function CurriculumGoalsModal({ ageGroupId, schoolYearId, form, onClose, onImportGoals, onAddContents }) {
+  // EDU-98: tra Chương trình Bộ theo cặp tháng của nhóm tuổi trong năm học của kế hoạch, như trang Nguồn
+  const data = useCurriculum(ageGroupId, { schoolYearId });
   const [tab, setTab] = useState('goals');
   const [picked, setPicked] = useState(() => new Set());
   const [target, setTarget] = useState('');

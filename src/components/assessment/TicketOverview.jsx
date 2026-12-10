@@ -39,7 +39,10 @@ export function TicketOverview() {
   // HT: điểm trường của năm đang chọn (cả điểm trường chưa có phiếu); PHT: theo phạm vi quyền được cấp
   const yearCampuses = useYearCampuses(PERMISSIONS.ASSESSMENT_VIEW);
   const campusOptions = yearCampuses || overview?.campuses || [];
-  const campusName = (id) => campusOptions.find((c) => String(c.id) === String(id))?.name || id;
+  const campusName = (id) => {
+    const c = campusOptions.find((x) => String(x.id) === String(id));
+    return c?.shortName || c?.name || id;
+  };
   // Giáo viên không đọc được danh mục điểm trường nên thiếu tên: ẩn cột, không hiện mã số
   const multiCampus = (overview?.campuses || []).filter((c) => c.name).length > 1;
   const campusSelect = campusOptions.filter((c) => c.name).length > 1;

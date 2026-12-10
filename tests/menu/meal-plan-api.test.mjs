@@ -44,7 +44,6 @@ const bePlan = (over = {}) => ({
   days: DAYS.map((date, i) => ({
     date,
     off: i === 4,
-    note: i === 4 ? 'Nghỉ lễ' : null,
     items:
       i === 0
         ? [
@@ -125,26 +124,28 @@ const fakeClient = (responses = {}) => {
   return { calls, get: call('get'), post: call('post'), put: call('put') };
 };
 
-test('AC-2 NUT-13: lưới lưu theo khối, body PUT đúng { days[{ date, off, note, items[{ session, block, dishId }] }] }', () => {
+test('AC-2 NUT-13: lưới lưu theo khối, body PUT đúng { days[{ date, off, items[{ session, block, dishId }] }] }', () => {
   const draft = draftFromPlan(bePlan());
   assert.deepEqual(toPlanRequest(draft), {
     days: [
       {
         date: DAYS[0],
         off: false,
-        note: '',
+        note: null,
         items: [
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '30' },
           { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '31' },
           { session: 'LUNCH', block: 'NURSERY', dishId: '30' },
         ],
       },
-      { date: DAYS[1], off: false, note: '', items: [] },
-      { date: DAYS[2], off: false, note: '', items: [] },
-      { date: DAYS[3], off: false, note: '', items: [] },
-      { date: DAYS[4], off: true, note: 'Nghỉ lễ', items: [] },
+      { date: DAYS[1], off: false, note: null, items: [] },
+      { date: DAYS[2], off: false, note: null, items: [] },
+      { date: DAYS[3], off: false, note: null, items: [] },
+      // Tuần nháp: ngày trống là ngày chưa xếp món (BE không lưu cờ nghỉ)
+      { date: DAYS[4], off: false, note: null, items: [] },
     ],
   });
+  assert.equal(draftFromPlan(bePlan({ status: 'PUBLISHED' })).days[4].off, true);
   // Tên món chỉ để hiện, không gửi đi
   assert.ok(draft.days[0].items.every((item) => item.dishName));
   assert.ok(
@@ -174,15 +175,27 @@ test('thêm / bỏ món theo ô (khối, bữa); món trùng trong ô bị bỏ 
 
 test('ngày nghỉ: yêu cầu gửi đi không mang món nhưng bản nháp giữ món để bỏ nghỉ thì khôi phục', () => {
   const saved = draftFromPlan(bePlan());
-  let draft = setDayOff(saved, DAYS[0], true);
-  draft = setDayNote(draft, DAYS[0], '  Nghỉ họp  ');
+  const draft = setDayOff(saved, DAYS[0], true);
   const request = toPlanRequest(draft).days[0];
-  assert.deepEqual(request, { date: DAYS[0], off: true, note: 'Nghỉ họp', items: [] });
+  assert.deepEqual(request, { date: DAYS[0], off: true, note: null, items: [] });
   assert.equal(draft.days[0].items.length, 3);
   assert.equal(isDirty(draft, saved), true);
-  const restored = setDayNote(setDayOff(draft, DAYS[0], false), DAYS[0], '');
+  const restored = setDayOff(draft, DAYS[0], false);
   assert.equal(isDirty(restored, saved), false);
   assert.equal(isDirty(saved, saved), false);
+});
+
+test('lý do ngày nghỉ thêm: gửi khi nghỉ, bỏ khi học lại; tuần nháp có lý do vẫn hiện là nghỉ', () => {
+  const saved = draftFromPlan(bePlan());
+  const off = setDayNote(setDayOff(saved, DAYS[1], true), DAYS[1], '  Mất điện ');
+  assert.equal(toPlanRequest(off).days[1].note, 'Mất điện');
+  assert.equal(toPlanRequest(setDayOff(off, DAYS[1], false)).days[1].note, null);
+  assert.equal(setDayNote(saved, DAYS[1], 'x'.repeat(300)).days[1].note.length, 200);
+  const plan = bePlan();
+  plan.days[1] = { ...plan.days[1], off: true, note: 'Mất điện' };
+  const reopened = draftFromPlan(plan).days[1];
+  assert.equal(reopened.off, true);
+  assert.equal(reopened.note, 'Mất điện');
 });
 
 test('đồng bộ BE: khối, bữa từng khối theo thứ tự trong ngày, đánh giá gom theo nhóm tuổi', () => {
@@ -294,10 +307,10 @@ test('công bố bị BE từ chối (409) thì lỗi giữ nguyên status để
   assert.equal(groupIssuesByDate(issuesBySeverity(refreshed.issues).blocking).length, 1);
 });
 
-test('module meal-plan khai source api cho /menu/weekly, /menu/statistics và /menu/nutrition (Cân đối khẩu phần)', () => {
+test('module meal-plan khai source api cho /menu/weekly và /menu/nutrition (Cân đối khẩu phần)', () => {
   const mod = INTEGRATION_MODULES['meal-plan'];
   assert.equal(mod.source, 'api');
-  assert.deepEqual(mod.routes, ['/menu/weekly', '/menu/statistics', '/menu/nutrition']);
+  assert.deepEqual(mod.routes, ['/menu/weekly', '/menu/nutrition']);
   assert.deepEqual(mod.files, ['src/services/mealPlanApi.js', 'src/services/dayBalanceApi.js']);
 });
 
@@ -309,10 +322,9 @@ test('sửa ngoại lệ ngày đã công bố (P-39): PUT .../days/{date}/amend
     [`GET /nutrition/meal-plans/${WEEK}/revisions`]: [{ id: '1', menuDate: date, reason: 'Nhà cung cấp hết trứng' }],
   });
   const api = createMealPlanApi({ client });
-  const day = { ...draftFromPlan(bePlan()).days[0], note: '  Đổi món  ' };
+  const day = draftFromPlan(bePlan()).days[0];
   const plan = await api.amendDay(WEEK, day, '  Nhà cung cấp hết trứng ');
   assert.deepEqual(client.calls[0].body, {
-    note: 'Đổi món',
     items: [
       { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '30' },
       { session: 'LUNCH', block: 'KINDERGARTEN', dishId: '31' },

@@ -34,7 +34,13 @@ export const accountApi = {
       return result;
     }),
   getProfile: () => axiosClient.get('/accounts/me'),
-  updateProfile: () => Promise.reject(new Error('Chức năng cập nhật hồ sơ chưa được hỗ trợ. Vui lòng liên hệ nhà trường.')),
+  // AUTH-29: gửi đủ 3 ô, ô trống ⇒ BE xóa giá trị đã lưu
+  updateProfile: ({ dateOfBirth, gender, address }) =>
+    axiosClient.patch('/accounts/me/profile', {
+      dateOfBirth: dateOfBirth || null,
+      gender: gender || null,
+      address: address?.trim() || null,
+    }),
   getNotification: async (id) => {
     const found = await getNotification(id);
     if (!found.read) await markNotificationRead(id);

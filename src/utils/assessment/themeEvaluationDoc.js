@@ -10,6 +10,9 @@ import { DEFAULT_PRINT_TEMPLATE } from '@/config/printTemplate';
 import { approveRow, defaultSigners, signerCell } from '@/utils/assessment/docSignatures';
 import { contentWidth, gridOpen, pageCss, share } from '@/utils/assessment/docLayout';
 
+// Cột MT của bảng: nhãn tổ đặt (vd. "tc1.1"), chưa đặt thì chỉ số như mẫu
+export const goalColumnLabel = (g) => (g.label && g.label !== `MT${g.goalNo}` ? g.label : String(g.goalNo ?? ''));
+
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // Ngày như mẫu viết tay: 7/9/2026 (không số 0 đầu)
 const dmy = (iso, withYear = true) => {
@@ -72,7 +75,7 @@ export const themeEvaluationHtml = (ev, signers = defaultSigners(ev.signers)) =>
 ${goals.length ? `<th colspan="${goals.length}">Các mục tiêu giáo dục (Đạt + chưa đạt -)</th>` : ''}
 <th colspan="2">Tổng số</th>
 </tr>
-<tr>${goals.map((g) => `<th>${esc(g.goalNo ?? '')}</th>`).join('')}<th>Đ</th><th>KĐ</th></tr>`;
+<tr>${goals.map((g) => `<th>${esc(goalColumnLabel(g))}</th>`).join('')}<th>Đ</th><th>KĐ</th></tr>`;
   const rows = (ev.rows || [])
     .map(
       (r, i) => `<tr>

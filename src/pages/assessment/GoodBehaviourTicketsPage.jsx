@@ -1,4 +1,6 @@
 import { childNameWithHistory } from '@/utils/childHistory';
+import { pendingPeriods, periodNote } from '@/utils/assessment/ticketPeriods';
+import { Button } from '@/components/ui/Button';
 import { useMemo, useState } from 'react';
 import { CalendarRange, ChevronLeft, ChevronRight, Flag, Ticket } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -92,6 +94,8 @@ function TeacherTicketsPage() {
   const rows = [...(board?.rows || [])].sort((a, b) => rank(a) - rank(b) || a.child.fullName.localeCompare(b.child.fullName, 'vi'));
   const periods = board?.periods || [];
   const periodIndex = periods.findIndex((p) => p.start === board?.period?.start);
+  const statusOf = (start) => board?.periodStatus?.find((s) => s.start === start);
+  const missed = pendingPeriods(periods, board?.periodStatus);
   // Giáo viên dạy một lớp: không cần chọn lớp
   const cls = classes.find((c) => String(c.id) === String(currentClassId));
   const issuable = rows.filter((r) => r.eligible && r.canIssue !== false && !r.ticket);
@@ -208,6 +212,7 @@ function TeacherTicketsPage() {
                       <option key={p.start} value={p.start}>
                         {periodText(pType, p)}
                         {p.themeName ? ` · ${p.themeName}` : ''}
+                        {statusOf(p.start) ? ` · ${periodNote(statusOf(p.start))}` : ''}
                       </option>
                     ))}
                   </select>
@@ -231,13 +236,32 @@ function TeacherTicketsPage() {
                   </div>
                 )}
               </div>
+              {missed.length > 0 && (
+                // Nhắc phát bù: bấm tên kỳ để mở đúng kỳ đó
+                <div className="alert alert--warning mb-12" role="status">
+                  <div className="row row--wrap gap-2">
+                    <span>
+                      Còn {missed.length} {weekly ? 'tuần' : 'tháng'} chưa phát đủ:
+                    </span>
+                    {missed.map((p) => (
+                      <Button key={p.start} variant="link" onClick={() => changeFilter(() => setPeriodStart(p.start))}>
+                        {periodText(pType, p)} ({p.pending} trẻ)
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {error ? (
                 <ErrorState error={error} onRetry={reload} />
               ) : !loading && board && !board.period ? (
                 <EmptyState
                   icon={CalendarRange}
-                  title="Chưa tới ngày phát phiếu"
-                  description="Phiếu tuần phát từ thứ Sáu của tuần, phiếu toàn diện từ thứ Sáu cuối cùng của tháng (thứ Sáu nghỉ thì ngày học cuối của tuần đó)."
+                  title="Chưa tới kỳ phát phiếu"
+                  description={
+                    weekly
+                      ? 'Phiếu tuần mở từ đầu buổi chiều của ngày học cuối tuần theo kế hoạch giáo dục.'
+                      : 'Phiếu toàn diện mở từ thứ Sáu cuối cùng của tháng, hoặc ngày học cuối tuần đó nếu thứ Sáu nghỉ.'
+                  }
                 />
               ) : (
                 <div className="table-wrap dg-roll-wrap">

@@ -15,7 +15,7 @@ const { validateNutritionSetup } = await import('@/utils/menu-planning/menuPlann
 const { menuPlanningMockRepository: repo } = await import('@/services/menu-planning/mock/menuPlanningMockRepository');
 const { addDays } = await import('@/models/menu-planning/menuPlanningConstants');
 const { todayInput } = await import('@/utils/format');
-const { toSetupForm, toSetupPayload } = await import('@/utils/menu-planning/nutritionSetup');
+const { changedSetupGroups, setupErrorSummary, toSetupForm, toSetupPayload } = await import('@/utils/menu-planning/nutritionSetup');
 
 const VP = { id: 'u_lan', role: 'VICE_PRINCIPAL' };
 const HT = { id: 'u_hung', role: 'PRINCIPAL' };
@@ -63,6 +63,33 @@ test('kiểm tra nhập: khoảng ngược, ngày đã qua, giá ngày, tên tr�
 
 test('dữ liệu hợp lệ không có lỗi', () => {
   assert.deepEqual(validateNutritionSetup({ effectiveFrom: TODAY, groups: [group()] }, TODAY), {});
+});
+
+test('nhóm đang tắt chưa có giá không chặn lưu các nhóm khác', () => {
+  const off = group({ ageGroupId: 'ag-1', enabled: false, price: '', meals: [], norms: {} });
+  assert.deepEqual(validateNutritionSetup({ effectiveFrom: TODAY, groups: [off, group()] }, TODAY), {});
+  // Bật lại thì phải nhập giá như thường
+  const on = validateNutritionSetup({ effectiveFrom: TODAY, groups: [{ ...off, enabled: true }] }, TODAY);
+  assert.ok(on['ag-1.price']);
+});
+
+test('căn cứ: chưa sửa ô chung thì mỗi nhóm giữ căn cứ riêng; sửa thì áp cho mọi nhóm', () => {
+  const form = {
+    effectiveFrom: TODAY,
+    reason: '',
+    basis: 'Nhà trẻ 600–770 kcal',
+    groups: [group({ ageGroupId: 'ag-1', basis: 'Nhà trẻ 600–770 kcal' }), group({ ageGroupId: 'ag-4', basis: 'Mẫu giáo 615–726 kcal' })],
+  };
+  const kept = toSetupPayload(form, 'Nhà trẻ 600–770 kcal');
+  assert.deepEqual(
+    kept.groups.map((g) => g.basis),
+    ['Nhà trẻ 600–770 kcal', 'Mẫu giáo 615–726 kcal'],
+  );
+  const edited = toSetupPayload({ ...form, basis: ' TT 28/2016 ' }, 'Nhà trẻ 600–770 kcal');
+  assert.deepEqual(
+    edited.groups.map((g) => g.basis),
+    ['TT 28/2016', 'TT 28/2016'],
+  );
 });
 
 test('nhu cầu năng lượng cả ngày: đủ hai đầu, tối thiểu ≤ tối đa, chỉ báo tại ô dailyKcal', () => {
@@ -117,4 +144,28 @@ test('HT xem và lưu được thiết lập nhóm tuổi; giáo viên không l�
   const payload = toSetupPayload(toSetupForm(setups, TODAY));
   await assert.doesNotReject(repo.saveNutritionSetups(payload, HT));
   await assert.rejects(repo.saveNutritionSetups(payload, { id: 'u_teacher', role: 'TEACHER' }), (e) => e.status === 403);
+});
+
+test('bảng Tổng quan đánh dấu đúng nhóm có thay đổi chưa lưu, kể cả chỉ đổi trạng thái áp dụng', async () => {
+  const setups = await repo.listNutritionSetups(VP);
+  const baseline = toSetupForm(setups, TODAY);
+  const form = structuredClone(baseline);
+  assert.equal(changedSetupGroups(form, baseline).size, 0);
+  form.groups[0].dailyKcal = ['600', '651'];
+  form.groups[1].enabled = !form.groups[1].enabled;
+  assert.deepEqual([...changedSetupGroups(form, baseline)], [form.groups[0].ageGroupId, form.groups[1].ageGroupId]);
+});
+
+test('thông báo chặn lưu nêu tên nhóm và ô thiếu, bỏ lỗi không thuộc nhóm', () => {
+  const groups = [{ ageGroupId: 'ag-1' }, { ageGroupId: 'ag-2' }, { ageGroupId: 'ag-3' }];
+  const names = { 'ag-1': '3–12 tháng', 'ag-2': '13–24 tháng', 'ag-3': 'MG 3–4' };
+  const keys = ['ag-1.price', 'ag-2.price', 'ag-2.norms.kcal', 'ag-2.meals.0.name', 'effectiveFrom'];
+  assert.equal(
+    setupErrorSummary(keys, groups, (id) => names[id]),
+    '3–12 tháng: giá suất ăn; 13–24 tháng: giá suất ăn, khoảng định mức, bữa ăn',
+  );
+  assert.equal(
+    setupErrorSummary(['reason'], groups, (id) => names[id]),
+    '',
+  );
 });

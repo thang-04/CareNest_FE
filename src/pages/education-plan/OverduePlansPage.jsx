@@ -12,8 +12,10 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { getOverdueBoard } from '@/services/education-plan/educationPlanService';
 import { ageRangeOptions, sameAgeRange } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { planRoute } from '@/models/education-plan/planLevel.mjs';
-import { OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
+import { earliestExtensionBefore, OVERDUE_KIND_LABEL } from '@/models/education-plan/overdue.mjs';
 
 const EMPTY_FILTER = { ageGroupId: '', classId: '', kind: '', semesterNo: '' };
 const PAGE_SIZE = 5;
@@ -21,15 +23,15 @@ const PAGE_SIZE = 5;
 // Xem chỉ đọc trên trang chi tiết có sẵn; ?overdue=1 cho Hiệu trưởng đọc bản chưa ban hành
 const viewPathOf = (r) => {
   if (r.planId) return `${planRoute(r.doc)}/${r.planId}?overdue=1`;
-  const plan = encodeURIComponent(r.doc.yearPlanId);
-  return r.kind === 'semester'
-    ? `/education/theme-plans/${r.classId}?hk=${r.doc.semesterNo}&plan=${plan}&overdue=1`
-    : `/education/day-plans/${r.classId}?theme=${r.doc.themeId}&plan=${plan}&overdue=1`;
+  const detail = new URLSearchParams({ plan: r.doc.yearPlanId, overdue: '1', deadlineDoc: r.docKey });
+  if (r.kind === 'semester') detail.set('hk', r.doc.semesterNo);
+  else detail.set('theme', r.doc.themeId);
+  return r.kind === 'semester' ? `/education/theme-plans/${r.classId}?${detail}` : `/education/day-plans/${r.classId}?${detail}`;
 };
 
 /**
  * Kế hoạch quá hạn (spec 005 FR-021a, chỉ Hiệu trưởng): tài liệu chưa ban hành đã tới hạn của cả năm, tổ và lớp; tích
- * nhiều dòng rồi mở hạn với một lý do + hạn mới chung (theo cách "Grant extension" của Moodle). Trang chi tiết không có nút mở.
+ * nhiều dòng rồi mở hạn với một lý do + hạn mới chung.
  */
 export default function OverduePlansPage() {
   const { user, schoolYearId } = useEducationPlan();
@@ -40,6 +42,8 @@ export default function OverduePlansPage() {
 function OverduePlansForYear({ schoolYearId }) {
   const id = useId();
   const { user, classes, actOnClassDoc, unlockGoal } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const [tab, setTab] = useState('overdue');
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [page, setPage] = useState(1);
@@ -70,7 +74,7 @@ function OverduePlansForYear({ schoolYearId }) {
     if (board.data && page > lastPage) setPage(lastPage);
   }, [board.data, page, lastPage]);
   const count = (t) => (t === 'overdue' ? overdueCount : extendedCount);
-  const groups = ageRangeOptions();
+  const groups = ageRangeOptions(withSelected(yearGroups, filter.ageGroupId));
   const groupClasses = classes.filter((c) => filter.ageGroupId && sameAgeRange(c.ageGroupId, filter.ageGroupId));
   // Chọn dòng chỉ trong trang đang xem; đổi lọc/tab về trang 1
   const setF = (patch) => {
@@ -337,6 +341,7 @@ function OverduePlansForYear({ schoolYearId }) {
       {target && (
         <ExtendDeadlineModal
           title={target.length > 1 ? `Mở hạn ${target.length} kế hoạch` : `Mở hạn: ${target[0].title}`}
+          extensionBefore={earliestExtensionBefore(target)}
           onClose={() => setTarget(null)}
           onConfirm={extend}
         />

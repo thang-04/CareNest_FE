@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const { createDayBalanceApi } = await import('@/services/dayBalanceApi');
-const { balanceBlocks, childrenOfCampus, dayMark, dayOffOf, foodRowsOf, mealGroupsOf, nutritionTableOf, toBalanceRequest, verdictOf } =
+const { balanceBlocks, childrenOfCampus, dayOffOf, dayState, foodRowsOf, mealGroupsOf, nutritionTableOf, toBalanceRequest, verdictOf } =
   await import('@/utils/menu-planning/dayBalance');
+const { storageGroupLabel, withStorageOrder } = await import('@/utils/menu-planning/dayBalance');
 
 const view = () => ({
   date: '2026-11-23',
@@ -117,11 +118,11 @@ test('bảng dinh dưỡng: tổng, định mức, % đạt và cơ cấu P:L:G 
 });
 
 test('dấu trên tab ngày theo trạng thái BE', () => {
-  assert.equal(dayMark({ dayOff: true }), ' · nghỉ');
-  assert.equal(dayMark({ saved: true, passed: true }), ' ✓');
-  assert.equal(dayMark({ saved: true, passed: false }), ' !');
-  assert.equal(dayMark({ saved: false }), ' ·');
-  assert.equal(dayMark(undefined), '');
+  assert.equal(dayState({ dayOff: true }), 'off');
+  assert.equal(dayState({ saved: true, passed: true }), 'ok');
+  assert.equal(dayState({ saved: true, passed: false }), 'warn');
+  assert.equal(dayState({ saved: false }), 'none');
+  assert.equal(dayState(undefined), '');
 });
 
 test('adapter: đúng đường dẫn và tham số lần cân đối', async () => {
@@ -136,11 +137,14 @@ test('adapter: đúng đường dẫn và tham số lần cân đối', async ()
   await api.getBalance('2026-11-23', 1);
   await api.preview('2026-11-23', 1, { a: 1 });
   await api.save('2026-11-23', 1, { a: 2 });
+  // NUT-38: tick một số bữa ⇒ gửi `sessions` dạng LUNCH,AFTERNOON cho Spring đọc thành danh sách
+  await api.preview('2026-11-23', 2, { a: 3 }, ['LUNCH', 'AFTERNOON']);
   assert.deepEqual(calls, [
     ['get', '/nutrition/day-balances', { from: '2026-11-23', to: '2026-11-27' }],
     ['get', '/nutrition/day-balances/2026-11-23', { round: 1 }],
     ['post', '/nutrition/day-balances/2026-11-23/preview', { round: 1 }, { a: 1 }],
     ['put', '/nutrition/day-balances/2026-11-23', { round: 1 }, { a: 2 }],
+    ['post', '/nutrition/day-balances/2026-11-23/preview', { round: 2, sessions: 'LUNCH,AFTERNOON' }, { a: 3 }],
   ]);
 });
 
@@ -171,4 +175,19 @@ test('bảng cân đối ghi đơn vị gốc theo từng thực phẩm: g thàn
     rows.map((r) => baseUnitLabels(r.unit).big),
     ['lít', 'kg'],
   );
+});
+
+test('bảng thực phẩm cân đối: hàng tươi lên trước hàng khô, giữ thứ tự BE trong mỗi nhóm', () => {
+  const rows = [
+    { foodId: 1, storage: 'DRY' },
+    { foodId: 2, storage: 'FRESH' },
+    { foodId: 3, storage: 'DRY' },
+    { foodId: 4, storage: 'FRESH' },
+  ];
+  assert.deepEqual(
+    withStorageOrder(rows).map((r) => r.foodId),
+    [2, 4, 1, 3],
+  );
+  assert.equal(storageGroupLabel('DRY'), 'Hàng khô · xuất kho');
+  assert.equal(storageGroupLabel('FRESH'), 'Hàng tươi · đi chợ');
 });

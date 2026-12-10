@@ -12,5 +12,6 @@ export const addDailyHealth = async (payload, user) => repo.addDailyHealth(paylo
 // BE thật chưa gửi thông báo phụ huynh ⇒ UI không hứa "đã gửi thông báo"
 export const PARENT_NOTIFY_ENABLED = !SCHOOL_CONFIG_API;
 export const notifyDailyHealth = async (entryId, user) => repo.notifyDailyHealth(entryId, user);
+export const markDailyHealthMistake = async (entryId, reason) => repo.markDailyHealthMistake(entryId, reason);
 export const getDailyHealthOverview = async (query, user) => repo.getDailyHealthOverview(query, user);
 export const getChildDailyHealthHistory = async (query, user) => repo.getChildDailyHealthHistory(query, user);

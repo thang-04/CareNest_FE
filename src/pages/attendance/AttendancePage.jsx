@@ -59,10 +59,12 @@ import { TransferredHistoryPanel } from '@/components/TransferredHistoryPanel';
 import { hasBePermission } from '@/utils/bePermissions';
 import { PERMISSIONS } from '@/models/bePermissions';
 import '@/styles/modules/attendance.css';
-import { MealChoiceSelect } from '@/components/attendance/MealChoiceSelect';
+import { MealDropdown } from '@/components/attendance/MealDropdown';
 import { mealChoiceOf, mealChoiceOptions } from '@/utils/attendance/mealChoice';
+import { mealRowState } from '@/utils/attendance/mealRowState';
 import { useDevClockMarks } from '@/hooks/useDevClockMarks';
 import { dayTimeAt } from '@/utils/devClock';
+import { VIEW_ONLY_REASON } from '@/contexts/PageReadOnlyContext';
 
 // Bữa của lớp = bữa Hiệu trưởng cấu hình cho nhóm tuổi; Có mặt mặc định ăn đủ, giáo viên chọn bữa trẻ ăn.
 const sessionsOf = (sheet) => mealSessionsOf(sheet);
@@ -158,7 +160,7 @@ export default function AttendancePage() {
     else apply();
   };
   return (
-    <div className="page">
+    <div className="page dd-reception-page">
       <Breadcrumb items={attendanceCrumbs()} />
       <div className="page__head">
         <h1 className="page__title">Điểm danh & sức khỏe</h1>
@@ -235,6 +237,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
   const toast = useToast();
   const { sheet, setSheet, loading, error, reload } = useClassAttendance(classId, date, { live: false });
   const meal = useClassMealCount(classId, date);
+  const reloadMealCounts = meal.reload;
   const [draft, setDraft] = useState({});
   const [selectedId, setSelectedId] = useState('');
   // Lớp đông: trẻ đang chọn (vd. sau "Lưu & trẻ tiếp theo") luôn nằm trong khung nhìn của bảng
@@ -272,6 +275,11 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
   // bấm nhầm; backend vẫn kiểm tra lại cả xác nhận và chữ ký phiếu bếp.
   const hasConfirmedMeal = (row) =>
     rowSessions(row).some((session) => meal.data?.meals?.some((count) => count.session === session && count.status === 'CONFIRMED'));
+  // ATT-07: suất đã xác nhận thì khóa; cô vẫn sửa Có mặt / Vắng, BE giữ nguyên suất đã xác nhận
+  const mealsConfirmed = !!meal.data?.meals?.some((count) => count.status === 'CONFIRMED');
+  const mealsFrozen = mealsConfirmed;
+  const frozenMeals = (row, present) =>
+    present && row.record?.status === ATTENDANCE_STATUS.PRESENT ? mealsIn(row.record.meals, sessions) : noneIn;
   const presentMeals = (row) => ({
     ...noneIn,
     ...(row.leaveRequest?.eats === false ? {} : mealsWhenPresent(row.child, rowSessions(row))),
@@ -314,16 +322,24 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     });
     reconciliation.current = controller;
     const refresh = () => {
-      controller.refresh().catch(() => null);
+      if (document.visibilityState === 'hidden') return;
+      controller
+        .refresh()
+        .then((fresh) => {
+          if (fresh) reloadMealCounts({ silent: true });
+        })
+        .catch(() => null);
     };
-    const timer = setInterval(refresh, 30000);
+    const timer = setInterval(refresh, 15000);
     window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       controller.dispose();
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
-  }, [classId, date, user?.id, setSheet]);
+  }, [classId, date, user?.id, setSheet, reloadMealCounts]);
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
@@ -355,7 +371,10 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     return () => clearTimeout(timer);
   }, [day]);
   // Ngày cũ sửa được khi PHT đã mở lại riêng lớp cho ngày đó
-  const editable = !!sheet?.canRecord && day?.schoolDay && !day.locked && (date === day.today || !!day.unlock);
+  // ATT-01c: hôm nay chưa tới giờ mở đón trẻ thì chưa điểm danh (BE cũng chặn)
+  const opensAt = sheet?.dropoffOpenFrom;
+  const notOpenYet = !!opensAt && date === day?.today && !day.unlock && !day.locked && day.now < opensAt;
+  const editable = !!sheet?.canRecord && day?.schoolDay && !day.locked && !notOpenYet && (date === day.today || !!day.unlock);
   const selected = rows.find((row) => row.child.id === selectedId);
   const visibleRows = rows.filter((row) => {
     const entry = draft[row.child.id];
@@ -391,7 +410,13 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
     update(row, {
       status: present ? ATTENDANCE_STATUS.PRESENT : absentStatus,
       presentPart: undefined,
-      meals: present ? (current?.status === ATTENDANCE_STATUS.PRESENT ? current.meals : presentMeals(row)) : noneIn,
+      meals: mealsFrozen
+        ? frozenMeals(row, present)
+        : present
+          ? current?.status === ATTENDANCE_STATUS.PRESENT
+            ? current.meals
+            : presentMeals(row)
+          : noneIn,
     });
   };
   // Ngày mở lại: Có mặt Cả ngày / Chỉ sáng / Chỉ chiều; bữa mặc định theo buổi có mặt
@@ -402,7 +427,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
       status: ATTENDANCE_STATUS.PRESENT,
       presentPart: part,
       // Ngày đã mở lại chỉ sửa chuyên cần; suất ăn đã chốt giữ nguyên.
-      meals: current?.meals || noneIn,
+      meals: mealsFrozen ? frozenMeals(row, true) : current?.meals || noneIn,
     });
   };
   // Sau giờ chốt chỉ được sửa nhầm công tắc ăn của hôm nay. API kiểm tra lại
@@ -584,30 +609,39 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
           Năm học {year?.label || year?.id} đã kết thúc – chỉ xem điểm danh, báo ăn và sức khỏe.
         </div>
       ) : (
-        (!sheet.schoolDay || day.locked || day.unlock) && <DayLockAlert sheet={{ ...sheet, ...day }} />
+        (!sheet.schoolDay || notOpenYet) && <DayLockAlert sheet={{ ...sheet, ...day, notOpenYet }} />
       )}
-      <div className="dd-reception__summary" aria-live="polite">
-        <span className="chip chip--blue">Sĩ số: {sheet.receptionStats?.total ?? rows.length}</span>
-        <span className="chip chip--green">Có mặt đã lưu: {sheet.receptionStats?.present ?? '—'}</span>
-        <span className="chip chip--gray">Vắng đã lưu: {sheet.receptionStats?.absent ?? '—'}</span>
-        {sheet.receptionStats?.missing ? (
-          // Bấm để lọc nhanh trẻ chưa điểm danh (lớp đông)
-          <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('MISSING')}>
-            <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats.missing}</span>
-          </button>
-        ) : (
-          <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats?.missing ?? '—'}</span>
-        )}
-        {!!sheet.receptionStats?.noted && (
-          <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('NOTED')}>
-            <span className="chip chip--red">
-              <HeartPulse size={14} /> Có dấu hiệu cần lưu ý: {sheet.receptionStats.noted}
-            </span>
-          </button>
-        )}
-        {!!dirtyRows.length && <span className="chip chip--orange">{dirtyRows.length} trẻ có thay đổi chưa lưu</span>}
+      {/* BE trả canRecord=false (vd. HT thu quyền ghi điểm danh): báo rõ thay vì để bảng im lặng không cho chọn */}
+      {!yearReadOnly && sheet.schoolDay && sheet.canRecord === false && (
+        <div className="alert alert--info mb-12" role="status">
+          {VIEW_ONLY_REASON}
+        </div>
+      )}
+      {/* Sĩ số và số suất chung một hàng để hai khung bên dưới đủ cao */}
+      <div className="dd-reception__top">
+        <div className="dd-reception__summary" aria-live="polite">
+          <span className="chip chip--blue">Sĩ số: {sheet.receptionStats?.total ?? rows.length}</span>
+          <span className="chip chip--green">Có mặt đã lưu: {sheet.receptionStats?.present ?? '—'}</span>
+          <span className="chip chip--gray">Vắng đã lưu: {sheet.receptionStats?.absent ?? '—'}</span>
+          {sheet.receptionStats?.missing ? (
+            // Bấm để lọc nhanh trẻ chưa điểm danh (lớp đông)
+            <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('MISSING')}>
+              <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats.missing}</span>
+            </button>
+          ) : (
+            <span className="chip chip--gray">Chưa điểm danh: {sheet.receptionStats?.missing ?? '—'}</span>
+          )}
+          {!!sheet.receptionStats?.noted && (
+            <button className="btn btn--sm btn--ghost" type="button" onClick={() => setFilter('NOTED')}>
+              <span className="chip chip--red">
+                <HeartPulse size={14} /> Có dấu hiệu cần lưu ý: {sheet.receptionStats.noted}
+              </span>
+            </button>
+          )}
+          {!!dirtyRows.length && <span className="chip chip--orange">{dirtyRows.length} trẻ có thay đổi chưa lưu</span>}
+        </div>
+        <ClassMealCard data={meal.data} loading={meal.loading} error={meal.error} onRetry={meal.reload} />
       </div>
-      <ClassMealCard data={meal.data} loading={meal.loading} error={meal.error} onRetry={meal.reload} />
       <div className="dd-reception">
         <section className="card dd-reception__list" aria-labelledby="attendance-list-heading">
           <div className="card__header">
@@ -618,20 +652,24 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
               title={
                 day.locked
                   ? undefined
-                  : day.unlock
-                    ? `Được ${day.unlock.unlockedByName} mở lại đến ${formatDateTime(day.unlock.validUntil)}`
-                    : `Điểm danh và báo ăn trước ${day.cutoff || sheet.cutoff} hôm nay. Sau giờ này dữ liệu bị khóa và sĩ số suất ăn được gửi Phó hiệu trưởng xác nhận.`
+                  : notOpenYet
+                    ? `Điểm danh được từ giờ mở đón trẻ ${opensAt}.`
+                    : day.unlock
+                      ? `Được ${day.unlock.unlockedByName} mở lại đến ${formatDateTime(day.unlock.validUntil)}${day.unlock.reason ? `. Lý do: ${day.unlock.reason}` : ''}`
+                      : `Điểm danh và báo ăn trước ${day.cutoff || sheet.cutoff} hôm nay. Sau giờ này dữ liệu bị khóa và sĩ số suất ăn được gửi Phó hiệu trưởng xác nhận.`
               }
             >
               <StatusBadge
-                tone={day.locked ? 'gray' : 'blue'}
-                icon={day.locked ? Lock : CheckCircle2}
+                tone={day.locked || notOpenYet ? 'gray' : 'blue'}
+                icon={day.locked || notOpenYet ? Lock : CheckCircle2}
                 label={
                   day.locked
                     ? 'Đã khóa'
-                    : day.unlock
-                      ? `Mở lại đến ${formatDateTime(day.unlock.validUntil)}`
-                      : `Đang mở (khóa lúc ${day.cutoff || sheet.cutoff})`
+                    : notOpenYet
+                      ? `Mở đón trẻ lúc ${opensAt}`
+                      : day.unlock
+                        ? `Mở lại đến ${formatDateTime(day.unlock.validUntil)}`
+                        : `Đang mở (khóa lúc ${day.cutoff || sheet.cutoff})`
                 }
               />
             </span>
@@ -683,7 +721,8 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                   visibleRows.map((row) => {
                     const entry = draft[row.child.id] || { status: '', meals: {} };
                     const absent = isAbsent(entry.status);
-                    const reminder = healthReminder(row);
+                    const reminder = absent ? '' : healthReminder(row);
+                    const mealState = mealRowState(row, { editable, baseLocked: !!day?.baseLocked });
                     return (
                       <tr
                         key={row.child.id}
@@ -707,7 +746,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                 <strong>{childNameWithHistory(row.child.fullName, row.child.historyStatus)}</strong>
                               </button>
                               {/* CHD-13: trẻ không báo ăn ghi ở ô Trẻ; trẻ có ăn mà có dị ứng thì nhắc để GV biết suất thay thế */}
-                              {row.child.mealRegistered === false ? (
+                              {mealState === 'UNREGISTERED' ? (
                                 <span className="dd-reception__mealtag">
                                   <StatusBadge tone="gray" label="Không báo ăn" />
                                 </span>
@@ -878,13 +917,18 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                             {/* ATT-02a: chỉ trẻ có mặt mới có nút Tham gia ăn (mặc định bật); chưa điểm danh / vắng ⇒ "—".
                                 CHD-13 (Cần chốt 18/11/2026): trẻ không báo ăn luôn "—", nhãn "Không báo ăn" ở ô Trẻ */}
                             {/* ATT-13: trẻ nghỉ sáng có bữa xế theo công tắc ăn của đơn, kể cả khi chưa đến */}
-                            {halfPart(row) === LEAVE_PART.MORNING &&
-                            !entry.presentPart &&
-                            row.child.mealRegistered !== false &&
-                            sessions.includes(MEAL_SESSION.AFTERNOON) ? (
+                            {mealsFrozen && mealState !== 'UNREGISTERED' ? (
+                              <>
+                                <span className="text-xs">{mealText(mealsIn(row.record?.meals, sessions), sessions)}</span>
+                                <span className="muted text-xs dd-reception__xe-off">Suất đã xác nhận</span>
+                              </>
+                            ) : halfPart(row) === LEAVE_PART.MORNING &&
+                              !entry.presentPart &&
+                              row.child.mealRegistered !== false &&
+                              sessions.includes(MEAL_SESSION.AFTERNOON) ? (
                               editable && !day?.baseLocked ? (
                                 // Trước giờ chốt: chỉ chọn bữa xế; sau giờ chốt khóa như mọi trẻ
-                                <MealChoiceSelect
+                                <MealDropdown
                                   aria-label={`Ăn bữa xế: ${row.child.fullName}`}
                                   disabled={busy}
                                   meals={entry.meals}
@@ -895,10 +939,12 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                               ) : (
                                 <span className="text-xs">{entry.meals?.[MEAL_SESSION.AFTERNOON] ? 'Ăn Xế' : 'Không ăn'}</span>
                               )
-                            ) : entry.status !== ATTENDANCE_STATUS.PRESENT || row.child.mealRegistered === false ? (
+                            ) : entry.status !== ATTENDANCE_STATUS.PRESENT || mealState === 'UNREGISTERED' ? (
                               <span className="muted">—</span>
+                            ) : mealState === 'SAVED' ? (
+                              <span className="text-xs">{mealText(row.record.meals, rowSessions(row))}</span>
                             ) : editable && !day?.baseLocked && !leaveLocked(row) ? (
-                              <MealChoiceSelect
+                              <MealDropdown
                                 aria-label={`Tham gia ăn: ${row.child.fullName}`}
                                 disabled={busy}
                                 meals={entry.meals}
@@ -907,7 +953,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                 onChange={(meals) => update(row, { meals })}
                               />
                             ) : editable && day?.baseLocked && date === day?.today && !leaveLocked(row) ? (
-                              <MealChoiceSelect
+                              <MealDropdown
                                 aria-label={`Sửa tham gia ăn: ${row.child.fullName}`}
                                 disabled={busy || hasConfirmedMeal(row)}
                                 meals={entry.meals}
@@ -919,7 +965,8 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                               <span className="text-xs">{mealText(entry.meals, rowSessions(row))}</span>
                             )}
                             {/* ATT-03/B2: sáng vắng không phép, bữa xế đã bỏ từ giờ chốt thì chiều đến cũng không có suất */}
-                            {(isMorningUnexcused(row) || row.record?.absentPartUnexcused) &&
+                            {day?.baseLocked &&
+                              (isMorningUnexcused(row) || row.record?.absentPartUnexcused) &&
                               row.child.mealRegistered !== false &&
                               sessions.includes(MEAL_SESSION.AFTERNOON) &&
                               !row.record?.meals?.[MEAL_SESSION.AFTERNOON] && (
@@ -945,7 +992,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
               <div className="dd-health__actions dd-reception__save">
                 {!!sheet.receptionStats?.missing && <span className="muted">Còn {sheet.receptionStats.missing} trẻ chưa điểm danh</span>}
                 <button className="btn btn--primary" disabled={busy || !dirtyRows.length} onClick={() => save()}>
-                  <Save size={16} /> Lưu điểm danh
+                  <Save size={16} /> Lưu điểm danh{dirtyRows.length ? ` (${dirtyRows.length})` : ''}
                 </button>
               </div>
             )}
@@ -963,12 +1010,14 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
             presentSaved={selected.record?.status === 'PRESENT' && draft[selectedId]?.status === 'PRESENT'}
             presentDraft={draft[selectedId]?.status === 'PRESENT'}
             canDraft={editable}
+            notOpenYet={notOpenYet}
             attendanceDirty={changed(draft[selectedId], selected.record, sessions)}
             parentBusy={saving}
             onSave={saveSelectedReception}
             onDirty={reportDirty}
             onBusy={reportBusy}
             onNext={nextChild}
+            onHealthChanged={() => reconciliation.current?.refresh({ force: true }).catch(() => null)}
           />
         ) : (
           <section className="card">

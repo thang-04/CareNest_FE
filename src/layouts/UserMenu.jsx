@@ -7,6 +7,7 @@ import { useClickOutside } from '@/hooks/useClickOutside';
 import { useAccountScope } from '@/hooks/account/useAccountScope';
 import { IS_DEMO_MODE, resetDemoData } from '@/services/authService';
 import { ROLE_LABELS } from '@/models/User';
+import { accountDutyTags } from '@/utils/account/accountPermissions';
 import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
@@ -15,6 +16,8 @@ import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
 export function UserMenu({ collapsed = false }) {
   const { user, logout } = useAuth();
   const scope = useAccountScope();
+  // PHT mỗi người một mảng (AUTH-02): hiện mảng ngay ở sidebar, không chỉ ở hồ sơ
+  const duties = accountDutyTags(user);
   const toast = useToast();
   // Chuyển màn từ menu hỏi trước nếu màn đang có thay đổi chưa lưu; sau đăng xuất thì đi thẳng
   const navigate = useGuardedNavigate();
@@ -60,10 +63,18 @@ export function UserMenu({ collapsed = false }) {
       >
         <Avatar user={user} />
         <div className="user-box__text">
-          <div className="user-box__name">{user.fullName}</div>
+          <div className="user-box__name" title={user.fullName}>
+            {user.fullName}
+          </div>
           <div className="user-box__role" title={[ROLE_LABELS[user.role], scope.campusFull].filter(Boolean).join(' · ')}>
             {[ROLE_LABELS[user.role], scope.campus].filter(Boolean).join(' · ')}
           </div>
+          {/* Mảng phụ trách dòng riêng: ghép chung dòng vai trò thì bị cắt mất tên cơ sở khi PHT giữ hai mảng */}
+          {duties.length > 0 && (
+            <div className="user-box__duty" title={duties.map((d) => d.label).join(' · ')}>
+              {duties.map((d) => d.short).join(' · ')}
+            </div>
+          )}
         </div>
         <CaretUpDown size={16} className="user-box__caret" />
       </button>

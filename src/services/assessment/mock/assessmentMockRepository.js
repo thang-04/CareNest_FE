@@ -858,13 +858,15 @@ const dayLocked = (db, classId, date) => isAssessmentLocked(date) && !activeUnlo
 
 /* ---------------- đánh giá hằng ngày: luật như BE (DailyAssessmentService, mã 7301–7312) ---------------- */
 
-const fail = (status, message, field = '_form') => {
-  throw new ApiError(status, message, { [field]: message });
+const fail = (status, message, field = '_form', errorCode) => {
+  throw Object.assign(new ApiError(status, message, { [field]: message }), errorCode ? { errorCode } : {});
 };
+// Mã lỗi BE ASSESSMENT_NOT_SCHOOL_DAY: màn đánh giá dựa vào mã này để báo "không phải ngày học" thay cho lỗi tải
+const NOT_SCHOOL_DAY_CODE = 7302;
 
 const checkAssessmentDate = (db, date) => {
   if (date > todayIso()) fail(400, 'Chỉ đánh giá cho hôm nay hoặc ngày đã qua.');
-  if (!isSchoolDay(date)) fail(400, 'Ngày đã chọn không phải ngày học.');
+  if (!isSchoolDay(date)) fail(400, 'Ngày đã chọn không phải ngày học.', 'date', NOT_SCHOOL_DAY_CODE);
   const start = activeYearStart(db);
   if (start && date < start) fail(400, 'Chọn ngày trong năm học của lớp, từ đầu năm học đến hôm nay.');
 };

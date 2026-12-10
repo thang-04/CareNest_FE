@@ -39,9 +39,10 @@ export const createMealPlanApi = ({ client = beClient } = {}) => ({
    * Thống kê một ngày thực đơn cho N trẻ của một nhóm tuổi (không lưu): bảng thực phẩm (lượng ăn, thải bỏ, lượng mua, tiền),
    * bảng kiểm dinh dưỡng, % năng lượng từng bữa. `children` trống ⇒ BE lấy suất đã xác nhận, không có thì sĩ số đang học.
    */
-  async getMenuStatistics({ ageGroupId, date, campusId, children, items, useBalance }) {
+  async getMenuStatistics({ ageGroupId, date, campusId, children, items, useBalance, sessions }) {
     const body = {
       ageGroupId,
+      ...(sessions?.length ? { sessions } : {}),
       ...(date ? { date } : {}),
       ...(campusId ? { campusId } : {}),
       ...(useBalance ? { useBalance: true } : {}),

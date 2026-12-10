@@ -44,7 +44,7 @@ export function TeamLeaderModal({ group, current, teachers, campuses, campusName
   return (
     <Modal
       open
-      size="lg"
+      size="table"
       title={`Phân công tổ trưởng – ${group.name}`}
       onClose={saving ? undefined : onClose}
       footer={

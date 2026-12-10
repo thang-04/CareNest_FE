@@ -161,10 +161,11 @@ export const MEAL_SESSION_SHORT = {
   AFTERNOON: 'Chiều (xế)',
 };
 export { MEAL_SESSION_LABELS };
+export { AGE_BLOCKS, ageBlockOf, groupByAgeBlock, ageRangeLabel } from '@/models/ageGroupDisplay';
+
 export const mealSessionsLabel = (g) =>
   (g?.mealSessions?.length ? SESSION_ORDER.filter((s) => g.mealSessions.includes(s)) : []).map((s) => MEAL_SESSION_SHORT[s]).join(' · ') ||
   '—';
-export const ageRangeLabel = (g) => (g && g.ageFromMonths != null ? `${g.ageFromMonths}–${g.ageToMonths} tháng` : '—');
 
 /** Class fill shown on Age Groups & Classes: NEAR from 90% of the max size. Each class has 2 teachers (SRS 4.1.3). */
 export const CLASS_FILL = {

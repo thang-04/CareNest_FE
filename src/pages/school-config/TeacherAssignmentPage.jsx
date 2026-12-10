@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Users, Info, UserCheck, UserMinus, UserPlus, Crown, Search, History, Repeat } from '@/components/ui/icons';
 import { SearchSubmit } from '@/components/ui/SearchSubmit';
 import { Pagination, paginate } from '@/components/ui/Pagination';
-import { normalizeText } from '@/utils/format';
+import { formatDate, normalizeText, todayInput } from '@/utils/format';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfigYear } from '@/hooks/school-config/useConfigYear';
@@ -33,6 +33,8 @@ import {
 import { teacherCrumbs } from '@/utils/school-config/breadcrumbs';
 import { ClassTeachersModal } from '@/components/school-config/ClassTeachersModal';
 import { SubstituteTeacherModal } from '@/components/school-config/SubstituteTeacherModal';
+import { EndSubstituteModal } from '@/components/school-config/EndSubstituteModal';
+import { Button } from '@/components/ui/Button';
 import { TeamLeaderModal } from '@/components/school-config/TeamLeaderModal';
 import { isLocked, workingTeacherCount } from '@/utils/school-config/classTeachers';
 import '@/styles/modules/school-config.css';
@@ -133,6 +135,7 @@ export default function TeacherAssignmentPage() {
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null); // lớp đang chọn giáo viên để gỡ
   const [substituting, setSubstituting] = useState(null); // lớp đang chọn giáo viên dạy thay
+  const [endingSubstitute, setEndingSubstitute] = useState(null); // { cls, substitute }
   const [history, setHistory] = useState(null); // { kind: 'class' | 'leader', id, name, schoolYear? }
   const [leaderGroup, setLeaderGroup] = useState(null);
 
@@ -392,6 +395,19 @@ export default function TeacherAssignmentPage() {
                             .map((id) => teacherName(c, id))
                             .filter(Boolean)
                             .join(', ') || <span className="muted">Chưa phân công</span>}
+                          {(c.substitutes || []).map((s) => (
+                            <span key={`${s.id}-${s.validFrom}`}>
+                              {' '}
+                              <span className="chip chip--blue">
+                                {s.fullName} dạy thay {formatDate(s.validFrom)} – {formatDate(s.validTo)}
+                              </span>
+                              {canAssignClass(c, user) && !readOnly && s.assignmentId && (
+                                <Button variant="link" onClick={() => setEndingSubstitute({ cls: c, substitute: s })}>
+                                  {s.validFrom > todayInput() ? 'Hủy' : 'Kết thúc'}
+                                </Button>
+                              )}
+                            </span>
+                          ))}
                           {c.teacherIds
                             .filter((id) => isLocked(c, id))
                             .map((id) => (
@@ -499,10 +515,21 @@ export default function TeacherAssignmentPage() {
       {substituting && (
         <SubstituteTeacherModal
           cls={substituting}
-          teachers={teachers.filter((t) => t.campusId === substituting.campusId || !t.campusId)}
+          // SCH-04: người dạy thay được lấy từ điểm trường khác
+          teachers={data?.substituteCandidates || teachers}
+          campusName={campusName}
           yearEnd={year?.endDate}
           onClose={(changed) => {
             setSubstituting(null);
+            if (changed) reload({ silent: true });
+          }}
+        />
+      )}
+      {endingSubstitute && (
+        <EndSubstituteModal
+          {...endingSubstitute}
+          onClose={(changed) => {
+            setEndingSubstitute(null);
             if (changed) reload({ silent: true });
           }}
         />

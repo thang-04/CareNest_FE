@@ -1,6 +1,7 @@
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyCard, EmptyState, Notice, PageHead, YearPlanStatusBadge } from '@/components/education-plan/eduUi';
 import { classFilterPath, ClassPageEmpty, useClassPlanContext } from '@/components/education-plan/planUi';
+import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { LoadingState } from '@/components/ui/States';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
@@ -32,18 +33,22 @@ export default function ClassPlanPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { semesterPackages, yearOption } = useEducationPlan();
+  const { user, semesterPackages, yearOption } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
   const { cls, classes, yearPlan, pendingYearPlan, canComposeClassDocs } = ctx;
+  const overdueView = params.get('overdue') === '1';
   if (ctx.loading) return <LoadingState />;
   const crumbs = [{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục chủ đề' }];
+  const leader = cls ? null : fixedAgeScope(user, classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/theme-plans', leader.home, params)} replace />;
   if (!cls)
     return (
       <ClassPageEmpty
-        showAllAges
+        showAllAges={!leader}
+        fixedAgeGroups={leader?.ageGroups}
         crumbs={crumbs}
         title="Kế hoạch giáo dục chủ đề"
-        classes={classes}
+        classes={leader?.classes || classes}
         classId={classId}
         onPick={(id, age) => navigate(classFilterPath('/education/theme-plans', id, age))}
         emptyTitle="Không tìm thấy lớp"
@@ -75,8 +80,11 @@ export default function ClassPlanPage() {
   const pkg = choice?.pkg || null;
   const visible = choice ? allThemes.filter((t) => choice.themeIds.includes(String(t.id))) : allThemes;
   // Người chỉ xem chỉ thấy học kỳ đã gửi hoặc đã ban hành (Tiền 23/11/2026)
-  const themes = canComposeClassDocs || pkg?.status === 'APPROVED' || pkg?.status === 'REVIEW' ? visible : [];
+  const themes = canComposeClassDocs || (overdueView && pkg) || pkg?.status === 'APPROVED' || pkg?.status === 'REVIEW' ? visible : [];
   if (themes.length) {
+    if (overdueView) {
+      return <Navigate replace to={`/education/class/${classId}/themes/${themes[0].id}?${params}`} />;
+    }
     const review = params.get('review') === '1' ? '?review=1' : '';
     return (
       <Navigate

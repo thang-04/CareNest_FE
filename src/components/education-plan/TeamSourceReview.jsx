@@ -17,36 +17,20 @@ export function sourceItemLabel(plan, item) {
   return target?.text || target?.name || `${item.itemKind} #${item.itemId}`;
 }
 
-export default function TeamSourceReview({ plan, onResolve, busy = false }) {
+export default function TeamSourceReview({ plan }) {
   const items = plan.reviewItems || [];
   const newItems = plan.newItems || [];
   if (!items.length && !newItems.length) return null;
-  const unresolved = items.filter((item) => !item.resolved);
+  const needsReview = items.some((item) => !item.resolved);
   return (
     <div className="stack mt-16">
       {items.length > 0 && (
-        <Notice tone={unresolved.length ? 'err' : 'ok'}>
+        <Notice tone={needsReview ? 'err' : 'ok'}>
           <strong>
-            {unresolved.length ? `Còn ${unresolved.length} mục cần rà soát trước khi gửi duyệt` : 'Đã rà soát các thay đổi của nguồn'}
+            {needsReview
+              ? 'Có bản kế hoạch năm học mới đã ban hành. Các dòng tô đỏ là những dòng bị ảnh hưởng bởi thay đổi. Vui lòng kiểm tra mục tiêu, nội dung và dấu tích chủ đề trước khi gửi duyệt.'
+              : 'Đã rà soát các thay đổi của nguồn'}
           </strong>
-          <ul className="stack">
-            {items.map((item) => (
-              <li key={item.reviewItemId} className="row row--between row--wrap gap-2">
-                <span className={item.resolved ? 'text-success' : 'field__error'}>
-                  <strong>{sourceItemLabel(plan, item)}</strong>: {sourceReason(item.reason)} ·{' '}
-                  {item.resolved ? 'Đã kiểm tra' : 'Cần rà soát'}
-                </span>
-                {!item.resolved && onResolve && (
-                  <button type="button" className="btn btn--sm" disabled={busy} onClick={() => onResolve(item)}>
-                    Đã sửa liên kết, xác nhận kiểm tra
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {!!onResolve && (
-            <p className="text-success">Lưu dấu tích đã sửa trước khi xác nhận. Máy chủ kiểm tra liên kết theo nguồn hiện tại.</p>
-          )}
         </Notice>
       )}
       {newItems.length > 0 && (
@@ -67,8 +51,10 @@ export function SourceItemMark({ itemKind, itemId, reviewItems = [], newItems = 
   const review = reviewItems.find((item) => item.itemKind === itemKind && String(item.itemId) === String(itemId) && !item.resolved);
   if (review)
     return (
-      <div className="text-danger text-xs" role="note">
-        Cần rà soát: {sourceReason(review.reason)}
+      <div className="text-danger text-sm" role="note">
+        {itemKind === 'CONTENT' && review.reason === 'SOURCE_CHANGED'
+          ? 'Cần kiểm tra dấu tích chủ đề'
+          : `Cần rà soát: ${sourceReason(review.reason)}`}
       </div>
     );
   if (newItems.some((item) => item.itemKind === itemKind && String(item.itemId) === String(itemId)))

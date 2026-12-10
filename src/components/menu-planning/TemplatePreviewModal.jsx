@@ -58,7 +58,8 @@ export function TemplatePreviewModal({ id, onClose, duplicate = false, onDuplica
   const groups = useMemo(() => ageGroupOptions(data?.ageGroupIds, ageGroups), [data, ageGroups]);
   const currentGroup = groups.some((g) => g.id === ageGroupId) ? ageGroupId : groups[0]?.id;
   const statsItems = useMemo(() => toStatisticsItems(items).map((i) => ({ ...i, dishId: Number(i.dishId) })), [items]);
-  const statsQ = useMenuStatistics(currentGroup && statsItems.length ? { ageGroupId: Number(currentGroup), items: statsItems } : null);
+  const statsQuery = currentGroup && statsItems.length ? { ageGroupId: Number(currentGroup), items: statsItems } : null;
+  const statsQ = useMenuStatistics(statsQuery);
   const bySession = itemsBySession(items);
   const sessions = data?.sessions?.length ? data.sessions : SESSION_ORDER.filter((s) => bySession[s]);
   // null = BE đã trả số liệu nhưng không kèm thành phần món (bản BE chưa hỗ trợ); undefined = đang tải
@@ -163,6 +164,7 @@ export function TemplatePreviewModal({ id, onClose, duplicate = false, onDuplica
             ageGroups={groups}
             ageGroupId={currentGroup}
             onAgeGroup={setAgeGroupId}
+            query={statsQuery}
             statsQ={shownQ}
             hasItems={items.length > 0}
           />

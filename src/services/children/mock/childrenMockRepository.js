@@ -169,9 +169,14 @@ const seedRoundReady = (d, seedRound) => {
  * DB demo (một lần): mọi phụ huynh, tài khoản phụ huynh có CCCD (user yêu cầu 2026-10-21); người đi cùng ở phiếu khám
  * chọn từ phụ huynh của hồ sơ mà chưa có CCCD thì lấy CCCD của phụ huynh đó.
  */
-const GUARDIAN_ID_VERSION = 2;
+const GUARDIAN_ID_VERSION = 3;
 const backfillGuardianIds = (d) => {
   fillMissingCitizenIds(d);
+  (d.children || []).forEach((child) =>
+    (child.guardians || []).forEach((guardian) => {
+      guardian.id ||= uid('cg');
+    }),
+  );
   const childById = new Map((d.children || []).map((c) => [c.id, c]));
   (d.healthMeasurements || []).forEach((m) => {
     const companion = m.exam?.admin?.companion;
@@ -647,6 +652,7 @@ const toView = (db, child, user) => {
   const showAccounts = canViewParentAccounts(user);
   return {
     ...clone(child),
+    photoMissing: !child.photoUrl || (child.guardians || []).some((g) => !g.photoUrl),
     // CHD-11: đăng ký năm học sau (BE trả plannedAdmission, null khi không có).
     plannedAdmission: plannedAdmissionOf(db, child.id),
     // CHD-13: BE luôn trả boolean, trẻ chưa có cờ đọc là báo ăn.
@@ -1279,6 +1285,11 @@ export const childrenMockRepository = {
     const { errors, dup, conflicts } = validateEnrollment(db, resolved);
     if (hasErrors(errors)) invalid(errors);
     if (dup) throw new ApiError(409, 'Hồ sơ trẻ này đã tồn tại (trùng họ tên, ngày sinh và phụ huynh). Xem lại hồ sơ đã có.');
+    if (sameChildOf(db, resolved.child, { left: true })) {
+      const error = new ApiError(409, 'Trẻ đã có hồ sơ ở trạng thái Đã nghỉ học. Mở lại hồ sơ cũ thay vì tạo hồ sơ mới.');
+      error.errorCode = 'CHILD_DUPLICATE_LEFT';
+      throw error;
+    }
     throwConflicts(conflicts);
     const startDate = intakeStartOf(db, intakeYearOf(db, payload.schoolYearId), payload.startDate);
     resolved = { ...resolved, child: await prepareMockPortraits(resolved.child) };
@@ -1314,6 +1325,38 @@ export const childrenMockRepository = {
       const activated = manageAccounts ? activatePendingGuardians(d, record) : [];
       if (cls && !planned) notifyClassTeachers(d, cls, record, startDate);
       return { ...toView(d, record, user), guardianAccounts: guardianAccountsOf(record, activated, edited) };
+    });
+  },
+
+  async replaceChildPhoto(id, file, reason, user) {
+    const db = ensureSeeded();
+    const child = findChild(db, id);
+    if (!canEditChild(child, user)) forbid();
+    if (!reason?.trim()) invalid({ reason: 'Nhập lý do đổi ảnh' });
+    const prepared = await prepareMockPortraits({ photoFile: file, guardians: [] });
+    return writeDb((d) => {
+      const target = findChild(d, id);
+      target.photoUrl = prepared.photoUrl;
+      target.history = [...(target.history || []), { action: 'PHOTO_UPDATED', userId: user.id, at: nowIso(), note: reason.trim() }];
+      return toView(d, target, user);
+    });
+  },
+
+  async replaceGuardianPhoto(id, guardianId, file, reason, user) {
+    const db = ensureSeeded();
+    const child = findChild(db, id);
+    if (!canEditChild(child, user)) forbid();
+    if (!child.guardians.some((g) => g.id === guardianId)) throw new ApiError(404, 'Không tìm thấy phụ huynh.');
+    if (!reason?.trim()) invalid({ reason: 'Nhập lý do đổi ảnh' });
+    const prepared = await prepareMockPortraits({ photoFile: file, guardians: [] });
+    return writeDb((d) => {
+      const target = findChild(d, id);
+      target.guardians.find((g) => g.id === guardianId).photoUrl = prepared.photoUrl;
+      target.history = [
+        ...(target.history || []),
+        { action: 'GUARDIAN_PHOTO_UPDATED', userId: user.id, at: nowIso(), note: reason.trim() },
+      ];
+      return toView(d, target, user);
     });
   },
 
@@ -1416,7 +1459,7 @@ export const childrenMockRepository = {
       if (dup) messages.push('Trẻ đã có hồ sơ trong hệ thống (trùng họ tên, ngày sinh và phụ huynh)');
       const left = dup ? null : sameChildOf(db, r.payload.child, { left: true });
       if (left)
-        notes.push(`Trẻ từng học ở trường (hồ sơ cũ ${left.code}, đã nghỉ học): nên mở lại hồ sơ cũ ở Tiếp nhận trẻ thay vì nhập mới.`);
+        messages.push(`Trẻ từng học ở trường (hồ sơ cũ ${left.code}, đã nghỉ học): mở lại hồ sơ cũ ở Tiếp nhận trẻ, không nhập mới.`);
       // CHD-13: giống BE, báo cho người nhập biết ô Dị ứng, Chế độ ăn đã bị bỏ qua.
       if (r.payload.declaration?.mealRegistered === false && (r.raw?.allergies || r.raw?.diet))
         notes.push('Không báo ăn: bỏ qua cột Dị ứng, Chế độ ăn');
@@ -1453,7 +1496,7 @@ export const childrenMockRepository = {
       const { errors, dup, conflicts } = validateEnrollment(db, r);
       const duplicateRow = batchDuplicateOf(seen, r.child);
       const fileIssue = (r.child.guardians || []).some((g) => inFile(g, i + 1));
-      if (hasErrors(errors) || hasErrors(conflicts) || dup || duplicateRow || fileIssue)
+      if (hasErrors(errors) || hasErrors(conflicts) || dup || sameChildOf(db, r.child, { left: true }) || duplicateRow || fileIssue)
         invalid({ file: 'File có dòng lỗi. Kiểm tra lại trước khi nhập.' });
       seen.push({ child: r.child, rowNo: i + 1 });
     });
@@ -1774,6 +1817,7 @@ export const childrenMockRepository = {
           guardianIndex: index,
           guardian: clone(g),
           username: accountByPhone(db, g.phone)?.username || '',
+          canManage: canActivateParentsAt(c.campusId, user),
         })),
       )
       .filter((r) => !filters.status || r.guardian.accountStatus === filters.status)

@@ -87,45 +87,27 @@ test('FR-007a: mục chỉ có tên dòng gợi ý không tính có nội dung; 
   assert.equal(cp.sectionHasContent({ aims: '', prep: '', rows: [{ ...cp.emptyRow(), note: 'x' }] }), true);
 });
 
-test('FR-015, FR-015b: bảng góc sinh dòng Góc của bảng Thứ 2–6 và mục Góc của giáo án ngày', () => {
+test('EDU-119: mục Góc của giáo án ngày lấy từ dòng Góc của bảng Thứ 2–6; bảng góc cũ không còn sinh dòng', () => {
   const doc = week({
-    corners: [
-      { id: 'a', name: 'Góc phân vai', content: 'Bán hàng', aims: 'Nhận vai', prep: 'Quầy', steps: 'Gợi ý vai' },
-      { id: 'b', name: 'Góc xây dựng', content: 'Xây nhà', aims: '', prep: '', steps: '' },
-    ],
+    corners: [{ id: 'a', name: 'Góc cũ', content: 'Không dùng', aims: '', prep: '', steps: '' }],
   });
-  cp.cornersToGrid(doc);
-  assert.equal(doc.grid.goc.common, 'Góc phân vai: Bán hàng\nGóc xây dựng: Xây nhà');
-  assert.equal(doc.grid.goc.allWeek, true);
-  // Mục góc của ngày theo file: mỗi góc "tên: nội dung"; mục đích, chuẩn bị, cách tiến hành ở bảng góc của tuần
-  const fw = cp.dayDraftFromWeek(doc, 2);
-  assert.equal(fw.goc.aims, '');
+  doc.grid.goc = { allWeek: false, common: '', days: [['Góc phân vai: Bán hàng', 'Góc xây dựng'].join('\n'), '', '', '', ''], extra: '' };
+  const mon = cp.dayDraftFromWeek(doc, 0);
+  assert.equal(mon.goc.name, 'Góc phân vai, Góc xây dựng');
   assert.deepEqual(
-    fw.goc.rows.map((r) => [r.title, r.teacher]),
+    mon.goc.rows.map((r) => [r.title, r.teacher]),
     [
       ['Góc phân vai', 'Bán hàng'],
-      ['Góc xây dựng', 'Xây nhà'],
+      ['Góc xây dựng', ''],
     ],
   );
-});
-
-test('FR-015c: chép bảng góc tuần trước chỉ khi đang trống; MT khác chủ đề bị bỏ', () => {
-  const prev = week({ corners: [{ id: 'p1', name: 'Góc học tập', content: 'Đếm', aims: '', prep: '', steps: '' }] });
-  prev.picks = {
-    'goc.all': [
-      { id: 'act1', goalId: 'g1', goalNo: 1, text: 'x', cornerId: 'p1' },
-      { id: 'act2', goalId: 'g9', goalNo: 9, text: 'y', cornerId: 'p1' },
-    ],
-  };
-  const doc = cp.copyPrevCorners(week(), prev, new Set(['g1']));
-  assert.equal(doc.corners.length, 1);
-  assert.notEqual(doc.corners[0].id, 'p1');
+  assert.deepEqual(cp.dayDraftFromWeek(doc, 1).goc.rows, []);
+  // Gộp cả tuần: mọi ngày cùng lấy ô chung
+  doc.grid.goc = { ...doc.grid.goc, allWeek: true, common: 'Góc học tập: Đếm' };
   assert.deepEqual(
-    doc.picks['goc.all'].map((p) => [p.goalId, p.cornerId]),
-    [['g1', doc.corners[0].id]],
+    cp.dayDraftFromWeek(doc, 4).goc.rows.map((r) => [r.title, r.teacher]),
+    [['Góc học tập', 'Đếm']],
   );
-  const kept = week({ corners: [{ id: 'k', name: 'Có sẵn' }] });
-  assert.equal(cp.copyPrevCorners(kept, prev, new Set()).corners[0].id, 'k');
 });
 
 test('FR-015a: bộ dòng mặc định có "Ăn, ngủ" sau Ngoài trời, Góc trước Ngoài trời', () => {
@@ -154,8 +136,10 @@ test('FR-006: dùng lại bài đã soạn chỉ điền dòng còn trống củ
 test('FR-016, FR-017, SC-001, SC-005: file giáo án ngày cả tuần theo mẫu, không còn ô điều chỉnh', () => {
   const doc = week({
     prep: { teacher: 'Tranh', child: 'Ảnh gia đình', parent: 'Trò chuyện' },
-    corners: [{ id: 'a', name: 'Góc phân vai', content: 'Bán hàng', aims: '', prep: '', steps: '' }],
+    corners: [{ id: 'a', name: 'Góc cũ', content: 'Không in', aims: 'Không in', prep: '', steps: '' }],
   });
+  // BE:EDU-119: mục góc của file lấy từ dòng Góc của bảng Thứ 2–6, bảng góc cũ không in
+  doc.grid.goc = { ...doc.grid.goc, allWeek: true, common: 'Góc phân vai: Bán hàng' };
   const html = dayPlansFileHtml({
     doc,
     week: { no: 11, start: '2026-11-16', end: '2026-11-20', offDays: [] },
@@ -164,7 +148,7 @@ test('FR-016, FR-017, SC-001, SC-005: file giáo án ngày cả tuần theo mẫ
     cls: { name: 'Chồi 1' },
   });
   const at = (s) => html.indexOf(s);
-  // Mẫu "Chủ đề gia đình ký số" (Tiền 13/11/2026): I. Chuẩn bị → II. Tiến hành (đón trẻ, thể dục sáng, bảng góc) → từng ngày I–V
+  // Mẫu "Chủ đề gia đình ký số" (Tiền 13/11/2026): I. Chuẩn bị → II. Tiến hành (đón trẻ, thể dục sáng, góc) → từng ngày I–V
   assert.ok(at('I. Chuẩn bị') > 0 && at('Đối với cô') > at('I. Chuẩn bị') && at('II. Tiến hành') > at('Đối với phụ huynh'));
   assert.ok(at('Góc phân vai') > at('3. Hoạt động góc') && at('Thứ hai') > at('Góc phân vai'));
   for (const s of [
@@ -181,15 +165,7 @@ test('FR-016, FR-017, SC-001, SC-005: file giáo án ngày cả tuần theo mẫ
   assert.ok(!html.includes('Đánh giá trẻ trên ngày'));
   assert.ok(!html.includes('Kế hoạch điều chỉnh'));
   assert.ok(!html.includes('<th>Ghi chú</th>'));
-  // Góc trống không in thành dòng rỗng
-  const withEmpty = dayPlansFileHtml({
-    doc: { ...doc, corners: [...doc.corners, { id: 'b', name: '', content: '', aims: '', prep: '', steps: '' }] },
-    week: { no: 11, start: '2026-11-16', end: '2026-11-20', offDays: [] },
-    branchNo: 1,
-    branchName: 'Gia đình',
-    cls: { name: 'Chồi 1' },
-  });
-  assert.equal((withEmpty.match(/<td><b>\d+\. /g) || []).length, 1);
+  assert.ok(!html.includes('Không in'));
   const weekHtml = weekFileHtml({
     doc,
     week: { no: 11, start: '2026-11-16', end: '2026-11-20', offDays: [] },
@@ -199,6 +175,7 @@ test('FR-016, FR-017, SC-001, SC-005: file giáo án ngày cả tuần theo mẫ
   });
   assert.ok(!weekHtml.includes('<h2>I. Mục đích, yêu cầu</h2>'));
   assert.ok(weekHtml.includes('I. Chuẩn bị'));
+  assert.ok(!weekHtml.includes('Hoạt động góc</h2>') && !weekHtml.includes('Không in'));
 });
 
 test('theo file "Chủ đề gia đình": giờ học tách hoạt động chính / kết hợp; ngoài trời 3 phần; buổi chiều là danh sách', () => {
@@ -285,8 +262,21 @@ test('khôi phục mặc định cấu hình: mọi phần về mặc định, g
   const out = resetEduConfig(cfg);
   assert.deepEqual(out.extraDomains, []);
   assert.deepEqual(out.workflowPolicy, DEFAULT_WORKFLOW_POLICY);
-  assert.deepEqual(out.durationPolicy, { revision: 3, theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } });
+  // BE:EDU-56 số tuần cố định do BE trả, khôi phục không đụng tới
+  assert.deepEqual(out.durationPolicy, cfg.durationPolicy);
   assert.deepEqual(out.weekRows, DEFAULT_WEEK_ROWS);
   assert.equal(out.domainLabels['Phát triển thể chất'], undefined);
   assert.deepEqual([out.canConfigure, out.workflowRevision], [true, 7]);
+});
+
+test('EDU-98: tiến độ bỏ phần tuần, khung ngày trống và ngày nghỉ', () => {
+  const doc = { week: { prep: 'Giấy màu' } };
+  assert.equal(cp.draftedDayCount(doc), 0);
+  doc.days = [cp.emptyDay('2026-12-07'), cp.emptyDay('2026-12-08'), { prep: 'Bút chì' }];
+  cp.prefillDayAims(doc.days[0], { hoc: { aims: 'Mục tiêu lấy từ tuần' } });
+  assert.equal(cp.draftedDayCount(doc), 1);
+  doc.days[1].sections.hoc.aims = 'Nhận biết màu';
+  doc.days[0].sections.hoc.rows[0].teacher = 'Giới thiệu bài';
+  assert.equal(cp.draftedDayCount(doc), 3);
+  assert.equal(cp.draftedDayCount(doc, ['', 'Nghỉ lễ', '']), 2);
 });

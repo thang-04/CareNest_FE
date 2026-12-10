@@ -1027,7 +1027,7 @@ tr.kb-dm__group th {
   font-weight: var(--fw-semibold);
 }
 /* Bảng kiểm nhận hàng tươi: giá trị ngắn căn giữa, tên thực phẩm và ghi chú căn trái; thực phẩm chia hai cấp theo nhóm */
-.table.kb-fresh th,
+.table.kb-fresh thead th,
 .table.kb-fresh td {
   text-align: center;
 }
@@ -1040,6 +1040,36 @@ tr.kb-dm__group th {
   color: var(--color-text-secondary);
   font-weight: var(--fw-bold);
   text-align: left;
+}
+/* Chênh lần 2: thừa xanh ▲, thiếu đỏ ▼ */
+.kb-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
+}
+.kb-diff--up {
+  color: var(--color-success-fg);
+}
+.kb-diff--down {
+  color: var(--color-danger-fg);
+}
+/* Thanh làm tròn SL gọi thêm / trả lại của lần 2, nằm trên bảng */
+.kb-fresh__round {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-6);
+}
+.kb-fresh__round > p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.kb-fresh__step {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 140px;
 }
 .kb-fresh__qty {
   display: inline-flex;

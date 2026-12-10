@@ -327,3 +327,34 @@ test('biến động kho đọc theo đơn vị gốc, ngày gom theo ngày ăn 
     ],
   );
 });
+
+test('Chi tiết NCC: gom phiếu nhập các điểm trường, chỉ giữ phiếu của NCC, mới nhất trước, bỏ điểm trường bị 403', async () => {
+  const forbidden = Object.assign(new Error('Không có quyền'), { status: 403 });
+  const calls = [];
+  const client = {
+    get: async (url, { params }) => {
+      calls.push(`${url}?campusId=${params.campusId}`);
+      if (params.campusId === '3') throw forbidden;
+      return params.campusId === '1'
+        ? [beReceipt({ id: '31', receivedDate: '2026-11-03' }), beReceipt({ id: '32', supplierId: '5', receivedDate: '2026-11-20' })]
+        : [beReceipt({ id: '41', campusId: '2', receivedDate: '2026-11-10' })];
+    },
+  };
+  const rows = await createDryStockApi({ client }).listSupplierReceipts({ supplierId: '3', campusIds: ['1', '2', '3'] });
+  assert.deepEqual(calls, [
+    '/nutrition/stock/receipts?campusId=1',
+    '/nutrition/stock/receipts?campusId=2',
+    '/nutrition/stock/receipts?campusId=3',
+  ]);
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    ['41', '31'],
+  );
+  assert.equal(rows[0].lines[0].purchaseQuantity, 25);
+});
+
+test('Chi tiết NCC: lỗi khác 403 ở một điểm trường thì báo lỗi, không hiện danh sách thiếu', async () => {
+  const boom = Object.assign(new Error('Lỗi máy chủ'), { status: 500 });
+  const client = { get: async (url, { params }) => (params.campusId === '2' ? Promise.reject(boom) : [beReceipt()]) };
+  await assert.rejects(createDryStockApi({ client }).listSupplierReceipts({ supplierId: '3', campusIds: ['1', '2'] }), boom);
+});

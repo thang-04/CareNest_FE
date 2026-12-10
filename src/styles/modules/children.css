@@ -1449,11 +1449,13 @@
 .tr-hc-overview__foot .btn {
   margin-left: auto;
 }
-/* Thao tác dòng danh sách trẻ trong đợt khám, kỳ cân đo: nút có chữ nằm cùng hàng, không xuống dòng */
+/* Thao tác dòng danh sách trẻ trong đợt khám, kỳ cân đo: chữ trong nút không xuống dòng; bảng chật thì 2 nút xếp
+   chồng thay vì đẩy bảng cuộn ngang (rà soát UI 09/12/2026); căn giữa như mọi cột Thao tác */
 .tr-roster-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--space-2);
   white-space: nowrap;
 }

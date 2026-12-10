@@ -45,6 +45,9 @@ export const normalizeAccountProfile = (profile) => {
     classIds,
     classId: classIds.length === 1 ? classIds[0] : null,
     passwordChangedAt: profile.passwordChangedAt ?? null,
-    profileEditable: false,
+    // Thông tin cá nhân người dùng tự sửa (AUTH-29); null = chưa cập nhật
+    dateOfBirth: profile.dateOfBirth ?? null,
+    gender: profile.gender ?? null,
+    address: profile.address ?? null,
   };
 };

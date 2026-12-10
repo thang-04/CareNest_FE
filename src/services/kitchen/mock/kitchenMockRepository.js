@@ -1252,7 +1252,7 @@ const TX_LABEL = {
   RETURN: 'Hoàn kho',
   ADJUST: 'Điều chỉnh (dữ liệu cũ)',
   [DISPOSAL_KIND.SUPPLIER_RETURN]: 'Xuất trả NCC',
-  [DISPOSAL_KIND.WRITE_OFF]: 'Xuất hủy (hết hạn)',
+  [DISPOSAL_KIND.WRITE_OFF]: 'Xuất hủy',
 };
 
 /** Giao dịch gần đây gộp theo chứng từ (phiếu nhập, phiếu xuất). */
@@ -1720,7 +1720,7 @@ const kitchenRepository = {
 
   /*
    * Xuất kho khô ngoài xuất tự động theo suất (đề xuất BA 24/11/2026, chưa có trong BE ⇒ BE cần endpoint thật):
-   * SUPPLIER_RETURN = trả NCC, chỉ lô còn hạn và đúng NCC đã giao; WRITE_OFF = xuất hủy, chỉ lô hết hạn. Cả hai bắt buộc
+   * SUPPLIER_RETURN = trả NCC, chỉ lô còn hạn và đúng NCC đã giao; WRITE_OFF = xuất hủy lô hết hạn hoặc còn hạn bị hư hỏng (NUT-30). Cả hai bắt buộc
    * lý do, trừ từng lô và tồn tổng, ghi lịch sử nhập/trừ; phiếu không sửa sau khi tạo.
    */
   async createStockDisposal({ kind, campusId, supplierId = '', reason, lines = [] }, user) {

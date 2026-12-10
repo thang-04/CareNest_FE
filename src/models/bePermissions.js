@@ -31,4 +31,7 @@ export const PERMISSIONS = {
   // Lập, sửa kế hoạch tuần và công bố; lập phiếu nhập kho khô (theo điểm trường)
   MENU_MANAGE: 'MENU_MANAGE',
   STOCK_MANAGE: 'STOCK_MANAGE',
+  FOOD_SAFETY_APPROVE: 'FOOD_SAFETY_APPROVE',
+  // PHT mặc định có; HT thu hồi khi giao PHT phụ trách dinh dưỡng (EDU-108)
+  EDU_ACADEMIC_DUTY: 'EDU_ACADEMIC_DUTY',
 };

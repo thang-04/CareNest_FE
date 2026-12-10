@@ -146,6 +146,8 @@ export const validateNutritionSetup = (form, today, { mealsReadOnly = false, min
   else if (minDate && form.effectiveFrom < minDate) e.effectiveFrom = 'Bản mới chỉ áp dụng từ ngày sau hôm nay.';
   else if (form.effectiveFrom < today) e.effectiveFrom = 'Giá chỉ áp dụng từ hôm nay trở đi.';
   (form.groups || []).forEach((g) => {
+    // Nhóm đang tắt không hiện ô nhập và không lưu cấu hình ⇒ không bắt nhập (nhóm năm học mới có thể chưa có giá)
+    if (g.enabled === false) return;
     const key = g.ageGroupId;
     const meals = g.meals || [];
     const base = sessionsOf(key);

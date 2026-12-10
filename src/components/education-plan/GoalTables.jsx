@@ -3,7 +3,10 @@ import { branchDateIssues } from '@/models/education-plan/branchTemplateSchedule
 import { removeThemeReferences } from '@/models/education-plan/planLevel.mjs';
 import { fillGoalLabels, goalDisplayLabel, isLabelGoal } from '@/models/education-plan/goalLabels.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Trash2, X } from '@/components/ui/icons';
+import { Check, Sparkles, Trash2, X } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
+import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
+import { AI_CONTENT_SOURCE_LABELS } from '@/models/education-plan/aiGoalContent.mjs';
 import { domainLabel } from '@/models/education-plan/educationPlanConstants';
 import {
   DUPLICATE_ABBR_MESSAGE,
@@ -13,6 +16,7 @@ import {
   numberGoals,
   domainRoman,
   durationRangeIssue,
+  hasNewPastThemeStart,
   initialsOf,
   isBlankBreak,
   nextThemeDates,
@@ -20,16 +24,19 @@ import {
   subDomainBranch,
   themeAbbr,
   themeGoalIds,
-  isWholeWeekTheme,
+  overlappingBreaks,
   overlappingThemes,
+  semesterEdgeGaps,
+  semesterWeekCounts,
   themeGapIssue,
   weekCount,
+  weekdayOf,
 } from '@/models/education-plan/goalTable';
 import { fmtDate } from '@/components/education-plan/eduUi';
 import DatePickerCell from '@/components/education-plan/DatePickerCell';
 import { suggestBreakDates, suggestThemeDates } from '@/models/education-plan/importThemes.mjs';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { NATIVE_FIT, fitHeight } from '@/components/ui/TableCell';
+import { NATIVE_FIT, enterKey, fitHeight, useCellFocus } from '@/components/ui/TableCell';
 import { moveItem } from '@/hooks/useSortableList';
 import { RenumberButton, SortHandle, SortIndex, SortableList, SortableRow } from '@/components/ui/Sortable';
 
@@ -46,7 +53,6 @@ const quoted = (text) => {
   const t = (text || '').trim();
   return t ? ` "${t}"` : '';
 };
-const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing;
 const pastedLines = (e) =>
   (e.clipboardData?.getData('text') || '')
     .split(/\r?\n/)
@@ -65,26 +71,6 @@ function CellInput(props) {
   return <textarea className="ga-cell-input" rows={1} ref={ref} onInput={(e) => fitHeight(e.target)} {...props} />;
 }
 const cellInput = (props) => <CellInput {...props} />;
-
-/** Đặt con trỏ vào ô vừa tạo sau lần vẽ lại; ô trong bảng đo lại chiều cao khi đổi cỡ cửa sổ. */
-function useCellFocus() {
-  const [focusId, setFocusId] = useState(null);
-  useEffect(() => {
-    if (!focusId) return;
-    const el = document.querySelector(`[data-focus="${focusId}"]`);
-    // Dòng mới nằm đúng chỗ đang gõ nên không cuộn trang khi chuyển con trỏ sang ô mới
-    el?.focus({ preventScroll: true });
-    el?.setSelectionRange?.(el.value.length, el.value.length);
-    setFocusId(null);
-  }, [focusId]);
-  useEffect(() => {
-    if (NATIVE_FIT) return undefined;
-    const fitAll = () => document.querySelectorAll('.ga-cell-input').forEach(fitHeight);
-    window.addEventListener('resize', fitAll);
-    return () => window.removeEventListener('resize', fitAll);
-  }, []);
-  return setFocusId;
-}
 
 /** Bấm vào phần trống của ô (dưới ô nhập khi hàng cao hơn) cũng đặt con trỏ vào ô nhập, như bảng tính. */
 // Bấm chỗ nào trong ô (cả dòng báo lỗi, khoảng đệm) cũng vào ô nhập của ô đó, như bảng tính (Tiền 31/10)
@@ -145,6 +131,9 @@ export function GoalTable({
   onChange,
   readOnly: viewOnly = false,
   canAssignContents = false,
+  onReviewThemeTick,
+  onKeepSourceTicks,
+  ticksBusy = false,
   canEditContents = false,
   fixedCells = false,
   editLabels = false,
@@ -152,12 +141,19 @@ export function GoalTable({
   newItems = [],
   // Điều kiện gửi duyệt (mục tiêu thiếu nội dung) chỉ báo đỏ sau khi bấm Gửi duyệt (Tiền 11/11/2026, đợt 2)
   showRequired = false,
+  // BE:EDU-106 — nội dung AI vừa điền chờ ✓/✗ ({ [contentId]: { source, ref } }) và nút AI từng mục tiêu
+  aiPending = {},
+  onAiKeep,
+  onAiDrop,
+  onAskAiGoal,
+  aiBusyGoalId = null,
 }) {
   const readOnly = viewOnly || fixedCells;
   const setFocusId = useCellFocus();
   const edit = !readOnly && !fixedCells;
   const editContent = edit || canEditContents;
   const isEditing = Boolean(edit || canEditContents || canAssignContents);
+  const pendingReviews = new Set(reviewItems.filter((item) => !item.resolved).map((item) => `${item.itemKind}:${item.itemId}`));
   const newRowIds = useRef(new Map());
   const existingRowIds = new Set(domains.flatMap((d) => d.rows.flatMap((r) => [r.id, ...(r.contents || []).map((c) => c.id)])));
   const allocateNewRowId = (slot) => {
@@ -227,12 +223,15 @@ export function GoalTable({
     }
   }
   const cols = 4 + themes.length + (edit ? 1 : 0);
-  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành
-  const dupNames = edit ? duplicateNameIds(domains) : new Set();
+  // EDU-51: tên trùng trong cùng lĩnh vực con báo đỏ tại ô; chặn ở bước gửi / ban hành.
+  // Kế hoạch tổ chỉ sửa được nội dung (editContent) nhưng vẫn bị chặn trùng ⇒ vẫn phải báo tại ô
+  const dupNames = editContent ? duplicateNameIds(domains) : new Set();
+  // Ô trùng gắn với dòng báo lỗi để trình đọc màn hình đọc được và bấm thông báo đầu trang thì tới đúng ô
+  const dupAttrs = (id) => (dupNames.has(id) ? { 'aria-invalid': true, 'aria-describedby': `dup-${id}` } : {});
   const mixed = new Set(edit ? mixedSubDomains(domains) : []);
   const dupHint = (id, text) =>
     dupNames.has(id) && (
-      <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+      <div id={`dup-${id}`} className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
         {text}
       </div>
     );
@@ -278,10 +277,12 @@ export function GoalTable({
     });
   };
   const flip = (list, id) => (list.includes(id) ? list.filter((t) => t !== id) : [...list, id]);
-  const toggleTick = (di, r, c, themeId) =>
+  const toggleTick = (di, r, c, themeId) => {
+    if (ticksBusy || onReviewThemeTick?.(c.id, r.id, themeId, !c.themes.includes(themeId))) return;
     mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, themes: flip(x.themes, themeId) } : x)));
+  };
   /** Các ô "Chủ đề thực hiện" của một nội dung (c = null: mục tiêu chưa có nội dung, ô trống). */
-  const themeCells = (di, r, c, label) =>
+  const themeCells = (di, r, c, label, needsReview = false) =>
     themes.map((t) => {
       const on = !!c && c.themes.includes(t.id);
       // EDU-50: nội dung trống (chỉ có khoảng trắng) chưa tích được; dấu tích cũ vẫn bỏ được
@@ -291,12 +292,12 @@ export function GoalTable({
       return (
         <td
           key={t.id}
-          className={c && (edit || canAssignContents) ? 'center ga-theme-tick-cell' : 'center'}
+          className={`center${c && (edit || canAssignContents) ? ' ga-theme-tick-cell' : ''}${needsReview ? ' ga-source-review-cell' : ''}`}
           // Ô cao theo hàng: bấm phần trống dưới nút cũng tick (bàn phím vẫn dùng nút)
           onClick={
             c && (edit || canAssignContents)
               ? (e) => {
-                  if (e.target !== e.currentTarget || blocked) return;
+                  if (e.target !== e.currentTarget || blocked || ticksBusy) return;
                   e.currentTarget.querySelector('button')?.focus();
                   toggleTick(di, r, c, t.id);
                 }
@@ -310,7 +311,7 @@ export function GoalTable({
               aria-pressed={on}
               aria-label={`Chủ đề ${t.name || abbr} – ${label}`}
               title={blocked ? 'Nhập nội dung trước khi tích chủ đề' : t.name}
-              disabled={blocked}
+              disabled={blocked || ticksBusy}
               onClick={() => toggleTick(di, r, c, t.id)}
             >
               {on ? tickLabel : ''}
@@ -376,6 +377,7 @@ export function GoalTable({
     cellInput({
       'data-focus': row.id,
       'aria-label': label,
+      ...dupAttrs(row.id),
       placeholder,
       value: row.text,
       onChange: (e) => updateTierText(di, row, e.target.value),
@@ -498,11 +500,24 @@ export function GoalTable({
                 onEnter: () => insertAfter(di, r.id, [make('goal')]),
               })}
               {!r.text.trim() && (
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Chưa nhập mục tiêu giáo dục
                 </div>
               )}
               {dupHint(r.id, 'Mục tiêu đã có')}
+              {onAskAiGoal && r.text.trim() && (
+                <div className="ga-goal-table__pad text-right">
+                  <Button
+                    variant="icon"
+                    icon={Sparkles}
+                    title={`Gợi ý nội dung (AI) cho ${goalDisplayLabel(r, no)}`}
+                    aria-label={`Gợi ý nội dung bằng AI cho ${goalDisplayLabel(r, no)}`}
+                    loading={aiBusyGoalId != null && String(aiBusyGoalId) === String(r.id)}
+                    disabled={aiBusyGoalId != null}
+                    onClick={() => onAskAiGoal(r.id)}
+                  />
+                </div>
+              )}
             </>
           ) : (
             <div className="ga-goal-table__pad">
@@ -524,7 +539,7 @@ export function GoalTable({
               const ticked = r.contents.some((c) => c.themes.length);
               askDelete(
                 'Xóa mục tiêu',
-                `Xóa mục tiêu ${no ? `MT${no}` : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
+                `Xóa mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}${quoted(r.text)}?${n ? ` ${n} nội dung của mục tiêu này cũng bị xóa${ticked ? ', kèm dấu tích chủ đề' : ''}.` : ''}`,
                 () => removeRow(di, r.id),
               );
             }}
@@ -560,38 +575,42 @@ export function GoalTable({
                   })
                 : dash}
               {showRequired && r.text.trim() && !(r.contents || []).some((c) => c?.text?.trim()) && (
-                <div className="ga-goal-table__pad text-xs text-danger">Mục tiêu cần ít nhất một nội dung</div>
+                <div className="ga-goal-table__pad text-sm text-danger">Mục tiêu cần ít nhất một nội dung</div>
               )}
             </td>
             {themeCells(di, r, null)}
             {k === 0 && del}
           </tr>
         );
+      const needsReview = pendingReviews.has(`CONTENT:${c.id}`) || pendingReviews.has(`GOAL:${r.id}`);
       return (
         <tr key={`content-${c.id}`}>
           {k === 0 && lead}
           {k === 0 && head}
-          <td className={editContent ? 'ga-goal-content-cell ga-cell-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}>
+          <td
+            className={`${editContent ? 'ga-goal-content-cell ga-cell-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}${c.id in aiPending ? ' ga-cell--ai' : ''}${needsReview ? ' ga-source-review-cell' : ''}`}
+          >
             {editContent ? (
               <>
                 <div className="ga-goal-line__text">
                   {cellInput({
                     'data-focus': c.id,
                     'aria-label': `Nội dung ${k + 1} của mục tiêu ${no || 'mới'}`,
+                    ...dupAttrs(c.id),
                     placeholder: 'Nhập nội dung',
                     value: c.text,
                     onChange: (e) => mapContents(di, r.id, (cs) => cs.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x))),
                     onKeyDown: contentKeys(di, r, c),
                     onPaste: contentPaste(di, r, c),
                   })}
-                  {edit && (
+                  {edit && !(c.id in aiPending) && (
                     <button
                       type="button"
                       className="icon-btn icon-btn--danger"
                       onClick={() =>
                         askDelete(
                           'Xóa nội dung',
-                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no ? `MT${no}` : 'mới'}?${
+                          `Xóa nội dung ${k + 1}${quoted(c.text)} của mục tiêu ${no || r.displayLabel?.trim() ? goalDisplayLabel(r, no) : 'mới'}?${
                             c.themes.length ? ' Dấu tích chủ đề của nội dung này cũng bị bỏ.' : ''
                           }`,
                           () => mapContents(di, r.id, (cs) => cs.filter((x) => x.id !== c.id)),
@@ -605,17 +624,40 @@ export function GoalTable({
                   )}
                 </div>
                 {!c.text.trim() && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                     Chưa nhập nội dung
                   </div>
                 )}
+                {/* BE:EDU-69 (Tiền 06/12/2026): nội dung chưa tích chỉ cảnh báo, không chặn gửi */}
                 {canAssignContents && c.text.trim() && !(c.themes || []).length && (
-                  <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-warning" role="status">
                     Chưa chọn chủ đề thực hiện
                   </div>
                 )}
                 {!edit && <SourceItemMark itemKind="CONTENT" itemId={c.id} reviewItems={reviewItems} newItems={newItems} />}
+                {needsReview && onKeepSourceTicks && (
+                  <div className="text-right">
+                    <Button
+                      variant="icon"
+                      className="ga-ai-keep"
+                      icon={Check}
+                      title="Giữ dấu tích hiện tại"
+                      aria-label={`Giữ dấu tích hiện tại – ${c.text}`}
+                      disabled={ticksBusy}
+                      onClick={() => onKeepSourceTicks(c.id, r.id)}
+                    />
+                  </div>
+                )}
                 {dupHint(c.id, 'Nội dung đã có')}
+                {c.id in aiPending && (
+                  <div className="ga-goal-table__pad">
+                    <div className="text-sm muted">
+                      Gợi ý AI · {AI_CONTENT_SOURCE_LABELS[aiPending[c.id].source] || AI_CONTENT_SOURCE_LABELS.AI}
+                    </div>
+                    {aiPending[c.id].ref && <RagRefLine refs={[aiPending[c.id].ref]} />}
+                    <AiPick label={c.text} onKeep={() => onAiKeep?.(c.id)} onDrop={() => onAiDrop?.(di, r.id, c.id)} />
+                  </div>
+                )}
               </>
             ) : (
               <div className="ga-goal-table__pad">
@@ -624,7 +666,7 @@ export function GoalTable({
               </div>
             )}
           </td>
-          {themeCells(di, r, c, `nội dung ${k + 1} của mục tiêu ${no || 'mới'}`)}
+          {themeCells(di, r, c, `nội dung ${k + 1} của mục tiêu ${no || 'mới'}`, needsReview)}
           {k === 0 && del}
         </tr>
       );
@@ -638,6 +680,7 @@ export function GoalTable({
     <input
       data-focus={b.sub.id}
       aria-label={label}
+      {...dupAttrs(b.sub.id)}
       size={fitSize(b.sub.text)}
       value={b.sub.text}
       onChange={(e) => patchRow(di, b.sub.id, { text: e.target.value })}
@@ -713,7 +756,7 @@ export function GoalTable({
           <td colSpan={cols} className="ga-goal-table__subband">
             <div className="ga-goal-table__subname">{newSubInput(di, d, true)}</div>
             {mixed.has(d.name) && (
-              <div className="ga-goal-table__pad text-xs text-danger text-right" role="alert">
+              <div className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
                 Lĩnh vực đã có lĩnh vực con: các dòng chưa thuộc lĩnh vực con nào cần một lĩnh vực con
               </div>
             )}
@@ -782,7 +825,7 @@ export function GoalTable({
                     </button>
                   </div>
                   {!gr.group.text.trim() && (
-                    <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                    <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                       Chưa nhập nhóm kết quả mong đợi
                     </div>
                   )}
@@ -794,7 +837,7 @@ export function GoalTable({
             ) : edit && gr.goals.length ? (
               // Mục tiêu chưa thuộc nhóm nào: gõ vào đây để bổ sung nhóm kết quả cho các mục tiêu này
               cellInput({
-                'aria-label': `Bổ sung kết quả mong đợi cho MT${numbers[gr.goals[0].id] || ''}`,
+                'aria-label': `Bổ sung kết quả mong đợi cho ${goalDisplayLabel(gr.goals[0], numbers[gr.goals[0].id])}`,
                 placeholder: GROUP_HINT,
                 value: '',
                 onChange: (e) => addGroupBefore(di, gr.goals[0].id, e.target.value, {}, beforeId),
@@ -829,7 +872,7 @@ export function GoalTable({
             <tr key={`empty-${bi}-${gi}`}>
               {lead()}
               <td colSpan={restSpan} className={isEditing && fixedCells ? 'cell--fixed' : isEditing ? 'ga-cell-editable' : ''}>
-                <div className="ga-goal-table__pad text-xs text-danger" role="alert">
+                <div className="ga-goal-table__pad text-sm text-danger" role="alert">
                   Nhóm kết quả cần ít nhất một mục tiêu
                 </div>
               </td>
@@ -879,6 +922,10 @@ export function GoalTable({
   const headRows = themes.length ? 2 : 1;
   // Ít chủ đề (1–2 cột hẹp) thì nới các cột chủ đề để tiêu đề "Chủ đề thực hiện" nằm gọn, không đè sang cột Xóa
   const themeColStyle = themes.length && themes.length < 3 ? { width: Math.ceil(THEME_HEAD_MIN / themes.length) } : undefined;
+  // Dưới 1280px: giữ chỗ đọc được cho cột nhóm/mục tiêu/nội dung theo số cột chủ đề, thừa thì cuộn ngang trong khung bảng
+  const tableStyle = themes.length
+    ? { '--ga-goal-min': `${160 + 64 + 260 + 240 + Math.max(themes.length * 48, THEME_HEAD_MIN) + (edit ? 56 : 0)}px` }
+    : undefined;
   return (
     <>
       {labelError && (
@@ -889,6 +936,7 @@ export function GoalTable({
       <div className="table-wrap">
         <table
           className={`table ga-plan-table ga-goal-table${fixedCells ? ' ga-curriculum-fixed' : ''}${themes.length ? ' ga-goal-table--themes' : ''}`}
+          style={tableStyle}
           onMouseDown={focusCell}
         >
           <colgroup>
@@ -961,10 +1009,11 @@ export function GoalTable({
                 {themes.map((t) => (
                   <th
                     key={t.id}
-                    className={`center text-xs ${isEditing && canAssignContents ? 'ga-th-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}`}
+                    className={`center text-xs ${isEditing && canAssignContents ? 'ga-th-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}${pendingReviews.has(`THEME:${t.id}`) ? ' ga-source-review-cell' : ''}`}
                     title={t.name}
                   >
                     {themeAbbr(t) || '?'}
+                    {pendingReviews.has(`THEME:${t.id}`) && <div className="text-danger">Cần rà soát</div>}
                   </th>
                 ))}
               </tr>
@@ -1053,8 +1102,9 @@ function ThemeGoalPreview({ domains, theme }) {
         >
           <option value="">{goals.length ? `Chọn mục tiêu (${goals.length})` : 'Chưa có mục tiêu'}</option>
           {goals.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.text}
+            <option key={r.id} value={r.id} title={r.text}>
+              {/* Danh sách xổ gốc rộng theo dòng dài nhất ⇒ rút gọn như ô chọn hoạt động ở kế hoạch tuần; chữ đủ hiện ở khối dưới */}
+              {r.text.length > 60 ? `${r.text.slice(0, 59).trimEnd()}…` : r.text}
             </option>
           ))}
         </select>
@@ -1151,7 +1201,7 @@ function BranchTemplateNames({
                 {nameCell(t)}
                 <div className="ga-branch-template-dates ga-branch-date-range">{dateCells(t)}</div>
                 {issues.length > 0 && (
-                  <div className="ga-goal-table__pad text-xs text-danger ga-branch-date-errors" role="alert">
+                  <div className="ga-goal-table__pad text-sm text-danger ga-branch-date-errors" role="alert">
                     {issues.map((issue) => (
                       <div key={issue}>{issue}</div>
                     ))}
@@ -1211,6 +1261,8 @@ export function ThemeEventTable({
   onChange,
   readOnly: viewOnly = false,
   yearRange,
+  today = '',
+  savedThemes = [],
   requireDates = false,
   hideGoals = false,
   fixedFields = false,
@@ -1219,6 +1271,7 @@ export function ThemeEventTable({
   durationPolicy = null,
   reviewItems = [],
   newItems = [],
+  semesters = null,
 }) {
   const readOnly = viewOnly || fixedFields;
   const branchReadOnly = (viewOnly || fixedFields) && !branchEditable;
@@ -1268,7 +1321,9 @@ export function ThemeEventTable({
   // col: tiền tố data-focus của cột cần đặt con trỏ ở dòng mới ('' = ô tên)
   const insertTheme = (afterIdx, name = '', col = '') => {
     // Thêm vào cuối: tự điền ngày nối tiếp chủ đề trước, người lập vẫn sửa được (EDU-39)
-    const dates = afterIdx === themes.length - 1 ? nextThemeDates(themes, breaks, yearRange, durationPolicy?.theme?.minWeeks ?? 2) : null;
+    const limits = durationPolicy?.theme;
+    const weeks = Math.max(limits?.minWeeks ?? 1, Math.min(4, limits?.maxWeeks ?? 4));
+    const dates = afterIdx === themes.length - 1 ? nextThemeDates(themes, breaks, yearRange, weeks, today) : null;
     const t = { ...blankTheme(), name, abbr: initialsOf(name), ...dates };
     onChange({ themes: [...themes.slice(0, afterIdx + 1), t, ...themes.slice(afterIdx + 1)] });
     setFocusId(`${col}${t.id}`);
@@ -1325,8 +1380,9 @@ export function ThemeEventTable({
       ))}
     </tr>
   );
-  const dateCell = (value, onValue, label, row, others, compact = false) =>
-    readOnly ? (
+  const dateCell = (value, onValue, label, row, others, compact = false, error = '') => {
+    const errorId = error ? `date-${label.replaceAll(' ', '-')}-${row.id}` : undefined;
+    return readOnly ? (
       <div className="ga-goal-table__pad">
         {value
           ? compact
@@ -1337,18 +1393,31 @@ export function ThemeEventTable({
             : '—'}
       </div>
     ) : (
-      <DatePickerCell
-        value={value}
-        onChange={onValue}
-        label={label}
-        range={row}
-        compact={compact}
-        taken={others}
-        openAt={yearRange?.start}
-        min={yearRange?.start}
-        max={yearRange?.end}
-      />
+      <>
+        <DatePickerCell
+          value={value}
+          onChange={onValue}
+          label={label}
+          range={row}
+          compact={compact}
+          taken={others}
+          openAt={yearRange?.start}
+          min={yearRange?.start}
+          max={yearRange?.end}
+          invalid={!!error}
+          errorId={errorId}
+        />
+        {error && (
+          <div id={errorId} className="text-sm text-danger" role="alert">
+            {error}
+          </div>
+        )}
+      </>
     );
+  };
+  const yearDateIssue = (date) =>
+    date && ((yearRange?.start && date < yearRange.start) || (yearRange?.end && date > yearRange.end)) ? 'Ngày nằm ngoài năm học.' : '';
+  const reversedDates = (row) => row.start && row.end && row.end < row.start;
   // Khoảng thời gian đã dùng (tô đỏ trên lịch): mọi chủ đề và đợt nghỉ khác dòng đang chọn
   const span = (x, label) => ({ start: x.start, end: x.end || x.start, label });
   const breakSpans = breaks.filter((b) => b.start).map((b) => ({ ...span(b, `đợt nghỉ "${b.label || 'chưa đặt tên'}"`), id: b.id }));
@@ -1375,12 +1444,27 @@ export function ThemeEventTable({
   );
   const sugCount = themeSug.size + breakSug.size;
   const gapIssue = readOnly ? null : themeGapIssue(themes, breaks);
+  // BE:EDU-122: tổng tuần học theo học kỳ và ngày học đầu/cuối năm chưa có chủ đề — chỉ cảnh báo, không chặn gửi
+  const weekCounts = semesterWeekCounts(breaks, semesters);
+  const edgeGaps = semesterEdgeGaps(themes, breaks, semesters);
   // EDU-52: bấm Ban hành mà chủ đề chưa chọn ngày thì báo tại ô ngày còn trống
   const missingDate = (value) =>
-    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-xs text-danger text-right">Chọn ngày</div>;
+    !readOnly && requireDates && !value && <div className="ga-goal-table__pad text-sm text-danger text-right">Chọn ngày</div>;
 
   return (
     <div className="stack ga-theme-event-tables">
+      {weekCounts && (
+        <p className="muted text-sm text-right">
+          Tổng: {weekCounts.s1 + weekCounts.s2} tuần học (HK1: {weekCounts.s1}, HK2: {weekCounts.s2})
+        </p>
+      )}
+      {edgeGaps.length > 0 && (
+        <p className="text-warning text-sm text-right">
+          Chưa có chủ đề cho ngày học{' '}
+          {edgeGaps.map((g) => (g.start === g.end ? fmtDate(g.start) : `${fmtDate(g.start)} – ${fmtDate(g.end)}`)).join(' và ')}. Nếu là
+          tuần ôn tập, sơ kết, tổng kết… hãy khai báo đợt nghỉ.
+        </p>
+      )}
       {gapIssue && (
         <p className="text-danger text-sm text-right ga-date-gap" role="alert">
           {gapIssue}
@@ -1447,6 +1531,17 @@ export function ThemeEventTable({
                 ? Math.max(1, branchTemplates.filter((b) => String(b.themeId) === String(t.id)).length + (branchReadOnly ? 0 : 1))
                 : 1;
               const durationIssue = readOnly ? null : durationRangeIssue(t, breaks, durationPolicy?.theme, 'Chủ đề');
+              const overlap = overlapOf(t);
+              const startIssue =
+                yearDateIssue(t.start) ||
+                (hasNewPastThemeStart(t, savedThemes, today) && 'Ngày bắt đầu không được trước hôm nay.') ||
+                (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
+              const endIssue =
+                yearDateIssue(t.end) ||
+                (reversedDates(t) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') ||
+                (t.end && weekdayOf(t.end) !== 5 && 'Chọn ngày Thứ Sáu.') ||
+                (overlap.length > 0 && `Trùng thời gian với ${overlap.join(', ')}.`) ||
+                durationIssue;
               const leadingCells = (
                 <>
                   <td rowSpan={span} className="cell--fixed ga-stt">
@@ -1468,27 +1563,32 @@ export function ThemeEventTable({
                     <SourceItemMark itemKind="THEME" itemId={t.id} reviewItems={reviewItems} newItems={newItems} />
                     <div className={`ga-branch-template-dates ga-branch-date-range${themeSug.has(t.id) ? ' ga-date--bad' : ''}`}>
                       <div className="ga-branch-date-endpoint">
-                        {dateCell(t.start, (start) => patchTheme(t.id, { start }), `Từ ngày chủ đề ${i + 1}`, t, takenForTheme(t), true)}
+                        {dateCell(
+                          t.start,
+                          (start) => patchTheme(t.id, { start }),
+                          `Từ ngày chủ đề ${i + 1}`,
+                          t,
+                          takenForTheme(t),
+                          true,
+                          startIssue,
+                        )}
                         {missingDate(t.start)}
                       </div>
                       <span aria-hidden="true">-</span>
                       <div className="ga-branch-date-endpoint">
-                        {dateCell(t.end, (end) => patchTheme(t.id, { end }), `Đến ngày chủ đề ${i + 1}`, t, takenForTheme(t), true)}
+                        {dateCell(
+                          t.end,
+                          (end) => patchTheme(t.id, { end }),
+                          `Đến ngày chủ đề ${i + 1}`,
+                          t,
+                          takenForTheme(t),
+                          true,
+                          endIssue,
+                        )}
                         {missingDate(t.end)}
                       </div>
                     </div>
                     {themeSug.has(t.id) && suggestion(themeSug.get(t.id), () => patchTheme(t.id, themeSug.get(t.id)))}
-                    {!readOnly && overlapOf(t).length > 0 && (
-                      <div className="ga-goal-table__pad text-xs text-danger">Trùng thời gian với {overlapOf(t).join(', ')}</div>
-                    )}
-                    {durationIssue && (
-                      <div className="ga-goal-table__pad text-xs text-danger" role="alert">
-                        {durationIssue}
-                      </div>
-                    )}
-                    {!readOnly && !isWholeWeekTheme(t) && !themeSug.has(t.id) && (
-                      <div className="ga-goal-table__pad text-xs text-danger">Bắt đầu Thứ 2, kết thúc Thứ 6</div>
-                    )}
                   </td>
                   <td rowSpan={span} className="center ga-goal-table__center">
                     {textCell(t.abbr, (abbr) => patchTheme(t.id, { abbr }), `Viết tắt chủ đề ${i + 1}`, {
@@ -1603,35 +1703,58 @@ export function ThemeEventTable({
                   </td>
                 </tr>
               )}
-              {breaks.map((b, i) => (
-                <SortableRow key={b.id} id={b.id}>
-                  <td className="cell--fixed ga-stt">
-                    <div className="ga-goal-table__pad">
-                      <SortIndex id={b.id} index={i} />
-                    </div>
-                  </td>
-                  <td>
-                    {textCell(b.label, (label) => patchBreak(b.id, { label }), `Tên đợt nghỉ ${i + 1}`, {
-                      'data-focus': b.id,
-                      placeholder: 'Nhập tên đợt nghỉ',
-                      onKeyDown: nameKeys(b, i, insertBreak, isBlankBreak),
-                    })}
-                    <div className={`ga-branch-template-dates ga-branch-date-range${breakSug.has(b.id) ? ' ga-date--bad' : ''}`}>
-                      <div className="ga-branch-date-endpoint">
-                        {dateCell(b.start, (start) => patchBreak(b.id, { start }), `Từ ngày đợt nghỉ ${i + 1}`, b, takenForBreak(b), true)}
+              {breaks.map((b, i) => {
+                const overlaps = overlappingBreaks(b, breaks);
+                const overlap =
+                  overlaps.length > 0 && `Trùng ngày với ${overlaps.map((item) => item.label || 'đợt nghỉ chưa đặt tên').join(', ')}.`;
+                const startIssue = yearDateIssue(b.start) || (!b.start && b.end && 'Chọn ngày bắt đầu đợt nghỉ.') || (!b.end && overlap);
+                const endIssue = yearDateIssue(b.end) || (reversedDates(b) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') || overlap;
+                return (
+                  <SortableRow key={b.id} id={b.id}>
+                    <td className="cell--fixed ga-stt">
+                      <div className="ga-goal-table__pad">
+                        <SortIndex id={b.id} index={i} />
                       </div>
-                      <span aria-hidden="true">-</span>
-                      <div className="ga-branch-date-endpoint">
-                        {dateCell(b.end, (end) => patchBreak(b.id, { end }), `Đến ngày đợt nghỉ ${i + 1}`, b, takenForBreak(b), true)}
+                    </td>
+                    <td>
+                      {textCell(b.label, (label) => patchBreak(b.id, { label }), `Tên đợt nghỉ ${i + 1}`, {
+                        'data-focus': b.id,
+                        placeholder: 'Nhập tên đợt nghỉ',
+                        onKeyDown: nameKeys(b, i, insertBreak, isBlankBreak),
+                      })}
+                      <div className={`ga-branch-template-dates ga-branch-date-range${breakSug.has(b.id) ? ' ga-date--bad' : ''}`}>
+                        <div className="ga-branch-date-endpoint">
+                          {dateCell(
+                            b.start,
+                            (start) => patchBreak(b.id, { start }),
+                            `Từ ngày đợt nghỉ ${i + 1}`,
+                            b,
+                            takenForBreak(b),
+                            true,
+                            startIssue,
+                          )}
+                        </div>
+                        <span aria-hidden="true">-</span>
+                        <div className="ga-branch-date-endpoint">
+                          {dateCell(
+                            b.end,
+                            (end) => patchBreak(b.id, { end }),
+                            `Đến ngày đợt nghỉ ${i + 1}`,
+                            b,
+                            takenForBreak(b),
+                            true,
+                            b.end ? endIssue : '',
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    {breakSug.has(b.id) && suggestion(breakSug.get(b.id), () => patchBreak(b.id, breakSug.get(b.id)))}
-                  </td>
-                  {!readOnly && (
-                    <td className="cell--actions">{actionButtons(breakLabel(i), () => askDeleteBreak(b, i), `Xóa đợt nghỉ ${i + 1}`)}</td>
-                  )}
-                </SortableRow>
-              ))}
+                      {breakSug.has(b.id) && suggestion(breakSug.get(b.id), () => patchBreak(b.id, breakSug.get(b.id)))}
+                    </td>
+                    {!readOnly && (
+                      <td className="cell--actions">{actionButtons(breakLabel(i), () => askDeleteBreak(b, i), `Xóa đợt nghỉ ${i + 1}`)}</td>
+                    )}
+                  </SortableRow>
+                );
+              })}
               {!readOnly && newRow(2, 'Thêm đợt nghỉ', NO_BREAKS_HINT, (label) => insertBreak(breaks.length - 1, label))}
             </tbody>
           </table>

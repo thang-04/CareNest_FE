@@ -1,22 +1,24 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { login, saveStatus, spaGo } from '../support/ui.mjs';
 
 // System spec 002 trên dữ liệu dev sau reset 10/11/2026 (năm 2026–2027, nhóm 3–4 tuổi): teamlead34 = Tổ trưởng và
-// GVCN lớp 1 cơ sở A, teacher6 = GV thứ hai lớp đó, viceprincipal = PHT duyệt kế hoạch tổ.
+// GV phụ trách chính lớp 1 cơ sở A, teacher6 = GV thứ hai lớp đó, viceprincipal = PHT duyệt kế hoạch tổ.
 test.describe.configure({ mode: 'serial' });
 
 const U = { vp: 'viceprincipal', ht: 'principal', tl: 'teacher1', gv2: 'teacher2' };
 const GOALS = '/education-plans/goals';
 let homeroomClass;
 let teamDraft;
+let leader = U.tl; // Tổ trưởng nhóm tuổi của lớp (đổi theo phân công, có thể khác GV phụ trách chính)
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   homeroomClass = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
-  const teams = await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`);
+  if (homeroomClass) leader = teamLeaderOfClass(homeroomClass.id) || U.tl;
+  const teams = await api(leader, 'GET', `${GOALS}?planLevel=TEAM&size=100`);
   // Trang sửa chỉ mở bản của năm học đang chọn (năm đang hoạt động); bộ test khác có thể để lại bản Nháp ở năm sau
   const activeYear = sql(`select id from school_years where status='ACTIVE' order by id limit 1`);
   teamDraft = teams.data.items.find((p) => p.status === 'DRAFT' && String(p.schoolYearId) === activeYear);
@@ -24,17 +26,20 @@ test.beforeAll(async () => {
   // BE:EDU-100: đã từng ban hành thì không thêm/xóa nhánh ⇒ bỏ cả bản ban hành cũ do bộ test khác để lại
   if (homeroomClass)
     sql(
-      `delete from edu_class_doc_releases where class_doc_id in (select id from edu_class_docs where kind='semester' and classroom_id=${homeroomClass.id});` +
-        `update edu_class_docs set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb where kind='semester' and classroom_id=${homeroomClass.id};` +
+      `delete from edu_class_doc_releases where semester_package_id in (select id from edu_semester_packages where classroom_id=${homeroomClass.id});` +
+        `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb where classroom_id=${homeroomClass.id};` +
         // Kế hoạch chủ đề, kế hoạch tuần là thành phần của gói: đưa về Nháp cùng gói
-        `update edu_class_docs set status='DRAFT' where kind in ('theme','week') and status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
+        `update edu_theme_plans set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id};` +
+        `update edu_week_plans set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
     );
 });
 
 const page404 = (page) => page.getByText(/Không tìm thấy|Đã có lỗi/);
 
-test('ST-002-01 GVCN lưu được trang Dự kiến chủ đề - chủ đề nhánh (Lưu đổi trạng thái, tải lại còn thay đổi)', async ({ page }) => {
-  test.skip(!homeroomClass, 'Tổ trưởng teamlead34 không có lớp chủ nhiệm');
+test('ST-002-01 GV phụ trách chính lưu được trang Dự kiến chủ đề - chủ đề nhánh (Lưu đổi trạng thái, tải lại còn thay đổi)', async ({
+  page,
+}) => {
+  test.skip(!homeroomClass, 'Tổ trưởng teamlead34 không có lớp phụ trách chính');
   const failures = [];
   page.on('response', async (r) => {
     if (r.url().includes('/class-docs/') && r.request().method() !== 'GET' && r.status() >= 400)
@@ -57,7 +62,7 @@ test('ST-002-01 GVCN lưu được trang Dự kiến chủ đề - chủ đề n
   // Lưu xong vẫn ở chế độ sửa như các màn kế hoạch khác (Tiền 11/11/2026)
   await expect(page.getByText(/Đã lưu lúc/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Hủy', exact: true })).toBeVisible();
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(homeroomClass.id));
   expect(JSON.stringify(branch)).toContain(value);
   await expect(page.getByText(value).first()).toBeVisible();
@@ -88,7 +93,7 @@ test('ST-002-02 GV thứ hai không có nút sửa ở Dự kiến chủ đề -
   await expect(page.getByRole('button', { name: 'Chỉnh sửa' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toHaveCount(0);
   // EDU-111 (5) (Tiền 25/11/2026, thay phần lịch nhánh của EDU-73): người xem được lớp đọc lịch nhánh hiện tại, chỉ xem
-  const docs = await api(U.gv2, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.gv2, '/education-plans/class-docs');
   for (const b of docs.data.branchPlans.filter((x) => String(x.classId) === String(homeroomClass.id))) {
     expect(b.releasedView).toBe(true);
     expect(b.permissions?.canEdit ?? false).toBe(false);
@@ -98,8 +103,8 @@ test('ST-002-02 GV thứ hai không có nút sửa ở Dự kiến chủ đề -
 test('ST-002-03 Tổ trưởng thêm chủ đề nhánh ở bản tổ Nháp và lưu được (nhánh do tổ thêm; Nháp xóa được cả nhánh kế thừa, EDU-100)', async ({
   page,
 }) => {
-  test.skip(!teamDraft, 'Không có bản tổ Nháp của teamlead34 (chạy integration trước)');
-  await login(page, U.tl);
+  test.skip(!teamDraft, 'Không có bản tổ Nháp của Tổ trưởng (chạy integration trước)');
+  await login(page, leader);
   await spaGo(page, `/education/goals/${teamDraft.id}/edit`);
   // Ô "Thêm chủ đề nhánh / dự án của …": gõ tên là thêm nhánh mới của tổ
   const add = page.getByRole('textbox', { name: /^Thêm chủ đề nhánh/ }).first();
@@ -108,7 +113,7 @@ test('ST-002-03 Tổ trưởng thêm chủ đề nhánh ở bản tổ Nháp và
   await add.fill(name);
   await page.getByRole('button', { name: 'Lưu', exact: true }).first().click();
   await expect(saveStatus(page)).toContainText(/Đã lưu lúc/, { timeout: 15_000 });
-  const saved = await api(U.tl, 'GET', `${GOALS}/${teamDraft.id}`);
+  const saved = await api(leader, 'GET', `${GOALS}/${teamDraft.id}`);
   expect(saved.data.branchTemplates.some((t) => t.sourceTemplateId == null && t.name === name)).toBe(true);
   // Nhánh kế thừa không có nút xóa; nhánh tổ thêm có
   await expect(page.getByRole('button', { name: `Xóa nhánh gợi ý ${name}` })).toBeVisible();
@@ -175,9 +180,9 @@ test('ST-002-05 giáo viên thứ hai mở kế hoạch tổ đã ban hành, b�
   await expect(page.getByRole('button', { name: /Gửi duyệt|Ban hành|Trả lại/ })).toHaveCount(0);
 });
 
-test('ST-002-06 GVCN xóa được chủ đề nhánh do lớp tự thêm (có hộp xác nhận), lưu xong nhánh biến mất', async ({ page }) => {
+test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp tự thêm (có hộp xác nhận), lưu xong nhánh biến mất', async ({ page }) => {
   test.skip(!homeroomClass, 'Thiếu lớp');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   const doc = docs.data.branchPlans.find((b) => String(b.classId) === String(homeroomClass.id));
   test.skip(!doc || doc.schemaVersion !== 2, 'Lớp chưa có lịch chủ đề nhánh dạng mới');
   // Tạo sẵn một nhánh lớp tự thêm ở tuần (thứ 2–6) đầu tiên chưa có nhánh.
@@ -208,12 +213,22 @@ test('ST-002-06 GVCN xóa được chủ đề nhánh do lớp tự thêm (có h
     }
     if (theme) break;
   }
+  // Chạy lại được: ST-003-05 đặt tên mọi tuần học kỳ 2 ⇒ lấy chỗ của một nhánh do bộ test tạo ("[E2E] Nhánh …")
+  let base = doc.branches;
+  if (!theme) {
+    const freed = base.filter((b) => b.name.startsWith('[E2E] Nhánh') && b.startDate >= sem2 && b.startDate > today).at(-1);
+    if (freed) {
+      base = base.filter((b) => b !== freed);
+      theme = doc.themeSchedules.find((t) => String(t.themeId) === String(freed.themeId));
+      [start, end] = [new Date(`${freed.startDate}T00:00:00Z`), new Date(`${freed.endDate}T00:00:00Z`)];
+    }
+  }
   test.skip(!theme, 'Học kỳ 2 không còn tuần trống chưa có nhánh');
   const key = crypto.randomUUID();
   const { version, dossierVersion, review, permissions, names, notes, calendarRevision, durationPolicySnapshot, releases, ...content } =
     doc;
   content.branches = [
-    ...doc.branches,
+    ...base,
     {
       key,
       themeId: theme.themeId,
@@ -243,8 +258,8 @@ test('ST-002-06 GVCN xóa được chủ đề nhánh do lớp tự thêm (có h
   const saved = page.waitForResponse((r) => r.url().includes('/class-docs/branch/') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   expect((await saved).status()).toBe(200);
-  const after = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const after = await classDocsOf(U.tl, '/education-plans/class-docs');
   const branches = after.data.branchPlans.find((b) => b.id === doc.id).branches;
   expect(branches.some((b) => b.key === key)).toBe(false);
-  expect(branches.length).toBe(doc.branches.length);
+  expect(branches.length).toBe(base.length);
 });

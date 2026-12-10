@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DateInput } from '@/components/form/DateInput';
 import { normalizeRecipients } from '@/utils/children/accountRecipient';
@@ -59,9 +60,12 @@ export function ChildInfoFields({
   accountOf = () => null,
   accountReadOnly = false,
   childId = null,
+  onPhoneChange,
   split = false,
   sheet = false,
   photosEnabled = false,
+  photosReadOnly = false,
+  photoChangeLabel,
   disabled = false,
 }) {
   const set = (field, v) => onChange({ ...value, [field]: v });
@@ -79,8 +83,12 @@ export function ChildInfoFields({
         {photosEnabled && !sheet && (
           <div className="mb-16">
             <PortraitPicker
+              required
               label="Ảnh của trẻ"
               file={value.photoFile}
+              photoUrl={value.photoUrl}
+              changeLabel={photoChangeLabel}
+              readOnly={photosReadOnly}
               onChange={(file) => set('photoFile', file)}
               error={errors.photo}
               disabled={disabled}
@@ -90,8 +98,12 @@ export function ChildInfoFields({
         <Fields {...(sheet ? { title: 'I. Thông tin của trẻ' } : { className: split ? 'stack gap-4' : 'grid-3' })}>
           {photosEnabled && sheet && (
             <IntakePortraitField
+              required
               label="Ảnh của trẻ"
               file={value.photoFile}
+              photoUrl={value.photoUrl}
+              changeLabel={photoChangeLabel}
+              readOnly={photosReadOnly}
               onChange={(file) => set('photoFile', file)}
               error={errors.photo}
               disabled={disabled}
@@ -240,9 +252,13 @@ export function ChildInfoFields({
                 {photosEnabled && !sheet && (
                   <div className="mb-12">
                     <PortraitPicker
+                      required
                       label={`Ảnh phụ huynh ${i + 1}`}
                       identity={g}
                       file={g.photoFile}
+                      photoUrl={g.photoUrl}
+                      changeLabel={photoChangeLabel}
+                      readOnly={photosReadOnly}
                       onChange={(file) => setGuardian(i, 'photoFile', file)}
                       error={errors[`guardians.${i}.photo`]}
                       disabled={disabled}
@@ -252,9 +268,13 @@ export function ChildInfoFields({
                 <Fields {...(sheet ? { title: 'Thông tin phụ huynh ' + (i + 1), band: false } : { className: 'tr-guardian__grid' })}>
                   {photosEnabled && sheet && (
                     <IntakePortraitField
+                      required
                       label={`Ảnh phụ huynh ${i + 1}`}
                       identity={g}
                       file={g.photoFile}
+                      photoUrl={g.photoUrl}
+                      changeLabel={photoChangeLabel}
+                      readOnly={photosReadOnly}
                       onChange={(file) => setGuardian(i, 'photoFile', file)}
                       error={errors[`guardians.${i}.photo`]}
                       disabled={disabled}
@@ -275,12 +295,26 @@ export function ChildInfoFields({
                     <input
                       className="input"
                       value={shown.fullName}
-                      maxLength={100}
+                      maxLength={150}
                       readOnly={locked}
                       onChange={(e) => setGuardian(i, 'fullName', e.target.value)}
                     />
                   </IntakeField>
-                  <IntakeField sheet={sheet} label="Số điện thoại" required error={errors[`guardians.${i}.phone`]}>
+                  <IntakeField
+                    sheet={sheet}
+                    label="Số điện thoại"
+                    required
+                    error={errors[`guardians.${i}.phone`]}
+                    action={
+                      g.savedPhone &&
+                      g.id &&
+                      onPhoneChange && (
+                        <Button size="sm" onClick={() => onPhoneChange(g)}>
+                          Đổi số
+                        </Button>
+                      )
+                    }
+                  >
                     {/* G94-180/AUTH-21: SĐT đã lưu không sửa ở hồ sơ; đổi số qua yêu cầu đổi SĐT do HT/PHT duyệt */}
                     <input
                       className="input"

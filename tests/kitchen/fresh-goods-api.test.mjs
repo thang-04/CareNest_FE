@@ -289,6 +289,11 @@ test('form kiểm nhận: nạp từ BE theo đơn vị mua, mỗi thực phẩm
   assert.deepEqual(validateRoundForm(form), {});
   form.lines[1].receivedQty = '-2';
   assert.ok(validateRoundForm(form)['lines.1.receivedQty']);
+  // Thiếu/Thừa phải ghi số thực nhận; "Đủ" được để trống
+  form.lines[1].receivedQty = '';
+  assert.equal(validateRoundForm(form)['lines.1.receivedQty'], 'Nhập số thực nhận');
+  form.lines[1].result = 'ENOUGH';
+  assert.deepEqual(validateRoundForm(form), {});
   assert.deepEqual(check.rounds.map(roundState), ['PENDING', 'UNAVAILABLE']);
   assert.equal(roundState({ recorded: true, available: false }), 'RECORDED');
 });

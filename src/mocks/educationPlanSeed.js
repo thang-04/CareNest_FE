@@ -9,7 +9,6 @@
  */
 import {
   cellKey,
-  cornersToGrid,
   dayDraftFromWeek,
   dayGoalsOf,
   emptyBranchPlan,
@@ -454,7 +453,9 @@ const buildCurrentWeekDemo = (plan, weeks) => {
       steps: 'Cô gợi ý trẻ thảo luận cách xây, cùng trẻ nhận xét công trình.',
     },
   ];
-  cornersToGrid(week);
+  // BE:EDU-119: dòng Góc soạn trực tiếp; bảng góc cũ chỉ giữ làm dữ liệu
+  week.grid.goc.allWeek = true;
+  week.grid.goc.common = week.corners.map((c) => `${c.name}: ${c.content}`).join(String.fromCharCode(10));
   week.grid.don.common = 'Cô đón trẻ, nhắc trẻ chào ông bà, bố mẹ; trao đổi với phụ huynh về tình hình của trẻ.';
   week.grid.tro_chuyen.common = 'Trò chuyện về gia đình bé: có những ai, mọi người làm gì, bé yêu ai nhất.';
   const tds = of('the_duc')[0];
@@ -529,8 +530,6 @@ export const ensureEduDemo = (db) => {
   if (c1 && !c1.teacherIds.includes('u_huong')) c1.teacherIds = [...c1.teacherIds, 'u_huong'];
   // Cấu hình cũ chỉ có Phó HT duyệt chủ đề nhánh: thêm bước Tổ trưởng theo chốt 16/10
   if (db.eduConfig?.signers?.branch?.join() === 'VICE_PRINCIPAL') db.eduConfig.signers.branch = ['TEAM_LEADER', 'VICE_PRINCIPAL'];
-  // Bỏ chữ ký đã lưu từng thêm cho demo ký chủ đề nhánh (hệ thống không còn ký ảnh)
-  db.signatures = (db.signatures || []).filter((x) => !['sig_u_ha', 'sig_u_minhanh', 'sig_u_huong'].includes(x.id));
   Object.assign(db, buildSeedEducationPlans({ classes: db.classes, users: db.users }), { eduSeedVersion: EDU_SEED_VERSION });
   seedTodayAttendance(db);
   return true;

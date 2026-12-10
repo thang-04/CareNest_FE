@@ -25,7 +25,7 @@ export function AssignmentHistoryModal({ target, onClose }) {
   const roleOf = (h) => (target.kind === 'leader' ? 'Tổ trưởng' : h.homeroom ? 'Phụ trách chính' : 'Giáo viên');
 
   return (
-    <Modal open size="lg" title={`Lịch sử phân công – ${target.name}`} onClose={onClose}>
+    <Modal open size="table" title={`Lịch sử phân công – ${target.name}`} onClose={onClose}>
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (

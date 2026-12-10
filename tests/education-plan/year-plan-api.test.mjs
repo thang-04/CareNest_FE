@@ -20,6 +20,30 @@ const CONFIG = {
 };
 const refs = buildRefs(CONFIG);
 
+test('branch view loads class choices for the year and only requests the selected schedule', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    return respond(config, { classes: [], fixedBranchAgeGroups: ['ag-3'] });
+  };
+  await educationPlanApi.getBranchView('5');
+  await educationPlanApi.getBranchView('5', '13');
+  assert.equal(calls[0].url, '/education-plans/class-docs');
+  assert.deepEqual(calls[0].params, { schoolYearId: 5, view: 'BRANCH' });
+  assert.deepEqual(calls[1].params, { schoolYearId: 5, view: 'BRANCH', classId: 13 });
+});
+
+test('annual creation loads age groups for the selected school year', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    return respond(config, CONFIG.ageGroups);
+  };
+  assert.deepEqual(await educationPlanApi.getPlanYearAgeGroups('5'), CONFIG.ageGroups);
+  assert.equal(calls[0].url, '/age-groups');
+  assert.deepEqual(calls[0].params, { schoolYearId: 5 });
+});
+
 test('EDU-106: map quyền nội dung năm từ BE và API dùng timeout riêng, signal, không nhận ứng viên', async () => {
   assert.equal(toUiGoal(detail({ canEditCurriculum: true }), refs).canEditCurriculum, true);
   assert.equal(toUiGoal(detail({ canEditCurriculum: false }), refs).canEditCurriculum, false);
@@ -30,6 +54,8 @@ test('EDU-106: map quyền nội dung năm từ BE và API dùng timeout riêng,
   assert.equal(calls[0].timeout, 70000);
   assert.equal(calls[0].signal, controller.signal);
   assert.equal(calls[0].data, undefined);
+  await educationPlanApi.matchGoalContents('17', {goalId: '5'});
+  assert.deepEqual(JSON.parse(calls[1].data), {goalId: 5});
   await educationPlanApi.sendAiFeedback({kind:'SCHOOL_YEAR',suggested:2,kept:1,failedDomains:0,waitMs:50});
   assert.equal(JSON.parse(calls.at(-1).data).kind,'SCHOOL_YEAR');
 });
@@ -101,6 +127,12 @@ test('BE → UI: id thành chuỗi, mã nhóm tuổi, năm học có gạch dài
   assert.deepEqual(goal.domains[0].rows[1].contents[0].themes, ['300']);
   assert.equal(goal.domains[0].items[0].code, 'MT1');
   assert.equal(goal.themes[0].start, '2026-09-07');
+});
+
+test('BE → UI: người soạn cuối (EDU-21)', () => {
+  const goal = toUiGoal({ ...detail(), lastAuthor: { userId: 9, name: 'Người soạn cuối', at: null } }, refs);
+  assert.equal(goal.lastAuthor.name, 'Người soạn cuối');
+  assert.equal(goal.owner.userId, 7);
 });
 
 test('UI → BE: id UI tự sinh gửi null, tích chủ đề theo key, lĩnh vực theo id', () => {
@@ -196,6 +228,26 @@ test('lưu kế hoạch mới: POST rồi trả bản BE (id thật), bóc envel
   await assert.rejects(axiosClient.get('/education-plans/goals/999'), { status: 404, message: 'Year plan not found' });
 });
 
+test('ministry catalog sends the selected year for both lists and supports calls without a year', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    calls.push([config.url, config.params]);
+    return respond(config, []);
+  };
+
+  await educationPlanApi.getCurriculumGoals('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '5' });
+  await educationPlanApi.getCurriculumContents('ag-3', { schoolYearId: '6' });
+  await educationPlanApi.getCurriculumGoals('ag-3');
+  assert.deepEqual(calls, [
+    ['/education-plans/curriculum/goals', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 5 }],
+    ['/education-plans/curriculum/contents', { ageGroupId: 3, schoolYearId: 6 }],
+    ['/education-plans/curriculum/goals', { ageGroupId: 3 }],
+  ]);
+});
+
 test('EDU-70 — dữ liệu EDITING cũ hiển thị nháp, không giữ khóa sửa', () => {
   const goal = toUiGoal(
     detail({ status: 'EDITING', editing: { userId: 7, name: 'Demo leader', title: null, at: '2026-10-22T03:05:00Z' } }),
@@ -288,6 +340,35 @@ test('BE:EDU-11 — cấu hình: lĩnh vực thêm là lĩnh vực không chuẩ
 
 const sourceActor = { id: 'vp-demo', role: 'VICE_PRINCIPAL' };
 const respond = (config, data) => ({ status: 200, statusText: 'OK', headers: {}, config, data: { code: 200, desc: 'ok', data } });
+
+test('annual import sources match both ends of the configured source-year age range', async () => {
+  const calls = [];
+  axiosClient.defaults.adapter = async (config) => {
+    calls.push(config);
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    if (config.url === '/age-groups') {
+      const start = config.params.schoolYearId === 7 ? 24 : 25;
+      return respond(config, [
+        { id: 3, ageFromMonths: start, ageToMonths: 36 },
+        { id: 4, ageFromMonths: 24, ageToMonths: 35 },
+      ]);
+    }
+    return respond(config, {
+      items: [
+        { id: 51, schoolYearId: 7, ageGroupId: 4 },
+        { id: 52, schoolYearId: 7, ageGroupId: 3 },
+        { id: 53, schoolYearId: 8, ageGroupId: 3 },
+      ],
+      totalPages: 1,
+    });
+  };
+  const scope = { planLevel: 'SCHOOL_YEAR', ageRange: '24:36' };
+  const sources = await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 7 }, { role: 'VICE_PRINCIPAL' });
+  assert.deepEqual(sources.map(({ id }) => id), ['52']);
+  assert.equal(calls.find(({ url }) => url === '/education-plans/goals').params.ageGroupId, 3);
+  assert.deepEqual(await educationPlanApi.listGoalSources({ ...scope, schoolYearId: 8 }, { role: 'VICE_PRINCIPAL' }), []);
+  assert.deepEqual(calls.filter(({ url }) => url === '/education-plans/goals').map(({ params }) => params.schoolYearId), [7]);
+});
 
 test('import sources maps filters, traverses pages, dedupes/excludes and never eagerly loads details', async () => {
   const calls = [];
@@ -498,6 +579,31 @@ test('spec015 maps planType, sentAt, source baseline, distinct review IDs and re
   assert.equal(ui.newItems[0].itemId, '102');
   assert.equal(toUiGoal(detail({ createdAt: '2026-11-09T03:00:00Z', sentBy: null }), refs).sentAt, null);
   assert.equal(toUiGoal(detail({ sentBy: { at: '2026-11-08T03:00:00Z' } }), refs).sentAt, '2026-11-08');
+});
+
+test('saving a team plan sends touched review IDs with the ticks in a single update', async () => {
+  const calls = [];
+  const plan = detail({ id: 741, planType: 'TEAM', status: 'DRAFT', curriculumSourcePlanId: 20, contentRevision: 8 });
+  const edit = { revision: 8, requestId: crypto.randomUUID() };
+  axiosClient.defaults.adapter = async (config) => {
+    if (config.url === '/education-plans/config') return respond(config, CONFIG);
+    if (config.method === 'get' && config.url === '/education-plans/goals/741') return respond(config, plan);
+    calls.push(config);
+    return respond(config, {
+      ...plan,
+      contentRevision: 9,
+      reviewItems: [{ reviewItemId: 600, itemId: 200, itemKind: 'CONTENT', sourcePlanId: 20, resolved: true }],
+    });
+  };
+  const item = await educationPlanApi.getGoal('741');
+  assert.equal(Object.hasOwn(toYearPlanRequest(item, refs), 'reviewedSourceItemIds'), false);
+  const saved = await educationPlanApi.saveGoal({ ...item, reviewedSourceItemIds: ['600'] }, { edit, silent: true });
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [['put', '/education-plans/goals/741']]);
+  const body = JSON.parse(calls[0].data);
+  assert.deepEqual(body.reviewedSourceItemIds, [600]);
+  assert.deepEqual(body.domains[0].rows[1].contents[0].themeKeys, ['300']);
+  assert.equal(calls[0].headers.get('X-Plan-Revision'), '8');
+  assert.equal(saved.reviewItems[0].resolved, true);
 });
 
 test('resolve sends review primary key, current source and existing edit/revision/idempotency headers; conflicts propagate without retry', async () => {

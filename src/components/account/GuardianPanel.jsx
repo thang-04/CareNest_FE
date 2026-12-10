@@ -1,3 +1,4 @@
+import { useActivationCode } from '@/components/account/useActivationCode';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Lock, Pencil, Trash2, Unlock, UserPlus } from '@/components/ui/icons';
@@ -5,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAccountCandidates, useChildGuardians } from '@/hooks/account/useGuardians';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
+import { Button } from '@/components/ui/Button';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { AccountStatusBadge } from '@/components/account/AccountStatusBadge';
@@ -40,6 +42,7 @@ function PersonCell({ name, relation }) {
 export function GuardianPanel({ child, classroomName, onChanged }) {
   const { user } = useAuth();
   const toast = useToast();
+  const activation = useActivationCode();
   const { data: guardians, loading, error, reload } = useChildGuardians(child.id);
   const candidatesQ = useAccountCandidates(child.id);
   const [chosenId, setChosenId] = useState('');
@@ -79,7 +82,7 @@ export function GuardianPanel({ child, classroomName, onChanged }) {
       if (linked) toast.success(`${linked} phụ huynh đã có tài khoản: đã liên kết thêm bé này, mật khẩu giữ nguyên.`);
       if (failed.length)
         toast.warning(
-          `Tài khoản đã tạo nhưng chưa gửi được SMS mật khẩu tới ${failed.map((r) => r.username).join(', ')}. Bấm "Cấp mật khẩu mới" để gửi lại.`,
+          `Tài khoản đã tạo nhưng chưa gửi được SMS mật khẩu tới ${failed.map((r) => r.username).join(', ')}. Bấm "Cấp lại mật khẩu tạm" để gửi lại.`,
           'Gửi SMS lỗi',
         );
     } catch (err) {
@@ -110,8 +113,9 @@ export function GuardianPanel({ child, classroomName, onChanged }) {
     const g = confirm.guardian;
     if (confirm.type === 'password') {
       const result = await run(() => resetParentPassword(g.userId, user));
-      if (result?.smsStatus === 'FAILED') toast.warning(`Chưa gửi được SMS mật khẩu tới ${result.username}. Thử lại sau.`, 'Gửi SMS lỗi');
-      else if (result) toast.success(`Đã gửi mật khẩu tạm mới qua SMS tới ${result.username}.`);
+      if (!result) return;
+      if (result.smsStatus === 'SENT') toast.success(`Đã gửi mật khẩu tạm mới qua SMS tới ${result.username}.`);
+      else toast.warning(`Chưa xác nhận gửi được SMS mật khẩu tới ${result.username}. Thử lại sau.`, 'Gửi SMS lỗi');
       return;
     }
     if (confirm.type === 'remove') {
@@ -136,9 +140,9 @@ export function GuardianPanel({ child, classroomName, onChanged }) {
         }
       : confirm.type === 'password'
         ? {
-            title: 'Cấp mật khẩu mới',
+            title: `Cấp lại mật khẩu tạm cho ${target.fullName}?`,
             message: `Gửi mật khẩu tạm mới qua SMS tới ${target.username} (${target.fullName})? Mật khẩu cũ hết hiệu lực và các phiên đăng nhập hiện có bị đăng xuất.`,
-            confirmLabel: 'Gửi mật khẩu mới',
+            confirmLabel: 'Cấp lại mật khẩu tạm',
           }
         : {
             title: target.status === 'ACTIVE' ? 'Khóa tài khoản phụ huynh' : 'Mở khóa tài khoản phụ huynh',
@@ -148,6 +152,7 @@ export function GuardianPanel({ child, classroomName, onChanged }) {
 
   return (
     <>
+      {activation.dialog}
       <p className="text-sm text-2 pa-panel__meta">
         {classroomName || 'Chưa xếp lớp'} · sinh {formatDate(child.dateOfBirth)}
       </p>
@@ -163,63 +168,53 @@ export function GuardianPanel({ child, classroomName, onChanged }) {
               Bé chưa có tài khoản phụ huynh. Kiểm tra thông tin theo hồ sơ trẻ rồi kích hoạt.
             </div>
           )}
-          {/* Bảng thay thẻ từng phụ huynh (user yêu cầu 2026-11-11): cùng cột thì so sánh nhanh; thao tác hiếm dùng vào menu "…" */}
+          {/* 1–2 tài khoản ⇒ mỗi phụ huynh một khối nhãn : giá trị thay bảng 5 cột (user chốt 09/12/2026, thay quyết định bảng 11/11); thao tác hiếm dùng vào menu "…" */}
           {guardians.length > 0 && (
             <section aria-label="Tài khoản phụ huynh đã liên kết">
               <h3 className="subsection-title">Tài khoản đã liên kết</h3>
-              <div className="table-wrap">
-                <table className="table table--grid pa-account-table">
-                  <thead>
-                    <tr>
-                      <th>Phụ huynh</th>
-                      <th>Tên đăng nhập</th>
-                      <th>Số CCCD</th>
-                      <th className="center">Trạng thái</th>
-                      <th className="cell--actions">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {guardians.map((g) => {
-                      const idNumber = g.idNumber || candidates.find((p) => p.accountRecipient)?.idNumber;
-                      const active = g.status === 'ACTIVE';
-                      return (
-                        <tr key={g.userId}>
-                          <td>
-                            <PersonCell name={g.fullName} relation={g.relation || GUARDIAN_RELATIONSHIP_LABELS[g.relationship]} />
-                          </td>
-                          <td className="nowrap fw-600">{g.username}</td>
-                          <td className="nowrap">{idNumber || <span className="muted">Chưa có</span>}</td>
-                          <td className="center">
-                            <AccountStatusBadge status={g.status} />
-                          </td>
-                          <td className="cell--actions">
-                            <div className="pa-row-actions">
-                              <button type="button" className="btn btn--sm" onClick={() => setConfirm({ type: 'password', guardian: g })}>
-                                <KeyRound size={15} /> Cấp mật khẩu mới
-                              </button>
-                              <RowMenu
-                                label={`Thao tác khác với tài khoản ${g.fullName}`}
-                                items={[
-                                  {
-                                    label: active ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
-                                    icon: active ? Lock : Unlock,
-                                    onClick: () => setConfirm({ type: 'status', guardian: g }),
-                                  },
-                                  {
-                                    label: 'Gỡ khỏi bé',
-                                    icon: Trash2,
-                                    danger: true,
-                                    onClick: () => setConfirm({ type: 'remove', guardian: g }),
-                                  },
-                                ]}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="pa-guardian-cards">
+                {guardians.map((g) => {
+                  const idNumber = g.idNumber || candidates.find((p) => p.accountRecipient)?.idNumber;
+                  const active = g.status === 'ACTIVE';
+                  return (
+                    <article key={g.userId} className="pa-guardian-card" aria-label={`Tài khoản của ${g.fullName}`}>
+                      <div className="pa-guardian-card__head">
+                        <PersonCell name={g.fullName} relation={g.relation || GUARDIAN_RELATIONSHIP_LABELS[g.relationship]} />
+                        <AccountStatusBadge status={g.status} />
+                      </div>
+                      <dl className="info-list">
+                        <dt>Tên đăng nhập</dt>
+                        <dd className="fw-600">{g.username}</dd>
+                        <dt>Số CCCD</dt>
+                        <dd>{idNumber || <span className="muted">Chưa có</span>}</dd>
+                      </dl>
+                      <div className="pa-row-actions">
+                        <Button size="sm" icon={KeyRound} onClick={() => setConfirm({ type: 'password', guardian: g })}>
+                          Cấp lại mật khẩu tạm
+                        </Button>
+                        <RowMenu
+                          label={`Thao tác khác với tài khoản ${g.fullName}`}
+                          items={[
+                            ...(g.status === 'PENDING_ACTIVATION'
+                              ? [{ label: 'Gửi lại mã kích hoạt', icon: KeyRound, onClick: () => activation.resend(g.userId) }]
+                              : []),
+                            {
+                              label: active ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+                              icon: active ? Lock : Unlock,
+                              onClick: () => setConfirm({ type: 'status', guardian: g }),
+                            },
+                            {
+                              label: 'Gỡ khỏi bé',
+                              icon: Trash2,
+                              danger: true,
+                              onClick: () => setConfirm({ type: 'remove', guardian: g }),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}

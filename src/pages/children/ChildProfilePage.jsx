@@ -241,7 +241,7 @@ export default function ChildProfilePage() {
                         <th>Số điện thoại</th>
                         <th>Số CCCD</th>
                         <th>Email</th>
-                        {canViewParentAccounts(user) && <th>Tài khoản</th>}
+                        {canViewParentAccounts(user) && <th className="center">Tài khoản</th>}
                       </tr>
                     </thead>
                     <tbody>

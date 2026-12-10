@@ -6,6 +6,7 @@ import { useChildYearLock } from '@/hooks/children/useChildYearLock';
 import { YearLockedNotice } from '@/components/children/YearLockedNotice';
 import { useToast } from '@/contexts/ToastContext';
 import { useHealthRecord } from '@/hooks/children/useChildRecords';
+import { nextRosterChild } from '@/utils/children/healthRoster';
 import { useHealthCheckClass } from '@/hooks/children/useHealthChecks';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { EmptyState, LoadingState, Spinner } from '@/components/ui/States';
@@ -60,7 +61,7 @@ export default function HealthMeasurementFormPage() {
   const fromRoster = !!params.get('campaignId') && !!classId;
   // Danh sách lớp của kỳ cho nút "Lưu và nhập trẻ tiếp theo".
   const { roster } = useHealthCheckClass(!measurementId && round && fromRoster ? round.id : null, classId);
-  const next = roster?.children.find((r) => r.result === CHILD_RESULT_STATUS.NOT_RECORDED && r.childId !== id) || null;
+  const next = nextRosterChild(roster?.children, id, [CHILD_RESULT_STATUS.NOT_RECORDED]);
 
   useEffect(() => {
     setForm(emptyForm());
@@ -207,7 +208,12 @@ export default function HealthMeasurementFormPage() {
       </div>
     );
 
-  const requireReason = !!existing?.published;
+  const needsReason = (draft) =>
+    existing?.published &&
+    (Number(draft.heightCm) !== Number(existing.heightCm) ||
+      Number(draft.weightKg) !== Number(existing.weightKg) ||
+      draft.note.trim() !== (existing.note || '').trim());
+  const requireReason = needsReason(form);
   const rules = { requireReason };
   // Ngày đo BE ghi khi lưu (chỉ để hiện): nhập mới là hôm nay, sửa giữ ngày đã lưu. Kỳ cân đo tự đóng sau ngày kết thúc
   // (HLT-17, 2026-11-04) nên phần kẹp về ngày kết thúc chỉ là chốt chặn.
@@ -216,7 +222,7 @@ export default function HealthMeasurementFormPage() {
   const set = (field, value) => {
     const nextForm = { ...form, [field]: value };
     setForm(nextForm);
-    const nextErrors = validateMeasurement(nextForm, rules);
+    const nextErrors = validateMeasurement(nextForm, { requireReason: needsReason(nextForm) });
     setErrors((prev) => {
       const kept = { ...prev };
       Object.keys(kept).forEach((k) => {

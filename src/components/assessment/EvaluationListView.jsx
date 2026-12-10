@@ -44,7 +44,7 @@ export function EvaluationListView({ kind }) {
   const yearEnd = kind === EVAL_KIND.YEAR_END;
   const pickYearEndClass = yearEnd && (leader || isTeamLeader(user));
   const { classes } = useDailyAssessmentClasses({ enabled: !pickYearEndClass });
-  const { data: ageGroups } = useAsync(getAgeGroups, [user?.id], { enabled: pickYearEndClass });
+  const { data: ageGroups } = useAsync(() => getAgeGroups(schoolYear), [user?.id, schoolYear], { enabled: pickYearEndClass });
   const classScope = useAsync(
     () => (SCHOOL_CONFIG_API ? getThemeClasses({ schoolYear }, user) : getDailyAssessmentClasses(schoolYear, user)),
     [schoolYear, user?.id],
@@ -70,7 +70,10 @@ export function EvaluationListView({ kind }) {
   // HT: điểm trường của năm đang chọn; PHT: theo phạm vi quyền được cấp
   const yearCampuses = useYearCampuses(PERMISSIONS.ASSESSMENT_VIEW);
   const campusOptions = yearCampuses || (campuses || []).filter((c) => scopedClasses.some((cls) => String(cls.campusId) === String(c.id)));
-  const campusName = (id) => campusOptions.find((c) => String(c.id) === String(id))?.name;
+  const campusName = (id) => {
+    const c = campusOptions.find((x) => String(x.id) === String(id));
+    return c?.shortName || c?.name;
+  };
   const campusClasses = scopedClasses.filter((c) => !campusId || String(c.campusId) === campusId);
   const groupOptions = (ageGroups || []).filter((g) => campusClasses.some((c) => String(c.ageGroupId) === String(g.id)));
   const classOptions = campusClasses.filter((c) => !ageGroupId || String(c.ageGroupId) === ageGroupId);
@@ -344,7 +347,7 @@ export function EvaluationListView({ kind }) {
                   <th>Kỳ đánh giá</th>
                   {showFlags && <th className="center">Cờ bé ngoan</th>}
                   <th className="center">Trạng thái</th>
-                  <th>Cập nhật</th>
+                  <th className="center">Cập nhật</th>
                   {showActions && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
@@ -401,7 +404,7 @@ export function EvaluationListView({ kind }) {
                         <td className="center">
                           <EvaluationStatusBadge status={e.status} />
                         </td>
-                        <td className="nowrap text-sm">
+                        <td className="center nowrap text-sm">
                           {formatDateTime(e.confirmedAt || e.aiDraft?.generatedAt || e.history.at(-1)?.at)}
                         </td>
                         {showActions && (

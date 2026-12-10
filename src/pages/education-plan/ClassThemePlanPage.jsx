@@ -1,17 +1,18 @@
 import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { FileDown, Save, X } from '@/components/ui/icons';
-import { Card, EmptyCard, fmtDate, FoldAllButton, Notice, PageHead } from '@/components/education-plan/eduUi';
-import { getClassDocRelease, suggestActivityCards } from '@/services/education-plan/educationPlanService';
+import { FileDown, Save, X, Pencil } from '@/components/ui/icons';
+import { Card, EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { getClassDocRelease, rewriteClassContents, suggestActivityCards } from '@/services/education-plan/educationPlanService';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
-import { ClassFilterBar, ThemeBranchTabs, useClassPlanContext } from '@/components/education-plan/planUi';
+import { ClassFilterBar, ThemeBranchTabs, ThemeTitle, useClassPlanContext } from '@/components/education-plan/planUi';
 import { RejectedNotice, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
+import { useDocEditMode } from '@/hooks/education-plan/useDocEditMode';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
@@ -20,12 +21,14 @@ import {
   branchNumber,
   createBlocker,
   emptyThemePlan,
+  goalsWithoutTheme,
   isEditableStatus,
   normalizeTheme,
   themeNumber,
   themeGoalBlocks,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
+import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import { leaderNameOf, themeFile } from '@/utils/education-plan/classPlanDoc';
 import { ThemePlanBody, themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
@@ -34,9 +37,10 @@ import { useDocVersion } from '@/hooks/education-plan/useDocVersion';
 import { addedGoalIds, checkFlag, danglingRows, dropReference, versionOf } from '@/models/education-plan/planVersions.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
-import { BlockedNotice } from '@/components/education-plan/DeadlineWidgets';
+import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { Button } from '@/components';
-import { SemesterProgress } from '@/components/education-plan/SemesterProgress';
+import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
+import { SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
 
 /**
  * Kế hoạch giáo dục chủ đề của lớp theo mẫu MN Thái Dương: TT | Mục tiêu (giữ số MT năm) | Nội dung | Hoạt động giáo dục,
@@ -67,8 +71,16 @@ function ThemePlanInner() {
     ) ||
     null;
   const holder = semester || saved;
+  const [editMode, setEditMode] = useDocEditMode(`${user?.id}:theme:${classId}`);
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // Đổi lớp/chủ đề trên cùng trang (vd. chọn "Không lưu" khi sang chủ đề khác) thì bỏ nháp cũ, không để nháp chủ đề trước hiện/lưu sang
+  const [docKey, setDocKey] = useState(`${classId}:${themeId}`);
+  if (docKey !== `${classId}:${themeId}`) {
+    setDocKey(`${classId}:${themeId}`);
+    setDraft(null);
+    setDirty(false);
+  }
   // Chỗ ThemePlanBody đặt menu "Lấy / gợi ý hoạt động" ở trái hàng nút
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('theme', saved, ctx, classThemePlans, { themeId });
@@ -109,6 +121,17 @@ function ThemePlanInner() {
     },
   });
 
+  const semesterProgress = useSemesterProgress({
+    ctx,
+    pkg: semester,
+    classId,
+    themeId,
+    saver,
+    onRevised: () => {
+      setDirty(false);
+      setEditMode(false);
+    },
+  });
   const guard = useLeaveGuard({
     when: canWrite && saver.unsaved,
     onSave: saver.save,
@@ -141,12 +164,17 @@ function ThemePlanInner() {
   const planPath = (path) => classPlanVersionPath(path, ctx.superseded ? yearPlan.id : null);
   if (!draft) return <LoadingState />;
 
-  const editable = canWrite;
+  const editable = canWrite && editMode;
   const copyOld = async () => {
     setCopying(true);
     const doc = await saveClassDoc('theme', version.copy());
     setCopying(false);
     if (doc) toast('Đã chép kế hoạch chủ đề cũ. Sửa các ô đỏ trước khi gửi duyệt.');
+  };
+  // Bỏ cờ đang sửa thì trang nạp lại bản đã lưu (bỏ thay đổi khi chọn "Không lưu")
+  const stopEditing = () => {
+    setDirty(false);
+    setEditMode(false);
   };
   const flagEdit = (fn) => {
     setDraft((d) => fn(d));
@@ -164,8 +192,18 @@ function ThemePlanInner() {
     );
   }
   const numbers = numberGoals(yearPlan.domains);
+  // BE:EDU-121 (2): MT không còn ở chủ đề nào của lớp; chỉ nhắc khi kế hoạch chủ đề này chưa ban hành
+  const missingGoals =
+    holder?.status === EDU_STATUS.APPROVED
+      ? []
+      : goalsWithoutTheme(yearPlan, numbers, (id) =>
+          id === themeId
+            ? draft?.customTicks
+            : classThemePlans.find((t) => t.classId === classId && t.yearPlanId === yearPlan.id && t.themeId === id)?.customTicks,
+        );
   const blocks = themeGoalBlocks(yearPlan.domains, numbers, themeId, draft?.customTicks);
-  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id);
+  // BE:EDU-14 (Tiền 30/11/2026): lớp chưa lưu lịch nhánh thì tên nhánh lấy từ kế hoạch tổ (ctx.branchPlan đã dựng sẵn)
+  const branch = branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || ctx.branchPlan;
   const weeks = yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId);
   // Nội dung lấy nguyên từ kế hoạch năm (không sửa); giáo viên viết hoạt động giáo dục
   const rowOf = (g) => themeRowOf(draft, g);
@@ -194,7 +232,6 @@ function ThemePlanInner() {
             ...w,
             doc: weekContent(w.week.start) ? { ...w.doc, ...weekContent(w.week.start) } : undefined,
           })),
-          leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan?.schoolYear),
         }),
       );
     } catch (err) {
@@ -225,6 +262,7 @@ function ThemePlanInner() {
     theme,
     themeNo: themeNumber(yearPlan, themeId),
     cls,
+    leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan.schoolYear),
     weeks,
     blocks,
     rowOf,
@@ -247,11 +285,21 @@ function ThemePlanInner() {
         <PageHead crumbs={crumbs} title={`Kế hoạch giáo dục chủ đề: ${theme.name}`} />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác kế hoạch chủ đề">
           <div className="ga-year-toolbar__group">
-            {/* Trạng thái, hạn chỉ ở thẻ học kỳ trang danh sách (Tiền 14/11/2026) */}
+            {/* Trạng thái, hạn của học kỳ ở đầu trang như kế hoạch năm (Tiền 28/11/2026) */}
+            {semester && !semester.unreleased && (
+              <>
+                <EduStatusBadge status={semester.status} doc={semester} />
+                <DeadlineBadge doc={semester} />
+              </>
+            )}
             <FoldAllButton />
-            {/* Lấy / gợi ý hoạt động ở nút "Thao tác" trong card I (Tiền 18/11/2026); Xuất file chủ đề chỉ ở thẻ chủ đề trang danh sách */}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+            {canWrite && !editMode && (
+              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+                {saved ? 'Chỉnh sửa' : 'Soạn'}
+              </Button>
+            )}
             {editable && (
               <>
                 <p className="muted text-sm ga-year-save-status" aria-live="polite">
@@ -265,13 +313,8 @@ function ThemePlanInner() {
                   linesOf={docLines}
                   onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
                 />
-                {/* Trang luôn ở chế độ sửa: Hủy về Kế hoạch giáo dục chủ đề của lớp, còn thay đổi chưa lưu thì hỏi (Tiền 13/11/2026) */}
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  disabled={saver.saving}
-                  onClick={() => guard.leave(`/education/theme-plans/${classId}`)}
-                >
+                {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
+                <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
                   <X size={16} aria-hidden /> Hủy
                 </Button>
                 <Button
@@ -285,26 +328,22 @@ function ThemePlanInner() {
                 </Button>
               </>
             )}
+            {semesterProgress.actions}
+            {saved?.permissions?.canExport === true && (
+              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
+                Xuất file
+              </Button>
+            )}
             {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
           </div>
         </ResponsiveToolbar>
+        <SemesterThemePicker ctx={ctx} semester={semester} classId={classId} themeId={themeId} plans={classThemePlans} onGo={guard.leave} />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}
         <ClassFilterBar
           filters={false}
           footer={
             <>
-              <div className="card__body">
-                {/* Thẻ tên một dòng (Tiền 13/11/2026): lớp, chủ đề đã có ở hàng lọc nên không lặp lại */}
-                <div className="ga-week-hero__name">
-                  {theme.name}
-                  {weeks.length > 0 && (
-                    <span className="ga-week-hero__meta">
-                      {' '}
-                      · {fmtDate(weeks[0].start)} → {fmtDate(weeks[weeks.length - 1].end)} · {weeks.length} tuần
-                    </span>
-                  )}
-                </div>
-              </div>
+              <ThemeTitle yearPlan={yearPlan} theme={theme} />
               <ThemeBranchTabs
                 yearPlan={yearPlan}
                 branchDoc={branch}
@@ -312,14 +351,13 @@ function ThemePlanInner() {
                 classId={classId}
                 current={coverageTab ? 'coverage' : 'theme'}
                 onGo={guard.leave}
-                weeksDisabledReason={saved ? '' : 'Lưu kế hoạch chủ đề trước'}
               />
             </>
           }
         />
         {/* Thanh thao tác như màn Kế hoạch năm học: nút cỡ nhỏ viền xanh, nhóm lưu/gửi/xuất bên phải (Tiền 05/11) */}
       </div>
-      <SemesterProgress classId={classId} themeId={themeId} />
+      {semesterProgress.progress}
       {canComposeClassDocs && (
         <SupersededNote doc={saved || (ctx.superseded ? { superseded: true, yearPlanVersion: versionOf(yearPlan) } : null)} />
       )}
@@ -344,8 +382,8 @@ function ThemePlanInner() {
       />
       <RejectedNotice status={holder?.status} history={holder?.history} />
       <BlockedNotice doc={semester} author={canComposeClassDocs} />
-      {holder?.status === 'REVIEW' && submitEntryOf(holder)?.note && (
-        // Ghi chú người gửi cho người duyệt (BE spec 002 FR-005)
+      {!semester && holder?.status === 'REVIEW' && submitEntryOf(holder)?.note && (
+        // Ghi chú người gửi cho người duyệt (BE spec 002 FR-005); gói học kỳ đã hiện ghi chú ở semesterProgress.progress
         <Notice tone="info">{`Ghi chú khi gửi (${submitEntryOf(holder).by || '—'}): ${submitEntryOf(holder).note}`}</Notice>
       )}
       {coverageTab && (
@@ -367,7 +405,9 @@ function ThemePlanInner() {
           setField={setField}
           flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           added={draft.sourceDocKey ? addedGoalIds(version.changes) : null}
-          suggestActivities={editable ? suggestActivityCards : null}
+          suggestActivities={editable ? (body) => suggestActivityCards({ ...body, classId }) : null}
+          rewriteContents={editable ? (body) => rewriteClassContents({ ...body, classId, yearPlanId: yearPlan.id }) : null}
+          missingGoals={missingGoals}
           unsaved={saver.unsaved}
           notify={toast}
           usedCellsOf={(cardId) =>

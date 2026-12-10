@@ -10,21 +10,14 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useTabParam } from '@/hooks/useTabParam';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ErrorState, LoadingState } from '@/components/ui/States';
-import { AllergenChips, HistoryCard, RecordStatusBadge } from '@/components/menu-planning/MenuBadges';
+import { HistoryCard, RecordStatusBadge } from '@/components/menu-planning/MenuBadges';
 import { NutrientTable } from '@/components/menu-planning/NutrientTable';
 import { InfoGrid } from '@/components/menu-planning/InfoGrid';
-import { ContractStatusBadge } from '@/components/menu-planning/ContractStatusBadge';
+import { foodInfoItems } from '@/components/menu-planning/FoodInfoItems';
 import { hasNutrition, hasOrigin } from '@/utils/menu-planning/menuCalculations';
 import { activeAgeGroups } from '@/utils/menu-planning/nutritionSetup';
 import { foodCrumbs } from '@/utils/menu-planning/breadcrumbs';
-import {
-  DISH_TYPE_LABELS,
-  FOOD_GROUP_LABELS,
-  FOOD_ORIGIN_LABELS,
-  FOOD_STORAGE_LABELS,
-  FOOD_UNIT_LABELS,
-  formatMoney,
-} from '@/models/menu-planning/menuPlanningConstants';
+import { DISH_TYPE_LABELS, FOOD_ORIGIN_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';
 import { Button } from '@/components';
 
@@ -136,41 +129,7 @@ export default function FoodDetailPage() {
                 <h2 className="card__title">Thông tin chung</h2>
               </div>
               <div className="card__body">
-                <InfoGrid
-                  items={[
-                    { label: 'Mã', value: <span className="fw-600">{f.code}</span> },
-                    { label: 'Nhóm', value: FOOD_GROUP_LABELS[f.group] },
-                    { label: 'Nguồn gốc', value: FOOD_ORIGIN_LABELS[f.origin] || <span className="td-warn">Chưa có</span> },
-                    { label: 'Bảo quản', value: FOOD_STORAGE_LABELS[f.storage] || '—' },
-                    { label: 'Đơn vị tính', value: f.purchaseUnit || '—' },
-                    {
-                      label: 'Quy đổi',
-                      value: `1 ${f.purchaseUnit || 'đơn vị'} = ${(f.purchaseUnitSize ?? 0).toLocaleString('vi-VN')} ${FOOD_UNIT_LABELS[f.unit]}`,
-                    },
-                    { label: 'Tỷ lệ thải bỏ', value: `${f.wastePct ?? 0}%` },
-                    {
-                      label: 'Đơn giá',
-                      value: (
-                        <span className="fw-600">
-                          {f.unitPrice == null ? 'Chưa có' : `${formatMoney(f.unitPrice)} / ${f.purchaseUnit}`}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: 'Nhà cung cấp',
-                      value: f.supplierName ? (
-                        <span className="td-chips">
-                          {f.supplierName} <ContractStatusBadge status={f.contractStatus} size="sm" />
-                        </span>
-                      ) : (
-                        <span className="td-warn">Chưa gán</span>
-                      ),
-                    },
-                    { label: 'Hay dùng', value: f.favorite ? 'Có' : 'Không' },
-                    { label: 'Chất gây dị ứng', wide: true, value: <AllergenChips allergens={f.allergens} empty="Không có" /> },
-                    { label: 'Ghi chú', wide: true, value: f.note || '—' },
-                  ]}
-                />
+                <InfoGrid items={foodInfoItems(f)} />
               </div>
             </section>
             <section className="card">

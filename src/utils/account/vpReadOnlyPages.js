@@ -6,10 +6,15 @@ import { hasBePermission } from '@/utils/bePermissions';
  */
 const READ_ONLY_PAGES = [
   [/^\/children$/, ['CHILD_ENROLL', 'CHILD_PROFILE_EDIT', 'CHILD_PLACEMENT', 'PARENT_ACCOUNT_MANAGE']],
-  [/^\/menu\/(foods|dishes|setup|suppliers)(\/|$)/, ['NUTRITION_MANAGE']],
+  [/^\/menu\/(foods|dishes|suppliers)(\/|$)/, ['NUTRITION_MANAGE']],
+  // NUT-17: định mức, bữa, giá suất chỉ HT sửa; PHT dinh dưỡng có NUTRITION_MANAGE vẫn chỉ xem
+  [/^\/menu\/setup(\/|$)/, ['MEAL_CONFIG_MANAGE']],
   [/^\/menu\/(weekly|templates)(\/|$)/, ['MENU_MANAGE']],
-  [/^\/kitchen\/(dry-stock|stock-receipts|forecast|fresh-receipts)(\/|$)/, ['STOCK_MANAGE']],
-  [/^\/kitchen\/food-samples(\/|$)/, ['FOOD_SAFETY_APPROVE']],
+  [/^\/kitchen\/forecast(\/|$)/, ['MENU_MANAGE', 'STOCK_MANAGE']],
+  [/^\/kitchen\/(dry-stock|stock-receipts|fresh-receipts)(\/|$)/, ['STOCK_MANAGE']],
+  [/^\/kitchen\/(food-samples|inspections)(\/|$)/, ['FOOD_SAFETY_APPROVE']],
+  // NUT-02: xác nhận suất cần MEAL_COUNT_CONFIRM; nút "Trả lại GV kiểm tra" cần ATTENDANCE_UNLOCK
+  [/^\/attendance\/meal-count(\/|$)/, ['MEAL_COUNT_CONFIRM', 'ATTENDANCE_UNLOCK']],
 ];
 
 /** PHT đăng nhập BE đang ở trang mà mình không có mã sửa nào. Bản demo (không có mã BE) không báo. */

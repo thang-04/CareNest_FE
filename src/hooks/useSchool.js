@@ -2,9 +2,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { getAgeGroups, getClasses, getChildren } from '@/services/schoolService';
 
-/** Nhóm tuổi của trường (thứ tự cấu hình). */
-export function useAgeGroups() {
-  const { data, loading, error } = useAsync(() => getAgeGroups(), []);
+/** Nhóm tuổi (thứ tự cấu hình): truyền năm học thì lấy nhóm và tên của năm đó. */
+export function useAgeGroups(schoolYearId) {
+  const { data, loading, error } = useAsync(() => getAgeGroups(schoolYearId), [schoolYearId]);
   return { ageGroups: data || [], loading, error };
 }
 

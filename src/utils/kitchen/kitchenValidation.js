@@ -133,7 +133,7 @@ export const validateForecastCells = (cells) => {
 };
 
 /**
- * Phiếu xuất kho khô: trả NCC chỉ lô còn hạn và đúng NCC đã giao; xuất hủy chỉ lô đã hết hạn; mỗi phiếu một lý do.
+ * Phiếu xuất kho khô: trả NCC chỉ lô còn hạn và đúng NCC đã giao; xuất hủy nhận lô hết hạn hoặc còn hạn bị hư hỏng; mỗi phiếu một lý do.
  * `lotById`: lô của điểm trường { id → { qty, expiryDate, supplierName } }; `supplierName`: NCC đã chọn (trả NCC).
  */
 export const validateStockDisposal = ({ kind, supplierId, reason, lines }, { lotById, today, supplierName = '' }) => {
@@ -153,8 +153,7 @@ export const validateStockDisposal = ({ kind, supplierId, reason, lines }, { lot
     else {
       seen.add(line.lotId);
       const expired = !!lot.expiryDate && lot.expiryDate < today;
-      if (isReturn && expired) errors[`lines.${i}.lotId`] = 'Lô đã hết hạn: dùng "Xuất kho (hết hạn)".';
-      else if (!isReturn && !expired) errors[`lines.${i}.lotId`] = 'Lô còn hạn: trả nhà cung cấp bằng "Xuất kho cho NCC".';
+      if (isReturn && expired) errors[`lines.${i}.lotId`] = 'Lô đã hết hạn: dùng "Xuất kho (hết hạn, hư hỏng)".';
       else if (isReturn && supplierName && lot.supplierName && lot.supplierName !== supplierName)
         errors[`lines.${i}.lotId`] = 'Lô này không do nhà cung cấp đã chọn giao.';
     }

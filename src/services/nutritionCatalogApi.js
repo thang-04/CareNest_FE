@@ -48,8 +48,12 @@ export const NORM_STEMS = {
   // Vi chất (BE NUT-26): tên trường BE trùng khóa FE (calciumMin, vitaminAMax…)
   ...Object.fromEntries(MICRONUTRIENTS.map((k) => [k, k])),
 };
+// Giá theo bữa (BE NUT-38): trường BE ↔ khóa bữa của form
+const SESSION_PRICE_FIELDS = { MORNING: 'morningPrice', LUNCH: 'lunchPrice', AFTERNOON: 'afternoonPrice' };
 const configFieldOf = (key) => {
   if (key === 'mealPrice') return 'price';
+  const session = Object.keys(SESSION_PRICE_FIELDS).find((s) => SESSION_PRICE_FIELDS[s] === key);
+  if (session) return `sessionPrices.${session}`;
   if (key === 'serviceFee') return 'serviceFee';
   if (key === 'budgetTolerancePct') return 'budgetTolerancePct';
   if (key === 'dailyKcalMin' || key === 'dailyKcalMax') return 'dailyKcal';
@@ -104,7 +108,20 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     };
   };
   const allergens = cached(() => client.get('/nutrition/allergens'));
-  const ageGroups = cached(() => client.get('/age-groups'));
+  // Cấu hình trường có thể đổi trong phiên: đọc lại tên, bữa và danh sách nhóm khi tải dữ liệu.
+  const ageGroups = () => client.get('/age-groups');
+  // Nhóm tuổi của một năm học (tên, độ tuổi, bữa riêng của năm; BE đã xếp theo độ tuổi); không có năm ⇒ cả danh mục
+  const yearAgeGroups = (schoolYearId) => (schoolYearId ? client.get('/age-groups', { params: { schoolYearId } }) : ageGroups());
+  // Nhóm tuổi của năm học chứa `date`; không xác định được năm thì dùng cả danh mục để các kiểm tra thực đơn vẫn chạy
+  const ageGroupsOn = async (date) => {
+    let year;
+    try {
+      year = ((await client.get('/school-years')) || []).find((y) => y.startDate <= date && date <= y.endDate);
+    } catch {
+      // Bếp không xem được danh sách năm học (403), năm chưa mở chuẩn bị bị ẩn: rơi về danh mục chung
+    }
+    return year ? yearAgeGroups(year.id) : ageGroups();
+  };
 
   const readFavorites = () => {
     try {
@@ -197,9 +214,8 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
       storage: ['FRESH', 'DRY'].includes(p.storage) ? p.storage : defaultStorageOf(p.group),
       note: text(p.note),
       allergenIds: await allergenIdsOf(p.allergens || []),
-      // Khi sửa, giá hoặc NCC khác hiện tại ⇒ BE thêm mức giá mới hiệu lực từ ngày này (NUT-27)
+      // Khi sửa, giá hoặc NCC khác hiện tại ⇒ BE đổi ngay và ghi lịch sử kèm lý do (NUT-27)
       supplierId: blank(p.supplierId) ? null : Number(p.supplierId),
-      effectiveFrom: blank(p.effectiveFrom) ? null : p.effectiveFrom,
       priceReason: blank(p.priceReason) ? null : text(p.priceReason),
     };
   };
@@ -300,26 +316,22 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     contractStart: s.contractStart || '',
     contractEnd: s.contractEnd || '',
     contractStatus: s.contractStatus || 'NONE',
-    // BE chưa nối phiếu nhập kho với nhà cung cấp
+    // Phiếu nhập của NCC màn chi tiết tải riêng từ kho khô (useSupplierReceipts)
     receiptCount: null,
     receipts: [],
   });
   const supplier = withFields(SUPPLIER_FIELDS);
   // Tên trường lỗi BE trùng tên ô form
-  const price = withFields({});
   const contract = withFields({});
-  const toPriceRequest = (p) => ({
-    supplierId: blank(p.supplierId) ? null : Number(p.supplierId),
-    price: numOrNull(p.price),
-    effectiveFrom: p.effectiveFrom || null,
-    reason: text(p.reason),
-  });
 
   /* ---------- cấu hình nhóm tuổi (thiết lập dinh dưỡng) ---------- */
   const toVersion = (v) => ({
     id: v.id,
     effectiveFrom: v.effectiveFrom,
     price: v.mealPrice ?? null,
+    sessionPrices: Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [s, v[f] ?? ''])),
+    // Khoảng % năng lượng mặc định của bữa theo khối do BE trả (NUT-37): ô để trống thì BE chấm theo khoảng này
+    sessionKcalDefaults: Object.fromEntries((v.sessionKcalDefaults || []).map((d) => [d.session, [d.min, d.max]])),
     serviceFee: v.serviceFee ?? 0,
     budgetTolerancePct: v.budgetTolerancePct ?? 5,
     basis: v.normBasis || '',
@@ -352,10 +364,20 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ageToMonths: g.ageToMonths ?? null,
   });
 
-  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId) => ({
+  // Định mức không nhập trên màn này (vi chất, gam…) lấy lại từ bản gần nhất, không gửi null làm mất số cũ
+  const toConfigRequest = (g, effectiveFrom, basis, ageGroupId, latest = null) => ({
+    ...Object.fromEntries(
+      Object.entries(NORM_STEMS)
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .flatMap(([, stem]) => [
+          [`${stem}Min`, latest?.[`${stem}Min`] ?? null],
+          [`${stem}Max`, latest?.[`${stem}Max`] ?? null],
+        ]),
+    ),
     ageGroupId,
     effectiveFrom,
     mealPrice: Number(g.price),
+    ...Object.fromEntries(Object.entries(SESSION_PRICE_FIELDS).map(([s, f]) => [f, numOrNull(g.sessionPrices?.[s])])),
     serviceFee: numOrNull(g.serviceFee) ?? 0,
     budgetTolerancePct: numOrNull(g.budgetTolerancePct) ?? 5,
     normBasis: text(basis),
@@ -367,7 +389,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
     ...Object.fromEntries(
       // Năng lượng khuyến nghị và khoảng đạm/béo/đường do BE đặt (NUT-33), không gửi lên
       Object.entries(NORM_STEMS)
-        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key))
+        .filter(([key]) => !DERIVED_NORM_KEYS.includes(key) && g.norms && key in g.norms)
         .flatMap(([key, stem]) => {
           const [min, max] = g.norms?.[key] || [];
           return [
@@ -382,6 +404,13 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
   const COMPARED_FIELDS = new Set([
     'ageGroupId',
     'mealPrice',
+    ...Object.values(SESSION_PRICE_FIELDS),
+    'morningKcalPctMin',
+    'morningKcalPctMax',
+    'lunchKcalPctMin',
+    'lunchKcalPctMax',
+    'afternoonKcalPctMin',
+    'afternoonKcalPctMax',
     'budgetTolerancePct',
     'normBasis',
     'dailyKcalMin',
@@ -549,28 +578,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
         return toSupplier(saved);
       }),
 
-    /* lịch sử giá và hợp đồng NCC (NUT-27) */
-    getFoodPrices: (foodId) => client.get(`/nutrition/foods/${foodId}/prices`),
-
-    adjustFoodPrice: (foodId, payload) =>
-      price(async () => {
-        const saved = await client.post(`/nutrition/foods/${foodId}/prices`, toPriceRequest(payload));
-        notifyChanged();
-        return saved;
-      }),
-
-    updateFoodPrice: (foodId, priceId, payload) =>
-      price(async () => {
-        const saved = await client.put(`/nutrition/foods/${foodId}/prices/${priceId}`, toPriceRequest(payload));
-        notifyChanged();
-        return saved;
-      }),
-
-    async deleteFoodPrice(foodId, priceId) {
-      await client.delete(`/nutrition/foods/${foodId}/prices/${priceId}`);
-      notifyChanged();
-    },
-
+    /* hợp đồng NCC (NUT-27) */
     getSupplierFoods: (supplierId, date) => client.get(`/nutrition/suppliers/${supplierId}/foods`, { params: params({ date }) }),
 
     applySupplierContract: (supplierId, payload) =>
@@ -596,8 +604,9 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
      * Form lấy bản mới nhất; `versions` (mới trước) có `editable` = chưa tới ngày hiệu lực. Giá chỉ theo ngày (NUT-19);
      * bữa ăn lấy từ mealSessions của nhóm tuổi (Cấu hình trường), chỉ đọc.
      */
-    async listNutritionSetups() {
-      const groups = [...(await ageGroups())].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    async listNutritionSetups(_user, schoolYearId) {
+      const list = await yearAgeGroups(schoolYearId);
+      const groups = schoolYearId ? list : [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
       const [all, statuses] = await Promise.all([
         Promise.all(groups.map((g) => versionsOf(g.id))),
         client.get('/nutrition/age-group-configs/statuses'),
@@ -613,6 +622,8 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
           mealsReadOnly: true,
           basis: latest?.basis || '',
           price: latest?.price ?? '',
+          sessionPrices: latest?.sessionPrices ?? {},
+          sessionKcalDefaults: latest?.sessionKcalDefaults ?? {},
           serviceFee: latest?.serviceFee ?? 0,
           budgetTolerancePct: latest?.budgetTolerancePct ?? 5,
           meals: (g.mealSessions || []).map((code) => ({ code, name: MEAL_SESSION_LABELS[code] || code, countAs: code })),
@@ -642,9 +653,10 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
         if (g.originalEnabled !== undefined && g.enabled !== g.originalEnabled) {
           statuses.push({ ageGroupId: beId, enabled: g.enabled });
         }
-        if (payload.statusOnly) continue;
-        const body = toConfigRequest(g, payload.effectiveFrom, payload.basis, beId);
+        // Nhóm đang tắt chỉ gửi trạng thái: ô nhập bị ẩn nên không có gì để lưu
+        if (payload.statusOnly || g.enabled === false) continue;
         const latest = (await versionsOf(beId))[0];
+        const body = toConfigRequest(g, payload.effectiveFrom, g.basis ?? payload.basis, beId, latest);
         if (latest && sameConfig(body, { serviceFee: 0, budgetTolerancePct: 5, ...latest, ageGroupId: beId })) continue;
         changed.push({ ageGroupId: g.ageGroupId, body });
       }
@@ -675,7 +687,7 @@ export const createNutritionCatalogApi = ({ client = beClient, storage = default
      */
     async getEffectiveSetups(date) {
       const [groups, configs, statuses] = await Promise.all([
-        ageGroups(),
+        ageGroupsOn(date),
         client.get('/nutrition/age-group-configs', { params: params({ date }) }),
         client.get('/nutrition/age-group-configs/statuses'),
       ]);

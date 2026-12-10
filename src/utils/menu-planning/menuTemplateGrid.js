@@ -1,3 +1,5 @@
+import { MEAL_BLOCK_LABELS } from '@/models/menu-planning/menuPlanningConstants';
+
 /*
  * Thực đơn mẫu một ngày (BE NUT-13, user chốt 2026-11-04): mẫu = khối + nhãn mùa + các bữa → món.
  * Ở kế hoạch tuần, người lập chọn mẫu cho từng ngày; món của mẫu được điền vào bản nháp và vẫn sửa được từng món.
@@ -10,16 +12,16 @@ const isoWeekday = (date) => new Date(`${date}T00:00:00`).getDay() || 7;
  * Món của mẫu dùng cho một ngày kế hoạch. Mẫu một ngày: toàn bộ món. Bộ 4 tuần (BE `main`): các món của Tuần 1,
  * cùng thứ với ngày kế hoạch (user chốt 2026-11-06); thứ chưa có món ⇒ mảng rỗng.
  */
-export const templateItemsForDate = (template, date) => {
+export const templateItemsForDate = (template, date, weekNo = 1) => {
   const items = template?.items || [];
-  // Mẫu ngày dùng được cho mọi thứ trong tuần; mẫu tuần, tháng lấy đúng thứ của Tuần 1
+  // Mẫu ngày dùng được cho mọi thứ trong tuần; mẫu tuần, tháng lấy đúng thứ của tuần `weekNo` trong bộ (mặc định Tuần 1)
   if (templateKind(items) === TEMPLATE_KIND.DAY) return items;
-  return items.filter((item) => item.weekNo === 1 && item.weekday === isoWeekday(date));
+  return items.filter((item) => item.weekNo === weekNo && item.weekday === isoWeekday(date));
 };
 
 /** Món của mẫu → dạng món trong bản nháp kế hoạch tuần (khối của mẫu). */
-export const templatePlanItems = (template, date) =>
-  templateItemsForDate(template, date).map((item) => ({
+export const templatePlanItems = (template, date, weekNo = 1) =>
+  templateItemsForDate(template, date, weekNo).map((item) => ({
     session: item.session,
     block: template.block,
     dishId: String(item.dishId),
@@ -32,14 +34,53 @@ export const dayBlockItemCount = (planDraft, date, block) =>
   (planDraft?.days.find((day) => day.date === date)?.items || []).filter((item) => item.block === block).length;
 
 /** Thay món của khối mẫu trong một ngày bằng món của mẫu; khối khác, ngày nghỉ giữ nguyên. BE kiểm khi lưu. */
-export const applyTemplateDay = (planDraft, date, template) => ({
+export const applyTemplateDay = (planDraft, date, template, weekNo = 1) => ({
   ...planDraft,
   days: planDraft.days.map((day) =>
     day.date !== date || day.off
       ? day
-      : { ...day, items: [...day.items.filter((item) => item.block !== template.block), ...templatePlanItems(template, date)] },
+      : { ...day, items: [...day.items.filter((item) => item.block !== template.block), ...templatePlanItems(template, date, weekNo)] },
   ),
 });
+
+/** Các tuần có món trong mẫu tuần/tháng, tăng dần: mẫu tuần [1], mẫu tháng [1, 2, 3, 4]. */
+export const templateWeekNos = (template) =>
+  [...new Set((template?.items || []).map((item) => item.weekNo).filter((n) => n != null))].sort((a, b) => a - b);
+
+/** Ngày không nghỉ mà mẫu có món cho thứ đó (tuần `weekNo` của bộ). */
+const templateWeekDays = (planDraft, template, weekNo) =>
+  planDraft.days.filter((day) => !day.off && templateItemsForDate(template, day.date, weekNo).length > 0);
+
+/**
+ * Điền cả tuần kế hoạch từ mẫu tuần/tháng (tuần `weekNo` của bộ): mỗi ngày không nghỉ lấy món cùng thứ, thay món của khối mẫu.
+ * Thứ mà mẫu chưa có món thì giữ nguyên ngày đó, không xóa món đang có. Khối khác và ngày nghỉ giữ nguyên.
+ * `keepFilled`: ngày đã có món của khối mẫu (người lập tự thêm) cũng giữ nguyên, chỉ điền ngày còn trống.
+ */
+export const applyTemplateWeek = (planDraft, template, weekNo = 1, { keepFilled = false } = {}) => {
+  const targets = new Set(
+    templateWeekDays(planDraft, template, weekNo)
+      .filter((day) => !keepFilled || dayBlockItemCount(planDraft, day.date, template.block) === 0)
+      .map((day) => day.date),
+  );
+  return {
+    ...planDraft,
+    days: planDraft.days.map((day) =>
+      targets.has(day.date) ? applyTemplateDay({ days: [day] }, day.date, template, weekNo).days[0] : day,
+    ),
+  };
+};
+
+/**
+ * Điền cả tuần sẽ đụng những ngày nào — để hỏi xác nhận: `days` số ngày mẫu điền được, `replaced` tổng món đang có ở các ngày đó,
+ * `filled` các ngày đã có món của khối ({ date, count }) — mặc định giữ nguyên, người lập chọn mới thay.
+ */
+export const templateWeekImpact = (planDraft, template, weekNo, block) => {
+  const days = templateWeekDays(planDraft, template, weekNo);
+  const filled = days
+    .map((day) => ({ date: day.date, count: dayBlockItemCount(planDraft, day.date, block) }))
+    .filter((day) => day.count > 0);
+  return { days: days.length, replaced: filled.reduce((sum, day) => sum + day.count, 0), filled };
+};
 
 /** Món của mẫu theo bữa: { [session]: items[] }. */
 export const itemsBySession = (items = []) =>
@@ -96,3 +137,14 @@ export const dayCounts = (items = []) =>
 
 /** Món của mẫu → body món của `POST /nutrition/menu-statistics` (tính dinh dưỡng một ngày cho một nhóm tuổi). */
 export const toStatisticsItems = (items = []) => items.map(({ session, dishId }) => ({ session, dishId }));
+
+/** Mẫu chia nhóm theo khối cho tab "Tất cả": thứ tự theo `MEAL_BLOCK_LABELS`, bỏ khối rỗng, khối lạ gom "Khác" cuối. */
+export const groupTemplatesByBlock = (rows = []) => {
+  const known = Object.entries(MEAL_BLOCK_LABELS).map(([key, label]) => ({
+    key,
+    label,
+    items: rows.filter((t) => t.block === key),
+  }));
+  const other = { key: 'OTHER', label: 'Khác', items: rows.filter((t) => !MEAL_BLOCK_LABELS[t.block]) };
+  return [...known, other].filter((g) => g.items.length);
+};

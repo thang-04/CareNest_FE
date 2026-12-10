@@ -180,12 +180,6 @@ export default function DryStockPage() {
         <div className="page__actions">
           {canManageStock(user) && (
             <>
-              <Link className="btn" to="/kitchen/stock-returns/new">
-                <PackageX size={16} /> Xuất kho cho NCC
-              </Link>
-              <Link className="btn" to="/kitchen/stock-write-offs/new">
-                <PackageX size={16} /> Xuất kho
-              </Link>
               <Link className="btn btn--primary" to="/kitchen/stock-receipts/new">
                 <Plus size={16} /> Tạo phiếu nhập
               </Link>
@@ -275,7 +269,7 @@ export default function DryStockPage() {
                             <small>tồn · đủ dùng</small>
                           </th>
                         ))}
-                        <th>Hạn gần nhất</th>
+                        <th className="center">Hạn gần nhất</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -301,7 +295,7 @@ export default function DryStockPage() {
                                   <StockCell cell={f.byCampus[c.id]} unit={f.unit} />
                                 </td>
                               ))}
-                              <td>
+                              <td className="center">
                                 {f.nearestExpiry ? (
                                   expiring ? (
                                     <span className="kb-buy">

@@ -1,3 +1,4 @@
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download } from '@/components/ui/icons';
@@ -13,14 +14,13 @@ import { CampusFilter } from '@/components/ui/CampusFilter';
 import { DonutChart } from '@/components/charts/MiniCharts';
 import { ClassDateBar } from '@/components/attendance/ClassDateBar';
 import { SelectField } from '@/components/form/Field';
-import { useAttendanceClasses, useMealCounts } from '@/hooks/attendance/useAttendance';
+import { useAttendanceClasses, useAttendanceYear, useMealCounts } from '@/hooks/attendance/useAttendance';
 import { useAgeGroupOptions } from '@/hooks/attendance/useAgeGroupOptions';
 import { useYearCampuses } from '@/hooks/useYearCampuses';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { confirmMealCount } from '@/services/attendance/attendanceService';
 import { ROLES } from '@/models/User';
 import { MEAL_COUNT_TITLE, MEAL_SESSION_LABELS, MEAL_COUNT_STATUS_LABELS } from '@/models/attendance/attendanceConstants';
-import { schoolToday } from '@/utils/attendance/attendanceTime';
 import { attendanceCrumbs } from '@/utils/attendance/breadcrumbs';
 import { dayBySession, dayRegister } from '@/utils/attendance/mealRegister';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
@@ -75,7 +75,8 @@ function DayOverview({ counts }) {
         <StatCard tone="orange" label="Vắng" value={d.absent} />
         <StatCard tone={d.missing ? 'red' : 'gray'} label="Chưa điểm danh" value={d.missing} />
         <StatCard tone="teal" label="Tổng suất cả ngày" value={d.meals} />
-        <StatCard tone="blue" label="Bữa trong ngày" value={counts.length} />
+        {/* Số bữa khác nhau trong ngày, không phải số sổ (mỗi điểm trường một sổ mỗi bữa) */}
+        <StatCard tone="blue" label="Bữa trong ngày" value={new Set(counts.map((c) => c.session)).size} />
       </div>
     </div>
   );
@@ -85,9 +86,12 @@ function DayOverview({ counts }) {
 export default function MealCountPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const md = useMasterData();
+  // Tên điểm trường theo năm đang chọn
+  const { schoolYear } = useSchoolYear();
+  const md = useMasterData(schoolYear);
   const [params, setParams] = useSearchParams();
-  const today = schoolToday();
+  // Năm đã kết thúc thì mặc định ngày cuối năm đó, không phải hôm nay
+  const { defaultDate: today } = useAttendanceYear();
   const date = params.get('date') || today;
   const { data, loading, error, reload } = useMealCounts(date);
   const [confirming, setConfirming] = useState(null);

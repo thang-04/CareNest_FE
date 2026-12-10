@@ -63,6 +63,7 @@ export const actDoneText = (kind, action, status) => {
   const next = NEXT_SIGNER[status];
   if (action === 'extend') return `Đã mở khóa ${name}`;
   if (action === 'revise') return `Đã tạo phiên bản điều chỉnh ${name}`;
+  if (action === 'discard_revision') return `Đã xóa phiên bản điều chỉnh ${name}`;
   if (action === 'reject') return `Đã trả lại ${name}`;
   if (action === 'submit') return next ? `Đã gửi ${next} duyệt ${name}` : `Đã gửi ${name}`;
   return next ? `Đã duyệt ${name}, chuyển ${next} duyệt tiếp` : `Đã duyệt ${name}`;
@@ -78,6 +79,7 @@ export function EducationPlanProvider({
   reviewView = false,
   overdueView = false,
   lightDocs = false,
+  branchView = false,
   classId = null,
   skipGoals = false,
 }) {
@@ -96,11 +98,12 @@ export function EducationPlanProvider({
       reviewView,
       overdueView,
       lightDocs,
+      branchView,
       classId,
       classRefreshSequence: 0,
       loadingGoalIds: new Set(),
     }),
-    [yearId, authUser.id, reviewView, overdueView, lightDocs, classId],
+    [yearId, authUser.id, reviewView, overdueView, lightDocs, branchView, classId],
   );
   const activeScope = useRef(scope);
   activeScope.current = scope;
@@ -125,16 +128,18 @@ export function EducationPlanProvider({
         yearId == null || skipGoals ? { goals: [] } : service.getEducationPlans(authUser, { schoolYearId: yearId }),
         yearId == null
           ? {}
-          : lightDocs
-            ? service.getClassDocContext(yearId, authUser)
-            : service.getClassPlans(yearId, authUser, reviewView, classId, overdueView),
+          : branchView
+            ? service.getBranchView(yearId, classId)
+            : lightDocs
+              ? service.getClassDocContext(yearId, authUser)
+              : service.getClassPlans(yearId, authUser, reviewView, classId, overdueView),
         service.getEduConfigCached(authUser),
       ]).then(([plans, classDocs, eduConfig]) => {
         // Cấu hình áp dụng trước khi vẽ để bảng, nhãn lĩnh vực và file xuất dùng cùng một bản
         if (isActive()) applyEduConfig(eduConfig);
         return { ...plans, goals: mergeGoals(goalsRef.current, plans.goals), ...classDocs, eduConfig };
       }),
-    [yearId, authUser.id, reviewView, overdueView, lightDocs, classId, skipGoals],
+    [yearId, authUser.id, reviewView, overdueView, lightDocs, branchView, classId, skipGoals],
     { refreshOnDataChange: true },
   );
 
@@ -269,9 +274,11 @@ export function EducationPlanProvider({
     const refreshClassDocs = async () => {
       if (yearId == null) return;
       const sequence = ++scope.classRefreshSequence;
-      const classDocs = scope.lightDocs
-        ? await service.getClassDocContext(yearId, actor)
-        : await service.getClassPlans(yearId, actor, scope.reviewView, scope.classId, scope.overdueView);
+      const classDocs = scope.branchView
+        ? await service.getBranchView(yearId, scope.classId)
+        : scope.lightDocs
+          ? await service.getClassDocContext(yearId, actor)
+          : await service.getClassPlans(yearId, actor, scope.reviewView, scope.classId, scope.overdueView);
       if (sequence === scope.classRefreshSequence) setData((prev) => (prev ? { ...prev, ...classDocs } : prev));
       return classDocs;
     };
@@ -283,7 +290,7 @@ export function EducationPlanProvider({
       pollClassDocs: async () => {
         // Xem quá hạn là bản chụp chỉ đọc, không cần làm mới theo người khác
         if (yearId == null || scope.overdueView) return;
-        if (scope.classId == null) return refreshClassDocs();
+        if (scope.classId == null || scope.branchView) return refreshClassDocs();
         const items = await service.getAllClassDocSummaries(yearId, actor, undefined, {
           classIds: [scope.classId],
           review: scope.reviewView,
@@ -313,6 +320,7 @@ export function EducationPlanProvider({
       semesterConfigMissing: !!data?.semesterConfigMissing,
       // Lớp, giáo viên và tổ trưởng của năm đang chọn (cùng nguồn với tài liệu của lớp)
       classes: data?.classes || [],
+      fixedBranchAgeGroups: data?.fixedBranchAgeGroups,
       staff: data?.staff || [],
       eduConfig: withDefaults(data?.eduConfig),
       creationCapabilities: data?.creationCapabilities || [],
@@ -346,13 +354,14 @@ export function EducationPlanProvider({
         }
       },
       getGoalChanges: service.getGoalChanges,
-      unlockGoal: async (id, body) => {
+      unlockGoal: async (id, body, { onError } = {}) => {
         try {
           const plan = await service.unlockGoal(id, body);
           if (isActive()) toast('Đã mở hạn');
           return plan;
         } catch (err) {
           if (isActive()) toastApi.error(err, 'Không mở khóa được');
+          onError?.(err);
           return null;
         }
       },

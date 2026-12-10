@@ -9,8 +9,9 @@ import { PrintPaperFit } from '@/components/print/PrintPaperFit';
 import { PrintToolbar } from '@/components/print/PrintToolbar';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
 import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
-import { DayMarketMenu, DayMarketMoney, DayMarketTable } from '@/components/kitchen/DayMarketBlocks';
+import { DayMarketCampuses, DayMarketMenu, DayMarketMoney, DayMarketTable } from '@/components/kitchen/DayMarketBlocks';
 import { DayMarketPrint } from '@/components/kitchen/DayMarketPrint';
+import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { dayMarketCsvRows } from '@/utils/kitchen/kitchenExport';
 import { formatDate, formatDateTime, isIsoDate, todayInput } from '@/utils/format';
@@ -20,15 +21,29 @@ import '@/styles/modules/kitchen.css';
 /**
  * Đi chợ theo ngày: bảng thực phẩm có đơn giá, lượng xuất kho / mua chợ, thành tiền chia theo nhóm tuổi; thu–chi trong ngày;
  * thực đơn theo bữa; in và xuất Excel. Mọi số do BE tính (ngày đã chốt suất dùng số chốt, chưa chốt dùng sĩ số đang học).
+ * "Cả trường" gộp mọi điểm trường (BE gộp, kèm phần từng điểm trường) cho HT, PHT làm dinh dưỡng chung hai cơ sở.
  */
 export default function DayMarketPage() {
   const [params, setParams] = useSearchParams();
   const date = isIsoDate(params.get('date')) ? params.get('date') : todayInput();
   const campus = useStockCampus();
-  const market = useDayMarket(campus.campusId, date);
-  const campusInfo = campus.campuses.find((c) => String(c.id) === campus.campusId);
-  // Tên điểm trường lấy từ danh mục của tài khoản để bản in và tệp xuất có tiêu đề
-  const data = market.data ? { ...market.data, campusName: campusInfo?.shortName || campusInfo?.name || '' } : null;
+  // Chỉ có "Cả trường" khi tài khoản xem được hơn một điểm trường; BE vẫn kiểm quyền
+  const allCampuses = campus.canPick && params.get('campusId') === ALL_CAMPUSES;
+  const campusId = allCampuses ? ALL_CAMPUSES : campus.campusId;
+  const market = useDayMarket(campusId, date);
+  // Tên điểm trường lấy từ danh mục của tài khoản (tên ngắn) để màn, bản in và tệp xuất cùng cách gọi
+  const campusLabel = (id, fallback = '') => {
+    const info = campus.campuses.find((c) => String(c.id) === String(id));
+    return info?.shortName || info?.name || fallback;
+  };
+  const data = market.data
+    ? {
+        ...market.data,
+        campusName: allCampuses ? 'Cả trường' : campusLabel(campus.campusId),
+        campuses: market.data.campuses.map((c) => ({ ...c, name: campusLabel(c.campusId, c.name) })),
+      }
+    : null;
+  const fileDay = allCampuses ? `ca-truong-${date}` : date;
   const error = campus.error || market.error;
   const loading = campus.loading || market.loading;
   const reload = campus.error ? campus.reload : market.reload;
@@ -85,6 +100,15 @@ export default function DayMarketPage() {
   else
     body = (
       <div className="kb-stack">
+        {data.campuses.length > 0 && (
+          <section className="card">
+            <div className="card__header">
+              <h2 className="card__title">Theo điểm trường</h2>
+              <span className="text-xs muted">Mỗi bếp đi chợ riêng; lượng cần mua cả trường là tổng lượng của từng bếp.</span>
+            </div>
+            <DayMarketCampuses data={data} />
+          </section>
+        )}
         {data.warnings.length > 0 && (
           <div className="alert alert--warning">
             {data.warnings.map((text) => (
@@ -96,6 +120,7 @@ export default function DayMarketPage() {
           <div className="card__header">
             <h2 className="card__title">
               <ShoppingBasket size={18} /> Thực phẩm ngày {formatDate(date)}
+              {allCampuses ? ' · cả trường' : ''}
             </h2>
             <span className="text-xs muted">Số lượng theo đơn vị mua; đồ khô xuất kho, hàng tươi mua chợ.</span>
           </div>
@@ -120,7 +145,7 @@ export default function DayMarketPage() {
 
   return (
     <div className="page">
-      <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, KITCHEN_PAGES.dayMarket.label)} />
+      <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.dayMarket)} />
       <div className="page__head">
         <div>
           <h1 className="page__title">Đi chợ theo ngày</h1>
@@ -128,13 +153,15 @@ export default function DayMarketPage() {
       </div>
       <div className="kb-toolbar">
         <KbDateFilter value={date} onChange={(next) => setParam('date', next)} />
-        <KbCampusFilter campusId={campus.campusId} onChange={campus.setCampusId} canPick={campus.canPick} />
+        <KbCampusFilter campusId={campusId} onChange={campus.setCampusId} canPick={campus.canPick} allLabel="Cả trường" />
         {data && data.status !== 'HOLIDAY' && data.status !== 'NO_MENU' && (
           <span className="date-filter__static">
             {data.balanceRound ? (
               <StatusBadge tone="green" label={`Theo cân đối lần ${data.balanceRound}`} />
             ) : data.basis === 'CONFIRMED' ? (
               <StatusBadge tone="green" label={`Theo số suất đã chốt${data.confirmedAt ? ` ${formatDateTime(data.confirmedAt)}` : ''}`} />
+            ) : data.campuses.some((c) => c.basis === 'CONFIRMED') ? (
+              <StatusBadge tone="orange" label="Còn điểm trường chưa chốt suất" />
             ) : (
               <StatusBadge tone="orange" label="Theo số trẻ đang học, chưa chốt suất" />
             )}
@@ -145,7 +172,7 @@ export default function DayMarketPage() {
             <button
               type="button"
               className="btn"
-              onClick={() => exportWithPreview(dayMarketCsvRows(data), `bang-di-cho-${date}.xlsx`, { headerRow: 1, size: 'full' })}
+              onClick={() => exportWithPreview(dayMarketCsvRows(data), `bang-di-cho-${fileDay}.xlsx`, { headerRow: 1, size: 'full' })}
             >
               <Download size={16} /> Xuất Excel
             </button>
@@ -161,11 +188,16 @@ export default function DayMarketPage() {
         <Modal
           open={printing}
           onClose={() => setPrinting(false)}
-          size="full"
-          className="kb-print-modal"
+          size="print"
+          className="print-modal"
           title="Bảng đi chợ"
           footer={
-            <PrintToolbar sheetRef={sheetRef} fileBase={`Bang_di_cho_${date}`} onClose={() => setPrinting(false)} orientation="landscape" />
+            <PrintToolbar
+              sheetRef={sheetRef}
+              fileBase={`Bang_di_cho_${fileDay}`}
+              onClose={() => setPrinting(false)}
+              orientation="landscape"
+            />
           }
         >
           <PrintPaperFit>

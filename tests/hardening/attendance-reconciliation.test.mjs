@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAttendanceRefresh, leaveStateChanged, reconcileAttendanceDraft } from '@/utils/attendance/reconcileAttendance';
+import { mealChoiceOf } from '@/utils/attendance/mealChoice';
 
 const row=(id,status='',leaveRequest=null)=>({child:{id},record:status?{status}:null,leaveRequest});
 const sheet=(...children)=>({children});
@@ -62,6 +63,21 @@ test('gạt tắt tham gia ăn là thay đổi chưa lưu, được giữ khi sh
   const off={a:{childId:'a',status:'PRESENT',meals:{LUNCH:false,AFTERNOON:false}}};
   assert.deepEqual(reconcileAttendanceDraft(off,old,fresh).a.meals,{LUNCH:false,AFTERNOON:false});
   assert.deepEqual(reconcileAttendanceDraft({},old,fresh).a.meals,{LUNCH:true,AFTERNOON:true});
+});
+
+test('nhận bữa xế đã bỏ trên app và giữ thay đổi chưa lưu của trẻ khác', () => {
+  const mealSessions = ['MORNING', 'LUNCH', 'AFTERNOON'];
+  const meals = { MORNING: true, LUNCH: true, AFTERNOON: true };
+  const saved = { child: { id: 'a' }, record: { status: 'PRESENT', meals } };
+  const old = { mealSessions, children: [saved, row('b')] };
+  const updated = { ...saved, record: { ...saved.record, meals: { ...meals, AFTERNOON: false } } };
+  const fresh = { mealSessions, children: [updated, row('b')] };
+  const draft = { a: { status: 'PRESENT', meals }, b: { status: 'UNEXCUSED' } };
+
+  const merged = reconcileAttendanceDraft(draft, old, fresh);
+
+  assert.equal(mealChoiceOf(merged.a.meals, mealSessions), 'MORNING+LUNCH');
+  assert.deepEqual(merged.b, draft.b);
 });
 test('báo đỏ dưới dòng: trẻ vắng còn bật ăn, bữa không thuộc nhóm tuổi',async()=>{
   const { validateClassAttendance }=await import('@/utils/attendance/attendanceValidation');

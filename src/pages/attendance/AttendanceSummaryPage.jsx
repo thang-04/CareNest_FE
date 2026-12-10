@@ -1,3 +1,4 @@
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { childNameWithHistory } from '@/utils/childHistory';
 import { DonutChart } from '@/components/charts/MiniCharts';
 import { useEffect, useRef, useState } from 'react';
@@ -35,15 +36,21 @@ const days = (value) => (value == null ? '—' : String(value).replace('.', ',')
 // BE chưa trả số theo bữa (bản cũ) thì hiện "—", không ghi 0 gây hiểu nhầm
 const mealCount = (counts, session) => (counts ? (counts[session] ?? 0) : '—');
 
+// 14 ngày gần nhất, không lùi trước ngày bắt đầu năm học (năm sắp diễn ra mặc định ở ngày đầu năm)
+const recentFrom = (day, start) => (start && addDays(day, -13) < start ? start : addDays(day, -13));
+
 /**
  * #66 Attendance Summary (UC 6.15): attendance and meal totals over a period.
  * Ban giám hiệu: toàn trường / một điểm trường / một lớp (mặc định toàn trường, tất cả lớp); giáo viên: lớp của mình.
  */
 export default function AttendanceSummaryPage() {
   const { user } = useAuth();
-  const md = useMasterData();
+  // Tên điểm trường theo năm đang chọn
+  const { schoolYear } = useSchoolYear();
+  const md = useMasterData(schoolYear);
   const [params, setParams] = useSearchParams();
-  const { defaultDate: today } = useAttendanceYear();
+  const { defaultDate: today, year } = useAttendanceYear();
+  const yearStart = year?.startDate;
   const { classes, loading: loadingClasses, error: classError, reload: reloadClasses } = useAttendanceClasses();
   const manager = [ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL].includes(user?.role);
   // Điểm trường chọn được = điểm trường có lớp trong phạm vi xem (PHT thường chỉ điểm trường của mình)
@@ -70,7 +77,7 @@ export default function AttendanceSummaryPage() {
       ? paramClass // bấm một lớp trong bảng "Theo lớp" thì xem riêng lớp đó (BE cho tổ trưởng xem tổng hợp lớp nhóm mình)
       : paramClass || classes[0]?.id || '';
   const multi = (manager || groupMode) && !classId;
-  const [range, setRange] = useState({ from: params.get('from') || addDays(today, -13), to: params.get('to') || today });
+  const [range, setRange] = useState({ from: params.get('from') || recentFrom(today, yearStart), to: params.get('to') || today });
   // Lọc nhanh theo học kỳ: đặt Từ ngày – Đến ngày theo học kỳ (cắt tới hôm nay); sửa ngày tay thì bỏ chọn
   const [semester, setSemester] = useState('');
   // Đổi năm học ở đầu trang: khoảng ngày và học kỳ về mặc định của năm mới (không gửi ngày của năm cũ)
@@ -78,9 +85,9 @@ export default function AttendanceSummaryPage() {
   useEffect(() => {
     if (yearToday.current === today) return;
     yearToday.current = today;
-    setRange({ from: addDays(today, -13), to: today });
+    setRange({ from: recentFrom(today, yearStart), to: today });
     setSemester('');
-  }, [today]);
+  }, [today, yearStart]);
   // Lớp chỉ còn xem lịch sử (GV hết phân công): BE chỉ cho đọc trong khoảng đã dạy, nên khoảng mặc định
   // (14 ngày tới hôm nay) bị 403 ⇒ đưa về ngày cuối còn quyền đọc mà BE trả (lastReadableDate)
   const selectedClass = classes.find((c) => c.id === classId);
@@ -403,7 +410,7 @@ export default function AttendanceSummaryPage() {
                           <th className="num">Có mặt</th>
                           <th className="num">Có phép</th>
                           <th className="num">Không phép</th>
-                          <th className="num">Chưa ĐD</th>
+                          <th className="num">Chưa điểm danh</th>
                           <th className="num" title="Trẻ nghỉ buổi sáng theo đơn (buổi chiều tính theo cột Có mặt / Không phép)">
                             Nghỉ sáng
                           </th>

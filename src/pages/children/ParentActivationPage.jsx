@@ -1,6 +1,7 @@
+import { useActivationCode } from '@/components/account/useActivationCode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, Filter, KeyRound, Lock, Unlock, UserPlus, Users } from '@/components/ui/icons';
+import { AlertCircle, Check, ChevronDown, Filter, KeyRound, Lock, Unlock, UserPlus, Users } from '@/components/ui/icons';
 import { useCampusGuardianChildren } from '@/hooks/account/useGuardians';
 import { useGuardianStructure } from '@/hooks/account/useGuardians';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,18 +16,25 @@ import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { RowActions } from '@/components/ui/RowActions';
+import { Button } from '@/components/ui/Button';
 import { AccountStatusBadge } from '@/components/account/AccountStatusBadge';
 import { ParentAccountBadge } from '@/components/children/ChildBadges';
+import { PhoneChangeReview } from '@/components/account/PhoneChangeReview';
 import { GuardianPanel } from '@/components/account/GuardianPanel';
 import { PeopleTabs } from '@/components/account/PeopleTabs';
 import { StatCard } from '@/components/ui/StatCard';
 import { resetParentPassword, updateParentStatus } from '@/services/account/guardianService';
 import { getChildDetail } from '@/services/children/childrenService';
 import { GUARDIAN_RELATIONSHIP_LABELS } from '@/models/account/guardianConstants';
-import { groupChildrenByClass, missingAccount, NO_CLASS, sortMissingFirst } from '@/utils/account/guardianCoverage';
+import {
+  groupChildrenByClass,
+  missingAccount,
+  NO_CLASS,
+  sectionClassesByAgeGroup,
+  sortMissingFirst,
+} from '@/utils/account/guardianCoverage';
 import { childrenCrumbs } from '@/utils/children/breadcrumbs';
 import { sameId } from '@/services/http/idStrings';
-import { canActivateParentsAt } from '@/utils/children/childrenPermissions';
 import { formatDate, normalizeText } from '@/utils/format';
 import '@/styles/modules/parent-accounts.css';
 
@@ -38,6 +46,7 @@ const CLASS_FILTER_MIN = 8;
 export default function ParentActivationPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const activation = useActivationCode();
   // Năm đã kết thúc hoặc năm sắp diễn ra chưa tới ngày mở chuẩn bị (CFG-YR-01, CHD-12): chỉ xem dù BE cho quản lý
   const yearLocked = useChildYearLock();
   const canManage = (child) => !yearLocked && !!child.canManage;
@@ -48,8 +57,8 @@ export default function ParentActivationPage() {
   const { schoolYear } = useSchoolYear();
   const structure = useGuardianStructure(schoolYear);
   const [campusPick, setCampusPick] = useState('');
-  // PHT chỉ thấy điểm trường được giao (canActivateParentsAt = PARENT_ACCOUNT_MANAGE + locationIds); BE kiểm lại phạm vi
-  const campuses = useMemo(() => structure.campuses.filter((c) => canActivateParentsAt(c.id, user)), [structure.campuses, user]);
+  // CP-22: xem mọi điểm trường; từng thao tác dùng child.canManage do BE trả.
+  const campuses = structure.campuses;
   // Mặc định: điểm trường của tài khoản (PHT một điểm trường), HT nhiều điểm trường lấy đầu danh sách
   const defaultCampus = user?.campusId && campuses.some((c) => sameId(c.id, user.campusId)) ? user.campusId : (campuses[0]?.id ?? '');
   // Điểm trường đã chọn không thuộc năm đang xem hoặc ngoài phạm vi ⇒ về điểm trường mặc định
@@ -62,6 +71,7 @@ export default function ParentActivationPage() {
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [classFilter, setClassFilter] = useState('');
+  const [collapsed, setCollapsed] = useState(() => new Set());
   const [openChild, setOpenChild] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
 
@@ -96,6 +106,9 @@ export default function ParentActivationPage() {
     structure.classrooms.filter((c) => !campusId || String(c.campusId) === String(campusId)),
     structure.classroomName,
   );
+  // Danh sách lớp gom theo nhóm tuổi, trong nhóm lớp còn bé chưa có tài khoản lên đầu (user chốt 09/12/2026)
+  const sections = sectionClassesByAgeGroup(groups, structure.classrooms, structure.ageGroups);
+  const orderedGroups = sections.flatMap((sec) => sec.classes);
   const missingTotal = children.filter(missingAccount).length;
   const linkedTotal = children.length - missingTotal;
   const stats = [
@@ -104,7 +117,7 @@ export default function ParentActivationPage() {
     { label: 'Chưa có tài khoản', value: missingTotal, tone: 'orange' },
     { label: 'Lớp có trẻ', value: groups.filter((group) => group.id !== NO_CLASS).length, tone: 'teal' },
   ];
-  const view = viewPick === TODO || groups.some((g) => g.id === viewPick) ? viewPick : groups[0]?.id || '';
+  const view = viewPick === TODO || groups.some((g) => g.id === viewPick) ? viewPick : orderedGroups[0]?.id || '';
   const current = groups.find((g) => g.id === view);
   const classOf = (child) => (child.classroomId ? structure.classroomName(child.classroomId) : '');
   const searching = !!keyword.trim();
@@ -127,7 +140,15 @@ export default function ParentActivationPage() {
         ? { title: current.name, sub: `${current.total} bé`, rows: current.children, showClass: false, group: current }
         : null;
   const rows = main ? sortMissingFirst(main.rows.filter((c) => !onlyMissing || missingAccount(c))) : [];
-  const shownGroups = groups.filter((g) => !classFilter.trim() || normalizeText(g.name).includes(normalizeText(classFilter.trim())));
+  const classMatch = (g) => !classFilter.trim() || normalizeText(g.name).includes(normalizeText(classFilter.trim()));
+  const shownSections = sections.map((sec) => ({ ...sec, classes: sec.classes.filter(classMatch) })).filter((sec) => sec.classes.length);
+  const toggleSection = (id) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const pickView = (id) => {
     setViewPick(id);
@@ -177,12 +198,12 @@ export default function ParentActivationPage() {
         const result = await resetParentPassword(guardian.userId, user);
         setConfirmModal(null);
         // Mật khẩu tạm gửi qua SMS, không in phiếu (user bỏ màn in phiếu 2026-10-23).
-        if (result?.smsStatus === 'FAILED') toast.warning(`Chưa gửi được SMS mật khẩu tới ${result.username}. Thử lại sau.`, 'Gửi SMS lỗi');
-        else if (result) toast.success(`Đã gửi mật khẩu tạm mới qua SMS tới ${result.username}.`);
+        if (result?.smsStatus === 'SENT') toast.success(`Đã gửi mật khẩu tạm mới qua SMS tới ${result.username}.`);
+        else toast.warning(`Chưa xác nhận gửi được SMS mật khẩu tới ${result?.username || 'phụ huynh'}. Thử lại sau.`, 'Gửi SMS lỗi');
         reload({ silent: true });
       } catch (err) {
         setConfirmModal(null);
-        toast.error(err.message || 'Không thể cấp lại mật khẩu', 'Lỗi cấp lại mật khẩu');
+        toast.error(err.message || 'Không thể cấp lại mật khẩu tạm', 'Lỗi cấp lại mật khẩu tạm');
       }
       return;
     }
@@ -217,14 +238,22 @@ export default function ParentActivationPage() {
         </div>
       )}
 
-      {missingTotal > 0 && (
-        <div className="pa-todo" role="status">
+      {/* Đang tải: giữ chỗ dải "Cần xử lý" (ẩn) để khi có số liệu, danh sách bên dưới không bị đẩy xuống */}
+      {loading || structure.loading ? (
+        <div className="pa-todo pa-todo--reserve" aria-hidden="true">
           <AlertCircle size={18} />
           <b>Cần xử lý:</b>
-          <button type="button" className="pa-todo__link" aria-pressed={view === TODO && !searching} onClick={() => pickView(TODO)}>
-            {missingTotal} bé chưa có tài khoản phụ huynh
-          </button>
         </div>
+      ) : (
+        missingTotal > 0 && (
+          <div className="pa-todo" role="status">
+            <AlertCircle size={18} />
+            <b>Cần xử lý:</b>
+            <button type="button" className="pa-todo__link" aria-pressed={view === TODO && !searching} onClick={() => pickView(TODO)}>
+              {missingTotal} bé chưa có tài khoản phụ huynh
+            </button>
+          </div>
+        )
       )}
 
       {error || structure.error ? (
@@ -234,7 +263,7 @@ export default function ParentActivationPage() {
           <ErrorState error={error || structure.error} onRetry={error ? reload : structure.reload} />
         </section>
       ) : loading || structure.loading ? (
-        <section className="card pa-state-panel">
+        <section className="card pa-state-panel pa-state-panel--loading">
           <PeopleTabs embedded />
           {campusTabs && <div className="pa-state-panel__campuses">{campusTabs}</div>}
           <LoadingState />
@@ -242,11 +271,7 @@ export default function ParentActivationPage() {
       ) : !campuses.length ? (
         <section className="card pa-state-panel">
           <PeopleTabs embedded />
-          <EmptyState
-            icon={Users}
-            title="Chưa có điểm trường"
-            description="Bạn chưa được giao điểm trường nào để quản lý tài khoản phụ huynh."
-          />
+          <EmptyState icon={Users} title="Chưa có điểm trường" description="Năm học này chưa có điểm trường." />
         </section>
       ) : !groups.length ? (
         <section className="card pa-state-panel">
@@ -255,13 +280,14 @@ export default function ParentActivationPage() {
           <EmptyState
             icon={Users}
             title="Chưa có bé nào"
-            description={campusId ? 'Cơ sở này chưa có trẻ trong năm học đang chọn.' : 'Chỉ hiện bé đang học trong phạm vi bạn phụ trách.'}
+            description={campusId ? 'Cơ sở này chưa có trẻ trong năm học đang chọn.' : 'Năm học đang chọn chưa có trẻ.'}
           />
         </section>
       ) : (
         <section className="card people-list-workspace pa-workspace">
           <PeopleTabs embedded />
           <div className="filter-bar">
+            {campusTabs}
             <SearchSubmit
               className="flex-1"
               value={keyword}
@@ -274,7 +300,6 @@ export default function ParentActivationPage() {
           <div className="pa-layout">
             <section className="pa-classes" aria-label="Lớp">
               <div className="pa-classes__toolbar">
-                {campusTabs}
                 {groups.length >= CLASS_FILTER_MIN && (
                   <label className="search-box pa-classes__filter">
                     <Filter size={16} className="muted" />
@@ -289,28 +314,41 @@ export default function ParentActivationPage() {
                 )}
               </div>
               <div className="pa-classlist">
-                {shownGroups.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    className="pa-class"
-                    aria-current={!searching && view === g.id}
-                    onClick={() => pickView(g.id)}
-                  >
-                    <span className="pa-class__top">
-                      <span className="pa-class__name">{g.name}</span>
-                      <span className="pa-class__meta">
-                        {g.missing > 0 && <span className="pa-dot" aria-label="Còn bé chưa có tài khoản" />}
-                        <span className="pa-class__count">{g.total} bé</span>
-                      </span>
-                    </span>
-                    <span className="pa-bar" aria-hidden="true">
-                      <i style={{ width: `${Math.round((g.withAccount / g.total) * 100)}%` }} />
-                    </span>
-                    <span className="pa-class__sub">{g.missing ? `${g.missing} bé chưa có tài khoản` : 'Đủ tài khoản'}</span>
-                  </button>
-                ))}
-                {!shownGroups.length && <p className="text-sm text-2 pa-classes__none">Không có lớp khớp “{classFilter}”.</p>}
+                {shownSections.map((sec) => {
+                  // Đang lọc lớp thì mở hết nhóm để không giấu kết quả
+                  const open = !!classFilter.trim() || !collapsed.has(sec.id);
+                  return (
+                    <div key={sec.id} className="pa-agegroup">
+                      <button type="button" className="pa-agegroup__head" aria-expanded={open} onClick={() => toggleSection(sec.id)}>
+                        <ChevronDown size={14} className="pa-agegroup__chev" aria-hidden="true" />
+                        <span className="pa-agegroup__name">{sec.name}</span>
+                        <span className="pa-agegroup__count">{sec.classes.length} lớp</span>
+                      </button>
+                      {open &&
+                        sec.classes.map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            className="pa-class"
+                            aria-current={!searching && view === g.id}
+                            title={g.missing ? `${g.missing} bé chưa có tài khoản phụ huynh` : 'Đủ tài khoản phụ huynh'}
+                            onClick={() => pickView(g.id)}
+                          >
+                            <span className="pa-class__name">{g.name}</span>
+                            <span className="pa-class__count">{g.total} bé</span>
+                            {g.missing > 0 ? (
+                              <span className="pa-class__badge" aria-label={`${g.missing} bé chưa có tài khoản`}>
+                                {g.missing}
+                              </span>
+                            ) : (
+                              <Check size={14} className="pa-class__ok" aria-label="Đủ tài khoản" />
+                            )}
+                          </button>
+                        ))}
+                    </div>
+                  );
+                })}
+                {!shownSections.length && <p className="text-sm text-2 pa-classes__none">Không có lớp khớp “{classFilter}”.</p>}
               </div>
             </section>
 
@@ -439,6 +477,15 @@ export default function ParentActivationPage() {
                                             menu={
                                               canManage(child)
                                                 ? [
+                                                    ...(g.status === 'PENDING_ACTIVATION'
+                                                      ? [
+                                                          {
+                                                            label: 'Gửi lại mã kích hoạt',
+                                                            icon: KeyRound,
+                                                            onClick: () => activation.resend(g.userId),
+                                                          },
+                                                        ]
+                                                      : []),
                                                     {
                                                       label: 'Cấp lại mật khẩu tạm',
                                                       icon: KeyRound,
@@ -459,14 +506,18 @@ export default function ParentActivationPage() {
                                     })
                                   ) : (
                                     <div className="pa-line pa-line--actions">
-                                      <button
-                                        type="button"
-                                        className="btn btn--sm btn--primary"
+                                      {/* Nút lặp trên nhiều dòng: viền nhẹ, chữ ngắn (cột Tài khoản đã ghi "Chưa có tài khoản") */}
+                                      <Button
+                                        size="sm"
+                                        variant="outline-primary"
+                                        icon={UserPlus}
                                         disabled={!canManage(child)}
+                                        aria-label={`Kích hoạt tài khoản phụ huynh của bé ${child.fullName}`}
+                                        title="Kích hoạt tài khoản phụ huynh"
                                         onClick={() => openChildProfile(child)}
                                       >
-                                        <UserPlus size={13} /> Kích hoạt tài khoản
-                                      </button>
+                                        Kích hoạt
+                                      </Button>
                                     </div>
                                   )}
                                 </td>
@@ -484,12 +535,16 @@ export default function ParentActivationPage() {
         </section>
       )}
 
+      {/* Vẽ sau khi danh sách chính tải xong: khối này hiện trước sẽ bị danh sách đẩy xuống (giật bố cục) */}
+      {!(loading || structure.loading) && <PhoneChangeReview onChanged={() => reload({ silent: true })} />}
+      {activation.dialog}
       {/* Modal chi tiết phụ huynh */}
       {openChild && (
         <Modal
           open={!!openChild}
           title={`Phụ huynh của bé ${openChild.fullName}`}
-          size="lg"
+          // Đã có tài khoản ⇒ khối thông tin, hộp gọn; chưa có ⇒ bảng chọn người nhận cần hộp rộng theo bảng
+          size={openChild.guardians?.length ? 'md' : 'table'}
           className="pa-guardian-modal"
           onClose={() => setOpenChild(null)}
         >
@@ -510,7 +565,7 @@ export default function ParentActivationPage() {
           open={!!confirmModal}
           title={
             confirmModal.type === 'password'
-              ? `Cấp lại mật khẩu cho ${confirmModal.guardian.fullName}?`
+              ? `Cấp lại mật khẩu tạm cho ${confirmModal.guardian.fullName}?`
               : confirmModal.guardian.status === 'ACTIVE'
                 ? `Khóa tài khoản ${confirmModal.guardian.fullName}?`
                 : `Mở khóa tài khoản ${confirmModal.guardian.fullName}?`
@@ -524,7 +579,11 @@ export default function ParentActivationPage() {
           }
           danger={confirmModal.type === 'status' && confirmModal.guardian.status === 'ACTIVE'}
           confirmLabel={
-            confirmModal.type === 'password' ? 'Cấp lại mật khẩu' : confirmModal.guardian.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa'
+            confirmModal.type === 'password'
+              ? 'Cấp lại mật khẩu tạm'
+              : confirmModal.guardian.status === 'ACTIVE'
+                ? 'Khóa tài khoản'
+                : 'Mở khóa'
           }
           onConfirm={handleConfirmAction}
           onClose={() => setConfirmModal(null)}

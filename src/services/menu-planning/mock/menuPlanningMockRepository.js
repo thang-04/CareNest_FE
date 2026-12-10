@@ -1069,13 +1069,12 @@ export const menuPlanningMockRepository = {
         return { g, data, total, current, changed };
       });
       if (hasErrors(errors)) fail(422, MSG.invalid, errors);
-      const basis = String(payload.basis || '').trim();
       const snapshot = (x) =>
         JSON.stringify([x.enabled, x.price, x.serviceFee, x.budgetTolerancePct, x.meals, x.norms, x.basis, x.applied]);
       plans.forEach(({ g, data, total, current, changed }) => {
         const setup = db.nutritionSetups.find((x) => x.ageGroupId === g.ageGroupId);
         const before = snapshot(setup);
-        Object.assign(setup, data, { basis });
+        Object.assign(setup, data, { basis: String(g.basis ?? payload.basis ?? '').trim() });
         if (snapshot(setup) !== before) {
           Object.assign(setup, { updatedBy: user.id, updatedAt: now() });
           addHistory(setup, 'UPDATED', user, reason);

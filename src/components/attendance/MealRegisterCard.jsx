@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, RotateCcw } from '@/components/ui/icons';
 import { useToast } from '@/contexts/ToastContext';
+import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { FormField } from '@/components/form/FormField';
 import { MealCountStatusBadge } from '@/components/attendance/AttendanceBadges';
 import { unlockAttendanceDay } from '@/services/attendance/attendanceService';
 import { MEAL_COUNT_STATUS, MEAL_SESSION_LABELS } from '@/models/attendance/attendanceConstants';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { canConfirmMealCount, canSeeMealReconfirmNotice, canUnlockAttendanceDay } from '@/utils/attendance/attendancePermissions';
+import { isPastUnconfirmed } from '@/utils/attendance/mealRegisterDay';
 import { dayBySession, dayRegister } from '@/utils/attendance/mealRegister';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { ROLE_LABELS } from '@/models/User';
@@ -42,25 +46,63 @@ function ClassNameCell({ line }) {
 }
 
 /** "Trả lại GV kiểm tra" (ATT-08, NUT-02): số sai không sửa tay, mở lại điểm danh lớp – ngày để giáo viên sửa. */
+// Lặp trên mọi dòng: viền đỏ nhẹ, chữ ngắn; câu đủ ở tooltip và trình đọc màn hình (user chốt 09/12/2026)
 function ReturnButton({ line, onReturn }) {
   return (
-    <button type="button" className="btn btn--sm" onClick={() => onReturn(line)}>
-      <RotateCcw size={14} /> Trả lại GV kiểm tra
-    </button>
+    <Button
+      size="sm"
+      variant="outline-danger"
+      icon={RotateCcw}
+      title="Trả lại giáo viên kiểm tra điểm danh"
+      aria-label={`Trả lại giáo viên ${line.className} kiểm tra điểm danh`}
+      onClick={() => onReturn(line)}
+    >
+      Trả lại
+    </Button>
   );
 }
 
+const partOf = (session) => (session === 'AFTERNOON' ? 'chiều' : 'sáng');
+
+/**
+ * NUT-39: suất của bữa khác số trẻ có mặt đúng buổi đó (BE `sessionPresent`) ⇒ chip cam "Lệch n" kèm lý do thường gặp.
+ * Chỉ để soát, không đổi số suất.
+ */
+function PresenceGap({ servings, sessionPresent, session }) {
+  if (sessionPresent == null || servings === sessionPresent) return null;
+  const gap = servings - sessionPresent;
+  const reason =
+    gap > 0
+      ? `Suất nhiều hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: trẻ nghỉ nửa buổi vẫn giữ bữa theo công tắc ăn hoặc chưa đến lớp.`
+      : `Suất ít hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: có trẻ tắt bữa này hoặc nghỉ nửa buổi.`;
+  return (
+    <Tooltip content={reason}>
+      <span className="dd-gap" tabIndex={0}>
+        <AlertTriangle size={12} aria-hidden="true" /> Lệch {gap > 0 ? `+${gap}` : gap}
+      </span>
+    </Tooltip>
+  );
+}
+
+function PastUnconfirmedBadge() {
+  return <StatusBadge tone="gray" label="Ngày đã qua, chưa xác nhận" />;
+}
+
 /** Bảng lớp của một bữa: số suất theo bữa BE trả. Xác nhận theo cả ngày (BE NUT-02, D10). */
-function MealPanel({ count, md, onReturn }) {
+function MealPanel({ count, md, onReturn, pastUnconfirmed }) {
   const actions = !!onReturn;
   return (
     <>
       <div className="dd-meal-head">
-        <MealCountStatusBadge status={count.status} />
+        {pastUnconfirmed && count.status !== MEAL_COUNT_STATUS.CONFIRMED ? (
+          <PastUnconfirmedBadge />
+        ) : (
+          <MealCountStatusBadge status={count.status} />
+        )}
         <span className="muted text-sm">
           {count.confirmedAt
             ? `${count.needsReconfirmation ? 'Lần xác nhận trước' : 'Xác nhận'} bởi ${confirmerLabel(count, md)} lúc ${formatDateTime(count.confirmedAt)}`
-            : pastOpen(count)
+            : pastOpen(count) || pastUnconfirmed
               ? 'Ngày đã qua, sổ chưa được xác nhận'
               : count.status === 'OPEN'
                 ? 'Đang báo ăn, chưa tới giờ chốt'
@@ -73,8 +115,9 @@ function MealPanel({ count, md, onReturn }) {
             <tr>
               <th>Lớp</th>
               <th className="num">Có mặt</th>
+              <th className="num">Có mặt buổi {partOf(count.session)}</th>
               <th className="num">Vắng</th>
-              <th className="num">Chưa ĐD</th>
+              <th className="num">Chưa điểm danh</th>
               <th className="num">Số suất</th>
               {actions && <th className="cell--actions">Thao tác</th>}
             </tr>
@@ -84,9 +127,13 @@ function MealPanel({ count, md, onReturn }) {
               <tr key={l.classId}>
                 <ClassNameCell line={l} />
                 <td className="num">{l.present}</td>
+                <td className="num">{l.sessionPresent ?? '—'}</td>
                 <td className="num">{l.absent}</td>
                 <td className={`num ${l.missing ? 'text-danger' : 'muted'}`}>{l.missing || '—'}</td>
-                <td className="num fw-600">{l.normal + l.substitute}</td>
+                <td className="num fw-600">
+                  {l.normal + l.substitute}{' '}
+                  <PresenceGap servings={l.normal + l.substitute} sessionPresent={l.sessionPresent} session={count.session} />
+                </td>
                 {actions && (
                   <td className="cell--actions">
                     <ReturnButton line={l} onReturn={onReturn} />
@@ -118,7 +165,9 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
   const incomplete = register.rows.filter((l) => l.missing > 0);
   // ATT-08: qua giờ chốt (sổ không còn OPEN), ngày không ở tương lai, người có quyền mở lại điểm danh ở cơ sở này
   const [returning, setReturning] = useState(null);
+  const pastUnconfirmed = isPastUnconfirmed(counts, schoolToday());
   const returnable =
+    !pastUnconfirmed &&
     !readOnly &&
     !!first &&
     first.date <= schoolToday() &&
@@ -142,13 +191,16 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
     <div className="card dd-count">
       <div className="card__header">
         <div className="card__title">Sổ suất ăn ngày{campusName ? ` · ${campusName}` : ''}</div>
-        <MealCountStatusBadge status={status} />
+        {pastUnconfirmed ? <PastUnconfirmedBadge /> : <MealCountStatusBadge status={status} />}
       </div>
       <div className="card__body">
         {reconfirm && canSeeMealReconfirmNotice(user) && (
           <div className="alert alert--warning mb-12" role="status">
             <AlertTriangle size={18} />
-            <div>Số suất đã thay đổi sau khi xác nhận (mở lại điểm danh). Cần xác nhận lại; bếp vẫn dùng số đã xác nhận trước đó.</div>
+            <div>
+              Sổ còn số chờ chưa được xác nhận lại; bếp vẫn dùng số đã xác nhận trước đó. Điểm danh mở lại sau khi xác nhận không đổi số
+              suất.
+            </div>
           </div>
         )}
         {status === 'OPEN' && (
@@ -161,7 +213,13 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
             </div>
           </div>
         )}
-        {(status !== MEAL_COUNT_STATUS.CONFIRMED || confirmable.length > 0) && incomplete.length > 0 && (
+        {pastUnconfirmed && status !== 'OPEN' && (
+          <div className="alert alert--info mb-12" role="status">
+            <Info size={18} />
+            <div>Ngày đã qua và sổ suất ăn chưa được xác nhận: chỉ để xem. Sửa điểm danh ở màn Mở lại điểm danh.</div>
+          </div>
+        )}
+        {!pastUnconfirmed && (status !== MEAL_COUNT_STATUS.CONFIRMED || confirmable.length > 0) && incomplete.length > 0 && (
           <div className="alert alert--warning mb-12" role="status">
             <AlertTriangle size={18} />
             <div>
@@ -200,7 +258,7 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
           )}
         </div>
         {meal ? (
-          <MealPanel count={meal} md={md} onReturn={onReturn} />
+          <MealPanel count={meal} md={md} onReturn={onReturn} pastUnconfirmed={pastUnconfirmed} />
         ) : (
           <div className="table-wrap mt-12">
             <table className="table table--grid table--compact table--wrap-head">
@@ -209,7 +267,7 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                   <th>Lớp</th>
                   <th className="num">Có mặt</th>
                   <th className="num">Vắng</th>
-                  <th className="num">Chưa ĐD</th>
+                  <th className="num">Chưa điểm danh</th>
                   {day.sessions.map((sKey) => (
                     <th key={sKey} className="num">
                       {MEAL_SESSION_LABELS[sKey]}
@@ -229,7 +287,18 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                     <td className={`num ${l.missing ? 'text-danger' : 'muted'}`}>{l.missing || '—'}</td>
                     {day.sessions.map((sKey) => (
                       <td key={sKey} className={`num ${l.meals[sKey] ? '' : 'muted'}`}>
-                        {l.meals[sKey] ? <ServingCell meal={l.meals[sKey]} /> : '—'}
+                        {l.meals[sKey] ? (
+                          <>
+                            <ServingCell meal={l.meals[sKey]} />{' '}
+                            <PresenceGap
+                              servings={l.meals[sKey].normal + l.meals[sKey].substitute}
+                              sessionPresent={l.meals[sKey].sessionPresent}
+                              session={sKey}
+                            />
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     ))}
                     <td className="num fw-600">{l.normal + l.substitute}</td>
@@ -254,10 +323,11 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
         )}
         {confirmable.length > 0 && (
           <div className="row mt-12 dd-count__actions">
-            <button
-              className="btn btn--primary"
-              disabled={incomplete.length > 0}
-              title={incomplete.length > 0 ? BLOCKED_HINT : undefined}
+            {/* Lý do khóa hiện thấy được (Button disabledReason), không chỉ trong tooltip */}
+            <Button
+              variant="primary"
+              icon={CheckCircle2}
+              disabledReason={incomplete.length > 0 ? BLOCKED_HINT : undefined}
               onClick={() =>
                 onConfirm({
                   counts: confirmable,
@@ -268,8 +338,8 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                 })
               }
             >
-              <CheckCircle2 size={16} /> {reconfirm ? 'Xác nhận lại' : 'Xác nhận'} tất cả ({confirmable.length} bữa)
-            </button>
+              {reconfirm ? 'Xác nhận lại' : 'Xác nhận'} tất cả ({confirmable.length} bữa)
+            </Button>
           </div>
         )}
       </div>

@@ -4,16 +4,16 @@ import { AlertTriangle, FileText, IdCard, MapPin, Pencil, Phone, RefreshCw, Tras
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSupplier } from '@/hooks/kitchen/useKitchen';
-import { Breadcrumb, Button, ConfirmationModal, EmptyState, ErrorState, LoadingState } from '@/components';
-import { ContractStatusBadge, ReceiptStatusBadge, SupplierStatusBadge } from '@/components/kitchen/KitchenBadges';
+import { useSupplierReceipts } from '@/hooks/kitchen/useDryStock';
+import { Breadcrumb, Button, ConfirmationModal, ErrorState, LoadingState } from '@/components';
+import { ContractStatusBadge, SupplierStatusBadge } from '@/components/kitchen/KitchenBadges';
+import { SupplierReceiptsCard } from '@/components/kitchen/SupplierReceiptsCard';
 import { SupplierContractModal } from '@/components/kitchen/SupplierContractModal';
 import { SupplierEditModal } from '@/components/kitchen/SupplierEditModal';
 import { canEditSuppliers, deleteSupplier, saveSupplier, suppliersUseApi } from '@/services/kitchen/kitchenService';
 import { canManageStock } from '@/utils/kitchen/kitchenPermissions';
 import { supplierCrumbs } from '@/utils/kitchen/breadcrumbs';
-import { clickableRowProps } from '@/utils/clickableRow';
 import { formatDate } from '@/utils/format';
-import { formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { SUPPLIER_STATUS } from '@/models/kitchen/kitchenConstants';
 import '@/styles/modules/kitchen.css';
 
@@ -24,6 +24,9 @@ export default function SupplierDetailPage() {
   const { user } = useAuth();
   const toast = useToast();
   const { data: s, loading, error, reload } = useSupplier(id);
+  // Nối BE: phiếu lấy từ kho khô theo từng điểm trường; bản demo đi kèm dữ liệu NCC
+  const apiMode = suppliersUseApi();
+  const apiReceipts = useSupplierReceipts(id, apiMode);
   const [ask, setAsk] = useState(null);
   const [editing, setEditing] = useState(false);
   const [contracting, setContracting] = useState(false);
@@ -31,6 +34,30 @@ export default function SupplierDetailPage() {
   const canManage = canEditSuppliers(user);
   // Phiếu nhập chỉ PHT mở được (route nhập kho dành cho PHT)
   const canOpenReceipt = canManageStock(user);
+
+  const receipts = apiMode
+    ? (apiReceipts.data || []).map((r) => ({
+        id: r.id,
+        date: r.receivedDate,
+        campusId: r.campusId,
+        campusName: r.campusName,
+        itemCount: r.lines.length,
+        total: r.totalValue,
+        status: r.status,
+        to: `/kitchen/stock-receipts/${r.id}`,
+      }))
+    : (s?.receipts || []).map((r) => ({
+        id: r.id,
+        code: r.code,
+        date: r.date,
+        campusId: r.campusId,
+        campusName: r.campusName,
+        itemCount: r.items.length,
+        total: r.totalAmount,
+        status: r.status,
+        to: `/kitchen/stock-receipts/${r.id}/edit`,
+      }));
+  const receiptsPending = apiMode && (apiReceipts.loading || !apiReceipts.data) && !apiReceipts.error;
 
   const crumbs = supplierCrumbs(s?.name || 'Chi tiết');
   if (loading && !s) return <LoadingState />;
@@ -104,7 +131,9 @@ export default function SupplierDetailPage() {
           </div>
           <div className="kb-sup-hero__meta">
             {s.code && <span className="td-tag td-tag--blue">{s.code}</span>}
-            <span className="text-sm muted">{s.receiptCount ?? s.receipts.length} phiếu nhập kho từ nhà cung cấp này</span>
+            {!receiptsPending && !apiReceipts.error && (
+              <span className="text-sm muted">{receipts.length} phiếu nhập kho từ nhà cung cấp này</span>
+            )}
           </div>
         </div>
         {canManage && (
@@ -147,49 +176,13 @@ export default function SupplierDetailPage() {
           </li>
         ))}
       </ul>
-      <section className="card">
-        <div className="card__header">
-          <h2 className="card__title">Phiếu nhập kho từ nhà cung cấp này</h2>
-          <span className="text-sm muted">{s.receipts.length} phiếu · chỉ xem</span>
-        </div>
-        {s.receipts.length === 0 ? (
-          <EmptyState title="Chưa có phiếu nhập kho" description="Phiếu nhập chọn nhà cung cấp này sẽ hiện ở đây." />
-        ) : (
-          <div className="table-wrap">
-            <table className="table table--grid">
-              <thead>
-                <tr>
-                  <th>Mã phiếu</th>
-                  <th>Ngày nhập</th>
-                  <th>Điểm trường</th>
-                  <th className="num">Số mặt hàng</th>
-                  <th className="money">Tổng tiền</th>
-                  <th className="center">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.receipts.map((r) => (
-                  <tr
-                    key={r.id}
-                    {...(canOpenReceipt
-                      ? { className: 'row-click', ...clickableRowProps(() => navigate(`/kitchen/stock-receipts/${r.id}/edit`)) }
-                      : {})}
-                  >
-                    <td className="fw-600 text-primary">{r.code}</td>
-                    <td>{formatDate(r.date)}</td>
-                    <td>{r.campusName}</td>
-                    <td className="num">{r.items.length}</td>
-                    <td className="money nowrap">{formatMoney(r.totalAmount)}</td>
-                    <td className="center">
-                      <ReceiptStatusBadge status={r.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <SupplierReceiptsCard
+        rows={apiMode ? apiReceipts.data && receipts : receipts}
+        loading={receiptsPending}
+        error={apiMode ? apiReceipts.error : null}
+        onRetry={apiReceipts.reload}
+        onOpen={canOpenReceipt ? (r) => navigate(r.to) : null}
+      />
       <ConfirmationModal
         open={ask === 'toggle'}
         title={active ? 'Ngừng dùng nhà cung cấp' : 'Dùng lại nhà cung cấp'}

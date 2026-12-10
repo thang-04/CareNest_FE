@@ -22,11 +22,15 @@ test('profile normalizes account identity and prioritizes supported server roles
     roles: ['TEACHER', 'PARENT', 'VICE_PRINCIPAL', 'PRINCIPAL', 'TEACHER', 'TEAM_LEADER'],
     assignments: [],
     schoolWidePermissions: ['ATTENDANCE_VIEW', 'ATTENDANCE_VIEW'],
+    dateOfBirth: '1990-05-20',
+    gender: 'FEMALE',
   });
   assert.equal(user.id, '17');
   assert.equal(user.role, 'PRINCIPAL');
   assert.deepEqual(user.roles, ['TEACHER', 'PARENT', 'VICE_PRINCIPAL', 'PRINCIPAL']);
-  assert.equal(user.profileEditable, false);
+  assert.equal(user.dateOfBirth, '1990-05-20');
+  assert.equal(user.gender, 'FEMALE');
+  assert.equal(user.address, null);
   assert.deepEqual(user.schoolWidePermissions, ['ATTENDANCE_VIEW']);
 });
 

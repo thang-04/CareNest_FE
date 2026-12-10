@@ -9,35 +9,38 @@ const source = await readFile(new URL('../../src/pages/education-plan/GoalFormPa
 const isolated = source.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '');
 const stubs = `
 import React, {useEffect, useRef, useState} from 'react';
-const devNow=()=>new Date();
+const devNow=()=>new Date(), todayInput=()=>'2026-11-28';
 import {planLevel as levelOf, planRoute, inheritAnnual} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};
 import {branchScheduleIssue} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/branchTemplateSchedule.mjs'))};
 import {previousSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
+import {ageRangeKey} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/educationPlanConstants.js'))};
 const BranchTemplateEditor=()=>null;
-const AiGoalContentModal=()=>null;
+const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
+import {BLOCKED_TEXT, planFormDeadline} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 const TeamSourceReview=()=>null;
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
 
 const RowMenu=({label,text,items})=><div data-import-menu={label}><button>{text}</button>{items.map(item=><button key={item.label} disabled={item.disabled}>{item.label}</button>)}</div>;
 const useParams=()=>({id:formContext.editId}), useLocation=()=>({state:null,search:''}), useSearchParams=()=>[new URLSearchParams()], useNavigate=()=>()=>{};
-const useAsync=()=>({data:null}), listGoalSources=async()=>[];
+const useAsync=(_loader,deps,{enabled}={})=>({data:enabled && deps.length===1 ? formContext.yearAgeGroups ?? null : null}), listGoalSources=async()=>[];
 const StatusPage=({title})=><p>{title}</p>, useMediaQuery=()=>false;
 const ROLE_LABELS={};
 const ROLES={VICE_PRINCIPAL:'vp',TEAM_LEADER:'leader'}, AGE_GROUPS=[{id:'ag-5',name:'Mẫu giáo lớn (5–6 tuổi)'},{id:'ag-4',name:'Mẫu giáo nhỡ (4–5 tuổi)'}], DOMAINS=[], SCHOOL_SCOPE='Toàn trường', EDU_STATUS={EDITING:'EDITING',DRAFT:'DRAFT',PENDING_VP:'PENDING_VP'}, EDU_ERROR_CODE={};
 export const formContext={goals:[],user:{id:'test',name:'Người soạn',role:'vp'}};
 const useGoalDetails=()=>({loading:false});
 const useEducationPlan=()=>({...formContext,schoolYear:'2026 – 2027',schoolYearId:1,yearOptions:[],staff:[],goals:formContext.goals.map(g=>({...g,schoolYearId:g.schoolYearId ?? (g.schoolYear==='2026 – 2027' ? 1 : 2)}))});
-const useYearPlanAutosave=()=>({label:'Đã lưu',drafts:[],saved:()=>null}), useLeaveGuard=()=>({modal:{}});
+const useYearPlanAutosave=()=>({label:'Đã lưu',unsaved:formContext.dirty,drafts:[],saved:()=>null}), useLeaveGuard=()=>({modal:{}});
 const goalIdsToTicks=(domains,themes)=>({domains,themes});
 const numberGoals=()=>({}), themeScheduleIssue=()=>'', isBlankTheme=()=>false, isBlankBreak=()=>false;
 const Card=({title,num,actions,children,className})=><section className={className}><h2>{num}. {title}</h2>{actions}{children}</section>;
 const ResponsiveToolbar = ({children, ...props}) => <div {...props}>{children}</div>;
 const PageHead=({actions})=><header>{actions}</header>, FoldAllButton=()=>null, Field=({label,children})=><label>{label}{children}</label>, Notice=({children})=><p>{children}</p>;
-const GoalTable=({fixedCells,readOnly,canAssignContents})=> <div data-table="goals" data-fixed={fixedCells} data-locked={readOnly} data-assign={canAssignContents}/>, FilterableGoalTable=GoalTable, ActionsMenu=()=>null, AiThemeContentModal=()=>null, PrevYearTicksModal=()=>null, History=()=>null, Sparkles=()=>null, sendAiFeedback=async()=>null, ThemeEventTable=({fixedFields,readOnly})=> <div data-table="themes" data-fixed={fixedFields} data-locked={readOnly}/>;
+const GoalTable=({fixedCells,readOnly,canAssignContents})=> <div data-table="goals" data-fixed={fixedCells} data-locked={readOnly} data-assign={canAssignContents}/>, FilterableGoalTable=GoalTable, ActionsMenu=()=>null, AiThemeContentModal=()=>null, Sparkles=()=>null, sendAiFeedback=async()=>null, ThemeEventTable=({fixedFields,readOnly})=> <div data-table="themes" data-fixed={fixedFields} data-locked={readOnly}/>;
 const PlanTabs=()=> <div role="tablist"/>, Stepper=()=> <nav data-stepper="true"/>;
 const Download=()=>null, FileDown=()=>null, Save=()=>null, X=()=>null, Upload=()=>null, ArrowLeft=()=>null, ArrowRight=()=>null;
 const canPrincipalPublish=()=>false;
-const ReviewActions=()=>null, VersionHistory=()=> <button data-history="true"/>, yearPlanLines=()=>[], LeaveConfirmModal=()=>null, fmtDate=(v)=>v;
+const ReviewActions=({showSend, can, sendDisabledReason})=>showSend ? <button data-can-send={can.send} title={sendDisabledReason}>Gửi duyệt</button> : null;
+const VersionHistory=()=> <button data-history="true"/>, yearPlanLines=()=>[], LeaveConfirmModal=()=>null, fmtDate=(v)=>v;
 // Như Button thật (@/components/ui/Button): btn + biến thể + cỡ
 const Button = ({variant,size,icon:Icon,loading=false,disabled=false,type='button',className='',children,...rest}) => <button type={type} className={['btn',variant&&'btn--'+variant,size&&'btn--'+size,className].filter(Boolean).join(' ')} disabled={disabled||loading} {...rest}>{Icon && <Icon/>}{children}</button>;
 const Link=({to,children})=><a href={to}>{children}</a>;
@@ -110,24 +113,27 @@ test('thông tin chung nhập trong bảng và các nút dùng cùng kiểu trê
 const detailSource = await readFile(new URL('../../src/pages/education-plan/GoalDetailPage.jsx', import.meta.url), 'utf8');
 const detailStubs = `
 import React, {useState} from 'react';
-const devNow=()=>new Date();
+const devNow=()=>new Date(), todayInput=()=>'2026-11-28';
+import {BLOCKED_TEXT} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 import {planLevel as levelOf, planRoute} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};
 import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 const BranchTemplateEditor=()=>null;
 const TeamSourceReview=()=>null;
-const useParams=()=>({id:'test'}), useNavigate=()=>()=>{}, useLocation=()=>({state:null}), useSearchParams=()=>[new URLSearchParams()];
-const DeadlineBadge=()=>null, ExtendDeadlineButton=()=>null;
+const useParams=()=>({id:'test'}), useNavigate=()=>()=>{}, useLocation=()=>({state:null}), useSearchParams=()=>[new URLSearchParams(detailContext.search)];
+const DeadlineBadge=()=>null, ExtendDeadlineAction=({canExtend})=>canExtend ? <button>Mở hạn</button> : null;
 const ROLE_LABELS={};
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
 const ROLES={VICE_PRINCIPAL:'vp'}, AGE_GROUPS=[], DOMAINS=[], SCHOOL_SCOPE='Toàn trường', EDU_STATUS={DRAFT:'DRAFT',EDITING:'EDITING',APPROVED:'APPROVED'};
 const isEduVicePrincipal=(u)=>u?.role===ROLES.VICE_PRINCIPAL, canPrincipalPublish=()=>false;
 const plan={id:'test',schoolYearId:1,title:'Kế hoạch thử',status:'DRAFT',domains:[],themes:[],permissions:{canEdit:true}};
-export const detailContext={schoolYearId:1,requested:null,goals:[plan]};
+export const detailContext={schoolYearId:1,requested:null,goals:[plan],search:''};
 const useGoalDetails=()=>({loading:false});const useEducationPlan=()=>({...detailContext,themes:[],user:{id:'vp',role:'vp'},staff:[]});
 const goalIdsToTicks=(domains,themes)=>({domains,themes}), numberGoals=()=>({}), chainOf=()=>[], currentPlanInYear=()=>null;
 const Card=({title,num,children})=><section><h2>{num}. {title}</h2>{children}</section>;
 const ResponsiveToolbar = ({children, ...props}) => <div {...props}>{children}</div>;
-const PageHead=({actions})=><header>{actions}</header>, FoldAllButton=()=>null, VersionBadge=()=>null, YearPlanVersionPanel=()=>null, ReviewHistory=()=>null, ReviewActions=()=>null, RejectedNotice=()=>null;
+const PageHead=({actions})=><header>{actions}</header>, FoldAllButton=()=>null, VersionBadge=()=>null, YearPlanVersionPanel=()=>null, ReviewHistory=()=>null, RejectedNotice=()=>null;
+const ReviewActions=({showSend, can, sendDisabledReason})=>showSend ? <button data-can-send={can.send} title={sendDisabledReason}>Gửi duyệt</button> : null;
+const Notice=({children})=><p>{children}</p>;
 const GoalTable=()=> <div data-table="goals"/>, ThemeEventTable=()=> <div data-table="themes"/>, PlanTabs=()=> <div role="tablist"/>;
 const Copy=()=>null, FileDown=()=>null, Pencil=()=>null, Trash2=()=>null, ArrowLeft=()=>null, fmtDate=()=> '—';
 const Link=({to,children,...props})=><a href={to} data-back-to={props.state?.backTo} data-replace={props.replace ? 'true' : 'false'} className={props.className}>{children}</a>;
@@ -167,6 +173,54 @@ test('chi tiết qua liên kết trực tiếp không hiển thị kế hoạch 
   }
 });
 
+test('chi tiết năm và tổ mở từ Kế hoạch quá hạn chỉ hiện Mở hạn theo quyền backend', () => {
+  const before = { ...detailContext };
+  try {
+    detailContext.search = 'overdue=1';
+    for (const planLevel of ['SCHOOL_YEAR', 'TEAM']) {
+      detailContext.requested = { ...before.goals[0], planLevel, timeLock: { canUnlock: true } };
+      const render = () => renderToStaticMarkup(React.createElement(GoalDetailPage, { planLevel }));
+      assert.match(render(), /<button>Mở hạn<\/button>/);
+      assert.doesNotMatch(render(), /\/edit|Xuất file/);
+      detailContext.requested = { ...detailContext.requested, timeLock: { canUnlock: false } };
+      assert.doesNotMatch(render(), /<button>Mở hạn<\/button>/);
+    }
+  } finally {
+    Object.assign(detailContext, before);
+  }
+});
+
+test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt báo quá hạn', () => {
+  const formBefore = { ...formContext };
+  const detailBefore = { ...detailContext };
+  try {
+    for (const planLevel of ['SCHOOL_YEAR', 'TEAM']) {
+      const draft = {
+        ...detailBefore.goals[0],
+        planLevel,
+        schoolYear: '2026 – 2027',
+        ageGroupId: 'ag-5',
+        permissions: { canEdit: true, canSubmit: false },
+        timeLock: { timeLocked: true, deadlineState: 'OVERDUE' },
+      };
+      Object.assign(formContext, { editId: draft.id, goals: [draft], dirty: true });
+      detailContext.goals = [draft];
+      const form = renderToStaticMarkup(React.createElement(GoalFormPage, { planLevel }));
+      const detail = renderToStaticMarkup(React.createElement(GoalDetailPage, { planLevel }));
+      assert.match(form, /<button[^>]*title="Lưu \(Ctrl\+S\)"[^>]*> Lưu<\/button>/);
+      assert.doesNotMatch(form, /<button[^>]*disabled=""[^>]*title="Lưu \(Ctrl\+S\)"/);
+      assert.match(detail, /\/edit"[^>]*> Chỉnh sửa<\/a>/);
+      for (const html of [form, detail]) {
+        assert.match(html, /data-can-send="false" title="Kế hoạch đã quá hạn[^"]*">Gửi duyệt<\/button>/);
+      }
+    }
+  } finally {
+    Object.keys(formContext).forEach((key) => delete formContext[key]);
+    Object.assign(formContext, formBefore);
+    Object.assign(detailContext, detailBefore);
+  }
+});
+
 test('PHT can open and edit the annual review form before duration API rollout, without pretending save is available', () => {
   const old = formContext.eduConfig;
   try {
@@ -194,6 +248,19 @@ test('annual form imports annual plans instead of team plans', () => {
   assert.match(html, /id="author"[^>]*readonly=""/);
   assert.doesNotMatch(html, /id="title"[^>]*readonly=""/);
   assert.doesNotMatch(html, /id="desc"[^>]*readonly=""/);
+});
+
+test('annual creation only offers groups configured for the selected year', () => {
+  const before = { ...formContext };
+  try {
+    formContext.yearAgeGroups = [{ code: 'ag-5', name: 'Nhóm lớn của năm học' }];
+    const html = renderToStaticMarkup(React.createElement(GoalFormPage, { planLevel: 'SCHOOL_YEAR' }));
+    assert.match(html, /<option value="ag-5">Nhóm lớn của năm học/);
+    assert.doesNotMatch(html, /<option value="ag-4"/);
+  } finally {
+    delete formContext.yearAgeGroups;
+    Object.assign(formContext, before);
+  }
 });
 
 test('TEAM edit locks all general information and scopes fixed colors to edit tables', () => {
@@ -298,6 +365,7 @@ test('annual failed submit provides actionable error links while import actions 
       ['Lấy kế hoạch năm', 'Lấy từ Chương trình của Bộ', 'Nhập file'],
     );
     menu.props.items.forEach((item) => assert.equal(typeof item.onClick, 'function'));
+    assert.equal(menu.props.items[0].disabled, true);
     assert.equal(menu.props.items[1].disabled, true);
     const review = annualNodes(tree).find((node) => typeof node.props.beforeOpen === 'function');
     assert.equal(review.props.beforeOpen('submit'), false);

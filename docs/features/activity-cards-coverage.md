@@ -21,7 +21,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Ô gõ tay: chip đỏ "Chưa gắn MT" + nút "Gán mục tiêu" (đổi tên từ "Tạo thẻ từ hoạt động này", Tiền 14/11/2026). Trang Kế hoạch tuần: thẻ thêm vào kế hoạch chủ đề (lưu chủ đề
   ngay), ô trỏ tới thẻ, tuần lưu khi bấm Lưu. Trang ngày (sửa theo hồ sơ): thẻ lưu kèm `day.content.week.cards`, nhãn "Bổ sung theo
   kế hoạch giáo dục ngày".
-- Dòng tổng dưới bảng: lượt xếp, MT tuần phủ, ô gõ tay chưa MT, MT cả chủ đề đã phủ/tổng, MT còn thiếu (link tab Bảng phủ MT).
+- Dòng tổng dưới bảng: lượt xếp, MT tuần phủ, ô gõ tay chưa MT, MT cả chủ đề đã phủ/tổng, MT còn thiếu: mỗi số MT là link xanh mở chi tiết MT (lĩnh vực, câu MT, nội dung) (Tiền 06/12/2026, thay link sang tab Bảng phủ MT).
 
 ## Tab "Bảng phủ MT" (`CoverageTab`, `?tab=coverage` của trang kế hoạch chủ đề)
 
@@ -36,9 +36,9 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Tab "Kế hoạch tuần" sửa được khi kế hoạch giáo dục chủ đề chứa chủ đề đã ban hành, kế hoạch giáo dục ngày còn sửa được và trước ngày bắt đầu chủ đề;
   ngoài khoảng đó chỉ xem. Lưu cùng nút Lưu của giáo án ngày (khóa `week` của `day`, chỉ khi khác bản theo kỳ).
 - Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
-- Mỗi ngày: dòng "MT trong ngày" (chip MT); mục có hoạt động gõ tay có chip "chưa gắn MT"; ô a) còn trống được điền sẵn
+- Mỗi ngày: dòng "MT trong ngày" (chip MT); ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
-- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`).
+- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
 
 ## Kế hoạch giáo dục chủ đề (`ClassPlanPage`)
 
@@ -46,8 +46,28 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 - Tiền 13/11/2026 (nhập nhanh thẻ hoạt động): đầu phần I hiện dòng đếm xám "N mục tiêu · M chưa có hoạt động". Thẻ mới tích sẵn mọi nội dung của MT đang đứng (bỏ tích được), mặc định loại giờ vừa dùng ở thẻ trước, Enter ở ô tên là lưu; lưu thiếu thông tin thì con trỏ tới ô lỗi đầu tiên. Ô tên tắt tự điền của trình duyệt (từng bị điền email đăng nhập).
 - **Tiền 25/11/2026 (AI điền thẳng vào bảng, đồng bộ 2 trang):** gợi ý AI không mở hộp riêng. Kế hoạch chủ đề: thẻ hoạt động AI thêm thẳng vào ô MT; giáo án ngày: AI điền thẳng ô "Hoạt động của cô/trẻ". Ô/thẻ AI có ✓ (giữ) / ✗ (bỏ) ở góc dưới bên phải (`AiPick`, reviewUi), ô tiến trình viền xanh (`ga-cell--ai` sẵn có). Đánh dấu chờ chỉ ở màn hình (không ghi vào kế hoạch/giáo án, bỏ `days[].aiSteps`); **Lưu = giữ hết** (lưu xong xóa đánh dấu). Tham khảo RAG hiện dưới thẻ chờ / cạnh nhãn AI của ngày.
-- **Tiền 25/11/2026 (AI): AI không nằm trong menu "Thao tác". Kế hoạch chủ đề: nút riêng "Gợi ý AI cho MT chưa có hoạt động" ở đầu phần I + nút ngôi sao "Gợi ý AI cho MT này" cạnh nút "+" ở từng dòng MT (gọi BE `POST /ai/activities` với 1 MT, kể cả MT đã có hoạt động); bỏ dòng đỏ "N MT chưa có hoạt động giáo dục … nên kế hoạch tuần sẽ không có gợi ý". Giáo án ngày: nút riêng "AI gợi ý tiến trình giờ học" (`POST /ai/lesson-steps`) và "Sửa theo yêu cầu (AI)" cạnh menu Thao tác. Nút đang chạy khóa + spinner (`Button loading`).**
+- **Tiền 25/11/2026 (AI): AI không nằm trong menu "Thao tác". Kế hoạch chủ đề: nút riêng "Gợi ý AI cho MT chưa có hoạt động" ở đầu phần I + nút ngôi sao "Gợi ý AI cho MT này" cạnh nút "+" ở từng dòng MT (gọi BE `POST /ai/activities` với 1 MT, kể cả MT đã có hoạt động); bỏ dòng đỏ "N MT chưa có hoạt động giáo dục … nên kế hoạch tuần sẽ không có gợi ý". Giáo án ngày: nút riêng "AI gợi ý tiến trình giờ học" (`POST /ai/lesson-steps`) cạnh menu Thao tác ("Sửa theo yêu cầu (AI)" đã bỏ 08/12/2026). Nút đang chạy khóa + spinner (`Button loading`).**
+- **Tiền 06/12/2026 (gọn hàng nút kế hoạch chủ đề):** một hàng duy nhất trên bảng mục tiêu: bên trái chữ đỏ "<MT…> chưa thuộc chủ đề nào của lớp." (BE:EDU-121 (2)); bên phải menu "Mục tiêu" (Tùy chọn mục tiêu, Khôi phục mặc định — hỏi xác nhận bằng hộp thoại; bỏ chip "Đã tùy chỉnh") và menu "AI" (Gợi ý hoạt động cho nội dung chưa có, Viết lại nội dung), thay 4 nút rời.
+- **Tiền 28/11/2026 (BE:EDU-114/115, thay phần nút kế hoạch chủ đề ở dòng 25/11):** nút gợi ý hoạt động đổi thành "Gợi ý hoạt động cho nội dung chưa có" (gửi các dòng nội dung chưa có thẻ), ngôi sao ở dòng MT gửi mọi dòng của MT; MT không có nội dung thì bỏ qua; thẻ gắn đúng dòng AI trả. Thêm "Viết lại nội dung (AI)" (mọi MT), nút ngôi sao dưới ô Nội dung (cả MT) và ở từng dòng khi MT có nhiều dòng: hộp "Tình hình lớp" (không bắt buộc, không ghi tên trẻ) nêu trước thẻ sẽ bị xóa; nội dung mới thay nội dung cũ thành nháp ✓/✗, ✗ trả lại dòng và thẻ cũ, Lưu thì giữ bản AI.
 - **Tiền 25/11/2026: bỏ ô gõ nhanh, "Gõ nhanh: loại giờ" và "Lấy hoạt động năm trước" (xóa `ImportActivitiesModal`, `activityImport.mjs`); thêm hoạt động chỉ qua nút "+" (hộp đầy đủ); giữ "Gợi ý hoạt động (AI)". Hai dòng 13/11 dưới đây còn để tra lịch sử.**
 - Tiền 13/11/2026 (phần 4): ô "Gõ tên hoạt động, Enter" ở mỗi dòng MT dùng "Loại giờ khi gõ nhanh" ở đầu phần I (chưa chọn ⇒ mở hộp đầy đủ, điền sẵn tên). "Lấy hoạt động năm trước": kế hoạch chủ đề đã ban hành của lớp mình ở các năm trước, cùng tên chủ đề, theo phạm vi BE trả; ghép MT/nội dung theo câu chữ (`models/education-plan/activityImport.mjs`), thẻ không ghép được thì báo. "Gợi ý hoạt động (AI)": mở rộng EDU-20 PROPOSED, chỉ `services/education-plan/mock/activityAiMock.js` (BE chưa có API, không gọi HTTP), hộp duyệt Dùng/Bỏ từng gợi ý, "Dùng tất cả".
 - Tiền 13/11/2026 (gọn trang): menu "Lấy / gợi ý hoạt động" (Lấy năm trước, Gợi ý AI) ở trái hàng nút, đặt bằng portal vào chỗ trang cấp (`toolsTarget`); đầu phần I còn menu "Mục tiêu" (Tùy chọn / Khôi phục) và "Gõ nhanh: loại giờ"; cảnh báo MT chưa có hoạt động ghi số + 5 MT đầu (đủ danh sách ở title); mỗi dòng: ô gõ nhanh + nút "+" mở hộp đầy đủ; thẻ tên một dòng.
 - Tiền 13/11/2026 (đồng bộ trang): bỏ "Kiểu hiển thị" (dạng cây) ở kế hoạch chủ đề. Tab Bảng phủ MT: thẻ "Bảng phủ mục tiêu" thu gọn được (theo "Thu gọn tất cả"), dòng đếm "Đã phủ x/y mục tiêu" ở đầu thẻ, ô "Lọc mục tiêu" trong thẻ (không ở hàng lọc trang). Kế hoạch ngày: menu "Lấy / gợi ý" (Lấy từ kế hoạch tuần, Dùng lại bài đã soạn, AI gợi ý tiến trình) ở trái hàng nút cạnh "Dạy học ngày này"; "III. Học liệu theo mục hoạt động" thu gọn được.
+- **Tiền 06/12/2026 (BE:EDU-114, bấm gợi ý lại):** gửi kèm tên thẻ đã có của từng MT (`existing`) để AI không lặp; bấm ngôi sao của một MT khi MT đó còn thẻ AI chưa ✓/✗ thì bỏ các thẻ nháp đó và thay bằng lượt mới.
+- **Tiền 08/12/2026 (BE:EDU-115):** ô "Tình hình lớp" trong hộp AI viết lại nội dung đổi thành "Yêu cầu cho AI (không bắt buộc)", ghi tự do (tình hình lớp, rút gọn, đổi đồ dùng…). API vẫn gửi trường `situation`; BE đưa vào prompt với khóa `teacherRequest`.
+
+## Bảng theo dòng nội dung (BE:EDU-114, Tiền 08/12/2026)
+
+- Bảng mục tiêu ở kế hoạch chủ đề kẻ một hàng cho mỗi dòng nội dung; cột TT và Mục tiêu gộp dọc. Mỗi dòng một ô nhập; Enter chèn dòng trống bên dưới; dòng trống cuối ("+ Thêm dòng nội dung") để gõ thêm.
+- Ô Hoạt động của hàng hiện thẻ gắn dòng đó; thẻ gắn nhiều dòng hiện lặp ở mỗi dòng. Hàng "Chung" cuối mục tiêu: thẻ không gắn dòng, nút + và ✨ cả mục tiêu, nút viết lại cả mục tiêu (EDU-115).
+- Mỗi hàng có ✨ viết lại dòng (EDU-115), + thêm thẻ (chọn sẵn dòng đó), ✨ gợi ý hoạt động chỉ cho dòng đó.
+- Mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI" (không bắt buộc); FE gửi kèm `classId` để BE che tên trẻ.
+- Sửa chữ làm dời chỉ số dòng ⇒ ref thẻ dời theo; xóa hết chữ một dòng ⇒ thẻ mất ref tới dòng đó (về "Chung" nếu không còn dòng nào).
+- Bản in / xuất file giữ mẫu cũ.
+- **Tiền 08/12/2026 (BE:EDU-115):** bỏ mục "Viết lại nội dung" cho cả chủ đề khỏi menu AI đầu bảng; menu AI chỉ còn "Gợi ý hoạt động cho nội dung chưa có". Viết lại chỉ theo mục tiêu (✨ hàng "Chung") hoặc từng dòng.
+- **Tiền 08/12/2026 (BE:EDU-78, thay "bỏ bằng nhãn MT ×" 13/11):** nhãn MT dưới ô kế hoạch tuần không còn ×; bấm mã MT mở chi tiết MT; "Chưa gắn MT" đưa con trỏ tới ô chọn hoạt động. Xóa chữ hoạt động trong ô ⇒ MT của nó tự bỏ; sửa chữ khác tên thẻ ⇒ mất MT tới khi khớp lại.
+- **Tiền 08/12/2026 (BE:EDU-78):** hoạt động chọn từ thẻ chưa gắn MT ⇒ cạnh "Chưa gắn MT" có nút "Gán mục tiêu" mở hộp sửa thẻ đó; lưu vào kế hoạch chủ đề (khóa ⇒ báo), thẻ bổ sung của hồ sơ sửa trong bản tuần.
+- **Tiền 08/12/2026 (sửa):** nhãn "Chưa gắn MT" ghi kèm tên hoạt động/dòng (vd. "Chưa gắn MT · Hát bài Lý cây xanh"); mỗi dòng gõ tay chưa ứng với hoạt động nào có nhãn + "Gán mục tiêu" riêng (cả khi ô đã có hoạt động khác). Thẻ đã chọn mà không còn trong kế hoạch chủ đề ⇒ "Gán mục tiêu" mở hộp tạo thẻ mới (tên điền sẵn) thay lượt cũ. Tạo thẻ từ ô giữ các hoạt động khác của ô.
+- **Tiền 08/12/2026 (chốt lại, thay hai dòng trên về nhãn dưới ô):** ô kế hoạch tuần mỗi dòng một ô nhập (Enter chèn dòng, dòng trống cuối "+ Thêm dòng"); MT của dòng ở cuối dòng. Dòng chưa có MT ⇒ nút ngắn "Gán" mở ô chọn: thẻ cùng loại giờ / Khác (giữ chữ, lượt xếp nhớ `line`), "Gắn mục tiêu cho hoạt động đang chọn…" (sửa thẻ; thẻ không còn ⇒ tạo thẻ mới thay lượt cũ), "+ Tạo thẻ mới từ dòng này…". Không còn nhãn/nút "Chưa gắn MT", "Gán mục tiêu" dưới ô.
+- **Tiền 08/12/2026:** kế hoạch ngày bỏ thông báo "Có hoạt động chưa gắn MT" ở từng mục; gắn MT ở dòng của kế hoạch tuần ("Gán mục tiêu").
+- **Tiền 08/12/2026 (BE:EDU-95):** kế hoạch ngày: mã MT ("MT trong ngày" và dưới từng mục) bấm xem chi tiết MT. "Sửa theo yêu cầu (AI)" đã bỏ hẳn (Tiền 08/12/2026). Nút "AI gợi ý" của từng mục mở hộp "Yêu cầu cho AI" (không bắt buộc).

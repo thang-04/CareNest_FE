@@ -11,16 +11,15 @@ rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-
 - **Kho + dòng gắn** (EDU-82): tệp/link lưu một lần; giáo án ngày giữ dòng gắn theo mục `ngày#hoc|ngoai_troi|goc|chieu`
   (EDU-81). Một mục tối đa 20 học liệu, không gắn trùng; chỉ gắn học liệu trong kho của mình.
 - **Mục III giáo án ngày** (`components/education-plan/DayResources.jsx`): mỗi mục một nút **"+ Thêm học liệu"** (tắt khi đủ 20)
-  mở hộp gộp `ResourcePickerModal.jsx`: tìm, lọc chủ đề đã dạy và nhóm tuổi (mặc định nhóm tuổi của lớp), Gợi ý / Tất cả
-  (`aria-pressed`), nhãn "Cùng MT" / "Cùng chủ đề · <năm>", "Đã gắn" (không chọn được), 50 dòng + "Xem thêm"; phía dưới
-  Tải lên và Dán link; kho trống ⇒ trạng thái trống kèm 2 thao tác đó. Học liệu đã gắn là thẻ `file-row` trong `SortableList`
+  mở hộp gộp `ResourcePickerModal.jsx`: một ô chọn "Cách thêm" gom mọi lựa chọn (Gợi ý từ kho của tôi / Tất cả học liệu trong kho của tôi / Tải tệp lên / Dán link, Tiền 30/11/2026), chế độ kho có tìm theo tên và lọc chủ đề đã dạy; luôn lọc theo nhóm tuổi của lớp, không có ô chọn nhóm tuổi (BE:EDU-87, Tiền 30/11/2026), nhãn "Cùng MT" / "Cùng chủ đề · <năm>", "Đã gắn" (không chọn được), 50 dòng + "Xem thêm"; nút "Gắn vào mục này" chỉ hiện ở chế độ kho; kho trống ⇒ trạng thái trống chỉ sang Tải tệp lên / Dán link ở ô Cách thêm. Học liệu đã gắn là thẻ `file-row` trong `SortableList`
   (kéo + nút lên/xuống, lỗi 7136 khi danh sách đã đổi), menu Xem / Gỡ khỏi mục; chỉ xem khi giáo án không sửa được.
 - **Nhãn** (EDU-87): học liệu thêm/gắn từ mục tự mang nhãn chủ đề của ngày (kèm năm học) + MT của mục, gắn với dòng gắn
   (gỡ là mất); nhãn thêm tay ở trang Kho chỉ bỏ bằng tay. BE xếp Cùng MT (id hoặc mã Bộ) → Cùng chủ đề (id hoặc tên, mọi năm).
 - **Dán link** (EDU-83, `ResourceLinkForm.jsx`): chỉ https YouTube (chuẩn hóa `watch?v=<id>`) và Google Drive/Docs.
 - **Trang Kho** `/education/resources` (`pages/education-plan/ResourceLibraryPage.jsx`): nhóm theo chủ đề đã dạy + năm học
   ("Chưa ghi chủ đề" cuối), tìm, lọc chủ đề / loại / nhóm tuổi. Menu: Xem, Đổi tên, Sửa nhãn (`ResourceTagsModal.jsx`:
-  nhóm tuổi, chủ đề, MT; nhãn tự thêm không bỏ được), Nơi đang dùng, Xóa vĩnh viễn.
+  nhóm tuổi, chủ đề, MT; nhãn tự thêm không bỏ được), Nơi đang dùng, Xóa vĩnh viễn. Tổ trưởng / giáo viên: nhóm tuổi cố định theo nhóm
+  được giao / nhóm của lớp đang dạy, hiện dạng chữ (BE:EDU-98, Tiền 29/11/2026).
 - **Xóa / đổi tên** (EDU-85, EDU-88): gọi `usages` trước. Bị khóa (gắn giáo án Chờ duyệt, hoặc đã ban hành mà ngày dạy là
   hôm nay hoặc chưa tới) ⇒ thông báo chặn nêu lớp – ngày – mục và "Xóa được từ dd/mm/yyyy" / "sau khi giáo án được duyệt
   hoặc trả lại"; không khóa mà đang dùng ⇒ xác nhận kèm danh sách, xóa là gỡ khỏi mọi giáo án (trạng thái giáo án giữ nguyên).

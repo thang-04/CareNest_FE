@@ -12,14 +12,7 @@ import {
   Send,
   XCircle,
 } from '@/components/ui/icons';
-import {
-  Breadcrumb,
-  EmptyState as SharedEmptyState,
-  FileUploader,
-  Modal as SharedModal,
-  SignaturePicker,
-  Stepper as SharedStepper,
-} from '@/components';
+import { Breadcrumb, EmptyState as SharedEmptyState, FileUploader, Modal as SharedModal, Stepper as SharedStepper } from '@/components';
 import { StatusBadge, createStatusBadge } from '@/components/ui/StatusBadge';
 import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { formatDate, formatFileSize } from '@/utils/format';
@@ -31,7 +24,7 @@ import { reviewHistoryItem } from '@/models/education-plan/reviewHistory.mjs';
 
 /*
  * Thin wrappers that keep the lesson-plan screens on the shared components and classes of
- * DESIGN.md (Breadcrumb, card, Stepper, Modal, alert, StatusBadge, SignaturePicker, FileUploader).
+ * DESIGN.md (Breadcrumb, card, Stepper, Modal, alert, StatusBadge, FileUploader).
  */
 
 const HOME = { label: 'Trang chủ', to: '/' };
@@ -121,7 +114,7 @@ const BaseYearPlanStatusBadge = createStatusBadge(
     REPLACED: ['gray', FileText],
     REJECTED: ['red', XCircle],
   },
-  { ...EDU_STATUS_LABELS, APPROVED: 'Đã ban hành', REPLACED: 'Đã thay thế' },
+  { ...EDU_STATUS_LABELS, APPROVED: 'Đã ban hành', REPLACED: 'Đã được thay thế' },
 );
 export const YearPlanStatusBadge = ({ status, doc, ...props }) => {
   if (isOverdueDoc({ ...doc, status })) return <OverdueBadge size={props.size} />;
@@ -294,21 +287,6 @@ export function FileItem({ file, onRemove }) {
         </button>
       )}
     </div>
-  );
-}
-
-/**
- * Signature of the current account (shared SignaturePicker with signatures saved per account).
- * value / onChange keep the lesson-plan shape: { type: 'saved', data: imageUrl } | null.
- */
-export function SignatureBox({ value, onChange, invalid }) {
-  return (
-    <SignaturePicker
-      variant="compact"
-      value={value?.data || null}
-      onChange={({ url }) => onChange(url ? { type: 'saved', data: url } : null)}
-      error={invalid ? 'Vui lòng ký xác nhận' : undefined}
-    />
   );
 }
 

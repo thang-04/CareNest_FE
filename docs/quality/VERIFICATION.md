@@ -1,5 +1,57 @@
 # Verification — bằng chứng trước khi báo xong (FE)
 
+## Bộ lọc dự trù cả trường — 30/11/2026
+
+- Nguyên nhân: lối từ cân đối dùng `scope=school`, còn danh sách theo cơ sở chưa truyền `allLabel` cho bộ lọc và màn cả trường thiếu điều khiển đổi phạm vi.
+- Bổ sung Cả trường ở bộ lọc danh sách; màn cả trường có cùng lựa chọn cơ sở, tuần và ngày. Chuyển phạm vi giữ ngữ cảnh ngày/tuần, vào trực tiếp dùng tuần học hiện tại. Tái sử dụng API/tổng BE có sẵn, không đổi quyền hoặc API.
+- 251 test bếp đạt trước khi thêm 2 test render; 7 test scope/navigation/render chạy riêng đều đạt. Render React với fixture kiểm có option Cả trường tại cả hai màn, đúng giá trị đang chọn. Đây không phải UAT browser/live.
+- ESLint source thay đổi, Prettier, Vite build và diff check đạt. Phần sửa này được tách lên nhánh `fix/G94-529-FE-FIX-196-forecast-school-filter` từ `dev` sau khi PR #231 đã merge; live/UAT chưa làm.
+
+## Kiểm nhận lần 2 → cân đối lần 2 — 30/11/2026
+
+- Thêm nút Cân đối lần 2 cạnh lý do BE trả: thiếu cân đối lần 2 hoặc cân đối đã cũ. Hiện cả ở thẻ từng lần và trạng thái cả hai lần chưa mở.
+- Modal xác nhận nêu ngày đang kiểm và cảnh báo nội dung kiểm nhận chưa lưu; xác nhận mở `/menu/nutrition` với đúng `week`, `date`, `round=2`. Chỉ HT/PHT có MENU_MANAGE thấy hành động; không đổi điều kiện kiểm nhận ở BE.
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/kitchen/*.test.mjs tests/menu/day-balance*.test.mjs`: 260/260 đạt, không skip. Bốn ca mới kiểm đúng ngày/tuần/lần, cân đối cũ, blocker khác, quyền và ngày không hợp lệ.
+- ESLint bốn source, Prettier và `npm run build` đạt; `git diff --check` đạt. Chưa xác nhận trình duyệt/live.
+- PR #230 đã merge; phần nút mới được tách từ `dev` tại `e2d542dd` trên nhánh `fix/G94-529-FE-FIX-196-round2-balance-navigation`. Đã chạy lại 260 test trên nhánh này; chưa deploy/UAT live.
+
+## Dự trù cả trường từ cân đối — 30/11/2026
+
+- Kiểm chứng local từ base `45bc8899`, sau đó chuyển sang nhánh PR #230; chưa deploy/UAT live.
+- `npm test`: 2.140 test đạt, 0 lỗi/skip; đã chạy lại trên nhánh PR #230 sau khi đưa thay đổi lên trên commit `5f877533`. Ca mới kiểm tra adapter tổng do BE trả, quyền MENU_MANAGE không mở quyền kho/kiểm nhận, giữ bản đã có, lỗi từng cơ sở và chỉ thử lại phần thiếu.
+- ESLint và Prettier trên 9 source sửa/thêm đạt; `npm run build` đạt. Build còn cảnh báo thư viện Lottie/Vite có sẵn.
+- Lượt full suite đầu phát hiện thiếu hai endpoint mới trong snapshot contract FE; đã đồng bộ đúng endpoint với OpenAPI BE rồi chạy lại toàn bộ đạt. Không sửa hoặc bỏ test.
+- Review độc lập phát hiện callback xác nhận lưu tiếp tục điều hướng sau khi component đã unmount; đã sửa cleanup trả false và chặn cập nhật sau unmount, reviewer kiểm tra lại không còn finding trong phạm vi sửa.
+- Chưa xác nhận UI/runtime trên trình duyệt: Computer Use dừng do Windows browser chưa hỗ trợ URL policy enforcement. Không dùng công cụ khác để vượt chặn; UAT live và in phiếu còn chờ.
+- Thiết kế: [luồng được duyệt](../features/school-forecast-navigation.md). Hai endpoint mới cần BE đi kèm; FE không tự tính tổng nghiệp vụ.
+
+## Đồng bộ nhóm tuổi/khối ở định mức — 30/11/2026
+
+- `npm test`: 2.132/2.132 đạt trên 11 suite; 2 test render danh sách thêm sau lượt suite menu được chạy riêng và đều đạt.
+- Trước PR, fast-forward lên `dev` tại `3b125777`; chạy lại 5 file test API/định mức/render/khối/độ tuổi: 38/38 đạt, build đạt.
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/menu/nutrition-catalog-api.test.mjs tests/menu/nutrition-setup.test.mjs`: 31/31 đạt; có ca thất bại trước bản vá.
+- `npm run test:menu`: 305/305 đạt (trước khi thêm 2 test render danh sách).
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/menu/nutrition-group-list.test.mjs tests/children/age-block-meals.test.mjs tests/children/age-range-class-actions.test.mjs`: 7/7 đạt.
+- ESLint các source sửa và `npm run build`: đạt; còn cảnh báo annotation của mock có sẵn.
+- Phạm vi: source, fixture HTTP và render React; chưa UAT với BE/live, chưa commit/push/deploy. Chi tiết: [incident](../knowledge/incidents/FE-BUG-261130-nutrition-year-groups.md).
+
+## BR bổ sung GEN-01/CP-22/CP-21 — 27/11/2026
+
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/children/*.test.mjs tests/health/*.test.mjs tests/auth/guardian-api.test.mjs tests/auth/vp-children-permissions.test.mjs`: **588/588**, không fail/skip.
+- `node --import ./scripts/register-auth-test-loader.mjs --test tests/auth/*.test.mjs`: **127/127**, không fail/skip. Có test auth trùng lượt trên nên không cộng thành số test duy nhất.
+- ESLint 8 source sửa (childrenPermissions, ParentActivationPage, GuardianPanel, HealthCheckListPage, GrowthReportPage và 3 mock repositories) đạt; `npm run build` đạt, còn cảnh báo Vite/rolldown/lottie có sẵn.
+- Regression đổi theo yêu cầu mới: PHT đọc đợt điểm trường khác nhưng đóng/sửa vẫn 403; bộ lọc tài khoản PH dùng phạm vi xem, từng thao tác dùng child.canManage; báo cáo PHT toàn trường/lọc điểm trường khác. Cả hai nơi cấp lại mật khẩu chỉ báo SMS thành công khi SENT.
+- Contract BE `ParentPasswordResponse` chỉ trả userId/username/smsStatus; không có consumer App cho endpoint quản trị này trong source hiện tại.
+- Không chạy harness wrapper; log native cục bộ trong `../report/br-fe-*.log`. Chưa chạy UI với BE triển khai hoặc gửi SMS thật.
+
+## BR hồ sơ trẻ, sức khỏe và đón trẻ — 27/11/2026
+
+- `npm test` chạy trong PowerShell đạt 2.007/2.007 test, 11 nhóm, không fail/skip. Log cục bộ ở `node_modules/.br-full-tests-complete.log`. Các regression mới kiểm luồng đổi số, gửi mã kích hoạt, thay ảnh, phiếu khám chỉ đọc, khóa nhập khi roster đang tải/lỗi, chọn trẻ tiếp theo và giờ đón.
+- `npm run lint` và `npm run build` đạt. Build có cảnh báo Vite/rolldown/lottie hiện có.
+- Đồng bộ API từ `../be-school-year-scope` bằng lệnh sinh index và route snapshot trực tiếp. `node scripts/check-api-contract.mjs` trả 0 lỗi, 10 cảnh báo về snapshot sibling và API pending đã có.
+- Mở trực tiếp các màn trong trình duyệt bằng dữ liệu demo, sửa lỗi render IntakeField ở Tiếp nhận/Sửa hồ sơ và kiểm tra lại không có page error. Đã chụp 9 màn yêu cầu và thay ảnh vào FR ngày 24/11 và 26/11, giữ toàn bộ phần chữ, kiểm tra ZIP/XML.
+- Plan hoàn tất ở `docs/plans/completed/2026-11-26-br-code-alignment.md`. Commit local.
+
 ## 2026-11-20 — Danh mục nhóm tuổi kế hoạch giáo dục
 
 - Đối chiếu EDU-01/28/54/73 trong bản chuẩn; API config → `SchoolStructureService` → `age_groups`. Không đổi nghiệp vụ/contract/schema.
@@ -242,6 +294,7 @@ Lệnh chuẩn: `node scripts/verify.mjs` — chưa có code (`package.json`) �
 | Bug đã sửa | Output test **fail trước fix** + **pass sau fix** (chưa có test runner ⇒ bước kiểm tay ghi rõ, trình duyệt) |
 | Khớp contract BE | Đối chiếu `BE:docs/api/openapi.yaml` (snapshot BE khóa bằng test) + source DTO BE, dẫn `file:line` |
 | Chạy trên trình duyệt | Bước + kết quả `x/y`, môi trường (BE thật hay mock) |
+| Hộp thoại vừa nội dung (đổi/thêm modal, rà UI) | `node scripts/audit-modal-fit.mjs --url <dev server>` → `audit-modal-fit: đo N hộp, 0 lỗi`; đo trong hộp, không chỉ "trang không tràn ngang" (`UI_CARD.md` luật 19) |
 | AI layer nhất quán | `node scripts/check-ai-layer.mjs` exit 0 |
 
 ## Báo cáo cuối task

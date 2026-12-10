@@ -37,7 +37,7 @@ export function StaffQuickPanel({ userId, classes = [], onClose }) {
           </div>
           <dl className="info-list">
             <dt>Điểm trường</dt>
-            <dd>{campus?.name || '—'}</dd>
+            <dd>{campus?.shortName || campus?.name || '—'}</dd>
             <dt>Lớp chủ nhiệm</dt>
             <dd>{homerooms.length ? homerooms.map((c) => c.name).join(', ') : '—'}</dd>
             <dt>Số điện thoại</dt>

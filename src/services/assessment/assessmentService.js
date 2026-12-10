@@ -37,7 +37,7 @@ export const getDevelopmentChildren = async (params, user) => {
     getClasses({ activeYear: true }, user),
     getChildren({ status: 'ACTIVE' }, user),
     getCampusList(params?.schoolYear, user).catch(() => []),
-    getAgeGroups().catch(() => []),
+    getAgeGroups(params?.schoolYear).catch(() => []),
   ]);
   const mine = new Map(classes.filter((c) => isLeader(user) || isClassTeacher(c, user)).map((c) => [c.id, c]));
   return children

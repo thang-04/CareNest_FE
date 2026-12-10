@@ -42,7 +42,7 @@ export const closeSchoolYear = (id, user) => repo.closeSchoolYear(id, user);
 export const deleteSchoolYear = (id, user) => repo.deleteSchoolYear(id, user);
 
 export const getStructure = (filters, user) => repo.getStructure(filters, user);
-export const getAgeGroups = () => repo.getAgeGroups();
+export const getAgeGroups = (schoolYearId) => repo.getAgeGroups(schoolYearId);
 export const getAgeGroupCatalog = () => repo.getAgeGroupCatalog();
 export const saveAgeGroup = (id, form, user, schoolYearId) => repo.saveAgeGroup(id, form, user, schoolYearId);
 export const deleteAgeGroup = (id, user, schoolYearId) => repo.deleteAgeGroup(id, user, schoolYearId);
@@ -119,6 +119,8 @@ export const saveViceAssignment = (schoolYear, userId, form, user) => repo.saveV
 export const getVicePermissions = (userId, user) => repo.getVicePermissions(userId, user);
 
 export const getTeacherAssignments = (filters, user) => repo.getTeacherAssignments(filters, user);
+export const endSubstituteTeacher = (payload, user) => repo.endSubstituteTeacher(payload, user);
+export const getUnavailableSubstitutes = (query, user) => repo.getUnavailableSubstitutes(query, user);
 export const saveClassTeachers = (classId, form, user) => repo.saveClassTeachers(classId, form, user);
 /** GV dạy thay lớp trong khoảng ngày { userId, classroomId, validFrom, validTo }. */
 export const assignSubstituteTeacher = (body, user) => repo.assignSubstituteTeacher(body, user);
@@ -134,7 +136,7 @@ export const saveRolePermissions = (role, payload, user) => repo.saveRolePermiss
 
 /*
  * Tài khoản nhân sự trên BE thật (API tài khoản của dev, G94-60): danh sách phân trang theo phạm vi người xem, tạo kèm
- * phân công, khóa / mở, cấp lại mật khẩu tạm. BE chưa có API sửa hồ sơ / đổi vai trò nên màn không cho làm hai việc đó.
+ * phân công, sửa hồ sơ, đổi vai trò (AUTH-25), khóa / mở, cấp lại mật khẩu tạm.
  */
 export const STAFF_ACCOUNTS_ON_BE = SCHOOL_CONFIG_API;
 export const searchStaffAccounts = ({ role, status, campusId, q, page = 0, size = 10 } = {}) =>
@@ -153,5 +155,6 @@ export const listAllStaffAccounts = async (filters = {}) => {
 };
 export const createStaffAccount = (payload) => beClient.post('/accounts', payload);
 export const updateStaffAccountProfile = (id, payload) => beClient.patch(`/accounts/${id}/profile`, payload);
+export const changeStaffAccountRole = (id, payload) => beClient.put(`/accounts/${id}/staff-role`, payload);
 export const setStaffAccountStatus = (id, status) => beClient.patch(`/accounts/${id}/status`, { status });
 export const resetStaffPassword = (id, temporaryPassword) => beClient.post(`/accounts/${id}/temporary-password`, { temporaryPassword });

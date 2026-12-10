@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { addDish, removeDish, replaceDish, setDayNote, sharedSessions, syncSharedMeals } = await import(
+const { addDish, removeDish, replaceDish, sharedSessions, syncSharedMeals } = await import(
   '@/utils/menu-planning/mealPlanGrid'
 );
 
@@ -63,11 +63,8 @@ test('đồng bộ: đổi và xóa món cũng chép sang khối kia', () => {
   assert.deepEqual(dishIds(removed, 'NURSERY', 'LUNCH'), ['2']);
 });
 
-test('đồng bộ: bữa chỉ một khối ăn không chép; sửa không đổi món thì giữ nguyên khối kia', () => {
+test('đồng bộ: bữa chỉ một khối ăn không chép', () => {
   const morning = synced((d) => addDish(d, DAY, 'NURSERY', 'MORNING', { id: 4, name: 'Cháo', type: 'OTHER' }), 'NURSERY');
   assert.deepEqual(dishIds(morning, 'KINDERGARTEN', 'MORNING'), []);
   assert.deepEqual(dishIds(morning, 'KINDERGARTEN', 'LUNCH'), ['1', '2']);
-  const noted = synced((d) => setDayNote(d, DAY, 'ghi chú'), 'NURSERY');
-  assert.deepEqual(noted.days[0].items, draft.days[0].items);
-  assert.equal(noted.days[0].note, 'ghi chú');
 });

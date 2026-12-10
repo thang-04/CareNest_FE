@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ShoppingBasket } from '@/components/ui/icons';
-import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components';
+import { Button, ConfirmationModal, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components';
+import { useAuth } from '@/contexts/AuthContext';
+import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
+import { roundTwoBalanceTarget } from '@/utils/kitchen/freshBalanceNavigation';
 // import { DryIntakeCard } from '@/components/kitchen/DryIntakeCard';
 import { FreshRoundCard } from '@/components/kitchen/FreshRoundCard';
 import { FreshHandlingCard } from '@/components/kitchen/FreshHandlingCard';
@@ -9,19 +13,27 @@ import { useStockCampus } from '@/hooks/kitchen/useDryStock';
 import { useFoodGroupMap, useFreshCheck } from '@/hooks/kitchen/useFreshGoods';
 import { FRESH_ROUND_LABELS } from '@/models/kitchen/kitchenConstants';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
-import { isIsoDate, todayInput } from '@/utils/format';
+import { formatDate, isIsoDate, todayInput } from '@/utils/format';
 import '@/styles/modules/kitchen.css';
 
 /**
- * Kiểm nhận hàng hôm nay trên BE (`/kitchen/fresh-receipts`): hàng tươi hai lần trong ngày — lần 1 so bản dự trù, lần 2 so
+ * Kiểm nhận hàng tươi trên BE (`/kitchen/fresh-receipts`): hàng tươi hai lần trong ngày — lần 1 so bản dự trù, lần 2 so
  * bản cân đối lần 2 (xử lý chênh lệch) hoặc suất đã xác nhận — và các đợt hàng khô giao trong ngày (so lượng đặt của bản dự trù). Chọn ngày và điểm trường (?date=&campusId=); lần nào mở được, số cần nhận, quyền ghi đều do BE trả.
  */
 export default function FreshCheckPage() {
   const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const navigate = useGuardedNavigate();
+  const [balanceRequest, setBalanceRequest] = useState(null);
   const campus = useStockCampus();
   const date = isIsoDate(params.get('date')) ? params.get('date') : todayInput();
   const check = useFreshCheck(campus.campusId, date);
   const foodGroups = useFoodGroupMap();
+
+  const balanceAction = (round) => {
+    const target = roundTwoBalanceTarget(round, date, user);
+    return target ? <Button onClick={() => setBalanceRequest({ target, date })}>Cân đối lần 2</Button> : null;
+  };
 
   const setDate = (next) =>
     setParams(
@@ -60,6 +72,7 @@ export default function FreshCheckPage() {
           <section className="card">
             <EmptyState
               title="Chưa có lần kiểm nhận hàng tươi nào mở trong ngày này"
+              action={balanceAction(check.data.rounds.find((round) => round.round === 2))}
               description={
                 <ul className="kb-reasons">
                   {check.data.rounds.map((r) => (
@@ -80,12 +93,14 @@ export default function FreshCheckPage() {
               canManage: check.data.canManage && check.data.editable !== false,
               onSaved: check.setData,
               onStale: () => check.reload({ silent: true }),
+              blockedAction: balanceAction(round),
             };
             // Lần 2 theo cân đối: xử lý chênh lệch thay cho chọn đủ / thiếu / thừa
             return round.handlingRequired ? (
               <FreshHandlingCard
                 key={round.round}
                 {...common}
+                groupOfFood={foodGroups}
                 campusName={campus.campuses?.find((c) => String(c.id) === String(campus.campusId))?.name}
               />
             ) : (
@@ -111,7 +126,7 @@ export default function FreshCheckPage() {
     <div className="page">
       <PageHeader
         crumbs={kitchenCrumbs(KITCHEN_PAGES.freshReceipts)}
-        title="Kiểm nhận hàng hôm nay"
+        title="Kiểm nhận hàng tươi"
         readOnly={!!check.data && !check.data.canManage}
       />
       <div className="kb-toolbar">
@@ -126,6 +141,18 @@ export default function FreshCheckPage() {
         )}
       </div>
       {body}
+      <ConfirmationModal
+        open={!!balanceRequest}
+        title="Chuyển sang cân đối lần 2?"
+        message={`Mở cân đối khẩu phần lần 2 ngày ${formatDate(balanceRequest?.date || date)} cho cả trường. Phần kiểm nhận đang nhập chưa lưu sẽ không được giữ khi chuyển màn.`}
+        confirmLabel="Mở cân đối lần 2"
+        onClose={() => setBalanceRequest(null)}
+        onConfirm={() => {
+          const target = balanceRequest.target;
+          setBalanceRequest(null);
+          navigate(target);
+        }}
+      />
     </div>
   );
 }

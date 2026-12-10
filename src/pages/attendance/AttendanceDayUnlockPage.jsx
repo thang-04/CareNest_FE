@@ -3,7 +3,8 @@ import { Info, Lock, RotateCcw, Unlock } from '@/components/ui/icons';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { EmptyState, ErrorState, LoadingState, SkeletonRows, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, SkeletonRows } from '@/components/ui/States';
+import { Button } from '@/components/ui/Button';
 import { Pagination, paginate } from '@/components/ui/Pagination';
 import { FilterMore } from '@/components/ui/FilterMore';
 import { DateInput } from '@/components/form/DateInput';
@@ -90,6 +91,22 @@ export default function AttendanceDayUnlockPage() {
   const ready = selected && day.data?.classId === form.classId && day.data?.date === form.date && !day.loading && !day.error;
   // Không giới hạn giờ mở lại sau giờ chốt (Cần chốt 21/10/2026): ngày đã khóa là mở lại được
   const canReopen = !!day.data?.schoolDay && !!day.data?.baseLocked;
+  // Nút khóa phải nói lý do; đang tải trạng thái lớp thì chỉ khóa tạm, không cần lý do
+  const reopenBlocked = !yearOpen
+    ? 'Năm học đã kết thúc, không mở lại điểm danh.'
+    : !form.classId
+      ? 'Chọn lớp cần mở lại.'
+      : day.error || history.error
+        ? 'Chưa tải được trạng thái lớp. Bấm Thử lại.'
+        : !ready
+          ? null
+          : !day.data.schoolDay
+            ? 'Ngày đã chọn không phải ngày học.'
+            : active
+              ? 'Lớp đang được mở lại cho ngày này.'
+              : !canReopen
+                ? `Chưa đến giờ chốt ${day.data.cutoff}; giáo viên vẫn điểm danh bình thường.`
+                : null;
   const filtered = Object.values(filters).some(Boolean);
   const invalidRange =
     (filters.from && !isIsoDate(filters.from)) ||
@@ -108,6 +125,9 @@ export default function AttendanceDayUnlockPage() {
           (!filters.from || item.date >= filters.from) &&
           (!filters.to || item.date <= filters.to),
       );
+  // Cột Thao tác chỉ có khi còn lần mở lại đang hiệu lực (nút Kết thúc sớm); không thì ẩn cột trống
+  const showActions = shown.some((item) => !item.revokedAt && isAttendanceUnlockActive(item, now));
+  const colCount = showActions ? 7 : 6;
   const currentPage = Math.min(page, Math.max(1, Math.ceil(shown.length / 10)));
   const setFilter = (patch) => {
     setFilters((value) => ({ ...value, ...patch }));
@@ -264,13 +284,16 @@ export default function AttendanceDayUnlockPage() {
               onChange={(event) => set({ reason: event.target.value })}
             />
           </FormField>
-          <button
-            className="btn btn--primary"
+          <Button
+            variant="primary"
             type="submit"
-            disabled={busy || !yearOpen || !ready || !canReopen || !!active || history.loading || !!history.error}
+            icon={Unlock}
+            loading={busy}
+            disabled={!reopenBlocked && (!ready || history.loading)}
+            disabledReason={reopenBlocked || undefined}
           >
-            {busy ? <Spinner small /> : <Unlock size={16} />} Mở lại điểm danh
-          </button>
+            Mở lại điểm danh
+          </Button>
           {form.classId && day.loading && (
             <div className="form-inline__full">
               <LoadingState text="Đang kiểm tra trạng thái lớp..." />
@@ -386,20 +409,20 @@ export default function AttendanceDayUnlockPage() {
               <thead>
                 <tr>
                   <th>Lớp</th>
-                  <th>Ngày điểm danh</th>
+                  <th className="center">Ngày điểm danh</th>
                   <th>Người mở</th>
-                  <th>Lúc mở</th>
+                  <th className="center">Lúc mở</th>
                   <th>Lý do</th>
                   <th className="center">Hiệu lực</th>
-                  <th className="cell--actions">Thao tác</th>
+                  {showActions && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
                 {history.loading ? (
-                  <SkeletonRows rows={3} cols={7} />
+                  <SkeletonRows rows={3} cols={colCount} />
                 ) : !shown.length ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={colCount}>
                       <EmptyState
                         title={filtered ? 'Không có lần mở lại phù hợp' : 'Chưa có lần mở lại'}
                         description="Lịch sử mở lại trong phạm vi của bạn hiển thị tại đây."
@@ -416,9 +439,9 @@ export default function AttendanceDayUnlockPage() {
                           {item.className}
                           {multiCampus && <div className="text-sm muted">{campusLabel(item.campusId)}</div>}
                         </td>
-                        <td className="nowrap">{formatDate(item.date)}</td>
+                        <td className="center nowrap">{formatDate(item.date)}</td>
                         <td>{item.unlockedByName}</td>
-                        <td>{formatDateTime(item.unlockedAt)}</td>
+                        <td className="center">{formatDateTime(item.unlockedAt)}</td>
                         <td>{item.reason || '—'}</td>
                         <td className="center">
                           <StatusBadge
@@ -428,26 +451,28 @@ export default function AttendanceDayUnlockPage() {
                           />
                           {item.revokedByName && <div className="text-xs muted">bởi {item.revokedByName}</div>}
                         </td>
-                        <td className="cell--actions">
-                          {active && (
-                            <RowActions
-                              name={item.className}
-                              menu={[
-                                {
-                                  label: 'Kết thúc sớm',
-                                  icon: Lock,
-                                  danger: true,
-                                  onClick: () => revoke(item),
-                                  confirm: {
-                                    title: 'Kết thúc mở lại điểm danh?',
-                                    message: `${item.className}, ngày ${formatDate(item.date)}: giáo viên không sửa điểm danh được nữa. Lần mở lại vẫn lưu trong lịch sử.`,
-                                    confirmLabel: 'Kết thúc sớm',
+                        {showActions && (
+                          <td className="cell--actions">
+                            {active && (
+                              <RowActions
+                                name={item.className}
+                                menu={[
+                                  {
+                                    label: 'Kết thúc sớm',
+                                    icon: Lock,
+                                    danger: true,
+                                    onClick: () => revoke(item),
+                                    confirm: {
+                                      title: 'Kết thúc mở lại điểm danh?',
+                                      message: `${item.className}, ngày ${formatDate(item.date)}: giáo viên không sửa điểm danh được nữa. Lần mở lại vẫn lưu trong lịch sử.`,
+                                      confirmLabel: 'Kết thúc sớm',
+                                    },
                                   },
-                                },
-                              ]}
-                            />
-                          )}
-                        </td>
+                                ]}
+                              />
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })
@@ -465,7 +490,7 @@ export default function AttendanceDayUnlockPage() {
         title="Mở lại điểm danh cho lớp?"
         message={
           confirming
-            ? `${confirming.className}, ngày ${formatDate(confirming.date)}, mở đến ${formatDateTime(confirming.validUntil)}. Số suất đã xác nhận không tự thay đổi; thay đổi điểm danh cần xác nhận lại.`
+            ? `${confirming.className}, ngày ${formatDate(confirming.date)}, mở đến ${formatDateTime(confirming.validUntil)}. Cô sửa được Có mặt / Vắng; số suất đã xác nhận giữ nguyên.`
             : ''
         }
         confirmLabel="Xác nhận mở lại"

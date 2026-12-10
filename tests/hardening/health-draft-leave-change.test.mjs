@@ -12,6 +12,7 @@ const Link=({to,children})=>React.createElement('a',{href:to},children),useToast
 const FormField=({children,label})=>React.createElement('label',{},label,children);
 const HeartPulse=()=>null,Save=()=>null,ArrowRight=()=>null,Clock=()=>null,CheckCircle2=()=>null,Phone=()=>null,ChevronDown=()=>null,ChevronUp=()=>null;
 const EmptyState=()=>null,ErrorState=()=>null,LoadingState=()=>null,SubmitOverlay=()=>null,TemperatureBadge=()=>null,ChildAvatar=()=>null,HealthObservationBadge=()=>null,ParentNotifyBadge=()=>null,ParentNotifyShortBadge=()=>null,ConfirmationModal=()=>null;
+const TextAreaField=()=>null,Button=()=>null,markDailyHealthMistake=()=>{};
 const useAsync=()=>({data:{entries:[],contacts:[],canRecord:false,...globalThis.healthContextFixture},loading:false,error:null,reload:()=>{}});
 const getDailyHealth=()=>{},notifyDailyHealth=()=>{},PARENT_NOTIFY_ENABLED=false,HEALTH_ACTIONS={},HEALTH_SYMPTOMS={},actionSummary=()=>'',validateDailyHealth=()=>({}),temperatureLevel=()=>null,formatDateTime=x=>x;
 `;

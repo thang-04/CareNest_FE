@@ -14,7 +14,15 @@ import { Card, Field, History, Modal, Notice, fmtDateTime } from '@/components/e
 export const SIGNER_SHORT = { TEAM_LEADER: 'Tổ trưởng', VICE_PRINCIPAL: 'Phó HT', PRINCIPAL: 'Hiệu trưởng' };
 
 /** Lần trả lại gần nhất trong lịch sử (tone 'err'). */
-export const lastRejection = (history) => [...(history || [])].reverse().find((h) => h.tone === 'err') || null;
+// Lần trả lại chỉ còn hiệu lực khi sau đó chưa có gửi duyệt/duyệt/ban hành/tạo phiên bản điều chỉnh; bản điều chỉnh chép lịch sử cũ nên không được hiện lại lời trả lại đã xử lý
+const RESOLVED = /^(SUBMIT|APPROVE|ISSUE|CREATE_VERSION|REVISE|REVISE_FUTURE)$|gửi duyệt|duyệt|ban hành|điều chỉnh/i;
+export const lastRejection = (history) => {
+  const items = history || [];
+  const at = items.findLastIndex((h) => h.tone === 'err');
+  if (at < 0) return null;
+  const resolved = items.slice(at + 1).some((h) => h.tone === 'ok' || RESOLVED.test(h.code || '') || RESOLVED.test(h.action || ''));
+  return resolved ? null : items[at];
+};
 
 /**
  * Nút "Thao tác" mở danh sách thao tác của trang (mục dạng RowMenu). Chỉ gom khi có từ 3 thao tác; tối đa 2 thì hiện
@@ -44,6 +52,7 @@ export function ActionsMenu({ items, className = 'btn btn--sm btn--outline-prima
  *   (sendBlocked, không có quyền) thì bấm vẫn được nhưng chỉ hiện thông báo lý do, không mờ nút.
  * - menu (Tiền 14/11/2026): gom gửi duyệt vào một nút "Thao tác" mở danh sách; menu.before/after là các mục khác của
  *   trang (dạng mục RowMenu) đứng trước/sau theo trình tự thao tác. Trả lại / Duyệt luôn là nút riêng (Tiền 18/11/2026).
+ * - iconOnly (Tiền 06/12/2026): nút Trả lại / Duyệt chỉ hiện biểu tượng (dòng bảng trang Duyệt); chữ ở title, aria-label.
  */
 export function ReviewActions({
   name,
@@ -63,6 +72,7 @@ export function ReviewActions({
   unsaved = false,
   onSave,
   menu = null,
+  iconOnly = false,
 }) {
   const [action, setAction] = useState(null);
   const [blocked, setBlocked] = useState(null);
@@ -165,13 +175,27 @@ export function ReviewActions({
         </button>
       )}
       {can.reject && (
-        <button type="button" className={btn('btn--outline-danger')} onClick={() => open('reject')}>
-          <Undo2 size={16} aria-hidden /> Trả lại
+        <button
+          type="button"
+          className={btn('btn--outline-danger')}
+          title={iconOnly ? titles.reject : undefined}
+          aria-label={iconOnly ? titles.reject : undefined}
+          onClick={() => open('reject')}
+        >
+          <Undo2 size={16} aria-hidden />
+          {!iconOnly && ' Trả lại'}
         </button>
       )}
       {can.approve && (
-        <button type="button" className={btn(variant)} onClick={() => open('approve')}>
-          <Check size={16} aria-hidden /> {approveLabel}
+        <button
+          type="button"
+          className={btn(variant)}
+          title={iconOnly ? titles.approve : undefined}
+          aria-label={iconOnly ? titles.approve : undefined}
+          onClick={() => open('approve')}
+        >
+          <Check size={16} aria-hidden />
+          {!iconOnly && ` ${approveLabel}`}
         </button>
       )}
       {action && (
@@ -291,8 +315,22 @@ export function RagRefLine({ refs = [] }) {
 export function AiPick({ label, onKeep, onDrop }) {
   return (
     <div className="text-right">
-      <Button variant="icon" icon={Check} title="Giữ gợi ý AI" aria-label={`Giữ gợi ý AI – ${label}`} onClick={onKeep} />
-      <Button variant="icon" icon={X} title="Bỏ gợi ý AI" aria-label={`Bỏ gợi ý AI – ${label}`} onClick={onDrop} />
+      <Button
+        variant="icon"
+        className="ga-ai-keep"
+        icon={Check}
+        title="Giữ gợi ý AI"
+        aria-label={`Giữ gợi ý AI – ${label}`}
+        onClick={onKeep}
+      />
+      <Button
+        variant="icon"
+        className="icon-btn--danger ga-ai-drop"
+        icon={X}
+        title="Bỏ gợi ý AI"
+        aria-label={`Bỏ gợi ý AI – ${label}`}
+        onClick={onDrop}
+      />
     </div>
   );
 }

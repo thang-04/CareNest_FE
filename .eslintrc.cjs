@@ -11,7 +11,7 @@ const path = require('path');
 const LAYERS = ['components', 'pages', 'hooks', 'services', 'models', 'utils'];
 const UI_LAYERS = ['components', 'pages', 'hooks'];
 // Thư mục dùng chung ở gốc layer, không phải module nghiệp vụ
-const SHARED_DIRS = new Set(['ui', 'form', 'charts', 'print', 'upload', 'signature', 'asset', 'brand', 'http']);
+const SHARED_DIRS = new Set(['ui', 'form', 'charts', 'print', 'upload', 'asset', 'brand', 'http']);
 
 const MODULES = [
   ...new Set(

@@ -103,10 +103,6 @@ export function DayResources({ user, docKey, date, editable, ageGroupId = null, 
 
   return (
     <Card title="II. Học liệu theo mục hoạt động" collapsed={folded} onToggle={() => setFolded((v) => !v)}>
-      <p className="muted">
-        Ảnh tối đa 5 MB · Video 100 MB · PDF/slide/tệp khác 20 MB · link YouTube, Google Drive. Học liệu thêm ở đây tự vào kho của bạn để
-        dùng lại ở ngày khác, năm sau. Dùng khi bấm "Dạy học ngày này".
-      </p>
       {error.text && !error.section && <Notice>{error.text}</Notice>}
       {DAY_SECTIONS.map((section) => {
         const bound = resourcesOf(items, date, section.key);

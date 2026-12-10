@@ -13,9 +13,8 @@ globalThis.window = new EventTarget();
 const { createAssessmentBeApi } = await import('@/services/assessment/api/assessmentApi');
 const { BE_ERROR_FIELDS } = await import('@/services/http/beErrorFields');
 const { assessmentMockRepository: repo } = await import('@/services/assessment/mock/assessmentMockRepository');
-const { boardCounts, contentError, statusChip, weekDataCells, weekLocked, weekOptionLabel, WEEKLY_COMMENT_MAX } = await import(
-  '@/models/assessment/weeklyComments.mjs'
-);
+const { boardCounts, contentError, statusChip, weekDataCells, weekMealRows, weekLocked, weekOptionLabel, WEEKLY_COMMENT_MAX } =
+  await import('@/models/assessment/weeklyComments.mjs');
 
 const fakeClient = () => {
   const calls = [];
@@ -175,4 +174,29 @@ test('BE giả OBS-29: trong hạn GV viết, gửi, sửa lại bản đã gử
   const pad = (n) => String(n).padStart(2, '0');
   const future = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
   await assert.rejects(() => repo.getWeeklyComments({ classId, weekStart: future }, TEACHER), /chưa bắt đầu/);
+});
+
+test('OBS-29: ăn uống tuần tính mọi bữa của lớp, không chỉ bữa trưa', () => {
+  const data = {
+    presentDays: 5,
+    schoolDays: 5,
+    goalsTotal: 0,
+    flagCount: 0,
+    meals: [
+      { session: 'LUNCH', finished: 4, little: 1, none: 0 },
+      { session: 'AFTERNOON', finished: 4, little: 0, none: 1 },
+    ],
+  };
+  const cell = weekDataCells(data).at(-1);
+  assert.deepEqual([cell.label, cell.value], ['Ăn uống', 'Ăn hết 8/10 bữa']);
+  assert.deepEqual(
+    weekMealRows(data).map((r) => [r.label, r.finished, r.little, r.none]),
+    [
+      ['Bữa trưa', 4, 1, 0],
+      ['Bữa chiều', 4, 0, 1],
+    ],
+  );
+  const empty = { ...data, meals: [{ session: 'LUNCH', finished: 0, little: 0, none: 0 }] };
+  assert.equal(weekDataCells(empty).at(-1).value, '—');
+  assert.deepEqual(weekMealRows(empty), []);
 });

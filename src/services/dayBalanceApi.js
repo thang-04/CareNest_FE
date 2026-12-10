@@ -26,8 +26,10 @@ export const createDayBalanceApi = ({ client = beClient } = {}) => ({
     return withDefaults(await client.get(`/nutrition/day-balances/${date}`, { params: { round } }));
   },
 
-  async preview(date, round, body) {
-    return withDefaults(await client.post(`/nutrition/day-balances/${date}/preview`, body, { params: { round } }));
+  /** `sessions` (tuỳ chọn): chỉ chấm dinh dưỡng các bữa này (NUT-38); gửi dạng `LUNCH,AFTERNOON` để Spring đọc thành danh sách. */
+  async preview(date, round, body, sessions) {
+    const params = { round, ...(sessions?.length ? { sessions: sessions.join(',') } : {}) };
+    return withDefaults(await client.post(`/nutrition/day-balances/${date}/preview`, body, { params }));
   },
 
   async save(date, round, body) {

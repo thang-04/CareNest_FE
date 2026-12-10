@@ -2,6 +2,7 @@ import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { classFilterPath, ClassPageEmpty, docReview, useClassPlanContext } from '@/components/education-plan/planUi';
+import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { Card, DocAvailabilityBadge, EduStatusBadge, EmptyCard, FoldAllButton, PageHead } from '@/components/education-plan/eduUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
@@ -15,13 +16,16 @@ import {
   DAY_SECTIONS,
   ddmm,
   isEditableStatus,
+  draftedDayCount,
   semesterChoices,
   themeBranchGroups,
   todayIso,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
-import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
+import { BLOCKED_TEXT, dayComposeText } from '@/models/education-plan/deadline.mjs';
+import { Button } from '@/components/ui/Button';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
+import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
 import { WeekPlanInner } from '@/pages/education-plan/WeekPlanPage';
 
 /** Đường dẫn cũ /education/class/:classId/weeks/:weekStart/days ⇒ trang Kế hoạch giáo dục ngày của tuần đó. */
@@ -45,16 +49,21 @@ export default function DayPlansPage() {
 
 function DayPlansWeek({ classId, params }) {
   const navigate = useNavigate();
+  const { user } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
+  const [issue, setIssue] = useState(null);
   if (ctx.loading) return <LoadingState />;
   const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
+  const leader = ctx.cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   if (!weeks.length)
     return (
       <ClassPageEmpty
-        showAllAges
+        showAllAges={!leader}
+        fixedAgeGroups={leader?.ageGroups}
         crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục ngày' }]}
         title="Kế hoạch giáo dục ngày"
-        classes={ctx.classes}
+        classes={leader?.classes || ctx.classes}
         classId={classId}
         onPick={(id, age) => navigate(classFilterPath('/education/day-plans', id, age))}
         emptyTitle={ctx.cls ? 'Chưa có tuần học' : 'Không tìm thấy lớp'}
@@ -67,7 +76,18 @@ function DayPlansWeek({ classId, params }) {
     weeks.find((w) => String(w.theme.id) === params.get('theme')) ||
     weeks.find((w) => w.start <= today && today <= w.end) ||
     weeks[0];
-  return <WeekPlanInner key={`${classId}/${ctx.yearPlan.id}/${week.start}`} mode="days" classId={classId} weekStart={week.start} dayPage />;
+  const dossierKey = `${classId}/${ctx.yearPlan.id}/${week.theme.id}`;
+  return (
+    <WeekPlanInner
+      key={`${classId}/${ctx.yearPlan.id}/${week.start}`}
+      mode="days"
+      classId={classId}
+      weekStart={week.start}
+      dayPage
+      submissionIssue={issue?.dossierKey === dossierKey ? issue.error : null}
+      onSubmissionIssue={(error) => setIssue(error ? { dossierKey, error } : null)}
+    />
+  );
 }
 
 /**
@@ -77,7 +97,8 @@ function DayPlansWeek({ classId, params }) {
  */
 function DayPlansList({ classId }) {
   const [params] = useSearchParams();
-  const { user, dayPlans, themeDossiers, semesterPackages, actOnClassDoc, eduConfig, pollClassDocs, yearOption } = useEducationPlan();
+  const { user, dayPlans, themeDossiers, semesterPackages, classThemePlans, actOnClassDoc, eduConfig, pollClassDocs, yearOption } =
+    useEducationPlan();
   const [folded, setFolded] = useState(() => new Set());
   // Lỗi BE trả khi gửi kế hoạch giáo dục ngày (7390 mục trống, 7396/7397 MT chưa dạy), theo từng chủ đề
   const [sendErr, setSendErr] = useState({});
@@ -86,6 +107,8 @@ function DayPlansList({ classId }) {
   // Người khác gửi/duyệt/trả lại kế hoạch giáo dục ngày thì trang tự cập nhật
   usePolling(() => pollClassDocs?.().catch(() => {}));
   if (ctx.loading) return <LoadingState />;
+  const leader = cls ? null : fixedAgeScope(user, ctx.classes);
+  if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   const head = (extra = null) => (
     <div className="ga-sticky-head">
       <PageHead
@@ -163,10 +186,19 @@ function DayPlansList({ classId }) {
         const errs = sendErr[t.id] || [];
         const emptyErrs = errs.filter((x) => x.section && x.date);
         const goalErrs = errs.filter((x) => x.goalNo != null);
+        const goalLabels = goalLabelsById(yearPlan.domains);
         const dayDoc = (ws) => dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === ws) || null;
         const savedWeek = (ws) => !!dayDoc(ws);
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
         const showActions = !viewer || themeRows.some((r) => r.type !== 'break' && savedWeek(r.start));
+        // BE:EDU-118: gói học kỳ chưa ban hành ⇒ khóa Soạn giáo án ngày mới, bản đã lưu vẫn mở
+        // EDU-13: chưa lưu kế hoạch giáo dục chủ đề thì chưa soạn được giáo án tuần/ngày của chủ đề
+        const themeSaved = classThemePlans.some((p) => p.classId === classId && p.yearPlanId === yearPlan.id && p.themeId === t.id);
+        const composeBlocked = viewer
+          ? null
+          : themeSaved
+            ? dayComposeText(dossier, choices.find((c) => c.themeIds.includes(String(t.id)))?.semesterNo)
+            : 'Bấm Soạn ở kế hoạch giáo dục chủ đề, nhập rồi Lưu trước khi soạn kế hoạch ngày.';
         return (
           <Card
             key={t.id}
@@ -186,7 +218,7 @@ function DayPlansList({ classId }) {
                 ) : (
                   !viewer && <DocAvailabilityBadge status="NOT_DRAFTED" />
                 )}
-                {/* Thẻ chủ đề chỉ để GVCN gửi duyệt; duyệt/trả lại ở trang xem giáo án ngày, nơi thấy nội dung (EDU-93) */}
+                {/* Thẻ chủ đề chỉ để GV phụ trách chính gửi duyệt; duyệt/trả lại ở trang xem giáo án ngày, nơi thấy nội dung (EDU-93) */}
                 {review && (review.can.send || (canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT)) && (
                   <ReviewActions
                     name={`kế hoạch giáo dục ngày ${t.name}`}
@@ -207,9 +239,14 @@ function DayPlansList({ classId }) {
             }
           >
             <div className="card__body">
+              {composeBlocked && themeRows.some((r) => r.type !== 'break' && !savedWeek(r.start)) && (
+                <p className="muted text-sm" role="status">
+                  {composeBlocked}
+                </p>
+              )}
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
-                  MT chưa được dạy ngày nào: {goalErrs.map((g) => `MT${g.goalNo}`).join(', ')}
+                  MT chưa được dạy ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
                 </p>
               )}
               {emptyErrs.length > 0 && (
@@ -269,15 +306,22 @@ function DayPlansList({ classId }) {
                         <td className="cell--fixed">
                           <div className="ga-goal-table__pad">
                             Tuần {r.no}: {ddmm(r.start)} → {ddmm(r.end)}
+                            {saved && <div className="muted text-sm">{draftedDayCount(saved, r.offDays)} ngày đã soạn</div>}
                           </div>
                         </td>
                         {showActions && (
                           <td className="center cell--actions">
                             <div className="ga-goal-table__pad">
-                              {(saved || !viewer) && (
-                                <Link className="btn btn--outline-primary btn--sm" to={dayUrl(r.start)}>
-                                  <Icon size={16} aria-hidden /> {label}
-                                </Link>
+                              {!saved && composeBlocked ? (
+                                <Button variant="outline-primary" size="sm" icon={Plus} disabledReason={composeBlocked}>
+                                  Soạn
+                                </Button>
+                              ) : (
+                                (saved || !viewer) && (
+                                  <Link className="btn btn--outline-primary btn--sm" to={dayUrl(r.start)}>
+                                    <Icon size={16} aria-hidden /> {label}
+                                  </Link>
+                                )
                               )}
                             </div>
                           </td>

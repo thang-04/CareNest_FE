@@ -4,17 +4,28 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, RotateCcw } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
-import { AGE_GROUPS, EDU_STATUS, allGoalItems, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, EDU_STATUS, allGoalItems, ageRangeKey, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
+import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
+import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { Card, EmptyState, PageHead, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
 import { StatCard } from '@/components/ui/StatCard';
 import { SearchSubmit } from '@/components/ui/SearchSubmit';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { versionOf } from '@/models/education-plan/planVersions.mjs';
+import {
+  DEFAULT_VERSION_VIEW,
+  OLD_FETCH_SIZE,
+  VERSION_VIEW,
+  VERSION_VIEW_OPTIONS,
+  currentOnlyOf,
+  pageSlice,
+} from '@/models/education-plan/versionView.mjs';
+import { FilterSelect } from '@/components/education-plan/planUi';
 import { useAsync } from '@/hooks/useAsync';
 import { usePolling } from '@/hooks/usePolling';
 import { LoadingState, ErrorState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
-import { getGoalPage, getGoalStats, getReviewQueue } from '@/services/education-plan/educationPlanService';
+import { getGoalPage, getGoalStats, getPlanYearAgeGroups, getReviewQueue } from '@/services/education-plan/educationPlanService';
 import { isReviewTurn } from '@/models/education-plan/reviewTurn.mjs';
 import { Button } from '@/components';
 import { DEFAULT_WORKFLOW_POLICY } from '@/models/education-plan/eduConfig';
@@ -25,7 +36,7 @@ const ageName = (id) => AGE_GROUPS.find((a) => a.id === id)?.name || '—';
 
 /** Người soạn kế hoạch (chỉ người này sửa khi còn nháp) và người gửi Phó HT duyệt. */
 function Owner({ plan }) {
-  const o = plan.owner || (plan.createdBy ? { name: plan.createdBy } : null);
+  const o = plan.lastAuthor || plan.owner || (plan.createdBy ? { name: plan.createdBy } : null);
   return (
     <div className="text-xs">
       <div>{o ? `${o.name}${o.title ? ` (${o.title})` : ''}` : '—'}</div>
@@ -44,10 +55,12 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   const basePath = planRoute({ planLevel });
   const pageLabel = annual ? 'Kế hoạch năm học' : 'Kế hoạch giáo dục tổ';
   const { schoolYearId, yearOption, role, user, eduConfig } = useEducationPlan();
+  // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
+  const { groups: yearGroups } = useYearAgeGroups(yearOption?.id);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [age, setAge] = useState('');
-  const [showOld, setShowOld] = useState(false);
+  const [view, setView] = useState(DEFAULT_VERSION_VIEW);
   const [page, setPage] = useState(1);
   const isVP = isEduVicePrincipal(user);
   const isPrincipal = role === ROLES.PRINCIPAL;
@@ -59,17 +72,31 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
 
   // edu-list-paging (Tiền 25/11/2026): BE lọc theo phạm vi người xem (BE:EDU-06), tìm, lọc nhóm tuổi, phân trang 5/trang;
   // mặc định ẩn bản đã thay thế (currentOnly). Số liệu thẻ + nhóm tuổi đã có kế hoạch lấy từ /goals/stats
+  // Bản đã ban hành có bản mới hơn thay thế: hiện "Đã được thay thế" (cờ current từ BE)
+  const replaced = (g) => g.status === EDU_STATUS.APPROVED && g.current === false;
+  const oldView = view === VERSION_VIEW.OLD;
   const list = useAsync(
-    () => getGoalPage(user, { planLevel, schoolYearId, ageRange: age, q, currentOnly: !showOld, page: page - 1, size: PAGE_SIZE }),
-    [user.id, planLevel, schoolYearId, age, q, showOld, page],
+    () =>
+      getGoalPage(user, {
+        planLevel,
+        schoolYearId,
+        ageRange: age,
+        q,
+        currentOnly: currentOnlyOf(view),
+        page: oldView ? 0 : page - 1,
+        size: oldView ? OLD_FETCH_SIZE : PAGE_SIZE,
+      }),
+    [user.id, planLevel, schoolYearId, age, q, view, page],
     { enabled: !!schoolYearId, refreshOnDataChange: true },
   );
   const stats = useAsync(() => getGoalStats(user, { planLevel, schoolYearId }), [user.id, planLevel, schoolYearId], {
     enabled: !!schoolYearId,
     refreshOnDataChange: true,
   });
-  const rows = list.data?.items || [];
-  const total = list.data?.totalElements || 0;
+  const fetched = list.data?.items || [];
+  const oldRows = oldView ? fetched.filter(replaced) : [];
+  const rows = oldView ? pageSlice(oldRows, page, PAGE_SIZE) : fetched;
+  const total = oldView ? oldRows.length : list.data?.totalElements || 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   useEffect(() => {
     if (list.data && page > lastPage) setPage(lastPage);
@@ -88,17 +115,13 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   // EDU-89: năm đã kết thúc / năm sắp tới chưa tới ngày mở chuẩn bị ⇒ chỉ xem, không lập kế hoạch
   const yearOpt = yearOption;
   const yearWritable = !!yearOpt && (yearOpt.status === 'ACTIVE' || yearOpt.preparing);
+  const canAuthor = annual && yearWritable && !principalViewer && (creationScopes ? creationScopes.length > 0 : isYearCreator);
+  const { data: yearAgeGroups } = useAsync(() => getPlanYearAgeGroups(schoolYearId), [schoolYearId], {
+    enabled: !!canAuthor && !!schoolYearId,
+  });
   const canCreate =
-    annual &&
-    yearWritable &&
-    !principalViewer &&
-    (creationScopes
-      ? creationScopes.some((id) => !withPlan.includes(id))
-      : isYearCreator && (!user.ageGroupId || !withPlan.includes(user.ageGroupId)));
+    canAuthor && (yearAgeGroups || []).some(({ code }) => (!creationScopes || creationScopes.includes(code)) && !withPlan.includes(code));
 
-  // Bản đã ban hành có bản mới hơn thay thế: hiện "Đã thay thế" (cờ current từ BE), mặc định ẩn (Tiền 12/11/2026)
-  const replaced = (g) => g.status === EDU_STATUS.APPROVED && g.current === false;
-  const oldCount = stats.data?.replaced || 0;
   const issued = stats.data?.issued || 0;
   const scopedCount = stats.data?.total || 0;
   const goTo = (fn) => (v) => {
@@ -133,30 +156,29 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
       )}
 
       <Card bodyClass={null}>
-        {(isVP || isPrincipal || canCreate) && (
-          <div className="filter-bar">
-            {(isVP || isPrincipal) && (
-              <>
-                <SearchSubmit value={q} placeholder="Tìm theo tên hoặc mã" label="Tìm kế hoạch" onSearch={goTo(setQ)} />
-                <select className="select" value={age} onChange={(e) => goTo(setAge)(e.target.value)} aria-label="Lọc theo nhóm tuổi">
-                  <option value="">Tất cả nhóm tuổi</option>
-                  {ageRangeOptions().map((a) => (
-                    <option key={a.rangeKey} value={a.rangeKey}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            {canCreate && (
-              <div className="filter-bar__end">
-                <Link to={`${basePath}/new`} state={{ backTo: basePath }} className="btn btn--primary">
-                  <Plus size={16} aria-hidden /> {annual ? 'Lập kế hoạch năm học' : 'Lập kế hoạch giáo dục tổ'}
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
+        <div className="filter-bar">
+          {(isVP || isPrincipal) && (
+            <>
+              <SearchSubmit value={q} placeholder="Tìm theo tên hoặc mã" label="Tìm kế hoạch" onSearch={goTo(setQ)} />
+              <select className="select" value={age} onChange={(e) => goTo(setAge)(e.target.value)} aria-label="Lọc theo nhóm tuổi">
+                <option value="">Tất cả nhóm tuổi</option>
+                {ageRangeOptions(withSelected(yearGroups, AGE_GROUPS.find((g) => ageRangeKey(g) === age)?.id)).map((a) => (
+                  <option key={a.rangeKey} value={a.rangeKey}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          <FilterSelect label="Phiên bản" value={view} onChange={goTo(setView)} options={VERSION_VIEW_OPTIONS} />
+          {canCreate && (
+            <div className="filter-bar__end">
+              <Link to={`${basePath}/new`} state={{ backTo: basePath }} className="btn btn--primary">
+                <Plus size={16} aria-hidden /> {annual ? 'Lập kế hoạch năm học' : 'Lập kế hoạch giáo dục tổ'}
+              </Link>
+            </div>
+          )}
+        </div>
         {list.error ? (
           <ErrorState error={list.error} onRetry={list.reload} />
         ) : list.loading && !list.data ? (
@@ -170,6 +192,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                 onClick={() => {
                   setQ('');
                   setAge('');
+                  setView(DEFAULT_VERSION_VIEW);
                   setPage(1);
                 }}
               >
@@ -180,7 +203,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
         ) : rows.length === 0 ? (
           <EmptyState
             // Người chỉ xem chỉ thấy bản đã ban hành (BE spec 002 FR-011)
-            title={isYearCreator ? `Chưa có ${pageLabel.toLowerCase()}` : 'Chưa có bản ban hành'}
+            title={isYearCreator ? `Chưa có ${pageLabel.toLowerCase()}` : `${pageLabel} chưa được ban hành`}
           />
         ) : (
           <div className="table-wrap">
@@ -227,13 +250,6 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
           </div>
         )}
         {total > PAGE_SIZE && <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} unit="kế hoạch" />}
-        {oldCount > 0 && (
-          <div className="card__body">
-            <button type="button" className="link-btn" aria-expanded={showOld} onClick={() => goTo(setShowOld)((v) => !v)}>
-              {showOld ? 'Ẩn phiên bản cũ' : `Hiện phiên bản cũ (${oldCount})`}
-            </button>
-          </div>
-        )}
       </Card>
     </div>
   );

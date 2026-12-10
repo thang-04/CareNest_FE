@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable } from '../support/realBe.mjs';
+import { api, beReachable, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { actionCount, clickAction, login, spaGo } from '../support/ui.mjs';
 
 // System spec 004 (BE thật, E2E_PG_DB=carenest_merge):
 // - Q3b/Q6 + spec 005: kế hoạch tổ đã ban hành khóa cứng từ ngày bắt đầu năm học, không ai mở lại.
-// - Q2: kế hoạch giáo dục chủ đề đã ban hành, chưa tới ngày bắt đầu học kỳ ⇒ GVCN "Tạo phiên bản điều chỉnh" ⇒ gói về Nháp, sửa rồi gửi lại.
+// - Q2: kế hoạch giáo dục chủ đề đã ban hành, chưa tới ngày bắt đầu học kỳ ⇒ GV phụ trách chính "Tạo phiên bản điều chỉnh" ⇒ gói về Nháp, sửa rồi gửi lại.
 test.describe.configure({ mode: 'serial' });
 
 const U = { ht: 'principal', vp: 'viceprincipal', tl: 'teacher1' };
@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   const teams = (await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
   team = teams.find((p) => p.status === 'APPROVED' && p.current);
   const me = await api(U.tl, 'GET', '/accounts/me');
-  cls = (await api(U.tl, 'GET', DOCS)).data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
+  cls = (await classDocsOf(U.tl, DOCS)).data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
 });
 
 // Spec 005 (Tiền 11/11): kế hoạch đã ban hành tới ngày bắt đầu là khóa cứng, không ai mở lại; trang chi tiết không có nút mở hạn
@@ -47,12 +47,17 @@ test('ST-004-10 kế hoạch tổ đã ban hành bị khóa: không nút mở h�
   expect(res.status, res.desc).toBe(400);
 });
 
-test('ST-004-11 kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành, chưa tới học kỳ: GVCN tạo phiên bản điều chỉnh ⇒ Nháp, gửi lại được', async ({ page }) => {
-  test.skip(!cls, 'teamlead34 không có lớp chủ nhiệm');
+test('ST-004-11 kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành, chưa tới học kỳ: GV phụ trách chính tạo phiên bản điều chỉnh ⇒ Nháp, gửi lại được', async ({
+  page,
+}) => {
+  test.skip(!cls, 'teamlead34 không có lớp phụ trách chính');
   const pkgOf = async () =>
-    (await api(U.tl, 'GET', DOCS)).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
+    (await classDocsOf(U.tl, DOCS)).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === 2);
   const pkg = await pkgOf();
-  test.skip(pkg?.status !== 'APPROVED' || !pkg.canRevise, 'Kế hoạch giáo dục chủ đề học kỳ 2 chưa ban hành (chạy edu-semester-flow-ui trước)');
+  test.skip(
+    pkg?.status !== 'APPROVED' || !pkg.canRevise,
+    'Kế hoạch giáo dục chủ đề học kỳ 2 chưa ban hành (chạy edu-semester-flow-ui trước)',
+  );
   await login(page, U.tl);
   await spaGo(page, `/education/theme-plans/${cls.id}?hk=2`);
   await clickAction(page, 'Tạo phiên bản điều chỉnh');
@@ -68,13 +73,20 @@ test('ST-004-11 kế hoạch giáo dục chủ đề học kỳ 2 đã ban hành
   // Gửi lại ngay: gói vẫn đủ phần ⇒ Chờ duyệt; PHT duyệt để bộ test khác chạy tiếp như cũ
   await clickAction(page, 'Gửi duyệt học kỳ 2');
   const sent = page.waitForResponse((r) => r.url().endsWith('/actions'));
-  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Gửi duyệt', exact: true }).click();
   expect((await sent).status()).toBe(200);
   const review = await pkgOf();
   expect(review.status).toBe('REVIEW');
-  const ok = await api(U.vp, 'POST', `${DOCS}/semester/${review.id}/actions`, {
-    body: { action: 'approve', note: '' },
-    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(review.version) },
-  });
-  expect(ok.status, ok.desc).toBe(200);
+  // EDU-54: Tổ trưởng (đang phân công, khác người gửi) duyệt trước PHT; bước đang chờ đọc ở danh sách duyệt của PHT
+  for (let step = 0; step < 2; step++) {
+    const pending = (await classDocsOf(U.vp, `${DOCS}?view=REVIEW`)).data.semesterPackages.find((p) => p.id === review.id);
+    if (pending?.status !== 'REVIEW') break;
+    const who = pending.review?.waitingRole === 'TEAM_LEADER' ? teamLeaderOfClass(cls.id) : U.vp;
+    const ok = await api(who, 'POST', `${DOCS}/semester/${review.id}/actions`, {
+      body: { action: 'approve', note: '' },
+      headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(pending.version) },
+    });
+    expect(ok.status, ok.desc).toBe(200);
+  }
+  expect((await pkgOf()).status).toBe('APPROVED');
 });

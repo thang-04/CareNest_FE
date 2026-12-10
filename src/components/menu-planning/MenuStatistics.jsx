@@ -1,214 +1,190 @@
-import { Fragment } from 'react';
-import { EmptyState } from '@/components/ui/States';
+import { DataTable } from '@/components';
+import { Checkbox } from '@/components/form/Checkbox';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { ContractStatusBadge, contractNeedsAttention } from '@/components/menu-planning/ContractStatusBadge';
-import { NormRowBadge } from '@/components/menu-planning/MenuBadges';
-import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
-import { dishTypeClass } from '@/utils/dishTypeClass';
-import { BIG_UNITS, buysInBaseUnit, dishNutrition, storageGroups, supplierGroups } from '@/utils/menu-planning/menuStatistics';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { NormStatusChip } from '@/components/menu-planning/MenuBadges';
+import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 
 /*
- * Bảng thống kê một ngày thực đơn cho N trẻ (BE `POST /nutrition/menu-statistics`): thực phẩm × N trẻ, bảng dinh dưỡng
- * so định mức gam/P:L:G, % năng lượng từng bữa. Mọi số do BE tính; màn chỉ đổi đơn vị hiển thị (g → kg, ml → lít).
+ * Bảng dinh dưỡng một trẻ của một ngày thực đơn (BE `POST /nutrition/menu-statistics`): so định mức gam/P:L:G.
+ * Mọi số và trạng thái đạt/thấp/cao do BE tính; màn chỉ định dạng số và tô chip theo `status` BE trả.
  */
 const num = (v, digits = 1) => (v == null || v === '' ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: digits }));
-const big = (v, unit) => (BIG_UNITS[unit] ? `${num(Number(v) / 1000, 2)} ${BIG_UNITS[unit]}` : `${num(v, 2)} ${unit || ''}`);
 const range = (row, suffix = '', digits = 1) =>
   row?.min == null ? 'Chưa đặt' : `${num(row.min, digits)}–${num(row.max, digits)}${suffix}`;
-const CELL_TONES = { OK: 'td-stat--ok', LOW: 'td-stat--low', HIGH: 'td-stat--high' };
-// Cơ cấu áp dụng: % trường đã cấu hình ở Định mức dinh dưỡng (BE trả `applied` trên dòng đạm, béo, bột đường)
-const appliedLabel = (row) => (row?.applied == null ? 'Chưa đặt' : num(row.applied));
-const cellTone = (row) => CELL_TONES[row?.status] || '';
+// Căn cứ chấm hiện trong bóng chữ thay cho dòng khoảng riêng (chốt 04/12/2026); max 100% = chỉ có cận dưới
+const standardText = (row, unit, digits = 1) => {
+  if (row?.min == null) return null;
+  if (unit === '%' && Number(row.max) >= 100) return `≥ ${num(row.min, digits)}%`;
+  return `${num(row.min, digits)}–${num(row.max, digits)}${unit}`;
+};
+// Bóng chữ ngắn một dòng, lời thường, không dùng thuật ngữ "cơ cấu áp dụng" (chốt 04/12/2026)
+const gramStandard = (row, unit, digits) => {
+  const norm = standardText(row, unit, digits);
+  return norm ? `cần ${norm}` : 'chưa đặt định mức';
+};
+// `applied` (BE) = % calo trường đặt ở Định mức dinh dưỡng; lượng cần tính theo mức này
+const neededText = (row) => (row?.applied == null ? 'Trường chưa đặt mục tiêu' : `Mục tiêu trường đặt: ${num(row.applied)}% calo`);
+// Ô chưa có số liệu ("—") không gắn bóng chữ
+const pfcStandard = (row) => {
+  if (row?.percent == null) return null;
+  // Mục tiêu trường đặt đã nằm ở bóng chữ dòng "Tỷ lệ đạt theo chất" ⇒ ở đây chỉ ghi khoảng chuẩn cho ngắn
+  const range = standardText(row, '%', 0);
+  return range ? `cần ${range} calo` : 'chưa có chuẩn';
+};
+const originStandard = (row, nutrient) => {
+  const range = standardText(row, '%', 0);
+  return row?.percent == null || !range ? null : `cần ${range} tổng ${nutrient}`;
+};
 
-/** Bảng món theo bữa (sáng → trưa → chiều); số một suất đọc từ danh mục món theo nhóm tuổi đang xem. */
-export function StatisticsDishes({ dishes, catalog, ageGroup }) {
-  if (!dishes.length) return <EmptyState title="Ngày này chưa có món" description="Nhóm tuổi này chưa có món trong ngày." />;
-  const byId = Object.fromEntries((catalog || []).map((d) => [String(d.id), d]));
-  const sessions = SESSION_ORDER.filter((s) => dishes.some((d) => d.session === s));
+const GRAM_KEYS = ['animalProteinG', 'plantProteinG', 'animalLipidG', 'plantLipidG', 'glucidG'];
+
+// Chip có nền + icon để không chỉ dựa vào màu chữ (DESIGN.md §3.2): đạt xanh, thấp đỏ, vượt cam
+const CHIP = {
+  OK: { tone: 'ok', icon: '✓', label: 'Đạt', tip: 'Đạt chuẩn' },
+  LOW: { tone: 'low', icon: '↓', label: 'Thấp', tip: 'Thấp hơn chuẩn' },
+  HIGH: { tone: 'high', icon: '↑', label: 'Cao', tip: 'Cao hơn chuẩn' },
+};
+
+/**
+ * Giá trị có đánh giá: chip nền theo `status` BE (OK/LOW/HIGH); trạng thái khác hiện số thường.
+ * `standard` = căn cứ chấm (định mức, khoảng chuẩn, cơ cấu) hiện trong bóng chữ khi rê chuột, Tab tới hoặc chạm.
+ */
+export function NormValue({ status, standard, children }) {
+  const chip = CHIP[status];
+  if (!chip) {
+    if (!standard) return <>{children}</>;
+    return (
+      <Tooltip content={standard}>
+        <span className="td-nhint" tabIndex={0}>
+          {children}
+        </span>
+      </Tooltip>
+    );
+  }
+  const body = (
+    <span
+      className={`td-nchip td-nchip--${chip.tone}`}
+      tabIndex={standard ? 0 : undefined}
+      title={standard ? undefined : `${chip.label} so với chuẩn`}
+    >
+      <span className="td-nchip__icon" aria-hidden="true">
+        {chip.icon}
+      </span>
+      {children}
+      <span className="sr-only"> ({chip.label} so với chuẩn)</span>
+    </span>
+  );
+  return standard ? <Tooltip content={`${chip.tip} · ${standard}`}>{body}</Tooltip> : body;
+}
+
+/** Chú giải dạng chip, cùng kiểu với ô trong bảng. */
+export function NormLegend() {
   return (
-    <div className="table-wrap">
-      <table className="table table--grid table--compact td-stat-table">
-        <thead>
-          <tr>
-            <th>Bữa ăn</th>
-            <th>Món ăn</th>
-            <th className="center">Loại món</th>
-            <th className="num">Năng lượng (kcal)</th>
-            <th className="num">Đạm (g)</th>
-            <th className="num">Béo (g)</th>
-            <th className="num">Bột đường (g)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.flatMap((s) => {
-            const rows = dishes.filter((d) => d.session === s);
-            return rows.map((d, i) => {
-              const n = dishNutrition(byId[String(d.dishId)], ageGroup);
-              return (
-                <tr key={`${s}-${d.dishId}`}>
-                  {i === 0 && (
-                    <th scope="rowgroup" rowSpan={rows.length} className="td-stat-table__session">
-                      {MEAL_SESSION_LABELS[s] || s}
-                    </th>
-                  )}
-                  <td>{d.dishName}</td>
-                  <td className="center">
-                    <span className={`td-dish-type ${dishTypeClass(d.dishType)}`}>{DISH_TYPE_LABELS[d.dishType] || 'Món khác'}</span>
-                  </td>
-                  <td className="num">{num(n?.kcal)}</td>
-                  <td className="num">{num(n?.protein)}</td>
-                  <td className="num">{num(n?.lipid)}</td>
-                  <td className="num">{num(n?.glucid)}</td>
-                </tr>
-              );
-            });
-          })}
-        </tbody>
-      </table>
+    <p className="td-daynut__legend text-sm" aria-label="Chú giải">
+      <NormValue status="OK">Đạt chuẩn</NormValue>
+      <NormValue status="LOW">Thấp hơn chuẩn</NormValue>
+      <NormValue status="HIGH">Cao hơn chuẩn</NormValue>
+    </p>
+  );
+}
+
+// Tên ngắn của chỉ tiêu cho dòng tóm tắt "Cần sửa"
+const SUMMARY_LABELS = {
+  kcal: 'Calo',
+  protein: 'Tỷ lệ đạm',
+  lipid: 'Tỷ lệ béo',
+  glucid: 'Tỷ lệ đường',
+  animalProteinG: 'Đạm ĐV',
+  plantProteinG: 'Đạm TV',
+  animalLipidG: 'Béo ĐV',
+  plantLipidG: 'Béo TV',
+  glucidG: 'Đường (g)',
+  animalProteinShare: 'Đạm ĐV/tổng đạm',
+  animalLipidShare: 'Béo ĐV/tổng béo',
+};
+
+// Các chỉ tiêu BE đã chấm (kể cả calo từng bữa) cho dòng tóm tắt và chip đầu thẻ
+const summaryItems = (evaluation) => {
+  const rows = (evaluation?.rows || []).filter((r) => SUMMARY_LABELS[r.key] && CHIP[r.status]);
+  const sessions = (evaluation?.sessions || []).filter((s) => CHIP[s.status]);
+  return [
+    ...rows.map((r) => ({ key: r.key, label: SUMMARY_LABELS[r.key], status: r.status })),
+    ...sessions.map((s) => ({ key: `s-${s.session}`, label: `Calo ${MEAL_SESSION_LABELS[s.session] || s.session}`, status: s.status })),
+  ];
+};
+
+/**
+ * Chip đầu thẻ theo `status` BE. BE chỉ xét chỉ tiêu chính; tỷ lệ ĐV/TV, tỷ lệ từng loại, calo từng bữa chỉ cảnh báo
+ * ⇒ status OK mà còn mục chưa đạt thì ghi rõ "Đạt chỉ tiêu chính", không để chip "Trong định mức" cạnh dòng "Cần sửa".
+ */
+export function EvaluationChip({ evaluation }) {
+  if (!evaluation?.status) return null;
+  const pending = summaryItems(evaluation).filter((i) => i.status !== 'OK').length;
+  if (evaluation.status === 'OK' && pending > 0) return <StatusBadge tone="orange" label={`Đạt chỉ tiêu chính · ${pending} mục cần xem`} />;
+  return <NormStatusChip status={evaluation.status} />;
+}
+
+/** Dòng tóm tắt đầu bảng: "Đạt x/y chỉ tiêu · Cần sửa: …". */
+export function NormSummary({ evaluation }) {
+  const items = summaryItems(evaluation);
+  if (!items.length) return null;
+  const failed = items.filter((i) => i.status !== 'OK');
+  return (
+    <div className="td-nsum" role="status">
+      <span className="td-nsum__count">
+        Đạt <b>{items.length - failed.length}</b>/{items.length} chỉ tiêu
+      </span>
+      {failed.length > 0 ? (
+        <>
+          <span className="td-nsum__sep" aria-hidden="true">
+            ·
+          </span>
+          <span>Cần sửa:</span>
+          {failed.map((i) => (
+            <NormValue key={i.key} status={i.status}>
+              {i.label}
+            </NormValue>
+          ))}
+        </>
+      ) : (
+        <NormValue status="OK">Đạt tất cả</NormValue>
+      )}
     </div>
   );
 }
 
-/** Nhãn nguồn giá hàng khô (NUT-27): giá lô FEFO trên tồn của điểm trường, phần thiếu kho theo giá danh mục. */
-function PriceSourceTags({ row }) {
-  const short = Number(row.stockShortQty) > 0;
-  if (row.priceSource !== 'LOT' && row.priceSource !== 'MIXED' && !short) return null;
+/**
+ * Tick chọn bữa để tính (như PMS "Bữa phụ sáng / Bữa chính"): bỏ tick bữa nào thì BE chấm lại theo các bữa còn tick,
+ * định mức và ngân sách thu theo bữa (NUT-38). Phải còn ít nhất một bữa. `value` null = mọi bữa.
+ */
+export function SessionFilter({ sessions, value, onChange, disabled }) {
+  const served = SESSION_ORDER.filter((s) => sessions.includes(s));
+  if (served.length < 2) return null;
+  const chosen = value || served;
+  const toggle = (s) => {
+    const next = chosen.includes(s) ? chosen.filter((x) => x !== s) : served.filter((x) => x === s || chosen.includes(x));
+    if (!next.length) return;
+    onChange(next.length === served.length ? null : next);
+  };
   return (
-    <span className="td-chips">
-      {row.priceSource === 'LOT' && <StatusBadge tone="blue" label="Giá lô" size="sm" />}
-      {row.priceSource === 'MIXED' && <StatusBadge tone="blue" label="Giá lô + danh mục" size="sm" />}
-      {short && <StatusBadge tone="orange" label={`Thiếu kho ${big(row.stockShortQty, row.unit)}`} size="sm" />}
-    </span>
+    <fieldset className="td-sfilter" disabled={disabled}>
+      <legend className="td-sfilter__legend text-sm">Tính theo bữa</legend>
+      {served.map((s) => {
+        // Bữa duy nhất còn tick thì khóa, không để bấm mà không có phản hồi
+        const only = chosen.length === 1 && chosen[0] === s;
+        return (
+          <label key={s} className="checkbox td-sfilter__item" title={only ? 'Phải chọn ít nhất một bữa' : undefined}>
+            <Checkbox checked={chosen.includes(s)} disabled={only} onChange={() => toggle(s)} />
+            {MEAL_SESSION_LABELS[s] || s}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 
-const COST_HINT = 'Tiền = lượng mua (trước làm tròn ĐVT) × đơn giá; không theo số đơn vị mua đã làm tròn.';
-
-/** Bảng thực phẩm × N trẻ; `groupBy` = 'storage' (Tươi/Khô) hoặc 'supplier' (danh sách đặt hàng theo NCC). */
-export function StatisticsIngredients({ stats, groupBy = 'storage' }) {
-  const n = stats.children;
-  // Nhóm và tổng nhóm đều do BE trả; thiếu trường (BE cũ) ⇒ một bảng
-  const groups = groupBy === 'supplier' ? supplierGroups(stats) : storageGroups(stats);
-  const showSupplier = groupBy !== 'supplier' || !groups;
-  const cols = showSupplier ? 9 : 8;
-  return (
-    <>
-      <div className="table-wrap">
-        <table className="table table--grid table--compact table--wrap-head td-stat-table">
-          <thead>
-            <tr>
-              <th className="num">STT</th>
-              <th>Tên thực phẩm</th>
-              {showSupplier && <th>Nhà cung cấp</th>}
-              <th className="num">Lượng ăn 1 trẻ</th>
-              <th className="num">Lượng ăn {n} trẻ</th>
-              <th className="num">Thải bỏ (%)</th>
-              <th className="num">Lượng mua {n} trẻ</th>
-              <th className="money">Đơn giá</th>
-              <th className="money" title={COST_HINT}>
-                Tiền ăn {n} trẻ (theo lượng dùng)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {!stats.ingredients.length && (
-              <tr>
-                <td colSpan={cols}>
-                  <EmptyState
-                    title={`Các món chưa có định lượng cho ${stats.ageGroupName || 'nhóm tuổi này'}`}
-                    description="Nhập định lượng ở màn Món ăn để có số liệu."
-                  />
-                </td>
-              </tr>
-            )}
-            {(groups || [{ key: 'ALL', rows: stats.ingredients }]).map((g) => (
-              <Fragment key={g.key}>
-                {groups && (
-                  <tr className="td-stat-group">
-                    <th colSpan={cols} scope="colgroup">
-                      {g.title} · {g.rows.length} thực phẩm
-                      {contractNeedsAttention(g.contractStatus) && (
-                        <>
-                          {' '}
-                          <ContractStatusBadge status={g.contractStatus} size="sm" />
-                        </>
-                      )}
-                    </th>
-                  </tr>
-                )}
-                {g.rows.map((r, i) => (
-                  <tr key={r.foodId}>
-                    <td className="num muted">{i + 1}</td>
-                    <td>
-                      {r.foodName}
-                      <PriceSourceTags row={r} />
-                    </td>
-                    {showSupplier && (
-                      <td>
-                        {r.supplierName || <span className="muted">Chưa gán</span>}
-                        {contractNeedsAttention(r.contractStatus) && (
-                          <>
-                            {' '}
-                            <ContractStatusBadge status={r.contractStatus} size="sm" />
-                          </>
-                        )}
-                      </td>
-                    )}
-                    <td className="num nowrap">
-                      {num(r.gramsPerChild, 2)} {r.unit}
-                    </td>
-                    <td className="num nowrap">{big(r.eatenTotal, r.unit)}</td>
-                    <td className="num">{num(r.wastePct)}</td>
-                    <td className="num nowrap">
-                      {r.purchaseUnit ? (
-                        <>
-                          <span className="fw-600">
-                            {num(r.purchaseQty, 3)} {r.purchaseUnit}
-                          </span>
-                          {!buysInBaseUnit(r) && <div className="text-sm muted">{big(r.purchaseTotal, r.unit)}</div>}
-                        </>
-                      ) : (
-                        big(r.purchaseTotal, r.unit)
-                      )}
-                    </td>
-                    <td className="money nowrap">
-                      {r.unitPrice == null ? '—' : `${formatMoney(r.unitPrice)}${r.purchaseUnit ? ` / ${r.purchaseUnit}` : ''}`}
-                    </td>
-                    <td className="money nowrap fw-600">{formatMoney(r.cost)}</td>
-                  </tr>
-                ))}
-                {groups && (
-                  <tr className="td-stat-subtotal">
-                    <td />
-                    <td colSpan={cols - 2}>Tổng {groupBy === 'supplier' ? g.title : g.title.toLowerCase()}</td>
-                    <td className="money nowrap">{formatMoney(g.total)}</td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td />
-              <td colSpan={cols - 2} className="fw-600">
-                Tổng tiền ăn {n} trẻ
-              </td>
-              <td className="money nowrap fw-600">{formatMoney(stats.totalCost)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <p className="text-sm muted mt-8">
-        {COST_HINT} Nhà cung cấp và đơn giá theo mức giá hiệu lực tại ngày thực đơn. Hàng khô của điểm trường tính theo giá lô (hết hạn
-        trước dùng trước) trên tồn hiện tại; phần thiếu kho tính theo giá danh mục.
-      </p>
-    </>
-  );
-}
-
-const GRAM_KEYS = ['animalProteinG', 'plantProteinG', 'animalLipidG', 'plantLipidG', 'glucidG'];
-
-/** Bảng dinh dưỡng: tổng, định mức gam/ngày (hàm lượng quy đổi, BE NUT-34), tỷ lệ đạt, cơ cấu P:L:G áp dụng và thực tế. */
+/** Bảng dinh dưỡng: tổng, định mức gam/ngày (hàm lượng quy đổi, BE NUT-34), tỷ lệ đạt, nguồn gốc (NUT-37), P:L:G. */
 export function StatisticsNutrition({ stats }) {
   const ev = stats.evaluation || {};
   const t = ev.totals || {};
@@ -216,6 +192,15 @@ export function StatisticsNutrition({ stats }) {
   // Chưa có định lượng món thì tổng là "—" (thiếu dữ liệu), không hiện 0 như số thật; "Chưa đặt" chỉ dành cho thiếu định mức
   const noQuantity = !stats.ingredients?.length;
   const values = [t.animalProtein, t.plantProtein, t.animalLipid, t.plantLipid, t.glucid];
+  const budget = stats.foodBudget ?? stats.mealPrice;
+  const attainment = (r, unit, digits) => {
+    if (r?.attainment == null) return '—';
+    return (
+      <NormValue status={r.status} standard={gramStandard(r, unit, digits)}>
+        {r.attainment}
+      </NormValue>
+    );
+  };
   return (
     <div className="table-wrap">
       <table className="table table--grid table--compact td-stat-table">
@@ -253,12 +238,9 @@ export function StatisticsNutrition({ stats }) {
                 {noQuantity ? '—' : num(v)}
               </td>
             ))}
-            <td className="num">
-              <span className="td-tag td-tag--orange">{noQuantity ? '—' : num(t.kcal)}</span>
-            </td>
-            <td className="money nowrap">
-              <span className="td-tag td-tag--green">{noQuantity ? '—' : formatMoney(stats.costPerChild)}</span>
-            </td>
+            {/* Trạng thái đạt nằm ở dòng "Tỷ lệ đạt"; ô tổng không tô màu để khỏi lẫn với chip vượt/thấp */}
+            <td className="num">{noQuantity ? '—' : num(t.kcal)}</td>
+            <td className="money nowrap">{noQuantity ? '—' : formatMoney(stats.costPerChild)}</td>
           </tr>
           <tr>
             <td>Định mức một ngày</td>
@@ -268,44 +250,65 @@ export function StatisticsNutrition({ stats }) {
               </td>
             ))}
             <td className="num nowrap">{range(row.kcal)}</td>
-            <td className="money nowrap">
-              {(stats.foodBudget ?? stats.mealPrice) == null ? 'Chưa đặt' : formatMoney(stats.foodBudget ?? stats.mealPrice)}
-            </td>
+            <td className="money nowrap">{budget == null ? 'Chưa đặt' : formatMoney(budget)}</td>
           </tr>
           <tr>
-            <td>Tỷ lệ đạt (%)</td>
+            <td>Tỷ lệ đạt từng loại (%)</td>
             {GRAM_KEYS.map((k) => (
-              <td key={k} className={`num ${cellTone(row[k])}`}>
-                {row[k]?.attainment == null ? '—' : row[k].attainment}
+              <td key={k} className="num">
+                {attainment(row[k], ' g', 2)}
               </td>
             ))}
-            <td className={`num ${cellTone(row.kcal)}`}>{row.kcal?.attainment == null ? '—' : row.kcal.attainment}</td>
+            <td className="num">{attainment(row.kcal, ' kcal')}</td>
             <td className="money nowrap">
-              {stats.mealPrice == null || noQuantity
-                ? '—'
-                : `Chênh ${formatMoney(Number(stats.foodBudget ?? stats.mealPrice) - Number(stats.costPerChild || 0))}`}
+              {stats.mealPrice == null || noQuantity ? '—' : `Chênh ${formatMoney(Number(budget) - Number(stats.costPerChild || 0))}`}
             </td>
           </tr>
+          {/* NUT-37: chuẩn nguồn gốc (BE min/max) nằm trong bóng chữ; phần thực vật là phần còn lại */}
           <tr>
-            <td>Cơ cấu áp dụng P : L : G (%)</td>
-            <td colSpan={2} className="center">
-              {appliedLabel(row.protein)}
+            <td>Động vật – thực vật (%)</td>
+            <td className="num">
+              <NormValue status={row.animalProteinShare?.status} standard={originStandard(row.animalProteinShare, 'đạm')}>
+                {num(row.animalProteinShare?.percent)}
+              </NormValue>
             </td>
-            <td colSpan={2} className="center">
-              {appliedLabel(row.lipid)}
+            <td className="num">{num(row.plantProteinG?.percent)}</td>
+            <td className="num">
+              <NormValue status={row.animalLipidShare?.status} standard={originStandard(row.animalLipidShare, 'béo')}>
+                {num(row.animalLipidShare?.percent)}
+              </NormValue>
             </td>
-            <td className="num nowrap">{appliedLabel(row.glucid)}</td>
+            <td className="num">{num(row.plantLipidG?.percent)}</td>
+            <td colSpan={3} />
+          </tr>
+          {/* Gộp động vật + thực vật: tổng gam của chất so lượng chất cần theo năng lượng và cơ cấu áp dụng (BE `attainment`) */}
+          <tr>
+            <td>Tỷ lệ đạt theo chất (%)</td>
+            {[row.protein, row.lipid, row.glucid].map((r, i) => (
+              <td key={i} colSpan={i < 2 ? 2 : 1} className={i < 2 ? 'center' : 'num'}>
+                <NormValue standard={r?.attainment == null ? null : neededText(r)}>{num(r?.attainment, 0)}</NormValue>
+              </td>
+            ))}
             <td colSpan={2} />
           </tr>
+          {/* NUT-24, NUT-33: màu chấm theo khoảng chuẩn (Thông tư 28/2016), không theo cơ cấu áp dụng; khoảng chuẩn nằm trong bóng chữ */}
           <tr>
             <td>Tỷ lệ P : L : G thực tế (%)</td>
-            <td colSpan={2} className={`center ${cellTone(row.protein)}`}>
-              {num(row.protein?.percent)}
+            <td colSpan={2} className="center">
+              <NormValue status={row.protein?.status} standard={pfcStandard(row.protein)}>
+                {num(row.protein?.percent)}
+              </NormValue>
             </td>
-            <td colSpan={2} className={`center ${cellTone(row.lipid)}`}>
-              {num(row.lipid?.percent)}
+            <td colSpan={2} className="center">
+              <NormValue status={row.lipid?.status} standard={pfcStandard(row.lipid)}>
+                {num(row.lipid?.percent)}
+              </NormValue>
             </td>
-            <td className={`num ${cellTone(row.glucid)}`}>{num(row.glucid?.percent)}</td>
+            <td className="num">
+              <NormValue status={row.glucid?.status} standard={pfcStandard(row.glucid)}>
+                {num(row.glucid?.percent)}
+              </NormValue>
+            </td>
             <td colSpan={2} />
           </tr>
         </tbody>
@@ -314,35 +317,35 @@ export function StatisticsNutrition({ stats }) {
   );
 }
 
-/** Đánh giá % năng lượng từng bữa so định mức (NUT-25). */
-export function StatisticsSessions({ sessions, noQuantity = false }) {
-  if (!sessions?.length) return <EmptyState title="Chưa có bữa nào để đánh giá" description="Thêm món cho ngày này rồi xem lại." />;
+const SESSION_KCAL_COLUMNS = [
+  { key: 'session', header: 'Bữa ăn', render: (s) => MEAL_SESSION_LABELS[s.session] || s.session },
+  { key: 'kcal', header: 'Calo (kcal)', className: 'num', render: (s) => num(s.kcal) },
+  {
+    key: 'percent',
+    header: '% nhu cầu cả ngày',
+    className: 'num',
+    render: (s) => <NormValue status={s.status}>{num(s.percent)}</NormValue>,
+  },
+  {
+    key: 'norm',
+    header: (
+      <span title="Để trống ở Định mức dinh dưỡng thì dùng mặc định theo khối tuổi">
+        Định mức (%) <span className="text-xs muted">ⓘ</span>
+      </span>
+    ),
+    className: 'num nowrap',
+    render: (s) => (s.min == null ? 'Chưa đặt' : `${num(s.min, 0)}–${num(s.max, 0)}`),
+  },
+];
+
+/** Đánh giá calo từng bữa (BE `evaluation.sessions`): calo, % nhu cầu cả ngày so khoảng % của bữa. */
+export function SessionKcalTable({ evaluation }) {
+  const sessions = SESSION_ORDER.map((s) => (evaluation?.sessions || []).find((x) => x.session === s)).filter(Boolean);
+  if (!sessions.length) return null;
   return (
-    <div className="table-wrap">
-      <table className="table table--grid table--compact">
-        <thead>
-          <tr>
-            <th>Bữa ăn</th>
-            <th className="num">kcal</th>
-            <th className="num">% nhu cầu cả ngày</th>
-            <th className="num">Định mức (%)</th>
-            <th className="center">Đánh giá</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.map((s) => (
-            <tr key={s.session}>
-              <td>{MEAL_SESSION_LABELS[s.session] || s.session}</td>
-              <td className="num">{noQuantity ? '—' : num(s.kcal)}</td>
-              <td className="num">{num(s.percent)}</td>
-              <td className="num nowrap">{range(s)}</td>
-              <td className="center">
-                <NormRowBadge status={s.status} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="td-skcal">
+      <h3 className="td-skcal__title">Đánh giá calo từng bữa</h3>
+      <DataTable columns={SESSION_KCAL_COLUMNS} rows={sessions} rowKey="session" empty={{ title: 'Chưa có số liệu' }} />
     </div>
   );
 }

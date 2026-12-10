@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
-import { login, spaGo } from '../support/ui.mjs';
+import { api, beReachable, sql, classDocsOf } from '../support/realBe.mjs';
+import { login, spaGo, typedDate } from '../support/ui.mjs';
 
 // System spec 005 (BE thật): trạng thái duyệt và trạng thái hạn tách rõ; mở hạn chỉ Hiệu trưởng, ở màn riêng "Kế hoạch quá hạn"
 // (chọn nhiều dòng, một lý do + hạn mới); bản đã ban hành không mở lại; lọc Nhóm tuổi → Lớp; hàng chờ duyệt có cột Hạn.
@@ -15,16 +15,21 @@ const isoPlus = (days) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 let docs;
+let overdue;
 
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
   // Chạy lại được: bỏ các lần mở hạn của bộ test (lý do bắt đầu "[E2E]") để tài liệu quay lại quá hạn
-  sql(
-    `update edu_class_docs set history = coalesce((select jsonb_agg(e) from jsonb_array_elements(history) e ` +
-      `where not (e->>'action' = 'extend' and e->>'note' like '[E2E]%')), '[]'::jsonb) ` +
-      `where kind in ('semester','dossier') and history @> '[{"action":"extend"}]'`,
-  );
-  docs = (await api(U.ht, 'GET', DOCS)).data;
+  for (const table of ['edu_semester_packages', 'edu_day_dossiers'])
+    sql(
+      `update ${table} set history = coalesce((select jsonb_agg(e) from jsonb_array_elements(history) e ` +
+        `where not (e->>'action' = 'extend' and e->>'note' like '[E2E]%')), '[]'::jsonb) ` +
+        `where history @> '[{"action":"extend"}]'`,
+    );
+  docs = (await classDocsOf(U.ht, DOCS)).data;
+  // EDU-73: bản Nháp quá hạn chỉ ở màn Kế hoạch quá hạn của HT, không ở danh sách chính
+  const year = sql(`select id from school_years where status = 'ACTIVE' order by id limit 1`);
+  overdue = (await classDocsOf(U.ht, `${DOCS}/overdue?schoolYearId=${year}`)).data;
 });
 
 test('ST-005-10 HT: màn Kế hoạch quá hạn có ô chọn trạng thái, lọc Nhóm tuổi → Lớp', async ({ page }) => {
@@ -50,16 +55,16 @@ test('ST-005-10 HT: màn Kế hoạch quá hạn có ô chọn trạng thái, l�
 });
 
 test('ST-005-11 PHT không vào được màn quá hạn và API mở hạn bị từ chối; menu chỉ HT có mục', async ({ page }) => {
-  const overdue = docs.semesterPackages.find((p) => p.canExtend) || docs.themeDossiers.find((d) => d.canExtend);
+  const row = overdue.semesterPackages.find((p) => p.canExtend) || overdue.themeDossiers.find((d) => d.canExtend);
   await login(page, U.vp);
   await spaGo(page, '/education/overdue');
   await expect(page.getByRole('combobox', { name: 'Trạng thái hạn' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Kế hoạch quá hạn' })).toHaveCount(0);
-  test.skip(!overdue, 'Không có tài liệu quá hạn để thử API');
-  const kind = overdue.semesterNo ? 'semester' : 'dossier';
-  const res = await api(U.vp, 'POST', `${DOCS}/${kind}/${overdue.id}/actions`, {
+  test.skip(!row, 'Không có tài liệu quá hạn để thử API');
+  const kind = row.semesterNo ? 'semester' : 'dossier';
+  const res = await api(U.vp, 'POST', `${DOCS}/${kind}/${row.id}/actions`, {
     body: { action: 'extend', note: '[E2E] PHT thử', deadline: isoPlus(3) },
-    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(overdue.version) },
+    headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(row.version) },
   });
   expect(res.status, res.desc).toBe(403);
 });
@@ -76,20 +81,23 @@ test('ST-005-12 bản đã ban hành bị khóa từ ngày bắt đầu: HT gọ
 });
 
 test('ST-005-13 HT tích 2 dòng, Mở hạn một lần (lý do + hạn mới) ⇒ hai dòng sang Đã mở hạn', async ({ page }) => {
-  const rows = [...docs.semesterPackages.filter((p) => p.canExtend), ...docs.themeDossiers.filter((d) => d.canExtend)];
+  const rows = [...overdue.semesterPackages.filter((p) => p.canExtend), ...overdue.themeDossiers.filter((d) => d.canExtend)];
   test.skip(rows.length < 2, 'Cần ít nhất 2 tài liệu quá hạn');
   await login(page, U.ht);
   await spaGo(page, '/education/overdue');
   const boxes = page.locator('tbody input[type="checkbox"]');
   await expect(boxes.first()).toBeVisible({ timeout: 30_000 });
-  const before = await boxes.count();
+  // Bảng phân trang 5 dòng (Tiền 25/11/2026) ⇒ đếm theo số trên ô Trạng thái hạn, không đếm ô chọn của trang
+  const overdueOption = page.getByRole('combobox', { name: 'Trạng thái hạn' }).locator('option[value="overdue"]');
+  const overdueCount = async () => Number((await overdueOption.innerText()).match(/\((\d+)\)/)[1]);
+  const before = await overdueCount();
   await boxes.nth(0).check();
   await boxes.nth(1).check();
   await page.getByRole('button', { name: 'Mở hạn (2)' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Mở hạn' }).click();
   await expect(dialog.getByText('Vui lòng ghi lý do')).toBeVisible();
-  await dialog.getByLabel('Hạn mới').fill(isoPlus(7));
+  await dialog.getByLabel('Hạn mới').fill(typedDate(isoPlus(7)));
   await dialog.getByLabel('Lý do').fill(`[E2E] Mở hạn hàng loạt ${run}`);
   const calls = [];
   // EDU-109 (9): một thao tác Mở hạn (actions extend / unlock) cho cả quá hạn gửi và duyệt
@@ -97,12 +105,15 @@ test('ST-005-13 HT tích 2 dòng, Mở hạn một lần (lý do + hạn mới) 
   await dialog.getByRole('button', { name: 'Mở hạn' }).click();
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   expect(calls).toEqual([200, 200]);
-  await expect(boxes).toHaveCount(before - 2, { timeout: 30_000 });
+  await expect.poll(overdueCount, { timeout: 30_000 }).toBe(before - 2);
   await page.getByRole('combobox', { name: 'Trạng thái hạn' }).selectOption('extended');
   await expect(page.getByText(`[E2E] Mở hạn hàng loạt ${run}`).first()).toBeVisible();
 });
 
-test('ST-005-14 trang chi tiết không có nút mở hạn; nhãn hạn ("Hạn: …") tách khỏi nhãn trạng thái duyệt', async ({ page: htPage, browser }) => {
+test('ST-005-14 trang chi tiết không có nút mở hạn; nhãn hạn ("Hạn: …") tách khỏi nhãn trạng thái duyệt', async ({
+  page: htPage,
+  browser,
+}) => {
   const me = await api(U.tl, 'GET', '/accounts/me');
   const cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || docs.classes[0];
   await login(htPage, U.ht);
@@ -131,25 +142,26 @@ test('ST-005-15 hàng chờ duyệt: lọc Nhóm tuổi → Lớp và cột Hạ
   await expect(page.getByRole('columnheader', { name: 'Hạn' })).toBeVisible();
 });
 
-// Tiền 11/11/2026: lọc không ra dữ liệu thì giữ khung trang + hàng lọc, không thay bằng trang lỗi.
-// Tiền 12/11/2026: chỉ hàng nút dính, hàng lọc cuộn theo trang.
-test('ST-005-16 lớp không có trong phạm vi: trang vẫn có hàng lọc và báo trống ở phần nội dung', async ({ page }) => {
+// Tiền 11/11/2026: lớp không có thì giữ khung trang, báo trống ở phần nội dung, không thay bằng trang lỗi.
+// Trang chủ đề / chủ đề nhánh giữ ô chọn Nhóm tuổi → Lớp để chọn lại lớp; trang ngoài Kế hoạch giáo dục ngày chỉ báo trống.
+test('ST-005-16 lớp không có trong phạm vi: trang vẫn mở và báo trống ở phần nội dung', async ({ page }) => {
   await login(page, U.ht);
-  for (const path of ['/education/branches/999999', '/education/theme-plans/999999', '/education/day-plans/999999']) {
+  await spaGo(page, '/education/day-plans/999999');
+  await expect(page.getByText('Không tìm thấy lớp')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 1, name: /Kế hoạch giáo dục ngày/ })).toBeVisible();
+  for (const path of ['/education/theme-plans/999999', '/education/branches/999999']) {
     await spaGo(page, path);
     await expect(page.getByText('Không tìm thấy lớp')).toBeVisible({ timeout: 30_000 });
-    const age = page.getByRole('combobox', { name: 'Nhóm tuổi' });
-    await expect(age).toBeVisible();
-    await expect(page.locator('.ga-sticky-head .filter-bar')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Nhóm tuổi' })).toBeVisible();
   }
   // Chọn lớp ngay trên trang trống thì mở được lớp đó
   await page.getByRole('combobox', { name: /^Lớp:?$/ }).selectOption({ index: 1 });
-  await page.waitForURL((u) => /\/education\/day-plans\/\d+$/.test(u.pathname) && !u.pathname.endsWith('/999999'));
+  await page.waitForURL((u) => /\/education\/branches\/\d+$/.test(u.pathname) && !u.pathname.endsWith('/999999'));
 });
 
 // Tiền 11/11/2026: trang Dự kiến chủ đề - chủ đề nhánh xem được dạng Danh sách hoặc Bảng (cột tuần của tháng, hàng chủ đề lớn)
 test('ST-005-17 chủ đề nhánh: chuyển Danh sách / Bảng, bảng có cột Tuần theo tháng', async ({ page }) => {
-  // Lớp chủ nhiệm của tổ trưởng (có kế hoạch tổ đã ban hành); lớp bất kỳ có thể chưa có kế hoạch tổ ⇒ trang trống
+  // Lớp phụ trách chính của tổ trưởng (có kế hoạch tổ đã ban hành); lớp bất kỳ có thể chưa có kế hoạch tổ ⇒ trang trống
   const me = await api(U.tl, 'GET', '/accounts/me');
   const cls = docs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || docs.classes[0];
   await login(page, U.ht);
@@ -203,11 +215,9 @@ test('ST-005-20 nút Hủy ở trang Cấu hình; Xuất file của Kế hoạch
 });
 
 // Tiền 11/11/2026: người chỉ xem thấy khung cả hai học kỳ ở trang Kế hoạch giáo dục chủ đề; phần chưa ban hành để trống (Tiền 23/11/2026)
-test('ST-005-21 PHT xem Kế hoạch giáo dục chủ đề: đủ học kỳ, gói chưa ban hành để trống, không hạn, không nút', async ({
-  page,
-}) => {
+test('ST-005-21 PHT xem Kế hoạch giáo dục chủ đề: đủ học kỳ, gói chưa ban hành để trống, không hạn, không nút', async ({ page }) => {
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const vpDocs = (await api(U.vp, 'GET', DOCS)).data;
+  const vpDocs = (await classDocsOf(U.vp, DOCS)).data;
   const cls = vpDocs.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId)) || vpDocs.classes[0];
   const pkgs = vpDocs.semesterPackages.filter((p) => String(p.classId) === String(cls.id));
   test.skip(!pkgs.length, 'Lớp chưa có kế hoạch giáo dục chủ đề');
@@ -220,11 +230,12 @@ test('ST-005-21 PHT xem Kế hoạch giáo dục chủ đề: đủ học kỳ, 
   const frame = pkgs.find((p) => p.unreleased);
   await spaGo(page, `/education/theme-plans/${cls.id}${frame ? `?hk=${frame.semesterNo}` : ''}`);
   // Không còn hàng lọc ở trang chi tiết (26/11/2026)
-  await expect(page.locator('.ga-page .card__title').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 1, name: /Kế hoạch giáo dục chủ đề/ })).toBeVisible({ timeout: 30_000 });
   if (!frame) return;
-  const toolbar = page.getByRole('group', { name: `Trạng thái và thao tác học kỳ ${frame.semesterNo}` });
-  await expect(toolbar.getByText('Chưa ban hành')).toHaveCount(0);
-  await expect(toolbar.getByText(/^Hạn: /)).toHaveCount(0);
+  // Học kỳ chưa gửi/ban hành: người chỉ xem thấy trang trống, không trạng thái, không hạn (Tiền 23/11/2026)
+  await expect(page.getByText('Chưa có chủ đề trong học kỳ')).toBeVisible();
+  await expect(page.getByText('Chưa ban hành')).toHaveCount(0);
+  await expect(page.getByText(/^Hạn: /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Gửi duyệt|Duyệt|Trả lại/ })).toHaveCount(0);
   await expect(page.getByText('Chưa lập')).toHaveCount(0);
   await expect(page.getByText('Chưa thể bắt đầu')).toHaveCount(0);

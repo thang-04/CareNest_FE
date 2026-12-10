@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Award, FileCheck2, RotateCcw } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useRewardLists } from '@/hooks/assessment/useAssessment';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { SearchSubmit } from '@/components/ui/SearchSubmit';
@@ -12,6 +13,7 @@ import { RewardStatusBadge } from '@/components/assessment/AssessmentBadges';
 import { REWARD_STATUS as S, REWARD_STATUS_LABELS } from '@/models/assessment/assessmentConstants';
 import { formatDate, normalizeText } from '@/utils/format';
 import { isLeader, isPrincipal, isVicePrincipal } from '@/utils/assessment/assessmentPermissions';
+import { rewardRowAction } from '@/utils/assessment/rewardActions';
 import { assessmentCrumbs, SECTIONS } from '@/utils/assessment/breadcrumbs';
 import '@/styles/modules/assessment.css';
 import { CampusFilter } from '@/components/ui/CampusFilter';
@@ -25,6 +27,8 @@ export default function RewardListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const leader = isLeader(user);
+  const { schoolYear, activeYear } = useSchoolYear();
+  const yearActive = !!activeYear && String(activeYear.id) === String(schoolYear);
   const { rows, loading, error, reload } = useRewardLists();
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
@@ -45,13 +49,10 @@ export default function RewardListPage() {
     .filter((r) => !status || (r.status || 'NONE') === status)
     .filter((r) => !keyword || normalizeText(r.className).includes(normalizeText(keyword)));
 
-  const action = (r) => {
-    if (!leader && [undefined, null, S.DRAFT, S.RETURNED].includes(r.status))
-      return { primary: true, label: r.status ? 'Tiếp tục lập' : 'Lập danh sách' };
-    if (isVicePrincipal(user) && r.status === S.PENDING_VP) return { primary: true, label: 'Xem xét' };
-    if (isPrincipal(user) && [S.PENDING_VP, S.PENDING_PRINCIPAL].includes(r.status)) return { primary: true, label: 'Phê duyệt' };
-    return { primary: false, label: 'Xem danh sách' };
-  };
+  const action = (r) => rewardRowAction(r, { yearActive, leader, vicePrincipal: isVicePrincipal(user), principal: isPrincipal(user) });
+  // Không lớp nào có nút chính thì ẩn cột Thao tác trống (vẫn bấm dòng để mở)
+  const showActions = filtered.some((r) => action(r).primary);
+  const colCount = (leader && multiCampus ? 6 : 5) + (showActions ? 1 : 0);
   const hasFilter = !!(keyword || status || campusId);
 
   // GV chỉ dạy một lớp: mở thẳng danh sách khen thưởng của lớp mình, không qua bảng chọn lớp
@@ -116,16 +117,16 @@ export default function RewardListPage() {
                   <th className="num">Số trẻ</th>
                   <th className="num">Trẻ được đề xuất</th>
                   <th className="center">Trạng thái</th>
-                  <th>Ngày gửi</th>
-                  <th className="cell--actions">Thao tác</th>
+                  <th className="center">Ngày gửi</th>
+                  {showActions && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <SkeletonRows rows={5} cols={leader && multiCampus ? 7 : 6} />
+                  <SkeletonRows rows={5} cols={colCount} />
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={leader && multiCampus ? 7 : 6}>
+                    <td colSpan={colCount}>
                       <EmptyState
                         icon={Award}
                         title={hasFilter ? 'Không tìm thấy lớp' : leader ? 'Chưa có lớp trong phạm vi' : 'Bạn chưa được phân công lớp'}
@@ -161,14 +162,16 @@ export default function RewardListPage() {
                         <td className="center">
                           <RewardStatusBadge status={r.status || 'NONE'} />
                         </td>
-                        <td className="nowrap">{r.submittedAt ? formatDate(r.submittedAt) : '—'}</td>
-                        <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
-                          {a.primary && (
-                            <Link className="btn btn--primary btn--sm" to={to}>
-                              <FileCheck2 size={15} /> {a.label}
-                            </Link>
-                          )}
-                        </td>
+                        <td className="center nowrap">{r.submittedAt ? formatDate(r.submittedAt) : '—'}</td>
+                        {showActions && (
+                          <td className="cell--actions" onClick={(e) => e.stopPropagation()}>
+                            {a.primary && (
+                              <Link className="btn btn--primary btn--sm" to={to}>
+                                <FileCheck2 size={15} /> {a.label}
+                              </Link>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })

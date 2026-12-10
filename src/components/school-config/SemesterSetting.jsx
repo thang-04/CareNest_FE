@@ -9,7 +9,7 @@ import { ErrorState, LoadingState, Spinner } from '@/components/ui/States';
 import { getSchoolYearById, getSemesterLocks, saveSemester } from '@/services/school-config/schoolConfigService';
 import { YEAR_STATUS } from '@/models/school-config/schoolConfigConstants';
 import { SEMESTER_FIELDS, hasErrors, semesterOf, validateSemester } from '@/utils/school-config/schoolConfigValidation';
-import { formatDate } from '@/utils/format';
+import { formatDate, todayInput } from '@/utils/format';
 import { suggestSemesters } from '@/utils/school-config/yearSetup';
 import { canManageSchoolCalendar } from '@/utils/school-config/schoolConfigPermissions';
 
@@ -57,7 +57,7 @@ export function SemesterSetting({ yearId, onDirtyChange, saveRef }) {
 
   const set = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
-    setErrors(({ [key]: _k, semester: _s, ...rest }) => rest);
+    setErrors(({ [key]: _k, semester: _s, _form: _f, ...rest }) => rest);
   };
   const blurCheck = (key) => {
     const e = validateSemester(form, year);
@@ -86,7 +86,23 @@ export function SemesterSetting({ yearId, onDirtyChange, saveRef }) {
   if (saveRef) saveRef.current = save;
 
   // Học kỳ đã có đánh giá học kỳ: khóa ô ngày ngay (BE vẫn kiểm khi lưu)
-  const lockedKey = (key) => (key.startsWith('semester1') ? locks?.semester1Locked : locks?.semester2Locked);
+  // Học kỳ đã bắt đầu khóa ngày bắt đầu, đã kết thúc khóa cả hai; BE vẫn kiểm khi lưu
+  const today = todayInput();
+  const passed = (key) => {
+    const semester = key.startsWith('semester1') ? 'semester1' : 'semester2';
+    const start = year[`${semester}Start`];
+    const end = year[`${semester}End`];
+    if (!start || !end) return false;
+    return end < today || (key.endsWith('Start') && start <= today);
+  };
+  const evaluated = (key) => (key.startsWith('semester1') ? locks?.semester1Locked : locks?.semester2Locked);
+  const lockedKey = (key) => passed(key) || evaluated(key);
+  // Nêu đúng lý do khóa: đã có đánh giá, đã kết thúc, hoặc mới chỉ đã bắt đầu (còn đổi được ngày kết thúc)
+  const lockNote = (row) => {
+    if (evaluated(row.start)) return 'Đã có đánh giá, khóa ngày';
+    if (passed(row.end)) return 'Đã kết thúc, khóa ngày';
+    return passed(row.start) ? 'Đã bắt đầu, khóa ngày bắt đầu' : '';
+  };
   const dateCell = (key) =>
     closed || lockedKey(key) ? (
       formatDate(year[key])
@@ -131,7 +147,7 @@ export function SemesterSetting({ yearId, onDirtyChange, saveRef }) {
               <tr key={r.label}>
                 <td className="fw-600">
                   {r.label}
-                  {!closed && lockedKey(r.start) && <span className="chip chip--gray ml-8">Đã có đánh giá, khóa ngày</span>}
+                  {!closed && lockNote(r) && <span className="chip chip--gray ml-8">{lockNote(r)}</span>}
                 </td>
                 <td>{dateCell(r.start)}</td>
                 <td>{dateCell(r.end)}</td>

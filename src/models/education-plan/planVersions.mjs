@@ -6,7 +6,7 @@
 import { planLevel } from './planLevel.mjs';
 import { sameSchoolYearId } from './schoolYearScope.mjs';
 import { DOMAINS } from '@/models/education-plan/educationPlanConstants';
-import { numberGoals, toRows } from '@/models/education-plan/goalTable';
+import { goalLabelsById, labelOfGoal, numberGoals, toRows } from '@/models/education-plan/goalTable';
 import { addDays, CLASS_DOC, themeGoalBlocks, yearWeeks } from '@/models/education-plan/classPlan';
 
 export const CHANGE = { UNCHANGED: 'UNCHANGED', CHANGED: 'CHANGED', REMOVED: 'REMOVED', ADDED: 'ADDED' };
@@ -29,7 +29,13 @@ export const currentPlanOf = (goals, ageGroupId, schoolYear, level = 'TEAM') =>
 
 export const currentPlanInYear = (goals, ageGroupId, schoolYearId, level = 'TEAM') =>
   goals
-    .filter((goal) => sameSchoolYearId(goal.schoolYearId, schoolYearId) && goal.ageGroupId === ageGroupId && goal.status === 'APPROVED' && planLevel(goal) === level)
+    .filter(
+      (goal) =>
+        sameSchoolYearId(goal.schoolYearId, schoolYearId) &&
+        goal.ageGroupId === ageGroupId &&
+        goal.status === 'APPROVED' &&
+        planLevel(goal) === level,
+    )
     .sort((a, b) => versionOf(b) - versionOf(a))[0] || null;
 
 /** Phiên bản đã ban hành ngay trước plan (nguồn để chép tài liệu lớp). */
@@ -42,8 +48,7 @@ export const previousPlanOf = (goals, plan) =>
 export function classTeamPlanSelection(goals, cls, schoolYearId, requestedPlanId) {
   if (!cls) return { current: null, listed: null, previous: null, pending: null };
   const inYear = goals.filter(
-    (goal) =>
-      planLevel(goal) === 'TEAM' && goal.ageGroupId === cls.ageGroupId && sameSchoolYearId(goal.schoolYearId, schoolYearId),
+    (goal) => planLevel(goal) === 'TEAM' && goal.ageGroupId === cls.ageGroupId && sameSchoolYearId(goal.schoolYearId, schoolYearId),
   );
   const approved = inYear.filter((goal) => goal.status === 'APPROVED').sort((a, b) => versionOf(b) - versionOf(a));
   const current = approved[0] ?? null;
@@ -320,6 +325,7 @@ export function versionFlags(kind, doc, changes, plan, today) {
   if (!isThemeOngoing(theme, today)) return [];
   const goals = new Map((changes.goals || []).filter((g) => g.id != null).map((g) => [String(g.id), g]));
   const removed = new Map((changes.goals || []).filter((g) => g.fromId != null).map((g) => [String(g.fromId), g]));
+  const labels = goalLabelsById(plan?.domains);
   return goalRefs(kind, doc, plan).flatMap(({ goalId, cells }) => {
     const g = goals.get(goalId);
     if (!g) {
@@ -342,8 +348,8 @@ export function versionFlags(kind, doc, changes, plan, today) {
         type: 'changed',
         goalId,
         cells,
-        label: `MT${g.goalNo}`,
-        message: `MT${g.goalNo} đã đổi ở kế hoạch năm phiên bản ${v}${g.fields.includes('text') ? `: "${g.text}"` : ' (nội dung giáo dục)'}.`,
+        label: labelOfGoal(labels, g.id, g.goalNo),
+        message: `${labelOfGoal(labels, g.id, g.goalNo)} đã đổi ở kế hoạch năm phiên bản ${v}${g.fields.includes('text') ? `: "${g.text}"` : ' (nội dung giáo dục)'}.`,
       },
     ];
   });

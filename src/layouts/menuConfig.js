@@ -6,7 +6,6 @@ import {
   ChefHat,
   Carrot,
   Boxes,
-  Gear,
   Bell,
   BookOpenText,
   ClipboardText,
@@ -14,10 +13,14 @@ import {
   ListChecks,
   CalendarCheck,
   ShieldCheck,
+  UserCheck,
+  ClipboardCheck,
+  Backpack,
+  BarChart3,
 } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
 import { areaAccess, canOpenTeacherAssignment } from '@/utils/school-config/schoolConfigPermissions';
-import { hasBePermission } from '@/utils/account/accountPermissions';
+import { accountDutyTags, hasBePermission } from '@/utils/account/accountPermissions';
 import { PERMISSIONS } from '@/models/account/permissionConstants';
 import { USE_MOCK } from '@/config/env';
 import { INTEGRATION_MODULES } from '@/config/integrationModules';
@@ -25,9 +28,9 @@ import { MEAL_COUNT_TITLE } from '@/models/attendance/attendanceConstants';
 
 /*
  * Sidebar menu – single source of truth.
- * - Every entry is declared ONCE (label, icon, route) in ITEMS / GROUPS, so a feature has the
- *   same name, icon and position for every role.
- * - MENUS only lists which entries each role sees, in display order (SRS 4.4 Permission Matrix).
+ * - Every entry is declared ONCE (label, route) in ITEMS / GROUPS, so a feature has the same name for every role.
+ * - MENUS lists, per role, which entries it sees and in which khu (section): việc hằng ngày trên cùng,
+ *   rồi nghiệp vụ, Bán trú, Thiết lập (plan docs/plans/active/2026-12-08-sidebar-theo-viec-hang-ngay.md).
  * Add a feature: add it to ITEMS, then put its key in the groups of the roles that use it.
  */
 
@@ -68,7 +71,7 @@ const GROUPS = {
     icon: Baby,
   },
   attendance: {
-    label: 'Điểm danh & suất ăn',
+    label: 'Điểm danh',
     icon: ClipboardText,
   },
   education: {
@@ -81,7 +84,7 @@ const GROUPS = {
   },
   // Nhóm bán trú theo việc của PHT dinh dưỡng (BE docs/business/flows/meal-management-permissions.md mục 1)
   nutrition: {
-    label: 'Thực đơn & dinh dưỡng',
+    label: 'Thực đơn & đặt hàng',
     icon: ForkKnife,
   },
   kitchenOps: {
@@ -89,7 +92,7 @@ const GROUPS = {
     icon: ChefHat,
   },
   stock: {
-    label: 'Kho thực phẩm',
+    label: 'Kho khô',
     icon: Boxes,
   },
   foodSafety: {
@@ -99,10 +102,6 @@ const GROUPS = {
   catalog: {
     label: 'Danh mục & thiết lập',
     icon: Carrot,
-  },
-  system: {
-    label: 'Hệ thống',
-    icon: Gear,
   },
 };
 
@@ -227,21 +226,22 @@ const ITEMS = {
     to: '/education/school',
   },
   eduSchoolYear: { label: 'Kế hoạch năm học', icon: BookOpenText, to: '/education/school-year-plans' },
+  // Tên mục rút gọn: tên nhóm "Kế hoạch giáo dục" đã đứng trước trong breadcrumb; tiêu đề trang giữ tên đầy đủ
   eduGoals: {
-    label: 'Kế hoạch giáo dục tổ',
+    label: 'Kế hoạch tổ',
     to: '/education/goals',
   },
   eduBranch: {
-    label: 'Dự kiến chủ đề - chủ đề nhánh',
+    label: 'Chủ đề & chủ đề nhánh',
     to: '/education/branches',
   },
   eduThemePlans: {
-    label: 'Kế hoạch giáo dục chủ đề',
+    label: 'Kế hoạch chủ đề',
     to: '/education/theme-plans',
     also: ['/education/class/'],
   },
   eduDayPlans: {
-    label: 'Kế hoạch giáo dục ngày',
+    label: 'Kế hoạch ngày',
     to: '/education/day-plans',
   },
   // Spec 900 (EDU-88): kho học liệu dùng lại cho giáo án ngày
@@ -250,7 +250,7 @@ const ITEMS = {
     to: '/education/resources',
   },
   eduPlanReviews: {
-    label: 'Duyệt kế hoạch giáo dục',
+    label: 'Duyệt kế hoạch',
     to: '/education/plan-reviews',
   },
   eduOverdue: {
@@ -335,19 +335,15 @@ const ITEMS = {
     to: MENU_TEMPLATE_API ? '/menu/templates' : '/menu/menus',
   },
   weeklyMenus: {
-    label: 'Kế hoạch tuần & công bố',
+    label: 'Thực đơn tuần',
     to: '/menu/weekly',
-  },
-  menuStatistics: {
-    label: 'Định lượng & đi chợ',
-    to: '/menu/statistics',
   },
   nutrition: {
     label: 'Cân đối khẩu phần',
     to: '/menu/nutrition',
   },
   publishedMenu: {
-    label: 'Thực đơn bếp nhận',
+    label: 'Bếp hôm nay',
     to: '/kitchen/published-menu',
   },
   mealPhotos: {
@@ -363,7 +359,7 @@ const ITEMS = {
     to: '/kitchen/stock-history',
   },
   stockShortfalls: {
-    label: 'Phần thiếu chờ bổ sung',
+    label: 'Kho khô còn thiếu',
     to: '/kitchen/stock-shortfalls',
   },
   suppliers: {
@@ -375,7 +371,7 @@ const ITEMS = {
     to: '/kitchen/dry-stock',
   },
   freshReceipts: {
-    label: 'Kiểm nhận hàng hôm nay',
+    label: 'Kiểm nhận hàng tươi',
     to: '/kitchen/fresh-receipts',
   },
   inspections: {
@@ -390,17 +386,9 @@ const ITEMS = {
     label: 'Bản dự trù',
     to: '/kitchen/forecast',
   },
-  profile: {
-    label: 'Hồ sơ cá nhân',
-    to: '/account/profile',
-  },
-  password: {
-    label: 'Đổi mật khẩu',
-    to: '/account/password',
-  },
-  signatures: {
-    label: 'Chữ ký của tôi',
-    to: '/account/signatures',
+  dayMarket: {
+    label: 'Đi chợ theo ngày',
+    to: '/kitchen/market-day',
   },
 };
 const link = (key) => ({
@@ -415,171 +403,166 @@ const group = (key, itemKeys) => ({
     key: k,
   })),
 });
-const account = group('system', ['profile', 'signatures', 'password']);
-// BUG-005: Admin kỹ thuật không ký hồ sơ nào ⇒ nhóm Hệ thống không có "Chữ ký"
-const adminAccount = group('system', ['profile', 'password']);
-// Nhãn khu trên sidebar: các mục liền nhau cùng `section` được Sidebar gom dưới một nhãn
+// Mục con đưa ra làm link cấp 1 (việc hằng ngày): giữ key, route, `exact` của mục, thêm biểu tượng
+const top = (key, icon, label) => ({ ...ITEMS[key], key, icon, ...(label ? { label } : {}) });
+// Vai trò chỉ có một mục thông báo: bấm thẳng, không phải mở nhóm
+const notificationLink = () => top('notifications', Bell, 'Thông báo');
+
+// Khu trên sidebar: các mục liền nhau cùng `section` được Sidebar gom dưới một nhãn.
+// Không còn nhóm "Hệ thống": Hồ sơ cá nhân, Đổi mật khẩu nằm ở menu tài khoản (UserMenu).
+const DAILY_SECTION = 'Hằng ngày';
+const CLASS_SECTION = 'Lớp của tôi';
+const ACADEMIC_SECTION = 'Chuyên môn';
 const BOARDING_SECTION = 'Bán trú';
-// Khu bán trú: "Bán trú hôm nay" đứng đầu, rồi năm nhóm theo thứ tự cố định; nhóm không có mục nào thì bỏ
-const boardingSection = ({ nutrition = [], kitchenOps = [], stock = [], foodSafety = [], catalog = [] }) =>
-  [
+const SETUP_SECTION = 'Thiết lập';
+const inSection = (label, entries) => entries.map((entry) => ({ ...entry, section: label }));
+
+// Việc hằng ngày của giáo viên, tổ trưởng
+const CLASS_DAILY = () => [top('attendance', UserCheck), top('assessDaily', ClipboardCheck), top('pickup', Backpack)];
+// Đánh giá theo kỳ: tuần → chủ đề → tháng → học kỳ → cuối năm, rồi khen thưởng, xếp loại, hồ sơ
+const CLASS_ASSESSMENT = [
+  'assessWeeklyComments',
+  'assessTickets',
+  'assessThemes',
+  'assessQuality',
+  'assessSemester',
+  'assessYearEnd',
+  'assessRewards',
+  'assessClassRatings',
+  'assessProfiles',
+];
+const LEAD_DAILY = () => [
+  link('home'),
+  link('approvals'),
+  group('notifications', ['notifications', 'announcements']),
+  top('attendanceSummary', BarChart3),
+];
+// Mục hay dùng đứng trước, mục cuối kỳ/cuối năm và "Mở lại" đứng sau
+const leadAcademic = ({ overdue }) => [
+  // Tiếp nhận trẻ, Xếp lớp như PHT trên mọi điểm trường (user chốt 2026-10-27)
+  group('children', ['childList', 'childEnroll', 'childPlacement', 'parentActivation', 'healthChecks', 'healthTrends', 'growthReport']),
+  group('attendance', ['leaveRequests', 'dailyHealthOverview', 'attendanceDayUnlocks']),
+  // Thứ tự các trang kế hoạch giáo dục theo luồng soạn: năm học → tổ → chủ đề nhánh → chủ đề → ngày → duyệt (Tiền giữ 10/12/2026)
+  group('education', [
+    'eduSchoolYear',
+    'eduGoals',
+    'eduBranch',
+    'eduThemePlans',
+    'eduDayPlans',
+    'eduPlanReviews',
+    ...(overdue ? ['eduOverdue'] : []),
+    'eduCurriculum',
+  ]),
+  group('assessment', [
+    'assessOverview',
+    'assessWeeklyComments',
+    'assessTickets',
+    'assessThemes',
+    'assessQuality',
+    'assessSemester',
+    'assessYearEnd',
+    'assessRewards',
+    'assessClassRatings',
+    'assessProgress',
+    'assessDayUnlocks',
+  ]),
+];
+// Khu bán trú giữ cấu trúc theo BE meal-management-permissions.md mục 1: "Bán trú hôm nay" đứng đầu,
+// rồi năm nhóm theo nhịp làm việc (tuần → trong ngày → hồ sơ ATTP → kho → thiết lập)
+const boardingSection = () =>
+  inSection(BOARDING_SECTION, [
     link('boardingToday'),
-    ...[
-      ['nutrition', nutrition],
-      ['kitchenOps', kitchenOps],
-      ['stock', stock],
-      ['foodSafety', foodSafety],
-      ['catalog', catalog],
-    ]
-      .filter(([, keys]) => keys.length)
-      .map(([key, keys]) => group(key, keys)),
-  ].map((entry) => ({ ...entry, section: BOARDING_SECTION }));
+    group('nutrition', ['weeklyMenus', 'nutrition', 'forecast', 'menus']),
+    group('kitchenOps', ['freshReceipts', 'mealCount', 'dayMarket', 'publishedMenu']),
+    group('foodSafety', ['inspections', 'foodSamples', 'mealPhotos']),
+    group('stock', ['dryStock', 'stockShortfalls', 'stockReceipts', 'stockHistory']),
+    group('catalog', ['nutritionSetup', 'foods', 'dishes', 'suppliers']),
+  ]);
+
+// PHT phụ trách bán trú (AUTH-20: có NUTRITION_MANAGE, không có EDU_ACADEMIC_DUTY — EDU-108) thấy khu Bán trú trước Chuyên môn.
+// Bản mock chưa có bePermissions: PHT giữ dịch vụ bán trú chung (mảng Thực đơn được sửa) là PHT bán trú.
+const isBoardingVp = (user) => {
+  if (!user) return false;
+  if (!Array.isArray(user.bePermissions)) return areaAccess(user, 'menu').access === 'EDIT';
+  const duties = accountDutyTags(user).map((duty) => duty.key);
+  return duties.includes('nutrition') && !duties.includes('academic');
+};
+
 const MENUS = {
-  [ROLES.PRINCIPAL]: [
-    link('home'),
-    link('approvals'),
-    group('notifications', ['notifications', 'announcements', 'notificationSettings']),
-    group('school', [
-      'schoolYears',
-      'schoolPlacement',
-      'schoolClasses',
-      'schoolRooms',
-      'schoolCutoff',
-      'schoolCampuses',
-      'schoolStaff',
-      'schoolVps',
-      'schoolRoles',
+  [ROLES.PRINCIPAL]: () => [
+    ...inSection(DAILY_SECTION, LEAD_DAILY()),
+    ...inSection(ACADEMIC_SECTION, leadAcademic({ overdue: true })),
+    ...boardingSection(),
+    ...inSection(SETUP_SECTION, [
+      group('school', [
+        'schoolYears',
+        'schoolPlacement',
+        'schoolClasses',
+        'schoolRooms',
+        'schoolCutoff',
+        'schoolCampuses',
+        'schoolStaff',
+        'schoolVps',
+        'schoolRoles',
+        'notificationSettings',
+        'eduSettings',
+      ]),
     ]),
-    // Tiếp nhận trẻ, Xếp lớp như PHT trên mọi điểm trường (user chốt 2026-10-27)
-    group('children', ['childList', 'childEnroll', 'childPlacement', 'parentActivation', 'healthChecks', 'healthTrends', 'growthReport']),
-    group('attendance', ['attendanceSummary', 'leaveRequests', 'attendanceDayUnlocks', 'dailyHealthOverview']),
-    group('education', [
-      'eduSchoolYear',
-      'eduGoals',
-      'eduBranch',
-      'eduThemePlans',
-      'eduDayPlans',
-      'eduPlanReviews',
-      'eduOverdue',
-      'eduSettings',
-      'eduCurriculum',
-    ]),
-    group('assessment', [
-      'assessOverview',
-      'assessWeeklyComments',
-      'assessTickets',
-      'assessThemes',
-      'assessQuality',
-      'assessSemester',
-      'assessYearEnd',
-      'assessRewards',
-      'assessClassRatings',
-      'assessProgress',
-      'assessDayUnlocks',
-    ]),
-    ...boardingSection({
-      nutrition: ['weeklyMenus', 'menuStatistics', 'menus'],
-      kitchenOps: ['mealCount', 'publishedMenu', 'forecast', 'freshReceipts'],
-      stock: ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls'],
-      foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
-      catalog: ['foods', 'dishes', 'nutritionSetup', 'suppliers'],
-    }),
-    account,
   ],
-  [ROLES.VICE_PRINCIPAL]: [
-    link('home'),
-    link('approvals'),
-    group('notifications', ['notifications', 'announcements', 'notificationSettings']),
-    group('school', [
-      'schoolYears',
-      'schoolPlacement',
-      'schoolClasses',
-      'schoolRooms',
-      'schoolCampuses',
-      'schoolTeachers',
-      'schoolStaffView',
+  [ROLES.VICE_PRINCIPAL]: (user) => {
+    const academic = inSection(ACADEMIC_SECTION, leadAcademic({ overdue: false }));
+    const boarding = boardingSection();
+    return [
+      ...inSection(DAILY_SECTION, LEAD_DAILY()),
+      ...(isBoardingVp(user) ? [...boarding, ...academic] : [...academic, ...boarding]),
+      ...inSection(SETUP_SECTION, [
+        group('school', [
+          'schoolYears',
+          'schoolPlacement',
+          'schoolClasses',
+          'schoolRooms',
+          'schoolCampuses',
+          'schoolTeachers',
+          'schoolStaffView',
+          'notificationSettings',
+        ]),
+      ]),
+    ];
+  },
+  [ROLES.TEAM_LEADER]: () => [
+    ...inSection(DAILY_SECTION, [link('home'), link('approvals'), notificationLink(), ...CLASS_DAILY()]),
+    ...inSection(CLASS_SECTION, [
+      group('children', ['childList', 'healthChecks', 'healthTrends']),
+      group('attendance', ['attendanceSummary', 'leaveRequests']),
+      group('education', [
+        'eduSchoolYear',
+        'eduGoals',
+        'eduBranch',
+        'eduThemePlans',
+        'eduDayPlans',
+        'eduResources',
+        'eduPlanReviews',
+        'eduCurriculum',
+      ]),
+      // Tổ trưởng không xem Tổng quan đánh giá lớp (chỉ HT, PHT — user chốt 09/12/2026)
+      group('assessment', CLASS_ASSESSMENT),
     ]),
-    group('children', ['childList', 'childEnroll', 'childPlacement', 'parentActivation', 'healthChecks', 'healthTrends', 'growthReport']),
-    group('attendance', ['attendanceSummary', 'leaveRequests', 'attendanceDayUnlocks', 'dailyHealthOverview']),
-    group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduDayPlans', 'eduPlanReviews', 'eduCurriculum']),
-    group('assessment', [
-      'assessOverview',
-      'assessWeeklyComments',
-      'assessTickets',
-      'assessThemes',
-      'assessQuality',
-      'assessSemester',
-      'assessYearEnd',
-      'assessRewards',
-      'assessClassRatings',
-      'assessProgress',
-      'assessDayUnlocks',
-    ]),
-    ...boardingSection({
-      nutrition: ['weeklyMenus', 'nutrition', 'menuStatistics', 'menus'],
-      kitchenOps: ['mealCount', 'publishedMenu', 'forecast', 'freshReceipts'],
-      stock: ['dryStock', 'stockReceipts', 'stockHistory', 'stockShortfalls'],
-      foodSafety: ['inspections', 'foodSamples', 'mealPhotos'],
-      catalog: ['foods', 'dishes', 'nutritionSetup', 'suppliers'],
-    }),
-    account,
   ],
-  [ROLES.TEAM_LEADER]: [
-    link('home'),
-    link('approvals'),
-    group('notifications', ['notifications']),
-    group('children', ['childList', 'healthChecks', 'healthTrends']),
-    group('attendance', ['attendance', 'attendanceSummary', 'leaveRequests', 'pickup']),
-    group('education', [
-      'eduSchoolYear',
-      'eduGoals',
-      'eduBranch',
-      'eduThemePlans',
-      'eduDayPlans',
-      'eduResources',
-      'eduPlanReviews',
-      'eduCurriculum',
+  [ROLES.TEACHER]: () => [
+    ...inSection(DAILY_SECTION, [link('home'), notificationLink(), ...CLASS_DAILY()]),
+    ...inSection(CLASS_SECTION, [
+      group('children', ['childList', 'healthChecks', 'healthTrends', 'childNewYearClass']),
+      group('attendance', ['attendanceSummary', 'leaveRequests']),
+      group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduDayPlans', 'eduResources', 'eduCurriculum']),
+      group('assessment', CLASS_ASSESSMENT),
     ]),
-    group('assessment', [
-      'assessOverview',
-      'assessDaily',
-      'assessWeeklyComments',
-      'assessTickets',
-      'assessThemes',
-      'assessQuality',
-      'assessSemester',
-      'assessYearEnd',
-      'assessRewards',
-      'assessClassRatings',
-      'assessProfiles',
-    ]),
-    account,
-  ],
-  [ROLES.TEACHER]: [
-    link('home'),
-    group('notifications', ['notifications']),
-    group('children', ['childList', 'childNewYearClass', 'healthChecks', 'healthTrends']),
-    group('attendance', ['attendance', 'attendanceSummary', 'leaveRequests', 'pickup']),
-    group('education', ['eduSchoolYear', 'eduGoals', 'eduBranch', 'eduThemePlans', 'eduDayPlans', 'eduResources', 'eduCurriculum']),
-    group('assessment', [
-      'assessDaily',
-      'assessWeeklyComments',
-      'assessTickets',
-      'assessThemes',
-      'assessQuality',
-      'assessSemester',
-      'assessYearEnd',
-      'assessRewards',
-      'assessClassRatings',
-      'assessProfiles',
-    ]),
-    account,
   ],
   // AUTH-21: bếp chỉ dùng App, Web không có màn bán trú cho bếp
-  [ROLES.KITCHEN_STAFF]: [link('home'), group('notifications', ['notifications']), account],
-  // BUG-005: Admin quản trị kỹ thuật — chỉ màn tài khoản + Hồ sơ/Đổi mật khẩu, không nghiệp vụ trẻ
-  [ROLES.ADMIN]: [link('adminAccounts'), adminAccount],
+  [ROLES.KITCHEN_STAFF]: () => inSection(DAILY_SECTION, [link('home'), notificationLink()]),
+  // BUG-005: Admin quản trị kỹ thuật — chỉ màn tài khoản, không nghiệp vụ trẻ
+  [ROLES.ADMIN]: () => [link('adminAccounts')],
 };
+const FALLBACK_MENU = () => inSection(DAILY_SECTION, [link('home'), notificationLink()]);
 
 /** "Phân công giáo viên" follows the permission of the Role & Permission screen; every other item stays role-based. */
 const withTeacherAssignment = (menu, user) => {
@@ -599,34 +582,28 @@ const withTeacherAssignment = (menu, user) => {
   };
   const school = items.find((e) => e.key === 'school');
   if (school)
-    return items.map((e) =>
-      e === school
-        ? {
-            ...e,
-            children: [...e.children, entry],
-          }
-        : e,
-    );
-  return [
-    items[0],
-    ...items.slice(1, 2),
-    {
-      ...GROUPS.school,
-      key: 'school',
-      children: [entry],
-    },
-    ...items.slice(2),
-  ];
+    return items.map((e) => {
+      if (e !== school) return e;
+      // Đứng trước các mục cấu hình chung (Cấu hình thông báo, Cấu hình kế hoạch) ở cuối nhóm
+      const at = e.children.findIndex((c) => c.key === 'notificationSettings');
+      const children = at < 0 ? [...e.children, entry] : [...e.children.slice(0, at), entry, ...e.children.slice(at)];
+      return { ...e, children };
+    });
+  // Vai trò không có nhóm Cấu hình trường (GV, TT được giao quyền): thêm nhóm ở khu Thiết lập, cuối menu
+  return [...items, { ...GROUPS.school, key: 'school', section: SETUP_SECTION, children: [entry] }];
 };
+
+// Lọc theo key cho cả link cấp 1 (việc hằng ngày đưa ra ngoài nhóm) lẫn mục con; nhóm rỗng bị bỏ ở cuối getMenuForRole
+const keepItems = (menu, keep) =>
+  menu.filter((e) => e.children || keep(e.key)).map((e) => (e.children ? { ...e, children: e.children.filter((c) => keep(c.key)) } : e));
 
 /** Mảng chưa được thêm cho Phó hiệu trưởng (Không có): ẩn nhóm / mục menu tương ứng. */
 const AREA_GROUPS = {
-  menu: ['nutrition'],
   children: ['children'],
 };
 const AREA_ITEMS = {
-  // NCC vẫn hiện để PHT lập phiếu nhập kho khi chưa được giao mảng thực đơn
-  menu: ['foods', 'dishes', 'nutritionSetup'],
+  // Ẩn từng mục thực đơn, không ẩn cả nhóm: Bản dự trù cùng nhóm vẫn hiện như trước; NCC vẫn hiện để PHT lập phiếu nhập kho
+  menu: ['weeklyMenus', 'nutrition', 'menus', 'foods', 'dishes', 'nutritionSetup'],
   rooms: ['schoolRooms'],
   staff: ['schoolStaffView'],
   yearPlacement: ['schoolPlacement'],
@@ -646,16 +623,10 @@ const withVpAreas = (menu, user) => {
     if (!kids.create) hiddenItems.push('childEnroll');
     if (!kids.update) hiddenItems.push('childPlacement', 'parentActivation');
   }
-  return menu
-    .filter((e) => !hidden.includes(e.key))
-    .map((e) =>
-      e.children
-        ? {
-            ...e,
-            children: e.children.filter((c) => !hiddenItems.includes(c.key)),
-          }
-        : e,
-    );
+  return keepItems(
+    menu.filter((e) => !e.children || !hidden.includes(e.key)),
+    (key) => !hiddenItems.includes(key),
+  );
 };
 
 // Mục gắn với mã quyền BE thật: người dùng BE bị thu hồi quyền thì ẩn mục (BE vẫn chặn khi mở thẳng đường dẫn)
@@ -694,34 +665,15 @@ const itemBePermissions = (key, user) =>
 const withBePermissions = (menu, user) =>
   !Array.isArray(user?.bePermissions)
     ? menu
-    : menu
-        .map((e) =>
-          e.children
-            ? {
-                ...e,
-                children: e.children.filter(
-                  (c) => !itemBePermissions(c.key, user) || hasBePermission(user, ...itemBePermissions(c.key, user)),
-                ),
-              }
-            : e,
-        )
-        .filter((e) => !e.children || e.children.length > 0);
+    : keepItems(menu, (key) => !itemBePermissions(key, user) || hasBePermission(user, ...itemBePermissions(key, user)));
 // Màn chỉ có khi nối BE (build mock không có route) ⇒ ẩn mục ở build demo
 // Không import demoSource ở đây: nó kéo mockDatabase (cần window) vào menu
 const KITCHEN_RECORDS_API = !USE_MOCK && INTEGRATION_MODULES['kitchen-records']?.source === 'api';
-const MEAL_PLAN_API = !USE_MOCK && INTEGRATION_MODULES['meal-plan']?.source === 'api';
-const API_ONLY_ITEMS = [...(!KITCHEN_RECORDS_API ? ['mealPhotos'] : []), ...(!MEAL_PLAN_API ? ['menuStatistics'] : [])];
-const withApiOnlyItems = (menu) =>
-  API_ONLY_ITEMS.length
-    ? menu.map((e) => (e.children ? { ...e, children: e.children.filter((c) => !API_ONLY_ITEMS.includes(c.key)) } : e))
-    : menu;
-// hiddenItems: mục cần ẩn theo dữ liệu tải sau (vd. "Duyệt kế hoạch giáo dục" của Hiệu trưởng khi Hiệu trưởng không ký)
+const API_ONLY_ITEMS = !KITCHEN_RECORDS_API ? ['mealPhotos'] : [];
+const withApiOnlyItems = (menu) => (API_ONLY_ITEMS.length ? keepItems(menu, (key) => !API_ONLY_ITEMS.includes(key)) : menu);
+// hiddenItems: mục cần ẩn theo dữ liệu tải sau (vd. "Duyệt kế hoạch" của Hiệu trưởng khi Hiệu trưởng không ký)
 export const getMenuForRole = (role, user, hiddenItems = []) =>
-  withApiOnlyItems(
-    withBePermissions(
-      withVpAreas(withTeacherAssignment(MENUS[role] || [link('home'), group('notifications', ['notifications']), account], user), user),
-      user,
-    ),
-  )
-    .map((e) => (e.children && hiddenItems.length ? { ...e, children: e.children.filter((c) => !hiddenItems.includes(c.key)) } : e))
-    .filter((e) => !e.children || e.children.length > 0);
+  keepItems(
+    withApiOnlyItems(withBePermissions(withVpAreas(withTeacherAssignment((MENUS[role] || FALLBACK_MENU)(user), user), user), user)),
+    (key) => !hiddenItems.includes(key),
+  ).filter((e) => !e.children || e.children.length > 0);

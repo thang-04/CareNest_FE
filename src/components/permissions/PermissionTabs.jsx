@@ -7,7 +7,7 @@ export function PermissionTabs() {
 
   const tabs = [
     { key: 'roles', label: 'Mặc định theo vai trò', to: '/school/roles' },
-    { key: 'overrides', label: 'Ngoại lệ giáo viên', to: '/permissions/overrides' },
+    { key: 'overrides', label: 'Ngoại lệ nhân sự', to: '/permissions/overrides' },
     { key: 'history', label: 'Lịch sử thay đổi', to: '/permissions/history' },
   ];
 

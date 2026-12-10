@@ -22,7 +22,12 @@ const toPhotoWeek = (week) => ({
   ...week,
   days: (week?.days || []).map((day) => ({
     ...day,
-    sessions: (day.sessions || []).map((session) => ({ ...session, dishes: session.dishes || [] })),
+    // BE trả mọi ảnh của bữa ở `photos` (cũ → mới), `photo` = ảnh mới nhất; bản cũ chỉ có `photo`
+    sessions: (day.sessions || []).map((session) => ({
+      ...session,
+      dishes: session.dishes || [],
+      photos: session.photos?.length ? session.photos : session.photo ? [session.photo] : [],
+    })),
     inspections: day.inspections || [],
   })),
 });

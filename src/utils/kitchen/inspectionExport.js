@@ -26,11 +26,31 @@ const SAMPLE_KEYS = ['weight', 'container', 'temperature', 'takenAt', 'destroyed
 export const inspectionColumns = (tab, variant = 'main') =>
   variant === 'combined' ? INSPECTION_COMBINED_COLUMNS : INSPECTION_COLUMNS[tab];
 
-/** Dòng của bản in: M3 gộp ghép dòng M3 với dòng M5 cùng bữa, món. */
+const SAMPLE_DISH_JOIN = ', ';
+
+// Ô sổ M5 của một lần lấy nhiều món: các món khác giá trị thì BE ghi "Tên món: giá trị; …" ⇒ lấy phần của món này
+const sampleValueForDish = (value, dishName, dishes) => {
+  const text = String(value ?? '');
+  const parts = text.split('; ');
+  const perDish = parts.some((part) => dishes.some((dish) => part.startsWith(`${dish}: `)));
+  if (!perDish) return text;
+  return parts.find((part) => part.startsWith(`${dishName}: `))?.slice(dishName.length + 2) ?? '';
+};
+
+/**
+ * Dòng của bản in: M3 gộp ghép mỗi dòng M3 (món theo khối) với dòng M5 cùng bữa có món đó. Không ghép theo `key`:
+ * BE đặt khóa M3 theo bữa:khối:món còn M5 theo lần lấy mẫu (một lần nhiều món, tên món nối ", ").
+ */
 export const inspectionRows = (tab, variant, data, sampleData) => {
   if (variant !== 'combined') return data.rows;
-  const byKey = Object.fromEntries((sampleData?.rows || []).map((row) => [row.key, row]));
-  return data.rows.map((row) => ({ ...row, ...Object.fromEntries(SAMPLE_KEYS.map((key) => [key, byKey[row.key]?.[key] ?? ''])) }));
+  const samples = (sampleData?.rows || []).map((row) => ({ row, dishes: String(row.dishName ?? '').split(SAMPLE_DISH_JOIN) }));
+  return data.rows.map((row) => {
+    const match = samples.find((s) => s.row.session === row.session && s.dishes.includes(row.dishName));
+    const sample = Object.fromEntries(
+      SAMPLE_KEYS.map((key) => [key, match ? sampleValueForDish(match.row[key], row.dishName, match.dishes) : '']),
+    );
+    return { ...row, ...sample };
+  });
 };
 
 /** Chữ trong một ô thân bảng theo cột lá (leaf của buildHeader). */
@@ -164,7 +184,7 @@ export const inspectionExportRows = (tab, data, { date, campusName, variant = 'm
     ['TT', ...inspectionLeafLabels(columns)],
     ...rowsOut.map((row, index) => [index + 1, ...leaves.map((leaf) => inspectionCellText(leaf, row))]),
     [],
-    ['Người kiểm tra', sig ? `${sig.signedByName} (ký ảnh lúc ${formatDateTime(sig.signedAt)})` : 'Chưa xác nhận'],
+    ['Người kiểm tra', sig ? `${sig.signerName || '(ký tay trên bản in)'} — chốt lúc ${formatDateTime(sig.signedAt)}` : 'Chưa xác nhận'],
   ];
   return { rows, headerRow: intro.length, fileBase, sheetName };
 };

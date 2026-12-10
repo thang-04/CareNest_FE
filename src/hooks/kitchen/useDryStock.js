@@ -54,6 +54,22 @@ export const useReceipts = ({ campusId, from, to, status }) =>
     !!campusId && rangeOk(from, to),
   );
 
+/** Phiếu nhập của một NCC ở mọi điểm trường hệ thống trả cho tài khoản; `enabled` = false thì không gọi. */
+export function useSupplierReceipts(supplierId, enabled = true) {
+  const md = useMasterData();
+  const campusIds = md.campuses.map((c) => String(c.id));
+  const nameOf = Object.fromEntries(md.campuses.map((c) => [String(c.id), c.name]));
+  return useStockQuery(
+    async () =>
+      (await dryStockApi.listSupplierReceipts({ supplierId, campusIds })).map((r) => ({
+        ...r,
+        campusName: nameOf[String(r.campusId)] || '',
+      })),
+    [supplierId, campusIds.join(',')],
+    enabled && !!supplierId && campusIds.length > 0,
+  );
+}
+
 export const useReceipt = (id) => useStockQuery(() => dryStockApi.getReceipt(id), [id], !!id);
 
 export const useLots = ({ campusId, foodId, includeEmpty }) =>

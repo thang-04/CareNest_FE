@@ -39,13 +39,17 @@ export const canViewFreshReceipt = (user) => is(user, ROLES.PRINCIPAL, ROLES.VIC
 export const canManageSuppliers = (user) => isPrincipal(user);
 export const canViewSuppliers = (user) => is(user, ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL);
 
-// UC 6.23: the campus Vice Principal records receipts.
-export const canManageStock = (user) => isVicePrincipal(user) || isPrincipal(user); // HT có sẵn STOCK_MANAGE
+// UC 6.23: PHT được HT giao nhập kho (STOCK_MANAGE, AUTH-20) mới thấy nút lập phiếu; HT có sẵn mã này
+export const canManageStock = (user) => (isVicePrincipal(user) || isPrincipal(user)) && hasBePermission(user, PERMISSIONS.STOCK_MANAGE);
 // Ghi kho, dự trù ở một điểm trường theo dữ liệu quyền BE (AUTH-20, BE CampusAccessPolicy.canEditCampus):
 // có STOCK_MANAGE; HT mọi điểm trường; PHT điểm trường được phân công, hoặc mọi điểm trường khi được cấp phạm vi cả trường.
 export const canManageStockAt = (user, campusId) =>
   hasBePermission(user, PERMISSIONS.STOCK_MANAGE) &&
   (isPrincipal(user) || (isVicePrincipal(user) && inBePermissionScope(user, PERMISSIONS.STOCK_MANAGE, campusId)));
+
+// NUT-07: PHT dinh dưỡng lập dự trù toàn trường; quyền nhập kho/kiểm nhận vẫn tách riêng.
+export const canManageForecastAt = (user, campusId) =>
+  ((isPrincipal(user) || isVicePrincipal(user)) && hasBePermission(user, PERMISSIONS.MENU_MANAGE)) || canManageStockAt(user, campusId);
 // Kho khô xem chung hai cơ sở (S4): HT và PHT xem; PHT ghi (nhập kho) cho cơ sở BE cho phép — mock: cả hai cơ sở.
 export const canViewDryStock = (user) => is(user, ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL);
 export const canWriteStock = (user, campusId) => (isVicePrincipal(user) || isPrincipal(user)) && !!campusId;

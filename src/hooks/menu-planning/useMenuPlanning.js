@@ -14,7 +14,6 @@ import {
   getDishById,
   getDishes,
   getFoodById,
-  getFoodPrices,
   getActiveSuppliers,
   getFoods,
   getMenuAccess,
@@ -47,12 +46,18 @@ const itemHook = (loader) =>
 
 export const useFoods = listHook(getFoods);
 export const useFood = itemHook(getFoodById);
-export const useFoodPrices = itemHook((foodId) => getFoodPrices(foodId));
 export const useActiveSuppliers = listHook((_, user) => getActiveSuppliers(user));
 export const useDishes = listHook(getDishes);
 export const useDish = itemHook(getDishById);
 export const useReferenceDishes = listHook(getReferenceDishes);
-export const useNutritionSetups = listHook((_, user) => getNutritionSetups(user));
+export function useNutritionSetups({ schoolYearId } = {}) {
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useAsync(() => getNutritionSetups(user, schoolYearId), [schoolYearId, user?.id], {
+    refreshOnDataChange: true,
+    enabled: !catalogUsesApi() || !!schoolYearId,
+  });
+  return { items: data || [], loading, error, reload };
+}
 export const useSampleMenus = listHook(getSampleMenus);
 export const useSampleMenu = itemHook(getSampleMenuById);
 export const useAllergyMenus = listHook(getAllergyMenus);

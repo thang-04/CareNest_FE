@@ -192,8 +192,16 @@
 .dd-reception__arrival {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
+}
+.dd-reception__arrival .chip {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--space-1);
+  white-space: normal;
+  line-height: var(--lh-tight);
+  text-align: center;
 }
 .dd-reception__xe-off {
   white-space: nowrap;
@@ -207,9 +215,42 @@
   min-height: var(--input-height);
   padding: var(--space-2);
 }
-.dd-reception__meal-select {
+/* ATT-02a: ô xổ xuống tích từng bữa */
+.dd-reception__meals {
   width: 100%;
   min-width: 0;
+}
+.dd-reception__meal-select {
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+.dd-reception__mealpanel {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: grid;
+  width: max-content;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.dd-reception__mealoption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--input-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.dd-reception__mealoption--none {
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.dd-reception__mealoption:hover {
+  background: var(--color-surface-hover);
 }
 .dd-reception__status-select {
   width: 100%;
@@ -334,6 +375,11 @@
   border-radius: var(--radius-sm);
   padding: var(--space-3);
   overflow-wrap: anywhere;
+}
+/* Lần ghi nhầm: giữ để đối chiếu, làm mờ để không nhầm với số liệu đúng */
+.dd-health__mistaken {
+  color: var(--color-text-muted);
+  background: var(--color-surface-hover);
 }
 /* Lần ghi nhận cũ: một dòng gọn, bấm để mở */
 .dd-health__timeline li.dd-health__compact {
@@ -765,13 +811,14 @@
 /* Tên trẻ và nhãn Không báo ăn / Dị ứng trên cùng một hàng */
 .dd-reception__nameline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .dd-reception__nameline > .dd-reception__child {
-  flex: 0 0 auto;
-  max-width: 70%;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 /* Nhãn co lại (… ) khi hết chỗ, rê chuột xem đủ */
 .dd-reception__mealtag {
@@ -786,11 +833,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Tên trẻ xuống dòng (tối đa 2 dòng) thay vì cắt "Dương Minh …": lớp có tên gần giống nhau phải đọc đủ tên */
 .dd-reception__child strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Dòng dưới tên luôn một dòng (hàng thấp): cột hẹp thì mã · trạng thái co lại trước, thẻ sức khỏe giữ chỗ */
 /* Cột tên hẹp: nhãn xuống dòng thay vì bị cắt chữ ("Chưa điểm d…") */
@@ -875,4 +925,166 @@
   align-items: center;
   gap: var(--space-1-5);
   color: var(--color-text-secondary);
+}
+
+/* ---------- Điểm danh & sức khỏe: nút Lưu luôn trong màn hình ---------- */
+.dd-reception__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.dd-reception__top > * {
+  margin: 0;
+}
+.dd-reception__top > :last-child {
+  flex: 1 1 calc(var(--space-16) * 10);
+}
+.dd-health .dd-health__identity {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.dd-health__vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.dd-health__vitals > :first-child {
+  flex: 0 0 calc(var(--space-16) * 2.25);
+  margin: 0;
+}
+.dd-health__vitals > .dd-health__fields {
+  flex: 1 1 calc(var(--space-16) * 4);
+}
+.dd-health__vitals .dd-health__observations {
+  display: flex;
+  flex-wrap: wrap;
+}
+.dd-health__option {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.dd-health__footer {
+  justify-content: flex-end;
+  padding: var(--space-3) 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+/* Hẹp: hai khung xếp dọc, nút Lưu dính đáy màn hình khi khung còn trong màn */
+@media (max-width: 1100px) {
+  .dd-reception__footer,
+  .dd-health__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-base);
+  }
+}
+/* Rộng nhưng thấp (laptop 13–14 inch): mỗi khung cao bằng cả màn hình và tự cuộn; cuộn trang một đoạn là khuất phần đầu */
+@media (min-width: 1101px) and (max-height: 899px) {
+  .dd-reception-page {
+    padding-bottom: var(--space-2);
+  }
+  .dd-reception-page .dd-reception > section {
+    display: flex;
+    flex-direction: column;
+    /* Cuộn hết trang: khung nằm khít giữa thanh trên và chân trang */
+    height: calc(100dvh - var(--header-height) - var(--space-3) - var(--space-16) * 0.9);
+    /* Khung đủ cao để danh sách thấy ~5 trẻ; màn thấp hơn thì cả trang cuộn (user chốt 09/12/2026) */
+    min-height: calc(var(--space-16) * 9.5);
+    padding-bottom: 0;
+  }
+  .dd-reception-page .dd-reception > section > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page .dd-reception > section > :first-child {
+    padding: var(--space-3) 0;
+  }
+  .dd-reception-page .dd-reception > section > .dd-reception__table {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .dd-reception-page .dd-reception > section > .dd-health__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+}
+/* Rộng và đủ cao: hai khung vừa màn hình, mỗi khung cuộn bên trong, nút Lưu đứng yên */
+@media (min-width: 1101px) and (min-height: 900px) {
+  .dd-reception-page {
+    display: flex;
+    flex-direction: column;
+    /* min-height thay height: phần đầu trang dài thì trang được dài ra thay vì ép danh sách còn 2–3 dòng */
+    min-height: calc(100vh - var(--header-height) - var(--space-16) * 0.95);
+    padding-bottom: var(--space-2);
+  }
+  .dd-reception-page > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page > .dd-reception {
+    flex: 1 1 auto;
+    /* Khung đủ cao để danh sách thấy ~5 trẻ (user chốt 09/12/2026) */
+    min-height: calc(var(--space-16) * 9.5);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .dd-reception-page .dd-reception > section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .dd-reception-page .dd-reception > section > * {
+    flex-shrink: 0;
+  }
+  .dd-reception-page .dd-reception > section > :first-child {
+    padding: var(--space-3) 0;
+  }
+  .dd-reception-page .dd-reception > section > .dd-reception__table {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .dd-reception-page .dd-reception > section > .dd-health__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+/* Hàng thân nhiệt: nhãn và ô quan sát cao bằng, thẳng hàng với ô nhập bên cạnh */
+.dd-health__vitals legend,
+.dd-health__vitals > :first-child > label {
+  display: block;
+  margin: 0 0 var(--space-1);
+  line-height: var(--lh-tight);
+}
+.dd-health__vitals > :first-child {
+  display: block;
+}
+.dd-health__vitals > :first-child input,
+.dd-health .dd-health__vitals .dd-health__option {
+  height: var(--input-height);
+}
+.dd-health .dd-health__vitals .dd-health__option {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* NUT-39: suất lệch số trẻ có mặt đúng buổi — chip cam có nền + icon */
+.dd-gap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: help;
 }

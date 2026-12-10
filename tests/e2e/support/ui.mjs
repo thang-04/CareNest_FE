@@ -46,26 +46,51 @@ export async function review(page, button, confirm, note) {
   await dialog.getByRole('button', { name: confirm, exact: true }).click();
 }
 
-/** Bấm thao tác: nút hiện sẵn, không có thì mở nút "Thao tác" rồi chọn mục (Tiền 14/11/2026 gom thao tác vào menu). */
+// Hàng nút thiếu chỗ (ResponsiveToolbar) gom các nút vào nút "Mở …"; nút bên trong bị ẩn tới khi mở
+const compactTrigger = (scope) => scope.locator('.responsive-toolbar[data-compact] .responsive-toolbar__trigger[aria-expanded="false"]');
+
+/** Bấm thao tác: nút hiện sẵn, không có thì mở hàng nút thu gọn / nút "Thao tác" rồi chọn mục (Tiền 14/11/2026 gom thao tác vào menu). */
 export async function clickAction(page, name, scope = page) {
   const exact = typeof name === 'string';
   const btn = scope.getByRole('button', { name, exact });
   const menu = scope.getByRole('button', { name: 'Thao tác', exact: true });
-  // Chờ trang hiện nút đích hoặc nút "Thao tác" rồi mới chọn (đếm ngay lúc trang chưa tải xong sẽ sai)
-  await btn.or(menu).first().waitFor({ timeout: 30_000 });
-  if (await btn.count()) return btn.first().click();
+  // Chờ trang hiện nút đích, nút "Thao tác" hoặc hàng nút thu gọn rồi mới chọn (đếm ngay lúc trang chưa tải xong sẽ sai)
+  await btn.or(menu).or(compactTrigger(scope)).first().waitFor({ timeout: 30_000 });
+  const opened = !(await btn.count()) && (await compactTrigger(scope).count()) > 0;
+  if (opened) await compactTrigger(scope).first().click();
+  if (await btn.count()) {
+    await btn.first().click();
+    // Hộp xác nhận lấy focus thì hàng nút thu gọn tự đóng; chờ để `getByRole('dialog')` chỉ còn hộp xác nhận
+    if (opened)
+      await scope
+        .locator('.responsive-toolbar__trigger[aria-expanded="true"]')
+        .waitFor({ state: 'detached', timeout: 3_000 })
+        .catch(() => {});
+    return;
+  }
   await menu.first().click();
   await page.getByRole('menuitem', { name, exact }).click();
 }
 
-/** Số thao tác tên `name` đang có (nút hiện sẵn hoặc mục trong nút "Thao tác"); đóng menu sau khi đếm. */
+/** Số thao tác tên `name` đang có (nút hiện sẵn, trong hàng nút thu gọn hoặc trong nút "Thao tác"); đóng lại sau khi đếm. */
 export async function actionCount(page, name, scope = page) {
   const exact = typeof name === 'string';
-  const shown = await scope.getByRole('button', { name, exact }).count();
+  let shown = await scope.getByRole('button', { name, exact }).count();
+  const opened = !shown && (await compactTrigger(scope).count()) > 0;
+  if (opened) {
+    await compactTrigger(scope).first().click();
+    shown = await scope.getByRole('button', { name, exact }).count();
+  }
   const menu = scope.getByRole('button', { name: 'Thao tác', exact: true }).first();
-  if (shown || !(await menu.count())) return shown;
-  await menu.click();
-  const n = await page.getByRole('menuitem', { name, exact }).count();
-  await page.keyboard.press('Escape');
+  let n = shown;
+  if (!shown && (await menu.count())) {
+    await menu.click();
+    n = await page.getByRole('menuitem', { name, exact }).count();
+    await page.keyboard.press('Escape');
+  }
+  if (opened) await page.keyboard.press('Escape');
   return n;
 }
+
+/** Ô ngày (DateInput) gõ theo dd/mm/yyyy; test tính ngày theo yyyy-mm-dd. */
+export const typedDate = (iso) => iso.split('-').reverse().join('/');

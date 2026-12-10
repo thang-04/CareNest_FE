@@ -40,10 +40,11 @@ const COPY = {
     done: 'đã trả nhà cung cấp và trừ tồn kho',
   },
   [DISPOSAL_KIND.WRITE_OFF]: {
-    intro: 'Xuất khỏi kho những lô đã hết hạn sử dụng, kèm lý do. Lô còn hạn không xuất ở đây: trả nhà cung cấp bằng "Xuất kho cho NCC".',
-    emptyTitle: 'Không có lô hết hạn',
-    emptyDesc: 'Điểm trường đã chọn không có lô nào quá hạn sử dụng còn tồn.',
-    confirmTitle: 'Xác nhận xuất kho hết hạn?',
+    intro:
+      'Xuất khỏi kho lô đã hết hạn hoặc lô còn hạn bị hư hỏng (ẩm mốc, côn trùng, bao bì rách, đổ vỡ), kèm lý do. Hàng còn hạn hỏng do lỗi nhà cung cấp thì nên trả bằng "Xuất kho cho NCC".',
+    emptyTitle: 'Không có lô còn tồn',
+    emptyDesc: 'Điểm trường đã chọn không có lô nào còn tồn để xuất.',
+    confirmTitle: 'Xác nhận xuất kho hết hạn, hư hỏng?',
     confirmMessage: 'Số lượng xuất được trừ khỏi từng lô và tồn kho của điểm trường. Phiếu đã xác nhận không sửa được.',
     done: 'đã xuất kho và trừ tồn',
   },
@@ -51,7 +52,7 @@ const COPY = {
 
 /**
  * Phiếu xuất kho khô kèm lý do (BE NUT-29, NUT-30): `kind` = SUPPLIER_RETURN (trả NCC, lô còn hạn) hoặc WRITE_OFF
- * (xuất hủy, lô hết hạn). BE quyết định hợp lệ (hạn, NCC, tồn, quyền); form chỉ lọc lô hợp lệ và nhắc ô thiếu.
+ * (xuất hủy, lô hết hạn hoặc hư hỏng). BE quyết định hợp lệ (hạn, NCC, tồn, quyền); form chỉ lọc lô hợp lệ và nhắc ô thiếu.
  */
 export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RETURN }) {
   const isReturn = kind === DISPOSAL_KIND.SUPPLIER_RETURN;
@@ -86,17 +87,19 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
     [lots.data, today],
   );
   const lotById = useMemo(() => Object.fromEntries(stockLots.map((l) => [l.id, l])), [stockLots]);
-  // Trả NCC: lô còn hạn của NCC đã chọn; xuất hủy: lô hết hạn
+  // Trả NCC: lô còn hạn của NCC đã chọn; xuất hủy: mọi lô còn tồn (hết hạn hoặc hư hỏng)
   const eligible = useMemo(
-    () =>
-      stockLots.filter((l) => (isReturn ? !l.expired && !!form.supplierId && String(l.supplierId) === String(form.supplierId) : l.expired)),
+    () => stockLots.filter((l) => !isReturn || (!l.expired && !!form.supplierId && String(l.supplierId) === String(form.supplierId))),
     [stockLots, isReturn, form.supplierId],
   );
   const pickedIds = new Set(form.lines.map((l) => l.lotId).filter(Boolean));
   const optionsFor = (line) =>
     eligible
       .filter((l) => l.id === line.lotId || !pickedIds.has(l.id))
-      .map((l) => ({ value: l.id, label: `${l.foodName} · Lô ${l.lotNo || '—'} · tồn ${fmtQty(l.qty)} ${l.unit}` }));
+      .map((l) => ({
+        value: l.id,
+        label: `${l.foodName} · Lô ${l.lotNo || '—'} · tồn ${fmtQty(l.qty)} ${l.unit}${l.expired ? ' · đã hết hạn' : ''}`,
+      }));
 
   const setField = (field, value) => {
     setForm((f) => ({ ...f, [field]: value }));

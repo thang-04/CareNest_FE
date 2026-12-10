@@ -125,7 +125,8 @@ const runSteps = async (goal, refs, edit, forceSave = false, action) => {
 const curriculumOf = async (path, ageGroupCode, options = {}) => {
   const ageGroupId = buildRefs(await loadConfig()).ageGroupId(ageGroupCode);
   if (ageGroupId == null) throw sourceError(400, 'Nhóm tuổi đã chọn không hợp lệ.');
-  return axiosClient.get(`/education-plans/curriculum/${path}`, { params: { ageGroupId }, signal: options.signal });
+  const params = options.schoolYearId == null ? { ageGroupId } : { ageGroupId, ...yearParam(options.schoolYearId) };
+  return axiosClient.get(`/education-plans/curriculum/${path}`, { params, signal: options.signal });
 };
 
 export const educationPlanApi = {
@@ -153,7 +154,7 @@ export const educationPlanApi = {
   getCurriculumSources: (options = {}) => axiosClient.get('/education-plans/curriculum/sources', { signal: options.signal }),
   getCurriculumGoals: (ageGroupCode, options) => curriculumOf('goals', ageGroupCode, options),
   getCurriculumContents: (ageGroupCode, options) => curriculumOf('contents', ageGroupCode, options),
-  listGoalSources: async ({ schoolYear, schoolYearId, ageGroupId, excludeId, planLevel } = {}, actor, options = {}) => {
+  listGoalSources: async ({ schoolYear, schoolYearId, ageGroupId, ageRange, excludeId, planLevel } = {}, actor, options = {}) => {
     const group = ageGroupId;
     const refs = buildRefs(await loadConfig());
     const params = planLevel ? { planLevel } : {};
@@ -161,7 +162,14 @@ export const educationPlanApi = {
       params.schoolYearId = schoolYearId == null ? refs.schoolYearId(schoolYear) : serverId(schoolYearId);
       if (params.schoolYearId == null) throw sourceError(400, 'Năm học đã chọn không hợp lệ.');
     }
-    if (group) {
+    let matchingAgeGroups;
+    if (ageRange) {
+      const yearGroups = await educationPlanApi.getPlanYearAgeGroups(params.schoolYearId, options);
+      const matches = yearGroups.filter((entry) => ageRangeKey(entry) === ageRange);
+      if (!matches.length) return [];
+      matchingAgeGroups = new Set(matches.map(({ id }) => String(id)));
+      if (matches.length === 1) params.ageGroupId = matches[0].id;
+    } else if (group) {
       params.ageGroupId = refs.ageGroupId(group);
       if (params.ageGroupId == null) throw sourceError(400, 'Nhóm tuổi đã chọn không hợp lệ.');
     }
@@ -171,6 +179,11 @@ export const educationPlanApi = {
     do {
       const result = await axiosClient.get(GOALS, { params: { ...params, page, size: 200 }, signal: options.signal });
       for (const item of result.items) {
+        if (
+          matchingAgeGroups &&
+          (!sameSchoolYearId(item.schoolYearId, params.schoolYearId) || !matchingAgeGroups.has(String(item.ageGroupId)))
+        )
+          continue;
         const summary = sourceSummary(item, refs);
         if (summary.id !== String(excludeId) && !sources.has(summary.id)) sources.set(summary.id, summary);
       }
@@ -379,6 +392,11 @@ export const educationPlanApi = {
     return axiosClient.get('/education-plans/class-docs/summary', { params, timeout: LIST_TIMEOUT });
   },
   getClassDoc: (kind, docKey) => axiosClient.get(`/education-plans/class-docs/${kind}/${encodeURIComponent(docKey)}`),
+  getBranchView: (schoolYearId, classId) =>
+    axiosClient.get('/education-plans/class-docs', {
+      params: { ...yearParam(schoolYearId), view: 'BRANCH', ...(serverId(classId) != null ? { classId: serverId(classId) } : {}) },
+      timeout: LIST_TIMEOUT,
+    }),
   getClassDocContext: async (schoolYearId) => {
     const id = serverId(schoolYearId) ?? (schoolYearId ? buildRefs(await loadConfig()).schoolYearId(String(schoolYearId)) : null);
     return axiosClient.get('/education-plans/class-docs/context', { params: id == null ? {} : { schoolYearId: id } });
@@ -386,6 +404,7 @@ export const educationPlanApi = {
   getOverdueClassPlans: (schoolYearId) =>
     axiosClient.get('/education-plans/class-docs/overdue', { params: yearParam(schoolYearId), timeout: LIST_TIMEOUT }),
   getEduConfig: () => loadEduConfig(),
+  getPlanYearAgeGroups: (schoolYearId, { signal } = {}) => axiosClient.get('/age-groups', { params: yearParam(schoolYearId), signal }),
   // Provider mọi trang: cấu hình + luồng duyệt + chính sách thời lượng tải một lần mỗi phiên trang (lưu cấu hình thì tải lại)
   getEduConfigCached: () => {
     eduConfigCache ||= loadEduConfig().catch((err) => {
@@ -397,15 +416,8 @@ export const educationPlanApi = {
   // BE:EDU-11 — lưu xong thì dùng luôn bản BE trả về làm dữ liệu tham chiếu của phiên
   saveEduConfig: async (cfg) => {
     const current = await loadConfig();
-    let durationPolicy = current.durationPolicy;
-    if (
-      cfg.durationPolicyAvailable !== false &&
-      cfg.durationPolicy &&
-      JSON.stringify(cfg.durationPolicy) !== JSON.stringify(durationPolicy)
-    ) {
-      const { revision, theme, branch } = cfg.durationPolicy;
-      durationPolicy = await axiosClient.put('/education-plans/duration-policy', { revision, theme, branch });
-    }
+    // BE:EDU-56 số tuần cố định, chỉ đọc
+    const { durationPolicy } = current;
     const saved = await axiosClient.put('/education-plans/config', {
       domainLabels: cfg.domainLabels || {},
       extraDomains: cfg.extraDomains || [],
@@ -451,19 +463,34 @@ export const educationPlanApi = {
   // BE:EDU-95 — gợi ý thẻ hoạt động cho MT chưa có hoạt động
   suggestActivityCards: (input) => axiosClient.post('/education-plans/ai/activities', input),
   // BE:EDU-96 — tiêu chí gửi duyệt đạt / chưa đạt (khung Kiểm tra)
-  getClassDocChecks: (kind, docKey) => axiosClient.get(`/education-plans/class-docs/${kind}/${docKey}/checks`),
   // BE:EDU-95 — sửa giáo án ngày theo một câu yêu cầu: trả danh sách ô cũ → mới, không lưu
-  editDayByRequest: (docKey, prompt) => axiosClient.post(`/education-plans/ai/class-docs/day/${docKey}/edit`, { prompt }),
   // BE:EDU-103 — gom nội dung vào chủ đề của kế hoạch tổ (song song theo lĩnh vực, ~40–60s): timeout riêng dài hơn mặc định
   matchThemeContents: (planId, body) =>
     axiosClient.post(`/education-plans/ai/team-plans/${serverId(planId)}/theme-content-map`, body, { timeout: AI_MATCH_TIMEOUT }),
+  // BE:EDU-106 — goalId null ⇒ mọi mục tiêu chưa có nội dung; có ⇒ đúng mục tiêu đó
   matchGoalContents: (planId, options = {}) =>
-    axiosClient.post(`/education-plans/ai/year-plans/${serverId(planId)}/goal-content-map`, undefined, {
-      timeout: AI_MATCH_TIMEOUT,
-      signal: options.signal,
-    }),
-  // BE:EDU-104 — tick kế hoạch tổ đã ban hành năm học liền trước (source null + reason khi không có)
-  getPreviousYearTicks: (planId) => axiosClient.get(`/education-plans/goals/${serverId(planId)}/previous-year-ticks`),
+    axiosClient.post(
+      `/education-plans/ai/year-plans/${serverId(planId)}/goal-content-map`,
+      options.goalId == null && !options.exclude
+        ? undefined
+        : { goalId: options.goalId == null ? undefined : serverId(options.goalId), exclude: options.exclude },
+      {
+        timeout: AI_MATCH_TIMEOUT,
+        signal: options.signal,
+      },
+    ),
+  // BE:EDU-115 — viết lại nội dung kế hoạch chủ đề theo tình hình lớp (nháp, không lưu)
+  rewriteClassContents: ({ classId, yearPlanId, situation, goals }) =>
+    axiosClient.post(
+      '/education-plans/ai/class-contents',
+      {
+        classId: serverId(classId),
+        yearPlanId: serverId(yearPlanId),
+        situation: situation || undefined,
+        goals: goals.filter((g) => serverId(g.id) != null).map((g) => ({ id: serverId(g.id), lines: g.lines, lineIndex: g.lineIndex })),
+      },
+      { timeout: AI_MATCH_TIMEOUT },
+    ),
   // BE:EDU-103 — số gợi ý / số giữ mỗi lần Áp dụng, BE chỉ ghi log
   sendAiFeedback: (body) => axiosClient.post('/education-plans/ai/feedback', body),
 };

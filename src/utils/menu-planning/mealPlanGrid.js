@@ -7,6 +7,8 @@ import { isIsoDate } from '@/utils/format';
  * Lưới kế hoạch tuần theo khối (nhà trẻ / mẫu giáo) ↔ body PUT /nutrition/meal-plans/{weekStart}. Bản nháp trên màn
  * giữ đúng dạng BE nhận: days[{ date, off, note, items[{ session, block, dishId }]}]; thêm dishName, dishType để hiện tên
  * món đã chọn, các trường này không gửi đi. Đánh giá dinh dưỡng, lỗi chặn do BE tính, màn chỉ nhóm lại để hiển thị.
+ * BE không lưu cờ nghỉ: ngày không có món là ngày nghỉ. Tuần nháp coi ngày trống là ngày chưa xếp món để còn sửa được,
+ * trừ ngày có lý do nghỉ (`note`): người lập đã chủ động chọn nghỉ.
  */
 const text = (v) => (v == null ? '' : String(v).trim());
 
@@ -17,7 +19,7 @@ export const resolveWeekStart = (value, today) => (isIsoDate(value) ? mondayOf(v
 export const draftFromPlan = (plan) => ({
   days: (plan?.days || []).map((day) => ({
     date: day.date,
-    off: !!day.off,
+    off: (plan.status === 'PUBLISHED' && !!day.off) || !!day.note,
     note: day.note || '',
     items: (day.items || []).map((item) => ({
       session: item.session,
@@ -34,14 +36,13 @@ export const toPlanRequest = (draft) => ({
   days: draft.days.map((day) => ({
     date: day.date,
     off: !!day.off,
-    note: text(day.note),
+    note: day.off ? text(day.note) || null : null,
     items: day.off ? [] : day.items.map(({ session, block, dishId }) => ({ session, block, dishId })),
   })),
 });
 
 /** Ngày đã sửa -> body PUT .../days/{date}/amend (cả ngày, mọi khối) kèm lý do. */
 export const toAmendRequest = (day, reason) => ({
-  note: text(day.note),
   items: day.items.map(({ session, block, dishId }) => ({ session, block, dishId })),
   reason: text(reason),
 });
@@ -92,7 +93,7 @@ export const rowItems = (day, block, session, row) =>
     !row.type ? true : row.type === 'OTHER' ? !LUNCH_TYPES.includes(item.dishType) : item.dishType === row.type,
   );
 
-/** Hàng "Suất dị ứng": món trong ngày (khối đang xem) có chất gây dị ứng theo danh mục món — chỉ hiển thị. */
+/** Hàng "Lưu ý về dị ứng": món trong ngày (khối đang xem) có chất gây dị ứng theo danh mục món — chỉ hiển thị. */
 export const dayAllergenNotes = (day, block, dishById) =>
   (day?.items || [])
     .filter((item) => item.block === block)
@@ -161,7 +162,11 @@ export const balanceHref = ({ week, block, date }) =>
 
 // Bật ngày nghỉ giữ nguyên món đã chọn để bỏ nghỉ thì khôi phục; yêu cầu gửi đi không mang món của ngày nghỉ
 export const setDayOff = (draft, date, off) => updateDay(draft, date, (day) => ({ ...day, off: !!off }));
-export const setDayNote = (draft, date, note) => updateDay(draft, date, (day) => ({ ...day, note }));
+
+/** Lý do ngày nghỉ thêm (BE giữ tối đa 200 ký tự, chỉ cho ngày nghỉ). */
+export const DAY_NOTE_MAX = 200;
+export const setDayNote = (draft, date, note) =>
+  updateDay(draft, date, (day) => ({ ...day, note: String(note ?? '').slice(0, DAY_NOTE_MAX) }));
 
 /** Ngày của bản nháp rơi vào đợt nghỉ năm học (SCH-05): { [date]: tên đợt nghỉ }. */
 export const holidayNames = (draft, holidays = []) =>
@@ -171,13 +176,11 @@ export const holidayNames = (draft, holidays = []) =>
       .filter(([, name]) => name),
   );
 
-/** Tự đánh dấu nghỉ các ngày trùng đợt nghỉ năm học; lý do trống thì điền tên đợt nghỉ. Không có gì đổi ⇒ trả lại `draft`. */
+/** Tự đánh dấu nghỉ các ngày trùng đợt nghỉ năm học. Không có gì đổi ⇒ trả lại `draft`. */
 export const applyHolidays = (draft, names) => {
   if (!draft || !Object.keys(names || {}).some((date) => draft.days.some((d) => d.date === date && !d.off))) return draft;
   return {
-    days: draft.days.map((day) =>
-      names[day.date] && !day.off ? { ...day, off: true, note: text(day.note) ? day.note : names[day.date] } : day,
-    ),
+    days: draft.days.map((day) => (names[day.date] && !day.off ? { ...day, off: true } : day)),
   };
 };
 
@@ -256,3 +259,7 @@ export const groupIssuesByDate = (issues = []) => {
       issues: [...list].sort((x, y) => SEVERITY_ORDER.indexOf(x.severity) - SEVERITY_ORDER.indexOf(y.severity)),
     }));
 };
+
+/** Món theo bữa: { [session]: items[] }. */
+export const itemsBySession = (items = []) =>
+  items.reduce((acc, item) => ({ ...acc, [item.session]: [...(acc[item.session] || []), item] }), {});

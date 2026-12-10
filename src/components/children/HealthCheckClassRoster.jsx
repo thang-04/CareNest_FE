@@ -19,7 +19,7 @@ import { MEASUREMENT_SOURCE, MEASUREMENT_SOURCE_LABELS } from '@/models/children
 import { formatDate, normalizeText } from '@/utils/format';
 
 const COLS = 6;
-const ABSENT_TODAY_HINT = 'Trẻ vắng hôm nay (điểm danh). Nhập khi trẻ có mặt.';
+import { ABSENT_TODAY_HINT } from '@/utils/children/healthRoster';
 // 10 trẻ một trang (user yêu cầu 2026-10-23).
 const PAGE_SIZE = 10;
 // Sổ dưới dòng lớp: 5 trẻ/trang để bảng lớp không bị đẩy quá dài (user yêu cầu 2026-11-11).
@@ -42,7 +42,6 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
   const { roster, loading, error, reload } = useHealthCheckClass(campaignId, classId, { enabled: open });
   // Năm đã kết thúc hoặc năm sắp diễn ra chưa tới ngày mở chuẩn bị (CFG-YR-01, CHD-12): chỉ xem
   const yearLocked = useChildYearLock();
-  const canRecord = !!roster?.canRecord && !yearLocked;
   const rows = useMemo(() => roster?.children || [], [roster]);
   const countable = rows.filter((r) => !r.movedTo).length;
   const concluded = rows.filter((r) => !r.movedTo && r.result === CHILD_RESULT_STATUS.RECORDED).length;
@@ -111,12 +110,12 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
       </div>
       <FilterChips count={loading ? null : visible.length} unit="trẻ" chips={chips} />
       <div className="table-wrap tr-table-flat">
-        <table className="table table--grid">
+        <table className="table table--grid table--wrap-head">
           <thead>
             <tr>
               <th>Trẻ</th>
               <th>Lần khám trước</th>
-              <th>Phiếu khám</th>
+              <th className="center">Phiếu khám</th>
               <th>Kết luận</th>
               <th>Phụ huynh</th>
               <th className="cell--actions">Thao tác</th>
@@ -154,13 +153,12 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
                 // Việc chính của dòng: giáo viên khám / khám tiếp; có phiếu thì xem phiếu. Bấm dòng làm việc chính, không có thì
                 // mở sổ sức khỏe (DESIGN §6.3: bấm dòng mở chi tiết, không icon Xem).
                 // Trẻ đã chuyển lớp chỉ xem, không thao tác (HLT-09)
-                const primary = r.movedTo
-                  ? null
-                  : canRecord && r.result === CHILD_RESULT_STATUS.NOT_RECORDED
+                const primary =
+                  r.canEdit && !yearLocked && r.result === CHILD_RESULT_STATUS.NOT_RECORDED
                     ? r.absentToday
                       ? { label: 'Khám', strong: true, disabled: true, title: ABSENT_TODAY_HINT }
                       : { label: 'Khám', strong: true }
-                    : canRecord && r.result === CHILD_RESULT_STATUS.IN_PROGRESS
+                    : r.canEdit && !yearLocked && r.result === CHILD_RESULT_STATUS.IN_PROGRESS
                       ? { label: 'Tiếp tục khám', strong: true }
                       : hasExam
                         ? { label: 'Xem phiếu', strong: false }
@@ -168,10 +166,8 @@ export function HealthCheckClassRoster({ campaignId, classId, embedded = false, 
                 return (
                   <tr
                     key={r.childId}
-                    className={r.movedTo ? undefined : 'row-click'}
-                    {...(r.movedTo
-                      ? {}
-                      : clickableRowProps(() => navigate(primary && !primary.disabled ? examLink(r.childId) : healthLink)))}
+                    className="row-click"
+                    {...clickableRowProps(() => navigate(primary && !primary.disabled ? examLink(r.childId) : healthLink))}
                   >
                     <td>
                       <div className="fw-600">{r.fullName}</div>

@@ -442,6 +442,12 @@
   gap: var(--space-1);
   min-width: 0;
 }
+.td-overview__status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
 .td-overview__meals {
   display: flex;
   flex-wrap: wrap;
@@ -1003,6 +1009,27 @@
 .td-tpl-cards.td-tpl-cards--page {
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   margin-top: 0;
+}
+/* Tab "Tất cả": mỗi khối một section, tiêu đề mang màu nhấn của khối */
+.td-tpl-block {
+  --tpl-accent-soft: var(--color-primary-soft);
+}
+.td-tpl-block--nursery {
+  --tpl-accent-soft: var(--color-warning-bg);
+}
+.td-tpl-block + .td-tpl-block {
+  margin-top: var(--space-6);
+}
+.td-tpl-block__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+.td-tpl-block__head .td-tpl-card__avatar {
+  width: 32px;
+  height: 32px;
 }
 .td-tpl-toolbar {
   display: flex;
@@ -1640,10 +1667,16 @@
 }
 
 .td-week__allergy-label {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-1);
   color: var(--color-warning-fg);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.td-week__allergy-label > svg {
+  flex-shrink: 0;
 }
 
 .td-week__notes {
@@ -2179,55 +2212,6 @@
   min-width: 0;
 }
 
-/* Thống kê định lượng một ngày thực đơn */
-.td-stat-filters {
-  display: grid;
-  gap: var(--space-3);
-}
-
-/* Hàng đầu thẻ lọc: chọn tuần bên trái, nút Xuất Excel / Xem trước bản in sát mép phải */
-.td-stat-filters__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.td-stat-filters__top:empty {
-  display: none;
-}
-.td-stat-filters__actions {
-  margin-left: auto;
-}
-
-.td-stat-filters__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-/* 240px: vừa tên điểm trường dài nhất ("Cơ sở 1 – MN Thượng Hồng") trên một dòng */
-.td-stat-filters__row > * {
-  flex: 0 1 240px;
-}
-
-/* Nhóm Tươi/Khô của bảng thực phẩm: dòng tiêu đề nhóm và dòng tổng nhóm */
-.td-stat-table .td-stat-group th {
-  background: var(--color-primary-soft);
-  color: var(--color-text);
-  font-weight: var(--fw-semibold);
-  text-align: left;
-}
-.td-stat-table .td-stat-subtotal td {
-  background: var(--color-surface-muted);
-  font-weight: var(--fw-semibold);
-}
-.td-stat-table th.td-stat-table__session {
-  background: var(--table-header-bg);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-
 /* Nhãn loại món: màu theo biến --dt của lớp td-dt--<loại> */
 .td-dish-type {
   display: inline-flex;
@@ -2237,21 +2221,6 @@
   color: var(--color-text);
   font-size: var(--fs-xs);
   white-space: nowrap;
-}
-
-.td-stat-table td.td-stat--ok {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-}
-
-.td-stat-table td.td-stat--low {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-fg);
-}
-
-.td-stat-table td.td-stat--high {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-fg);
 }
 
 .td-stat-table tfoot td {
@@ -2904,17 +2873,6 @@
   gap: var(--space-2);
   white-space: nowrap;
 }
-.td-daynut__legend .td-eval__dot {
-  margin-left: 0;
-}
-.td-daynut--ok {
-  color: var(--color-success-fg);
-  font-weight: var(--fw-semibold);
-}
-.td-daynut--low {
-  color: var(--color-danger-fg);
-  font-weight: var(--fw-semibold);
-}
 .td-daynut--high {
   color: var(--color-warning-fg);
   font-weight: var(--fw-semibold);
@@ -3496,6 +3454,7 @@
 }
 .td-setup-input-table th[scope='row'] {
   width: 36%;
+  white-space: normal;
 }
 .td-setup-input-table th:nth-child(2),
 .td-setup-input-table td:nth-child(2),
@@ -3505,8 +3464,10 @@
 }
 .td-setup-table-input {
   display: block;
-  width: 120px;
-  max-width: 100%;
+  /* Co theo ô: lưới định mức hai cột hẹp ở màn 1280–1440 */
+  width: 100%;
+  min-width: 64px;
+  max-width: 120px;
   margin-inline: auto;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -3529,7 +3490,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 900px) {
+/* Dưới 1500px hai cột chỉ còn ~290–370px: ô nhập định mức bị bóp, nên xếp một cột */
+@media (max-width: 1499px) {
   .td-setup-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4447,13 +4409,234 @@
   margin-top: var(--space-3);
 }
 
+/* Xem trước nhập thực phẩm: bảng nhiều cột cuộn trong khung, tiêu đề cột dính trên */
+.food-import .table-wrap {
+  max-height: 45vh;
+  overflow: auto;
+}
+.food-import .table th {
+  position: sticky;
+  top: 0;
+}
+
 /* ---------- Cân đối khẩu phần ngày: cột món + kết luận bên trái, bảng bên phải ---------- */
 .td-bal {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
   gap: var(--space-4);
   align-items: start;
   min-width: 0;
+}
+/* Màn hẹp: một cột, panel kết quả lên trên bảng và thôi dính */
+@media (max-width: 1100px) {
+  .td-bal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .td-bal > .td-bal-panel {
+    position: static;
+    order: -1;
+  }
+}
+/* Thanh điều khiển dính dưới header: khối, tuần, ngày, trạng thái ngày và Lưu luôn nhìn thấy khi cuộn */
+.td-bal-bar {
+  position: sticky;
+  top: var(--header-height);
+  z-index: var(--z-sticky);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+.td-bal-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.td-bal-bar__slot {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.td-bal-bar__status {
+  display: flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+/* Dấu trạng thái trên tab ngày */
+.td-bal-day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.td-bal-day__dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+}
+.td-bal-day__dot--ok {
+  background: var(--color-success);
+}
+.td-bal-day__dot--none {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.td-bal-day__warn {
+  color: var(--color-warning);
+}
+/* Panel kết quả dính ngay dưới thanh điều khiển (chiều cao thanh do trang đo, ghi vào --td-bal-bar-h) */
+.td-bal-panel {
+  position: sticky;
+  top: calc(var(--header-height) + var(--td-bal-bar-h, 6rem) + var(--space-3));
+  margin: 0;
+}
+.td-bal-panel__section {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.td-bal-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.td-bal-panel__group {
+  margin: 0;
+}
+/* Tiến độ cân đối lần 1 của tuần: chip nhỏ cạnh tab ngày, vàng khi còn thiếu ngày, xanh lá khi đủ để lập dự trù */
+.td-bal-week {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.td-bal-week__chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: help;
+}
+.td-bal-week__chip--done {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+  cursor: default;
+}
+.td-bal-panel__busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.td-bal-panel__body {
+  display: grid;
+  gap: var(--space-3);
+}
+.td-bal-panel__delta {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+.td-bal-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.td-bal-panel__help {
+  display: inline-flex;
+  align-self: center;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+/* Tiến trình hai lần cân đối: dot nối bằng đường dọc, đường dừng ở mốc cuối */
+.td-bal-tl {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.td-bal-tl__item {
+  display: grid;
+  grid-template-columns: var(--space-4) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.td-bal-tl__sep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.td-bal-tl__dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-top: var(--space-2);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+.td-bal-tl__item--done .td-bal-tl__dot {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}
+.td-bal-tl__item--wait .td-bal-tl__dot {
+  border-color: var(--color-success-border);
+  border-top-color: var(--color-success);
+  animation: td-bal-tl-spin 0.9s linear infinite;
+}
+.td-bal-tl__line {
+  flex: 1;
+  width: 2px;
+  min-height: var(--space-3);
+  background: var(--color-border);
+}
+.td-bal-tl__item--done .td-bal-tl__line {
+  background: var(--color-success);
+}
+.td-bal-tl__item:last-child .td-bal-tl__line {
+  display: none;
+}
+.td-bal-tl__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.td-bal-tl__body--current {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+.td-bal-tl__text {
+  display: grid;
+  min-width: 0;
+}
+@keyframes td-bal-tl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-bal-tl__item--wait .td-bal-tl__dot {
+    animation: none;
+  }
 }
 .td-bal__main {
   display: grid;
@@ -4461,15 +4644,73 @@
   gap: var(--space-4);
   min-width: 0;
 }
-/* Hai bảng đầu: món trong ngày và kết quả cân đối xếp dọc, đầy chiều ngang */
-.td-bal__side {
+/* Kết quả cân đối: mỗi tiêu chí một thanh đo, vùng xanh = khoảng đạt, vạch = thực tế */
+.td-verdict {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  min-width: 0;
 }
-.td-bal__meal-name {
-  width: 10rem;
+.td-verdict__row {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.td-verdict__row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.td-verdict__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.td-verdict__bar {
+  display: block;
+  width: 100%;
+  height: var(--space-4);
+  overflow: visible;
+}
+.td-verdict__track {
+  fill: var(--color-surface-muted);
+  stroke: var(--color-border);
+}
+.td-verdict__band {
+  fill: var(--color-success-bg);
+  stroke: var(--color-success-border);
+}
+.td-verdict__pin {
+  fill: var(--color-text-muted);
+}
+.td-verdict__pin--ok {
+  fill: var(--color-success);
+}
+.td-verdict__pin--bad {
+  fill: var(--color-danger);
+}
+.td-verdict__text {
+  margin: 0;
+}
+.td-verdict__gap {
+  color: var(--color-danger-fg);
+}
+.td-verdict__parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.td-verdict__part {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+.td-verdict__part--ok {
+  background: var(--color-success-bg);
+}
+.td-verdict__part--bad {
+  background: var(--color-danger-bg);
 }
 /* Thẻ dinh dưỡng: bảng, chú giải, bảng tiền ăn cách đều nhau */
 .td-bal__nut {
@@ -4480,36 +4721,112 @@
 .td-bal__nut > .td-daynut__legend {
   margin: 0;
 }
-.td-bal__off-list {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-5);
-}
-.td-bal__stt {
-  width: 4rem;
-}
-/* Tiêu đề nhóm bữa: tên bữa bên trái, nút Chọn món bên phải */
-.td-bal__group {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.td-bal__verdict-head {
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.td-bal__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-3);
-  margin-left: auto;
-}
 .td-bal__step {
   display: grid;
   gap: var(--space-1);
 }
 
+/* Số trẻ gọn một dòng; bảng điểm trường mở khi bấm */
+.td-bal-kids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+/* Món trong ngày: mỗi bữa một thẻ, món xếp dòng có viền và số thứ tự. */
+.td-bal-meals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.td-bal-meal {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.td-bal-meal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+.td-bal-meal__sub {
+  color: var(--color-text-muted);
+}
+.td-bal-meal__kcal {
+  margin-left: auto;
+}
+.td-bal-meal__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: td-bal-dish;
+}
+.td-bal-meal__dish {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  counter-increment: td-bal-dish;
+}
+.td-bal-meal__dish::before {
+  content: counter(td-bal-dish);
+  min-width: var(--space-4);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+.td-bal-meal__dish:nth-child(even) {
+  background: var(--color-surface-muted);
+}
+.td-bal-meal__name {
+  flex: 1;
+  min-width: 0;
+}
+.td-bal-meal__empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+.td-bal-meal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3);
+}
+/* Bảng thực phẩm: khung cao giới hạn, cuộn bên trong, tiêu đề cột dính; "Mở rộng bảng" bỏ giới hạn */
+.td-bal-food__title {
+  white-space: nowrap;
+}
+.td-bal-food__tools {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.td-bal-food__scroll > .table-wrap {
+  max-height: 24rem;
+  overflow: auto;
+}
+.td-bal-food__scroll--full > .table-wrap {
+  max-height: none;
+}
+.td-bal__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-base);
+  background: var(--color-surface);
+}
 /* Bảng thực phẩm: mọi cột giữ một dòng, chỉ cột tên được xuống dòng; cột số vừa nội dung, không kéo giãn */
 .td-bal__table th,
 .td-bal__table td {
@@ -4521,11 +4838,19 @@
   min-width: 15rem;
   white-space: normal;
 }
+/* Tên thực phẩm trên, các dòng theo bữa luôn xuống dưới (tên ngắn hay dài đều cùng một kiểu) */
 .td-bal__food {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  gap: var(--space-1);
+}
+.td-bal__food-name {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+}
+.td-bal__meals {
+  margin: 0;
+  padding-left: var(--space-4);
 }
 .td-bal__count {
   display: inline-flex;
@@ -4552,6 +4877,128 @@
 .td-bal-page > :is(.td-week-toolbar, .td-week-bar, .td-week-status, .card, .alert) {
   margin: 0;
 }
-.td-bal__tabs {
-  justify-content: space-between;
+
+/* Chỉ tiêu có đánh giá: chip có nền + icon thay cho chỉ đổi màu chữ (DESIGN.md §3.2) */
+.td-nchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.td-nchip--ok {
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+.td-nchip--low {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+.td-nchip--high {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+.td-nchip__icon {
+  font-size: var(--fs-xs);
+}
+.td-nsum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.td-nsum__sep {
+  color: var(--color-text-secondary);
+}
+.td-sfilter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.td-sfilter__legend {
+  float: left;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+/* Số có bóng chữ căn cứ chấm: gạch chân chấm báo rê/chạm để xem, chip có bóng chữ đổi con trỏ */
+.td-nhint {
+  text-decoration: underline dotted var(--color-text-secondary);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.td-nchip[tabindex] {
+  cursor: help;
+}
+/* .table-wrap cuộn ngang nên cắt bóng chữ mở xuống ở dòng cuối; dòng có bóng chữ luôn có ≥4 dòng phía trên ⇒ mở lên */
+.td-stat-table .tooltip {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+.td-nhint:focus-visible,
+.td-nchip[tabindex]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.td-skcal,
+.td-daynut__meals {
+  margin-top: var(--space-4);
+}
+.td-skcal__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+/* Hai cột Từ/Đến rộng bằng nhau (bỏ độ rộng cột đơn vị của bảng mục 01) */
+.td-skcal__table th:nth-child(n + 2),
+.td-skcal__table td:nth-child(n + 2) {
+  width: 30%;
+}
+.td-setup-sub__hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+.td-setup-input-table th.td-setup-sub {
+  padding-left: var(--space-6);
+  font-weight: var(--fw-regular);
+}
+
+/* Áp mẫu tuần/tháng: chọn giữ hay thay ngày đã có món — thẻ chọn, ô radio ẩn nên viền thể hiện lựa chọn */
+.td-apply {
+  display: grid;
+  gap: var(--space-2);
+}
+.td-apply__opt {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.td-apply__opt:hover {
+  border-color: var(--color-primary-border);
+}
+.td-apply__opt.is-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.td-apply__opt:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.td-apply__text {
+  display: grid;
+  gap: var(--space-1);
+}
+.td-apply__days {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
 }

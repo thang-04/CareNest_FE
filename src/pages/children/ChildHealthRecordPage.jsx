@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Plus, LineChart, History, ArrowLeft, HeartPulse, RotateCcw, Stethoscope } from '@/components/ui/icons';
@@ -5,9 +6,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useChildYearLock } from '@/hooks/children/useChildYearLock';
 import { YearLockedNotice } from '@/components/children/YearLockedNotice';
 import { useHealthRecord } from '@/hooks/children/useChildRecords';
+import { ABSENT_TODAY_HINT } from '@/utils/children/healthRoster';
+import { useHealthCheckClass } from '@/hooks/children/useHealthChecks';
+import { BmiStatusBadge, ConclusionCategoryBadge, FollowUpLevelBadge } from '@/components/children/ChildBadges';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Modal } from '@/components/ui/Modal';
-import { EmptyState, LoadingState } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { RowActions } from '@/components/ui/RowActions';
 import { HealthWarningCell } from '@/components/children/HealthWarningCell';
 import { MeasurementDetailModal } from '@/components/children/MeasurementDetailModal';
@@ -52,6 +56,23 @@ export default function ChildHealthRecordPage() {
     [record, from, to, warningsOnly],
   );
   const child = record?.child;
+  const {
+    roster,
+    loading: rosterLoading,
+    error: rosterError,
+    reload: reloadRoster,
+  } = useHealthCheckClass(record?.openCampaign?.id, child?.classId);
+  const rosterChild = roster?.children?.find((row) => String(row.childId) === String(id));
+  const absentToday = rosterChild?.absentToday;
+  const entryDisabledReason = rosterError
+    ? 'Chưa kiểm tra được tình trạng đi học. Thử tải lại danh sách lớp.'
+    : rosterLoading || !roster
+      ? 'Đang kiểm tra tình trạng đi học của trẻ.'
+      : !rosterChild
+        ? 'Trẻ không có trong danh sách nhập của lớp.'
+        : absentToday
+          ? ABSENT_TODAY_HINT
+          : '';
   const crumbs = childrenCrumbs(childCrumb(child), 'Sổ sức khỏe');
 
   if (loading)
@@ -86,6 +107,27 @@ export default function ChildHealthRecordPage() {
   const measureLink = round ? `/children/${child.id}/health/new?campaignId=${round.id}` : '';
   const examOpen =
     canRecord && open?.kind === CAMPAIGN_KIND.EXAM && open.resultStatus !== EXAM_STATUS.CONCLUDED && open.resultStatus !== 'LEGACY';
+  const entryLink = (to, label, icon, primary = false, continuing = false) => {
+    const className = primary ? 'btn btn--primary' : 'btn';
+    const disabledReason =
+      continuing && absentToday
+        ? rosterError
+          ? 'Không tải được danh sách trẻ.'
+          : rosterLoading
+            ? 'Đang tải danh sách trẻ.'
+            : ''
+        : entryDisabledReason;
+    return disabledReason ? (
+      <Button className={className} disabledReason={disabledReason}>
+        {icon} {label}
+      </Button>
+    ) : (
+      <Link className={className} to={to}>
+        {icon} {label}
+      </Link>
+    );
+  };
+  const measureAction = canMeasure && entryLink(measureLink, 'Nhập số đo', <Plus size={16} />, true);
   const isExam = viewing?.source === MEASUREMENT_SOURCE.EXAM;
   // Bút chì theo loại: phiếu khám mở trang phiếu ở chế độ sửa, số đo mở form số đo. Chỉ GV lớp, đợt/kỳ đang diễn ra (BE trả
   // locked; lần đo ngoài đợt luôn khóa).
@@ -105,17 +147,32 @@ export default function ChildHealthRecordPage() {
           <Link className="btn" to={`/children/health-trends?childId=${child.id}`}>
             <LineChart size={16} /> Xem xu hướng
           </Link>
-          {examOpen && (
-            <Link className="btn" to={`/children/health-checks/${open.id}/exam/${child.id}?classId=${child.classId}`}>
-              <Stethoscope size={16} /> {open.resultStatus === EXAM_STATUS.DRAFT ? 'Tiếp tục phiếu khám' : 'Khám trong đợt'}
-            </Link>
-          )}
-          {canMeasure && (
-            <Link className="btn btn--primary" to={measureLink}>
-              <Plus size={16} /> Nhập số đo
-            </Link>
-          )}
+          {examOpen &&
+            entryLink(
+              `/children/health-checks/${open.id}/exam/${child.id}?classId=${child.classId}`,
+              open.resultStatus === EXAM_STATUS.DRAFT ? 'Tiếp tục phiếu khám' : 'Khám trong đợt',
+              <Stethoscope size={16} />,
+              false,
+              open.resultStatus === EXAM_STATUS.DRAFT,
+            )}
+          {measureAction}
         </div>
+      </div>
+      {(canMeasure || examOpen) && rosterError && <ErrorState error={rosterError} onRetry={reloadRoster} />}
+      <div className="row gap-3">
+        {absentToday && <span className="badge badge--warning">Vắng hôm nay</span>}
+        <span>
+          Kết quả khám gần nhất:{' '}
+          {record.latestExam ? (
+            <>
+              <ConclusionCategoryBadge status={record.latestExam.conclusionCategory} />{' '}
+              <FollowUpLevelBadge status={record.latestExam.followUpLevel} />
+            </>
+          ) : (
+            'Chưa có'
+          )}
+        </span>
+        <span>BMI gần nhất: {record.latestBmi ? <BmiStatusBadge status={record.latestBmi.bmiStatus} /> : 'Chưa có'}</span>
       </div>
       <YearLockedNotice action="Nhập số đo, phiếu khám" subject="sức khỏe của trẻ" />
 
@@ -157,11 +214,7 @@ export default function ChildHealthRecordPage() {
                   <RotateCcw size={15} /> Đặt lại bộ lọc
                 </button>
               ) : (
-                canMeasure && (
-                  <Link className="btn btn--primary" to={measureLink}>
-                    <Plus size={16} /> Nhập số đo
-                  </Link>
-                )
+                measureAction
               )
             }
           />
@@ -183,7 +236,9 @@ export default function ChildHealthRecordPage() {
                     TT
                   </th>
                   <th scope="col">Tên đợt khám</th>
-                  <th scope="col">Ngày khám</th>
+                  <th scope="col" className="center">
+                    Ngày khám
+                  </th>
                   <th scope="col">Người nhập</th>
                   <th scope="col">Kết luận sức khỏe</th>
                   <th scope="col" className="cell--actions">
@@ -199,7 +254,7 @@ export default function ChildHealthRecordPage() {
                       <div className="fw-600">{m.campaignName || 'Ngoài đợt khám'}</div>
                       {kindLabelOf(m) && <div className="muted text-xs">{kindLabelOf(m)}</div>}
                     </td>
-                    <td className="nowrap">
+                    <td className="center nowrap">
                       <div>{formatDate(m.date)}</div>
                       <div className="muted text-xs">{formatAgeMonths(m.ageMonths)}</div>
                     </td>

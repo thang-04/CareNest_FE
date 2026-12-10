@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TemplateMealSection } from '@/components/menu-planning/TemplateMealSection';
 import { AddDishesModal } from '@/components/menu-planning/AddDishesModal';
 import { MEAL_SESSION_LABELS } from '@/models/menu-planning/menuPlanningConstants';
-import { itemsBySession } from '@/utils/menu-planning/menuTemplateGrid';
+import { itemsBySession } from '@/utils/menu-planning/mealPlanGrid';
 
 /**
  * Món của một khối trong một ngày theo từng bữa, cho modal "Sửa ngày" của Kế hoạch tuần (chỉ chọn món; dinh dưỡng cân đối ở

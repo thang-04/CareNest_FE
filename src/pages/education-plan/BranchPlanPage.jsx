@@ -26,7 +26,9 @@ import {
   classFilterPath,
   ClassPageEmpty,
   FilterSelect,
+  enterKey,
   focusCell,
+  useCellFocus,
   useClassPlanContext,
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
@@ -54,18 +56,32 @@ import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
 import { ImportBranchFileModal } from '@/components/education-plan/ImportBranchFileModal';
 import { applyBranchFile, branchPayload } from '@/models/education-plan/importBranchFile.mjs';
 import { DocTable } from '@/components/ui/DocTable';
+import { useAuth } from '@/contexts/AuthContext';
+import { ROLES } from '@/models/User';
+import { fixedAgeScope } from '@/models/education-plan/fixedAgeScope.mjs';
 
 /**
  * "Dự kiến chủ đề - chủ đề nhánh" theo mẫu MN Thái Dương.
  * Tháng | Chủ đề (gộp dòng) | Chủ đề nhánh (giáo viên gõ) | Tuần (đánh số cả năm, dòng nghỉ) | Ghi chú.
  * Lịch nhánh gửi/duyệt theo học kỳ ở trang Kế hoạch giáo dục chủ đề (spec 004); trang này chỉ để sửa, không liên kết sang trang khác.
  */
+// EDU-47: Tiền 08/12/2026 tạm ẩn Nhập file chủ đề nhánh trên UI, giữ code để bật lại
+const BRANCH_IMPORT_ENABLED = false;
+
 export default function BranchPlanPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
   const ctx = useClassPlanContext(classId);
   const { cls, classes, yearPlan } = ctx;
-  const { pollClassDocs } = useEducationPlan();
+  const { pollClassDocs, fixedBranchAgeGroups, user: eduUser } = useEducationPlan();
+  const { user } = useAuth();
+  // BE:EDU-98 ngoại lệ Giáo viên (Tiền 29/11/2026): nhóm tuổi theo lớp đang dạy, chỉ đọc; tổ trưởng theo BE (EDU-111 (5))
+  const teacherScope = user?.role === ROLES.TEACHER ? fixedAgeScope(eduUser, classes) : null;
+  const fixedAgeGroups = fixedBranchAgeGroups || teacherScope?.ageGroups;
+  const classFilters = {
+    showAllAges: !fixedAgeGroups,
+    fixedAgeGroups,
+  };
   // Một chỗ poll cho cả trang; đang sửa thì dừng để giữ bản đang gõ
   const [editing, setEditing] = useState(false);
   usePolling(() => pollClassDocs?.().catch(() => {}), { enabled: !editing });
@@ -73,7 +89,7 @@ export default function BranchPlanPage() {
   if (!cls || !yearPlan) {
     return (
       <ClassPageEmpty
-        showAllAges
+        {...classFilters}
         crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: 'Dự kiến chủ đề - chủ đề nhánh' }]}
         title="Dự kiến chủ đề - chủ đề nhánh"
         classes={classes}
@@ -85,22 +101,23 @@ export default function BranchPlanPage() {
   }
   // Đổi lớp hoặc nguồn thì dựng lại vùng soạn của lớp mới.
   if (!ctx.canComposeClassDocs) {
-    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} />;
+    return <PublishedBranches key={`${classId}:${yearPlan.id}`} ctx={ctx} classId={classId} classFilters={classFilters} />;
   }
   return (
     <BranchPlanInner
       key={`${classId}:${yearPlan.id}:${yearPlan.curriculumSourcePlanId || 'legacy'}`}
       classId={classId}
       ctx={ctx}
+      classFilters={classFilters}
       onEditingChange={setEditing}
     />
   );
 }
 
-function PublishedBranches({ ctx, classId }) {
+function PublishedBranches({ ctx, classId, classFilters }) {
   const title = 'Dự kiến chủ đề - chủ đề nhánh';
   const navigate = useNavigate();
-  const { semesterPackages, branchPlans } = useEducationPlan();
+  const { semesterPackages, branchPlans, yearOption } = useEducationPlan();
   const [view, setView] = useState('list');
   const [semester, setSemester] = useState('');
   const packages = semesterPackages
@@ -108,17 +125,26 @@ function PublishedBranches({ ctx, classId }) {
     .sort((a, b) => a.semesterNo - b.semesterNo);
   // BE EDU-111 (5): người xem lớp thấy lịch nhánh hiện tại ở mọi trạng thái (bản GV vừa lưu), chỉ xem
   const saved = branchPlans.find((b) => b.classId === classId && b.yearPlanId === ctx.yearPlan.id);
-  const calendar = saved ? adaptCalendar(saved, ctx.yearPlan) : null;
-  const inSemester = new Set(
-    packages.filter((pkg) => !semester || String(pkg.semesterNo) === semester).flatMap((pkg) => (pkg.themeIds || []).map(String)),
+  // GV phụ trách chính chưa lưu ⇒ lịch hiện tại là chủ đề nhánh lấy từ kế hoạch tổ, giống bản người soạn thấy khi mở trang
+  const calendar = seedTeamBranchTemplates(
+    adaptCalendar(saved || emptyBranchPlan({ classId, yearPlanId: ctx.yearPlan.id }), ctx.yearPlan),
+    ctx.yearPlan,
   );
-  const rows = calendar ? teachingWeeks(ctx.yearPlan, calendar).filter((week) => !semester || inSemester.has(String(week.theme.id))) : [];
+  // Học kỳ theo năm học như chế độ soạn: lớp chưa có gói học kỳ vẫn lọc được (chủ đề chia theo ngày học kỳ)
+  const choices = semesterChoices(
+    yearOption,
+    ctx.yearPlan.themes.filter((t) => t.start && t.end),
+    packages,
+  );
+  const chosen = choices.find((c) => String(c.semesterNo) === semester) || null;
+  const inSemester = new Set(chosen ? chosen.themeIds : []);
+  const rows = teachingWeeks(ctx.yearPlan, calendar).filter((week) => !chosen || inSemester.has(String(week.theme.id)));
   return (
     <div className="page ga-page">
       <div className="ga-sticky-head">
         <PageHead crumbs={[{ label: 'Kế hoạch giáo dục' }, { label: title }]} title={title} />
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={ctx.classes}
           classId={classId}
           canPick={ctx.canPickClass}
@@ -130,7 +156,7 @@ function PublishedBranches({ ctx, classId }) {
             onChange={setSemester}
             options={[
               { value: '', label: 'Tất cả' },
-              ...packages.map((pkg) => ({ value: String(pkg.semesterNo), label: `Học kỳ ${pkg.semesterNo}` })),
+              ...choices.map((c) => ({ value: String(c.semesterNo), label: `Học kỳ ${c.semesterNo}` })),
             ]}
           />
           <FilterSelect
@@ -206,7 +232,7 @@ export function BranchPlanLegacyRedirect() {
   return <Navigate to={`/education/branches/${classId}`} replace />;
 }
 
-function BranchPlanInner({ classId, ctx, onEditingChange }) {
+function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   const { user, branchPlans, semesterPackages, themeDossiers, semesterConfigMissing, saveClassDoc, toast, eduConfig, staff } =
     useEducationPlan();
   const [preview, setPreview] = useState(null);
@@ -254,6 +280,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
       setEditing(true);
     },
   });
+  const setFocusId = useCellFocus();
   const guard = useLeaveGuard({ when: editing && autoOk && saver.unsaved, onSave: saver.save });
   useEffect(() => {
     onEditingChange(editing);
@@ -277,10 +304,9 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
             {
               ...doc,
               durationPolicySnapshot:
-                doc.durationPolicySnapshot ||
-                (eduConfig.durationPolicyAvailable === false
+                eduConfig.durationPolicyAvailable === false
                   ? { mode: 'LEGACY_UNBOUNDED' }
-                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy }),
+                  : { mode: 'BOUNDED', ...eduConfig.durationPolicy },
             },
             yearPlan,
           ));
@@ -378,6 +404,15 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
     });
     setPending((p) => (p[week] ? { ...p, [week]: { ...p[week], base: value } } : p));
   };
+  // Enter ở ô tên như bảng kế hoạch năm học / tổ (enterKey, useCellFocus dùng chung):
+  // tên chưa có chữ thì đứng yên; có chữ thì xuống ô tên tuần kế tiếp để nhập nhánh khác
+  const nameKeys = (i) => (e) => {
+    if (!enterKey(e)) return;
+    e.preventDefault();
+    if (!e.target.value.trim()) return;
+    const next = displayRows.slice(i + 1).find((row) => row.type === 'week');
+    if (next) setFocusId(`branch-name-${next.start}`);
+  };
   const rejectAi = (week) => {
     set('names', week, pending[week].prev);
     settle(week);
@@ -401,7 +436,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
   const editReason = ctx.superseded
     ? 'Đang xem phiên bản kế hoạch tổ cũ'
     : !canEdit
-      ? 'Chỉ giáo viên chủ nhiệm của lớp được chỉnh sửa'
+      ? 'Chỉ GV phụ trách chính của lớp được chỉnh sửa'
       : null;
   const saveReason =
     editReason || dateIssue || (saver.saving ? 'Đang lưu' : !saver.unsaved && !saver.error ? 'Không có thay đổi cần lưu' : null);
@@ -468,7 +503,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
         />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác chủ đề nhánh">
           <div className="ga-year-toolbar__group">
-            {editable && (
+            {BRANCH_IMPORT_ENABLED && editable && (
               <button
                 type="button"
                 className="btn btn--sm btn--outline-primary"
@@ -533,7 +568,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
           </div>
         </ResponsiveToolbar>
         <ClassFilterBar
-          showAllAges
+          {...classFilters}
           classes={classes}
           classId={classId}
           canPick={ctx.canPickClass}
@@ -693,6 +728,8 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
                               onChange={(v) => editName(r.start, v)}
+                              data-focus={`branch-name-${r.start}`}
+                              onKeyDown={nameKeys(i)}
                             />
                             {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
                             {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (
@@ -811,7 +848,7 @@ function BranchPlanInner({ classId, ctx, onEditingChange }) {
           )}
         </div>
       </Card>
-      {importContext && (
+      {BRANCH_IMPORT_ENABLED && importContext && (
         <ImportBranchFileModal
           {...importContext}
           user={user}

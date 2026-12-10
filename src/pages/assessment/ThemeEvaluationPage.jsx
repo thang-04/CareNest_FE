@@ -19,7 +19,7 @@ import { useThemeClasses, useThemeEvaluation, useThemeList } from '@/hooks/asses
 import { confirmThemeEvaluation, getThemeRevision, saveThemeEvaluation } from '@/services/assessment/assessmentService';
 import { Button } from '@/components/ui/Button';
 import { assessmentCrumbs, SECTIONS } from '@/utils/assessment/breadcrumbs';
-import { themeEvaluationFile } from '@/utils/assessment/themeEvaluationDoc';
+import { goalColumnLabel, themeEvaluationFile } from '@/utils/assessment/themeEvaluationDoc';
 import { exportWithPreview } from '@/components/ui/ExportPreview';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { PERMISSIONS } from '@/models/bePermissions';
@@ -96,6 +96,8 @@ export default function ThemeEvaluationPage() {
       // Về đúng kết quả hệ thống: ô đã lưu sửa tay thì gửi null (bỏ sửa tay), ô chưa sửa thì không còn thay đổi
       return cell.manual ? { ...all, [key]: null } : rest;
     });
+  // Chưa ô nào Đạt: hỏi lại để cô không xác nhận nhầm một bảng toàn Chưa đạt
+  const nothingMet = !!ev?.rows.length && !ev.rows.some((r) => r.cells.some((c) => valueOf(r.childId, c) === true));
   const cellsBody = () =>
     Object.entries(edits).map(([key, met]) => {
       const [childId, goalId] = key.split(':').map(Number);
@@ -147,7 +149,7 @@ export default function ThemeEvaluationPage() {
 
   const exportExcel = () => {
     if (!ev) return;
-    const head = ['STT', 'Họ và tên', ...ev.goals.map((g) => String(g.goalNo ?? '')), 'Đ', 'KĐ'];
+    const head = ['STT', 'Họ và tên', ...ev.goals.map(goalColumnLabel), 'Đ', 'KĐ'];
     exportWithPreview(
       [
         ['BẢNG ĐÁNH GIÁ SỰ PHÁT TRIỂN CỦA TRẺ'],
@@ -306,7 +308,7 @@ export default function ThemeEvaluationPage() {
                         <th>Họ và tên</th>
                         {ev.goals.map((g) => (
                           <th key={g.goalId} className="center" title={g.text}>
-                            MT{g.goalNo}
+                            {g.label ?? `MT${g.goalNo}`}
                           </th>
                         ))}
                         <th className="num">Đ</th>
@@ -441,6 +443,15 @@ export default function ThemeEvaluationPage() {
                   </Button>
                 </div>
               )}
+              {/* BE trả cả hai quyền = false khi chủ đề quá hạn: nói lý do, tránh cô tưởng lỗi */}
+              {!canEdit &&
+                !canConfirm &&
+                ev.period === 'ENDED' &&
+                ev.status !== 'CONFIRMED' &&
+                classes.find((c) => String(c.classId) === String(currentClassId))?.teaches &&
+                hasBePermission(user, PERMISSIONS.ASSESSMENT_RECORD) && (
+                  <p className="text-muted mt-12">Đã quá hạn đánh giá chủ đề, liên hệ PHT hoặc Hiệu trưởng để mở lại.</p>
+                )}
               {(canEdit || canConfirm) && (
                 <div className="row gap-2 mt-12 sc-end">
                   {revising && (
@@ -458,7 +469,13 @@ export default function ThemeEvaluationPage() {
                       className="btn btn--primary"
                       onClick={() => setConfirmOpen(true)}
                       disabled={!!busy || !canConfirm}
-                      title={ev.canConfirm ? '' : 'Xác nhận được từ ngày kết thúc chủ đề'}
+                      title={
+                        ev.canConfirm
+                          ? ''
+                          : ev.goals.length === 0
+                            ? 'Chủ đề chưa có mục tiêu, chưa xác nhận được'
+                            : 'Xác nhận được từ ngày kết thúc chủ đề'
+                      }
                     >
                       <CheckCircle2 size={16} /> {revising ? 'Xác nhận lại' : 'Xác nhận đánh giá'}
                     </button>
@@ -472,11 +489,11 @@ export default function ThemeEvaluationPage() {
       <ConfirmationModal
         open={confirmOpen}
         title="Xác nhận đánh giá cuối chủ đề?"
-        message={
+        message={`${nothingMet ? 'Chưa mục tiêu nào được ghi Đạt, trẻ sẽ không đạt mục tiêu nào của chủ đề. ' : ''}${
           revising
             ? 'Bản mới sẽ thay bản đã xác nhận, phụ huynh được thông báo. Bản cũ vẫn được lưu.'
             : 'Bảng sẽ được lưu cố định để in và cho tổ trưởng, Ban giám hiệu xem. Muốn sửa sau đó phải còn hạn hoặc được mở lại.'
-        }
+        }`}
         confirmLabel="Xác nhận đánh giá"
         onConfirm={() => run('confirm', confirmThemeEvaluation, 'Đã xác nhận đánh giá cuối chủ đề.')}
         onClose={() => setConfirmOpen(false)}

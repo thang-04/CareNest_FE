@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Checkbox, DataTable } from '@/components';
+import { Button, Checkbox, DataTable } from '@/components';
+import { Info } from '@/components/ui/icons';
+import { FoodInfoModal } from '@/components/menu-planning/FoodInfoModal';
 import { NumberCell } from '@/components/menu-planning/balance/NumberCell';
 import { MEAL_SESSION_LABELS, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { baseUnitLabels } from '@/utils/menu-planning/foodUnits';
-import { formatAmount, foodRowsOf } from '@/utils/menu-planning/dayBalance';
+import { formatAmount, foodRowsOf, storageGroupLabel, withStorageOrder } from '@/utils/menu-planning/dayBalance';
 
 const money = (value) => (value == null ? '—' : formatMoney(Number(value)));
+
+// Cột BE tính, ẩn mặc định để bảng gọn; người dùng mở bằng ô "Hiện cột tính toán"
+const CALC_COLUMNS = new Set(['code', 'totalGrams', 'wastePct', 'purchaseTotal', 'purchaseUnitSize', 'unitPrice']);
 
 /**
  * Bảng thực phẩm của một nhóm tuổi (bố cục PMS): gam một trẻ và lượng mua theo đơn vị mua sửa được, các cột còn lại BE tính.
@@ -13,7 +18,10 @@ const money = (value) => (value == null ? '—' : formatMoney(Number(value)));
  */
 export function BalanceFoodTable({ view, group, busy, onEdit }) {
   const [detail, setDetail] = useState(false);
-  const rows = foodRowsOf(view, group.ageGroupId);
+  const [showCalc, setShowCalc] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [info, setInfo] = useState(null);
+  const rows = withStorageOrder(foodRowsOf(view, group.ageGroupId));
   const children = view.groups.find((g) => String(g.ageGroupId) === String(group.ageGroupId))?.children ?? 0;
   const edit = (foodId, change) => onEdit({ ageGroupId: group.ageGroupId, foodId, ...change });
 
@@ -25,7 +33,17 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
       className: 'td-bal__name',
       render: (r) => (
         <div className="td-bal__food">
-          <b>{r.name}</b>
+          <span className="td-bal__food-name">
+            <b>{r.name}</b>
+            {/* Xem thông tin, thành phần dinh dưỡng của thực phẩm khi cân đối, như nút thông tin món ở Thực đơn tuần */}
+            <Button
+              variant="icon"
+              icon={Info}
+              aria-label={`Thông tin ${r.name}`}
+              title={`Thông tin ${r.name}`}
+              onClick={() => setInfo({ id: r.foodId, name: r.name })}
+            />
+          </span>
           {detail && (
             <ul className="td-bal__meals text-sm muted">
               {r.meals.map((m, i) => (
@@ -96,29 +114,46 @@ export function BalanceFoodTable({ view, group, busy, onEdit }) {
     { key: 'cost', header: 'Thành tiền', className: 'money', render: (r) => money(r.cost) },
   ];
 
+  const visibleColumns = showCalc ? columns : columns.filter((c) => !CALC_COLUMNS.has(c.key));
+  const groupCost = (items) => items.reduce((sum, r) => sum + Number(r.cost || 0), 0);
+
   return (
     <section className="card">
       <div className="card__header">
-        <h2 className="card__title">
+        <h2 className="card__title td-bal-food__title">
           Thực phẩm · {group.name} · {children} trẻ
         </h2>
-        <label className="checkbox text-sm">
-          <Checkbox checked={detail} onChange={(e) => setDetail(e.target.checked)} /> Hiện chi tiết theo bữa
-        </label>
+        <div className="td-bal-food__tools">
+          <label className="checkbox text-sm">
+            <Checkbox checked={showCalc} onChange={(e) => setShowCalc(e.target.checked)} /> Hiện cột tính toán
+          </label>
+          <label className="checkbox text-sm">
+            <Checkbox checked={detail} onChange={(e) => setDetail(e.target.checked)} /> Hiện chi tiết theo bữa
+          </label>
+          <Button size="sm" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? 'Thu gọn bảng' : 'Mở rộng bảng'}
+          </Button>
+        </div>
       </div>
-      <DataTable
-        className="td-bal__table table--compact"
-        columns={columns}
-        rows={rows}
-        rowKey="foodId"
-        groupBy={(r) => (r.storage === 'DRY' ? 'DRY' : 'FRESH')}
-        groupLabel={(key, items) => (
-          <>
-            {key === 'DRY' ? 'Kho khô' : 'Đi chợ'} <span className="muted">· {items.length} thực phẩm</span>
-          </>
-        )}
-        empty={{ title: 'Chưa có thực phẩm', description: 'Món của ngày chưa khai định lượng cho nhóm tuổi này.' }}
-      />
+      <div className={`td-bal-food__scroll${expanded ? ' td-bal-food__scroll--full' : ''}`}>
+        <DataTable
+          className="td-bal__table table--compact"
+          columns={visibleColumns}
+          rows={rows}
+          rowKey="foodId"
+          groupBy={(r) => (r.storage === 'DRY' ? 'DRY' : 'FRESH')}
+          groupLabel={(key, items) => (
+            <>
+              {storageGroupLabel(key)}{' '}
+              <span className="muted">
+                · {items.length} thực phẩm · {money(groupCost(items))}
+              </span>
+            </>
+          )}
+          empty={{ title: 'Chưa có thực phẩm', description: 'Món của ngày chưa khai định lượng cho nhóm tuổi này.' }}
+        />
+      </div>
+      {info && <FoodInfoModal foodId={info.id} fallbackName={info.name} onClose={() => setInfo(null)} />}
     </section>
   );
 }

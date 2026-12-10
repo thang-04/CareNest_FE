@@ -1,4 +1,5 @@
 import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ageBlockOf, ageRangeLabel } from '@/models/ageGroupDisplay';
 import {
   MEAL_SESSION_LABELS,
   MICRONUTRIENT_GROUPS,
@@ -49,10 +50,10 @@ export const DEFAULT_CONVERSION_FACTORS = {
   lipidKcalPerG: 9.3,
   glucidKcalPerG: 4.1,
   animalProteinShare: 0.6,
-  animalLipidShare: 0.6,
+  animalLipidShare: 0.7,
 };
 /** Khóa định mức đi cùng payload (mock dùng); BE thật tự tính năng lượng khuyến nghị và khoảng P:L:G nên API bỏ qua các khóa này. */
-const SUBMITTED_NORM_KEYS = [KCAL_NORM.key, ...STRUCTURE_NORM_COLUMNS.map((c) => c.key)];
+const SUBMITTED_NORM_KEYS = [KCAL_NORM.key, ...STRUCTURE_NORM_COLUMNS.map((c) => c.key), ...Object.values(SESSION_NORM_KEYS)];
 
 const toNum = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
@@ -98,8 +99,6 @@ export const migrateNormKeys = (norms = {}) =>
 /** Tên viết tắt nhóm tuổi dùng trong bảng (Nhà trẻ, MG bé, MG nhỡ, MG lớn). */
 export const ageAbbr = (ageGroupId) => (ageGroupById(ageGroupId)?.shortName || ageGroupId).replace('Mẫu giáo', 'MG');
 
-const NURSERY_BEFORE_MONTHS = 36;
-
 /**
  * Tên, độ tuổi, khối của nhóm tuổi trên màn Thiết lập. Bản nối BE có sẵn trong bản ghi thiết lập (nhóm do Hiệu trưởng
  * thêm không nằm trong danh sách tĩnh); bản mock tra danh sách tĩnh theo id.
@@ -110,11 +109,8 @@ export const setupGroupInfo = (setup, ageGroupId = setup?.ageGroupId) => {
   return {
     short: setup?.groupShortName || setup?.groupName || fixed?.shortName || ageGroupId,
     name: setup?.groupName || fixed?.name || ageGroupId,
-    range:
-      setup?.ageFromMonths != null && setup?.ageToMonths != null
-        ? `${setup.ageFromMonths}–${setup.ageToMonths} tháng`
-        : fixed?.name.match(/\((.+)\)/)?.[1] || '',
-    nursery: from != null ? from < NURSERY_BEFORE_MONTHS : false,
+    range: setup?.ageFromMonths != null && setup?.ageToMonths != null ? ageRangeLabel(setup) : fixed?.name.match(/\((.+)\)/)?.[1] || '',
+    nursery: ageBlockOf({ ageFromMonths: from ?? '' }).key === 'NURSERY',
   };
 };
 
@@ -157,6 +153,41 @@ export const priceStatus = (prices, ageGroupId, today) => ({
       .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))[0] || null,
 });
 
+/** Nhóm tuổi có thay đổi chưa lưu so với dữ liệu đã lưu (so cả trạng thái áp dụng). */
+export const changedSetupGroups = (form, baseline) => {
+  const saved = new Map((baseline?.groups || []).map((g) => [g.ageGroupId, JSON.stringify(g)]));
+  return new Set((form?.groups || []).filter((g) => saved.get(g.ageGroupId) !== JSON.stringify(g)).map((g) => g.ageGroupId));
+};
+
+const SETUP_FIELD_LABELS = {
+  price: 'giá suất ăn',
+  serviceFee: 'phí dịch vụ',
+  budgetTolerancePct: 'biên tiền',
+  meals: 'bữa ăn',
+  applied: 'cơ cấu P:L:G',
+  dailyKcal: 'nhu cầu năng lượng cả ngày',
+  norms: 'khoảng định mức',
+};
+
+/**
+ * Lỗi `${ageGroupId}.<ô>` → "3–12 tháng: giá suất ăn; 13–24 tháng: giá suất ăn" để người dùng biết nhóm nào còn thiếu,
+ * kể cả nhóm họ không mở tới. Lỗi không thuộc nhóm (ngày áp dụng, lý do) không đưa vào.
+ */
+export const setupErrorSummary = (errorKeys, groups, nameOf) =>
+  (groups || [])
+    .map((g) => {
+      const fields = [
+        ...new Set(
+          errorKeys
+            .filter((k) => k.startsWith(`${g.ageGroupId}.`))
+            .map((k) => SETUP_FIELD_LABELS[k.slice(g.ageGroupId.length + 1).split('.')[0]] || 'ô nhập'),
+        ),
+      ];
+      return fields.length ? `${nameOf(g.ageGroupId)}: ${fields.join(', ')}` : null;
+    })
+    .filter(Boolean)
+    .join('; ');
+
 /** Dữ liệu BE → form sửa (số để dạng chuỗi cho ô nhập). */
 export const toSetupForm = (setups, today) => ({
   effectiveFrom: today,
@@ -164,10 +195,14 @@ export const toSetupForm = (setups, today) => ({
   basis: setups.find((s) => s.basis)?.basis || '',
   groups: setups.map((s) => ({
     ageGroupId: s.ageGroupId,
+    basis: s.basis || '',
     name: setupGroupInfo(s).name,
     enabled: s.enabled,
     originalEnabled: s.enabled,
     price: String(s.price ?? ''),
+    sessionPrices: Object.fromEntries(Object.keys(SESSION_NORM_KEYS).map((k) => [k, String(s.sessionPrices?.[k] ?? '')])),
+    sessionKcalDefaults: s.sessionKcalDefaults || {},
+    serviceFee: String(s.serviceFee ?? 0),
     budgetTolerancePct: String(s.budgetTolerancePct ?? 5),
     meals: s.meals.map((m) => ({ code: m.code, name: m.name, countAs: m.countAs })),
     // Số sau của vi chất có thể null (chỉ cần đạt tối thiểu) ⇒ ô trống, không thành chữ "null"
@@ -179,20 +214,30 @@ export const toSetupForm = (setups, today) => ({
   })),
 });
 
-/** Form → payload gửi BE. */
-export const toSetupPayload = (form) => ({
-  effectiveFrom: form.effectiveFrom,
-  reason: form.reason.trim(),
-  basis: form.basis.trim(),
-  groups: form.groups.map((g) => ({
-    ageGroupId: g.ageGroupId,
-    enabled: g.enabled,
-    originalEnabled: g.originalEnabled,
-    price: g.price,
-    budgetTolerancePct: g.budgetTolerancePct,
-    meals: g.meals.map(({ code, name, countAs }) => ({ code, name: name.trim(), countAs })),
-    norms: Object.fromEntries(SUBMITTED_NORM_KEYS.map((key) => [key, g.norms[key]])),
-    dailyKcal: g.dailyKcal,
-    applied: g.applied,
-  })),
-});
+/**
+ * Form → payload gửi BE. Ô "Căn cứ" là một ô chung nhưng BE lưu theo từng nhóm: chưa sửa ô đó thì mỗi nhóm giữ căn cứ của
+ * mình (không ghi đè, không sinh bản mới cho nhóm không đổi); đã sửa thì áp căn cứ mới cho mọi nhóm.
+ */
+export const toSetupPayload = (form, originalBasis = form.basis) => {
+  const basis = form.basis.trim();
+  const edited = basis !== String(originalBasis || '').trim();
+  return {
+    effectiveFrom: form.effectiveFrom,
+    reason: form.reason.trim(),
+    basis,
+    groups: form.groups.map((g) => ({
+      ageGroupId: g.ageGroupId,
+      basis: edited ? basis : (g.basis ?? basis).trim(),
+      enabled: g.enabled,
+      originalEnabled: g.originalEnabled,
+      price: g.price,
+      sessionPrices: g.sessionPrices,
+      serviceFee: g.serviceFee,
+      budgetTolerancePct: g.budgetTolerancePct,
+      meals: g.meals.map(({ code, name, countAs }) => ({ code, name: name.trim(), countAs })),
+      norms: Object.fromEntries(SUBMITTED_NORM_KEYS.map((key) => [key, g.norms[key]])),
+      dailyKcal: g.dailyKcal,
+      applied: g.applied,
+    })),
+  };
+};

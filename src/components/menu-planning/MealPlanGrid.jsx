@@ -1,11 +1,11 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowLeftRight, Info, Trash2 } from '@/components/ui/icons';
+import { AlertTriangle } from '@/components/ui/icons';
 import { SearchSelect } from '@/components/ui/SearchSelect';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { dishTypeClass } from '@/utils/dishTypeClass';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { DishInfoModal } from '@/components/menu-planning/DishInfoModal';
+import { DishActions } from '@/components/menu-planning/DishActions';
 import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, WEEKDAY_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import {
   addDish,
@@ -16,19 +16,19 @@ import {
   rowItems,
   setDayNote,
   setDayOff,
+  DAY_NOTE_MAX,
 } from '@/utils/menu-planning/mealPlanGrid';
 import { LUNCH_TYPES } from '@/utils/menu-planning/weekGridLayout';
 import { Checkbox, TextField } from '@/components';
 
-const NOTE_MAX = 200;
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Bảng kế hoạch tuần của một khối như sổ thực đơn: cột là các thứ, mỗi bữa một dải tiêu đề, bữa trưa tách hàng theo loại món,
- * hàng cuối "Suất dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
+ * hàng cuối "Lưu ý về dị ứng". Đầu cột: ngày, ô ngày nghỉ. Bảng chỉ liệt kê món; dinh dưỡng xem ở Cân đối khẩu phần.
  * `onEdit(fn)` nhận hàm biến đổi bản nháp; `editable` false ⇒ chỉ xem (đã công bố hoặc không có quyền sửa).
- * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `dayActions(day, index)`: mục menu "…" đầu cột ngày (Sửa ngày, Chép sang ngày…, Mở ở Cân đối khẩu phần) theo dạng `RowMenu`.
+ * `templates` + `onPickTemplate(day, template)`: ô chọn mẫu ngày ở đầu mỗi cột (NUT-13).
  * `holidays`: { [date]: tên đợt nghỉ năm học } — ngày đó hiện nhãn ngày lễ và khóa ô "Nghỉ" (trang đã tự đánh dấu nghỉ).
  */
 export function MealPlanGrid({
@@ -48,8 +48,6 @@ export function MealPlanGrid({
   holidays = {},
 }) {
   const dishById = useMemo(() => Object.fromEntries(dishes.map((dish) => [String(dish.id), dish])), [dishes]);
-  // Món đang xem thông tin: { id, name }
-  const [info, setInfo] = useState(null);
   const sections = gridSections(draft, block, sessions, { keepEmpty: !!editable });
   const notesOf = (day) => (day.off ? [] : dayAllergenNotes(day, block, dishById));
   const hasNotes = draft.days.some((day) => notesOf(day).length > 0);
@@ -69,56 +67,19 @@ export function MealPlanGrid({
           <ul className="td-week__dishes">
             {items.map((item) => {
               const name = item.dishName || 'Món đã xóa';
-              // Thay thế: chỉ món cùng loại, trừ món đã có trong ô (user chốt 09/11/2026)
-              const swaps = dishes.filter((dish) => dish.type === item.dishType && !chosen.has(String(dish.id)));
               return (
                 <li key={item.dishId} className={`td-dish ${dishTypeClass(item.dishType)}`}>
                   <span className="td-grow" title={name}>
                     {name}
                   </span>
-                  <span className="td-dish__actions">
-                    {editable && swaps.length > 0 && (
-                      <SearchSelect
-                        variant="icon"
-                        icon={ArrowLeftRight}
-                        ariaLabel={`Thay ${name}`}
-                        heading={`Thay ${name} · ${DISH_TYPE_LABELS[item.dishType] || 'cùng loại'}`}
-                        searchable
-                        searchPlaceholder="Tìm món cùng loại"
-                        disabled={busy}
-                        options={swaps.map((dish) => ({
-                          value: String(dish.id),
-                          label: dish.name,
-                          hint: dish.allergens?.length ? `Có ${dish.allergens.join(', ').toLowerCase()}` : '',
-                        }))}
-                        onChange={(id) => {
-                          const dish = dishById[id];
-                          if (dish) onEdit((d) => replaceDish(d, day.date, block, session, item.dishId, dish));
-                        }}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`Thông tin ${name}`}
-                      title={`Thông tin ${name}`}
-                      onClick={() => setInfo({ id: item.dishId, name })}
-                    >
-                      <Info size={16} aria-hidden="true" />
-                    </button>
-                    {editable && (
-                      <button
-                        type="button"
-                        className="icon-action icon-action--danger"
-                        aria-label={`Xóa ${name}`}
-                        title={`Xóa ${name}`}
-                        disabled={busy}
-                        onClick={() => onEdit((d) => removeDish(d, day.date, block, session, item.dishId))}
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                  </span>
+                  <DishActions
+                    item={item}
+                    dishes={dishes}
+                    chosenIds={chosen}
+                    busy={busy}
+                    onSwap={editable ? (dish) => onEdit((d) => replaceDish(d, day.date, block, session, item.dishId, dish)) : undefined}
+                    onRemove={editable ? () => onEdit((d) => removeDish(d, day.date, block, session, item.dishId)) : undefined}
+                  />
                 </li>
               );
             })}
@@ -186,20 +147,20 @@ export function MealPlanGrid({
                         <StatusBadge tone="gray" label={`Nghỉ lễ · ${holidays[day.date]}`} />
                       </span>
                     )}
-                    {day.off &&
-                      (editable ? (
-                        <TextField
-                          className="input"
-                          maxLength={NOTE_MAX}
-                          placeholder="Lý do nghỉ"
-                          aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
-                          value={day.note}
-                          disabled={busy}
-                          onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
-                        />
-                      ) : (
-                        <span className="text-xs muted">Nghỉ{day.note ? `: ${day.note}` : ''}</span>
-                      ))}
+                    {day.off && !holidays[day.date] && !(editable && allowOff) && (
+                      <span className="text-xs muted">{day.note ? `Nghỉ · ${day.note}` : 'Nghỉ, không tổ chức ăn'}</span>
+                    )}
+                    {day.off && !holidays[day.date] && editable && allowOff && (
+                      // Lý do nghỉ thêm: phụ huynh và cân đối khẩu phần thấy lý do này
+                      <TextField
+                        value={day.note || ''}
+                        maxLength={DAY_NOTE_MAX}
+                        placeholder="Lý do nghỉ"
+                        aria-label={`Lý do nghỉ ${WEEKDAY_LABELS[i]}`}
+                        disabled={busy}
+                        onChange={(e) => onEdit((d) => setDayNote(d, day.date, e.target.value))}
+                      />
+                    )}
                     {editable && !day.off && templates?.length > 0 && (
                       // NUT-13: chọn mẫu một ngày ⇒ điền món của mẫu vào ngày này (trang hỏi trước nếu ngày đã có món)
                       <SearchSelect
@@ -219,7 +180,7 @@ export function MealPlanGrid({
                     )}
                     <div className="td-week__day-foot">
                       {dayLink && !day.off && (
-                        <Link className="text-xs" to={dayLink(day, i)} aria-label={`Định lượng & đi chợ ${WEEKDAY_LABELS[i]}`}>
+                        <Link className="text-xs" to={dayLink(day, i)} aria-label={`Đi chợ ${WEEKDAY_LABELS[i]}`}>
                           Đi chợ
                         </Link>
                       )}
@@ -265,7 +226,7 @@ export function MealPlanGrid({
             <tr className="td-week__allergy-row">
               <th scope="row" className="td-week__label">
                 <span className="td-week__allergy-label">
-                  <AlertTriangle size={14} aria-hidden="true" /> Suất dị ứng
+                  <AlertTriangle size={14} aria-hidden="true" /> Lưu ý về dị ứng
                 </span>
               </th>
               {draft.days.map((day) => {
@@ -290,7 +251,6 @@ export function MealPlanGrid({
           )}
         </tbody>
       </table>
-      {info && <DishInfoModal dishId={info.id} fallbackName={info.name} onClose={() => setInfo(null)} />}
     </div>
   );
 }

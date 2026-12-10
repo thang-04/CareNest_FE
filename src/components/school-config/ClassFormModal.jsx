@@ -107,6 +107,7 @@ export function ClassFormModal({ open, onClose, cls, schoolYear, yearName, defau
   return (
     <Modal
       open={open}
+      size="lg"
       title={cls ? `Sửa lớp ${cls.name}` : 'Thêm lớp'}
       onClose={saving ? undefined : () => onClose(false)}
       footer={

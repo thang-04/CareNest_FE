@@ -72,15 +72,21 @@ test('dòng Excel: tiêu đề bảng ở headerRow, mỗi dòng dữ liệu đ�
   assert.equal(fileBase, 'kiem-thuc-fresh-2026-11-04');
   const signed = inspectionExportRows(
     'fresh',
-    { ...data, signature: { valid: true, signedByName: 'Lan', signedAt: '2026-11-04T01:00:00Z' } },
+    { ...data, signature: { valid: true, signedByName: 'PHT', signerName: 'Lan', signedAt: '2026-11-04T01:00:00Z' } },
     { date: '2026-11-04' },
   );
   assert.match(signed.rows[signed.rows.length - 1][1], /^Lan/);
+  const handSigned = inspectionExportRows(
+    'fresh',
+    { ...data, signature: { valid: true, signedByName: 'PHT', signerName: '', signedAt: '2026-11-04T01:00:00Z' } },
+    { date: '2026-11-04' },
+  );
+  assert.match(handSigned.rows[handSigned.rows.length - 1][1], /^\(ký tay trên bản in\)/);
 });
 
 const SERVE_ROWS = [
-  { key: 'LUNCH:d1', sessionLabel: 'Bữa trưa', dishName: 'Cơm', servings: 183, servedAt: '10:05', sensory: 'PASS' },
-  { key: 'LUNCH:d2', sessionLabel: 'Bữa trưa', dishName: 'Canh', servings: 183, servedAt: '10:05', sensory: 'PASS' },
+  { key: 'LUNCH:d1', session: 'LUNCH', sessionLabel: 'Bữa trưa', dishName: 'Cơm', servings: 183, servedAt: '10:05', sensory: 'PASS' },
+  { key: 'LUNCH:d2', session: 'LUNCH', sessionLabel: 'Bữa trưa', dishName: 'Canh', servings: 183, servedAt: '10:05', sensory: 'PASS' },
 ];
 const sampleRow = (key, dishName, weight, container) => ({
   key,
@@ -102,6 +108,36 @@ test('M3 gộp ghép dòng M3 với dòng lưu mẫu cùng bữa, món', () => {
   assert.equal(rows[1].container, 'Bát');
   assert.equal(rows[0].servedAt, '10:05');
   assert.equal(inspectionRows('serve', 'main', { rows: SERVE_ROWS }, { rows: SAMPLE_ROWS }), SERVE_ROWS);
+});
+
+// Shape BE thật (InspectionSkeleton): M3 khóa bữa:khối:món, M5 mỗi lần lấy mẫu một dòng nhiều món, khác khóa M3
+test('M3 gộp với dữ liệu BE: ghép theo bữa + tên món, không theo khóa; ô khác nhau theo món tách đúng phần của món', () => {
+  const serve = [
+    { key: 'LUNCH:NURSERY:7', session: 'LUNCH', dishName: 'Cơm', servings: 40 },
+    { key: 'LUNCH:KINDERGARTEN:8', session: 'LUNCH', dishName: 'Canh', servings: 143 },
+    { key: 'SNACK:KINDERGARTEN:9', session: 'SNACK', dishName: 'Sữa', servings: 143 },
+  ];
+  const sample = [
+    {
+      key: 'sample:31',
+      session: 'LUNCH',
+      dishName: 'Cơm, Canh',
+      weight: 'Cơm: 100 g; Canh: 150 ml',
+      container: 'Hộp thủy tinh',
+      temperature: '',
+      takenAt: '2026-11-09T10:30:00',
+      destroyedAt: '',
+    },
+  ];
+  const rows = inspectionRows('serve', 'combined', { rows: serve }, { rows: sample });
+  assert.deepEqual(
+    rows.map((r) => [r.weight, r.container, r.takenAt]),
+    [
+      ['100 g', 'Hộp thủy tinh', '2026-11-09T10:30:00'],
+      ['150 ml', 'Hộp thủy tinh', '2026-11-09T10:30:00'],
+      ['', '', ''],
+    ],
+  );
 });
 
 test('Excel M3 gộp có đủ cột M3 và lưu mẫu, tiêu đề B3', () => {

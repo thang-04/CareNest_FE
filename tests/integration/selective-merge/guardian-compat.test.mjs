@@ -25,7 +25,7 @@ beforeEach(async () => {
   child = rows.items.find((row) => row.canManage);
   assert.ok(child);
 });
-test('UI structure/scope giữ campus legacy; teacher không ghi tài khoản, Hiệu trưởng ghi được (2026-10-23)', async () => {
+test('Phó hiệu trưởng xem toàn trường và kích hoạt theo phạm vi được giao', async () => {
   const structure = await repo.getStructure(vp);
   assert.ok(structure.campuses.some((row) => row.id === 'c1'));
   const principal = readDb().users.find((row) => row.role === 'PRINCIPAL');
@@ -33,7 +33,8 @@ test('UI structure/scope giữ campus legacy; teacher không ghi tài khoản, H
   assert.ok((await addAndActivate(child.id, form(), principal)).newAccount);
   await assert.rejects(repo.listGuardians(child.id, { id: 'teacher', role: 'TEACHER' }), rejectStatus(403));
   const other = readDb().children.find((row) => row.campusId === 'c2');
-  await assert.rejects(repo.listGuardians(other.id, vp), rejectStatus(403));
+  assert.ok(Array.isArray(await repo.listGuardians(other.id, vp)));
+  await assert.rejects(repo.activateGuardians(other.id, vp), rejectStatus(403));
 });
 // User chốt lại 2026-10-29 (như 2026-10-28): trùng nhân sự vẫn tạo tài khoản phụ huynh riêng; email chỉ là liên hệ, tài khoản tìm theo SĐT.
 test('SĐT/email nhân sự không chặn; email của tài khoản khác không ghép, tài khoản tìm theo SĐT', async () => {
