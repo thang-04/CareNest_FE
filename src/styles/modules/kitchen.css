@@ -1506,9 +1506,6 @@ tr.kb-dm__group th {
 .kb-diff--down {
   color: var(--danger-700);
 }
-.kb-diff-row > td {
-  background: var(--warning-25);
-}
 .kb-diff-bar {
   display: flex;
   flex-wrap: wrap;

@@ -33,10 +33,11 @@ const ForecastStatusBadge = ({status}) => <span className="badge">{({DRAFT: 'NhÃ
 const ForecastDayPlanBadge = () => null, dayShort = String, fmtQty = (v) => String(Number(v));
 const formatDate = (v) => v.split('-').reverse().join('/'), formatDateTime = String, formatWeekdayDate = String;
 const todayInput = () => '2026-12-10', isIsoDate = (v) => /^\\d{4}-\\d{2}-\\d{2}$/.test(v || '');
-const ArrowLeft = () => null, Printer = () => null, Trash2 = () => null, Save = () => null, Plus = () => null;
+const ArrowLeft = () => null, Trash2 = () => null, Save = () => null, Plus = () => null;
 const CheckCircle2 = () => null, AlertTriangle = () => null, Lock = () => null;
 const Checkbox = ({checked}) => <input type="checkbox" checked={checked} readOnly />;
-const RowMenu = ({text}) => <button>{text}</button>, useSuppliers = () => ({ data: [] });
+const Printer = forwardRef(() => null);
+const RowMenu = ({icon, text}) => <button>{icon} {text}</button>, useSuppliers = () => ({ data: [] });
 const useToast = () => ({success() {}, error() {}});
 const useNavigate = () => () => {}, useSearchParams = () => [new URLSearchParams()], useParams = () => ({id: '7'});
 const kitchenCrumbs = () => [], KITCHEN_PAGES = {}, personName = (v) => v || '';
