@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { transformWithOxc } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const react = `import React, { useState, useEffect, useMemo, useRef, useCallback, forwardRef } from ${JSON.stringify(import.meta.resolve('react'))};`;
+async function load(file, bindings) {
+  const source = await readFile(new URL(`../../src/${file}`, import.meta.url), 'utf8');
+  const { code } = await transformWithOxc(`${react}\n${bindings}\n${source.replace(/^import [\s\S]*?;\r?\n/gm, '')}`, file, {
+    lang: 'jsx',
+    jsx: { runtime: 'classic' },
+  });
+  const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+  return { url, exports: await import(url) };
+}
+
+// Thành phần UI chung được thay bằng bản HTML tối giản để đọc được chữ và nút trên màn
+const ui = `
+const Button = ({children, disabledReason, disabled}) => <button disabled={disabled || !!disabledReason} title={disabledReason}>{children}</button>;
+const DataTable = ({columns, rows}) => <table><thead><tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr></thead>
+  <tbody>{rows.map((r, i) => <tr key={i}>{columns.map((c) => <td key={c.key}>{c.render ? c.render(r) : r[c.key]}</td>)}</tr>)}</tbody></table>;
+const TextField = ({value, 'aria-label': label}) => <input aria-label={label} value={value} readOnly />;
+const SelectField = ({value, children}) => <select value={value} onChange={() => {}}>{children}</select>;
+const EmptyState = ({title}) => <p>{title}</p>;
+const ErrorState = () => <p>Lỗi</p>, LoadingState = () => <p>Đang tải</p>;
+const Breadcrumb = () => null, PageHeader = () => null, Modal = ({open, children, footer}) => open ? <div>{children}{footer}</div> : null;
+const ConfirmationModal = () => null, PrintPaperFit = () => null, PrintToolbar = () => null, Spinner = () => null, StatCard = () => null;
+const Tabs = () => null, WeekPicker = () => null, DateInput = () => null, FormField = ({children}) => <div>{children}</div>;
+const Link = ({children, to}) => <a href={to}>{children}</a>;
+const ForecastStatusBadge = ({status}) => <span className="badge">{({DRAFT: 'Nháp', CONFIRMED: 'Đã chốt'})[status]}</span>;
+const ForecastDayPlanBadge = () => null, dayShort = String, fmtQty = (v) => String(Number(v));
+const formatDate = (v) => v.split('-').reverse().join('/'), formatDateTime = String, formatWeekdayDate = String;
+const todayInput = () => '2026-12-10', isIsoDate = (v) => /^\\d{4}-\\d{2}-\\d{2}$/.test(v || '');
+const ArrowLeft = () => null, Printer = () => null, Trash2 = () => null, Save = () => null, Plus = () => null;
+const CheckCircle2 = () => null, AlertTriangle = () => null, Lock = () => null;
+const useToast = () => ({success() {}, error() {}});
+const useNavigate = () => () => {}, useSearchParams = () => [new URLSearchParams()], useParams = () => ({id: '7'});
+const kitchenCrumbs = () => [], KITCHEN_PAGES = {}, personName = (v) => v || '';
+const freshGoodsApi = {}, NOTE_MAX = 500, FORECAST_STATUS_LABELS = {DRAFT: 'Nháp', CONFIRMED: 'Đã chốt'};
+`;
+
+const tables = await load('components/kitchen/FreshForecastTables.jsx', ui);
+const print = await load('components/kitchen/FreshForecastPrint.jsx', `${ui}\nconst PrintHeader = () => null;`);
+
+const food = (id, name, unit = 'kg') => ({ id, name, purchaseUnit: unit });
+const base = {
+  id: 7,
+  campusId: 1,
+  periodFrom: '2026-12-14',
+  periodTo: '2026-12-18',
+  note: '',
+  createdAt: '2026-12-10T08:30',
+  createdBy: 'Cô Lan',
+  canManage: true,
+  deletable: true,
+  counts: [],
+  days: [{ date: '2026-12-14' }, { date: '2026-12-15' }],
+  lines: [{ food: food(1, 'Thịt lợn'), purchaseTotal: 12, byDate: [], supplierName: 'NCC A' }],
+  dryLines: [],
+  dryOrder: [{ food: food(2, 'Gạo'), purchaseQuantity: 10 }],
+  supplierDiffs: [],
+};
+const draft = { ...base, status: 'DRAFT' };
+const confirmed = {
+  ...base,
+  status: 'CONFIRMED',
+  deletable: false,
+  confirmedAt: '2026-12-11T09:00',
+  confirmedBy: 'Cô Hoa',
+  supplierDiffs: [
+    { date: '2026-12-16', food: food(1, 'Thịt lợn'), purchaseOrdered: 12, purchaseNeeded: 14, purchaseDiff: 2 },
+    { date: '2026-12-17', food: food(3, 'Rau cải'), purchaseOrdered: 5, purchaseNeeded: 4, purchaseDiff: -1 },
+  ],
+};
+
+const detailFor = async (forecast) => {
+  const tableNames = Object.keys(tables.exports).join(', ');
+  const detail = await load(
+    'components/kitchen/FreshForecastDetail.jsx',
+    `${ui}
+import { ${tableNames} } from ${JSON.stringify(tables.url)};
+const FreshForecastPrint = () => null;
+const useFreshForecast = () => ({ data: ${JSON.stringify(forecast)}, setData() {}, reload() {} });`,
+  );
+  return renderToStaticMarkup(createElement(detail.exports.FreshForecastDetail, { campus: { campusId: '1', campuses: [] } }));
+};
+
+test('forecast list drops the version column and filters by draft or confirmed', async () => {
+  const list = await load(
+    'components/kitchen/FreshForecastList.jsx',
+    `${ui}
+const useFilterParams = (d) => [d, () => {}, () => {}, []], clampPage = (p) => p, DEFAULT_PAGE_SIZE = 8;
+const filterForecasts = (rows) => rows;
+const useAuth = () => ({user: {id: 'vp'}}), usePageReadOnly = () => ({}), canManageForecastAt = () => true;
+const useFreshForecasts = () => ({data: [{id: 1, periodFrom: '2026-12-21', periodTo: '2026-12-25', status: 'DRAFT', foodCount: 18},
+  {id: 2, periodFrom: '2026-12-14', periodTo: '2026-12-18', status: 'CONFIRMED', foodCount: 17}]});
+const KbCampusFilter = () => null, KbOptionalDateFilter = () => null, FreshForecastCreateModal = () => null;
+const forecastScopePath = () => '/kitchen/forecast';`,
+  );
+  const html = renderToStaticMarkup(createElement(list.exports.FreshForecastList, { campus: { campusId: '1', campuses: [] } }));
+  assert.doesNotMatch(html, /<th>Bản<\/th>/);
+  assert.match(html, /<span class="badge">Nháp<\/span>/);
+  assert.match(html, /<span class="badge">Đã chốt<\/span>/);
+  assert.match(html, /<option value="DRAFT">Nháp<\/option>/);
+  assert.match(html, /<option value="CONFIRMED">Đã chốt<\/option>/);
+  assert.doesNotMatch(html, /value="current"|value="replaced"/);
+});
+
+test('draft detail offers save, confirm and delete but no outdated refresh', async () => {
+  const html = await detailFor(draft);
+  assert.match(html, /Bản nháp: số tự cập nhật theo cân đối lần 1\. Soát xong bấm Chốt rồi gửi NCC\./);
+  assert.match(html, /<button[^>]*>Chốt bản dự trù<\/button>/);
+  assert.match(html, /<button[^>]*>Lưu<\/button>/);
+  assert.match(html, /Xóa bản dự trù/);
+  assert.match(html, /aria-label="Lượng đặt Gạo"/);
+  assert.match(html, /aria-label="Ghi chú bản dự trù"/);
+  assert.doesNotMatch(html, /Cập nhật bản dự trù/);
+});
+
+test('draft with a day missing balance round 1 cannot be confirmed and lists that day', async () => {
+  const html = await detailFor({ ...draft, days: [{ date: '2026-12-14' }, { date: '2026-12-15', balanceMissing: true }] });
+  assert.match(html, /<button disabled="" title="Cân đối lần 1 các ngày: 15\/12\/2026">Chốt bản dự trù<\/button>/);
+});
+
+test('draft without manage right shows no edit or confirm controls', async () => {
+  const html = await detailFor({ ...draft, canManage: false, deletable: false });
+  assert.doesNotMatch(html, /Chốt bản dự trù|<button[^>]*>Lưu<\/button>|Xóa bản dự trù|aria-label="Lượng đặt/);
+});
+
+test('confirmed detail shows who confirmed and the supplier differences, without edit or delete', async () => {
+  const html = await detailFor(confirmed);
+  assert.match(html, /Đã chốt bởi Cô Hoa lúc 2026-12-11T09:00/);
+  assert.match(html, /⚠ Cân đối đã đổi sau khi chốt — cần báo NCC:/);
+  for (const header of ['Ngày', 'Thực phẩm', 'Đã đặt', 'Cần', 'Chênh lệch']) assert.match(html, new RegExp(`<th>${header}</th>`));
+  assert.match(html, /\+2 kg/);
+  assert.match(html, /−1 kg/);
+  assert.doesNotMatch(html, /Xóa bản dự trù|Chốt bản dự trù|aria-label="Lượng đặt/);
+});
+
+test('confirmed detail without differences shows no supplier warning', async () => {
+  const html = await detailFor({ ...confirmed, supplierDiffs: [] });
+  assert.doesNotMatch(html, /cần báo NCC/);
+});
+
+test('draft print carries a large NHÁP band; confirmed print does not', () => {
+  const draftHtml = renderToStaticMarkup(createElement(print.exports.FreshForecastPrint, { forecast: draft }));
+  assert.match(draftHtml, /class="[^"]*kb-print-draft[^"]*">NHÁP</);
+  const confirmedHtml = renderToStaticMarkup(createElement(print.exports.FreshForecastPrint, { forecast: confirmed }));
+  assert.doesNotMatch(confirmedHtml, /NHÁP/);
+});
+
+test('create modal saves as draft and blocks a period overlapping an existing forecast', async () => {
+  const modal = await load(
+    'components/kitchen/FreshForecastCreateModal.jsx',
+    `${ui}
+const PERIOD_FROM_PAST = '', countsToForm = (c) => c, forecastInputKey = () => '', validateForecastForm = () => ({});
+const emptyForecastForm = ({campusId}) => ({campusId, note: '', counts: [], dryOrder: []});
+const weekPeriod = () => ({periodFrom: '2026-12-14', periodTo: '2026-12-18'});
+const addDays = () => '2026-12-14', schoolWeekStart = (x) => x, weekShortLabel = String;
+const overlapsRange = (fromA, toA, from, to) => fromA <= to && toA >= from;`,
+  );
+  const render = (existing) =>
+    renderToStaticMarkup(createElement(modal.exports.FreshForecastCreateModal, { campusId: '1', existing, onClose() {}, onSaved() {} }));
+  const free = render([{ id: 3, periodFrom: '2026-12-21', periodTo: '2026-12-25', status: 'DRAFT' }]);
+  assert.match(free, /<button[^>]*>Lưu nháp<\/button>/);
+  assert.doesNotMatch(free, /đã có bản dự trù/);
+  const taken = render([{ id: 9, periodFrom: '2026-12-16', periodTo: '2026-12-20', status: 'CONFIRMED' }]);
+  assert.match(taken, /Kỳ 16\/12\/2026 – 20\/12\/2026 đã có bản dự trù \(Đã chốt\)/);
+  assert.match(taken, /Mở bản dự trù đang có/);
+  assert.match(taken, /<button disabled="">Lưu nháp<\/button>/);
+});

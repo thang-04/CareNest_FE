@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer, RefreshCw, Trash2 } from '@/components/ui/icons';
+import { ArrowLeft, CheckCircle2, Printer, Save, Trash2 } from '@/components/ui/icons';
 import {
   Breadcrumb,
   Button,
@@ -11,17 +11,29 @@ import {
   Modal,
   PrintPaperFit,
   PrintToolbar,
+  TextField,
 } from '@/components';
-import { ForecastCountsTable, ForecastDryCard, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
+import {
+  ForecastCountsTable,
+  ForecastDryCard,
+  ForecastDryOrderTable,
+  ForecastLinesTable,
+  ForecastSupplierDiffTable,
+} from '@/components/kitchen/FreshForecastTables';
 import { FreshForecastPrint } from '@/components/kitchen/FreshForecastPrint';
+import { ForecastStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { useToast } from '@/contexts/ToastContext';
 import { useFreshForecast } from '@/hooks/kitchen/useFreshGoods';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
+import { NOTE_MAX } from '@/models/kitchen/kitchenConstants';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { personName } from '@/utils/kitchen/stockLots';
-import { formatDate, formatDateTime, todayInput } from '@/utils/format';
+import { formatDate, formatDateTime } from '@/utils/format';
 
-/** Một bản dự trù đã lưu: số trẻ, hàng tươi theo ngày, hàng khô cần nhập thêm, in danh sách đặt hàng, xóa (có xác nhận). */
+/**
+ * Một bản dự trù: Nháp thì sửa ghi chú + lượng hàng khô đặt, chốt (có xác nhận), xóa; Đã chốt thì chỉ xem, in và báo chênh lệch
+ * cần báo NCC do BE tính. Nút sửa/chốt theo cờ `canManage`, nút xóa theo cờ `deletable` của BE.
+ */
 export function FreshForecastDetail({ campus }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -31,13 +43,55 @@ export function FreshForecastDetail({ campus }) {
   const [printing, setPrinting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
+  // Bản sửa đang gõ; null = chưa sửa gì. `dryTouched` false ⇒ gửi dryOrder null để BE giữ gợi ý theo cân đối
+  const [edit, setEdit] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const sheetRef = useRef(null);
 
   const campusId = forecast ? String(forecast.campusId) : campus.campusId;
   const listPath = `/kitchen/forecast${campusId ? `?campusId=${campusId}` : ''}`;
   const campusName = campus.campuses.find((c) => String(c.id) === campusId);
   const title = forecast ? `Bản dự trù ${formatDate(forecast.periodFrom)} – ${formatDate(forecast.periodTo)}` : 'Bản dự trù';
+  const isDraft = forecast?.status === 'DRAFT';
+  const editable = isDraft && !!forecast.canManage;
+  const values = edit || { note: forecast?.note || '', dryOrder: forecast?.dryOrder || [], dryTouched: false };
+  const missingBalance = isDraft ? forecast.days.filter((d) => d.balanceMissing) : [];
+
+  const change = (patch) => setEdit({ ...values, ...patch });
+  const changeDry = (i, value) => {
+    change({ dryOrder: values.dryOrder.map((line, j) => (j === i ? { ...line, purchaseQuantity: value } : line)), dryTouched: true });
+    setErrors((e) => ({ ...e, [`dryOrder.${i}`]: undefined }));
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const saved = await freshGoodsApi.updateForecast(id, { note: values.note, dryOrder: values.dryTouched ? values.dryOrder : null });
+      forecastQ.setData(saved);
+      setEdit(null);
+      setErrors({});
+      toast.success('Đã lưu bản dự trù nháp.');
+    } catch (err) {
+      if (err.details && typeof err.details === 'object') setErrors(err.details);
+      toast.error(err, 'Chưa lưu được bản dự trù');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirm = async () => {
+    try {
+      const saved = await freshGoodsApi.confirmForecast(id);
+      forecastQ.setData(saved);
+      setConfirming(false);
+      toast.success('Đã chốt bản dự trù.');
+    } catch (err) {
+      setConfirmError(err.message);
+    }
+  };
 
   const remove = async () => {
     try {
@@ -50,28 +104,9 @@ export function FreshForecastDetail({ campus }) {
     }
   };
 
-  // Cân đối đổi sau khi lập: lập bản mới cho các ngày còn lại của kỳ, giữ số trẻ và hàng khô đã chốt
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      const today = todayInput();
-      const saved = await freshGoodsApi.saveForecast({
-        campusId: forecast.campusId,
-        periodFrom: forecast.periodFrom < today ? today : forecast.periodFrom,
-        periodTo: forecast.periodTo,
-        note: forecast.note,
-        counts: forecast.counts.map(({ ageGroupId, expectedCount }) => ({ ageGroupId, expectedCount })),
-        dryOrder: forecast.dryOrder,
-      });
-      toast.success('Đã lập bản dự trù mới theo cân đối.');
-      navigate(`/kitchen/forecast/${saved.id}?campusId=${saved.campusId}`);
-    } catch (err) {
-      toast.error(err, 'Chưa cập nhật được bản dự trù');
-    } finally {
-      setRefreshing(false);
-    }
-  };
-  const canRefresh = forecast?.outdated && forecast.canManage && forecast.periodTo >= todayInput();
+  let confirmBlocked;
+  if (missingBalance.length) confirmBlocked = `Cân đối lần 1 các ngày: ${missingBalance.map((d) => formatDate(d.date)).join(', ')}`;
+  else if (edit) confirmBlocked = 'Lưu thay đổi trước khi chốt';
 
   let content;
   if (forecastQ.error) content = <ErrorState error={forecastQ.error} onRetry={forecastQ.reload} />;
@@ -81,17 +116,52 @@ export function FreshForecastDetail({ campus }) {
       <>
         <p className="text-sm muted mb-16">
           Lập{personName(forecast.createdBy) ? ` bởi ${personName(forecast.createdBy)}` : ''} lúc {formatDateTime(forecast.createdAt)}.
-          {forecast.note && <> Ghi chú: {forecast.note}</>}
+          {!isDraft && (
+            <>
+              {' '}
+              Đã chốt{personName(forecast.confirmedBy) ? ` bởi ${personName(forecast.confirmedBy)}` : ''} lúc{' '}
+              {formatDateTime(forecast.confirmedAt)}.
+            </>
+          )}
+          {!editable && forecast.note && <> Ghi chú: {forecast.note}</>}
         </p>
-        {forecast.outdated && (
-          <div className="alert alert--warning mb-16">
-            <div>Bản cân đối khẩu phần đã đổi sau khi lập bản dự trù này. Cập nhật để đặt hàng đúng số mới.</div>
-            {canRefresh && (
-              <Button variant="primary" icon={RefreshCw} loading={refreshing} onClick={refresh}>
-                Cập nhật bản dự trù
-              </Button>
-            )}
+        {isDraft && (
+          <div className="alert alert--info mb-16">Bản nháp: số tự cập nhật theo cân đối lần 1. Soát xong bấm Chốt rồi gửi NCC.</div>
+        )}
+        {missingBalance.length > 0 && (
+          <div className="alert alert--warning mb-16" role="alert">
+            <div>
+              <b>Chưa cân đối khẩu phần lần 1, chưa chốt được:</b>
+              <ul>
+                {missingBalance.map((d) => (
+                  <li key={d.date}>{formatDate(d.date)}</li>
+                ))}
+              </ul>
+            </div>
           </div>
+        )}
+        {!isDraft && forecast.supplierDiffs.length > 0 && (
+          <section className="card mb-16">
+            <div className="alert alert--warning mb-16" role="alert">
+              ⚠ Cân đối đã đổi sau khi chốt — cần báo NCC:
+            </div>
+            <ForecastSupplierDiffTable diffs={forecast.supplierDiffs} />
+          </section>
+        )}
+        {editable && (
+          <section className="card mb-16">
+            <div className="card__header">
+              <div className="card__title">Ghi chú</div>
+            </div>
+            <TextField
+              value={values.note}
+              maxLength={NOTE_MAX}
+              error={errors.note}
+              aria-label="Ghi chú bản dự trù"
+              placeholder={`Không bắt buộc, tối đa ${NOTE_MAX} ký tự`}
+              onChange={(e) => change({ note: e.target.value })}
+            />
+          </section>
         )}
         {forecast.counts.length > 0 && (
           <section className="card mb-16">
@@ -118,13 +188,17 @@ export function FreshForecastDetail({ campus }) {
           <div className="card__header">
             <div>
               <div className="card__title">Hàng khô đặt cho kỳ</div>
-              <div className="text-sm muted">Lượng chốt lúc lưu bản dự trù; dùng để in và đối chiếu khi lập phiếu nhập hàng khô.</div>
+              <div className="text-sm muted">
+                {isDraft
+                  ? 'Gợi ý theo phần thiếu; sửa được khi còn nháp (0 = không đặt).'
+                  : 'Lượng chốt cùng bản dự trù; dùng để in và đối chiếu khi lập phiếu nhập hàng khô.'}
+              </div>
             </div>
           </div>
-          {forecast.dryOrder.length ? (
-            <ForecastDryOrderTable lines={forecast.dryOrder} />
+          {values.dryOrder.length ? (
+            <ForecastDryOrderTable lines={values.dryOrder} editable={editable} errors={errors} onChange={changeDry} />
           ) : (
-            <EmptyState title="Không đặt hàng khô cho kỳ này" description="Lúc lập bản dự trù, kho khô đủ hoặc lượng đặt để 0." />
+            <EmptyState title="Không đặt hàng khô cho kỳ này" description="Kho khô đủ hoặc lượng đặt để 0." />
           )}
         </section>
         <ForecastDryCard forecast={forecast} />
@@ -136,6 +210,7 @@ export function FreshForecastDetail({ campus }) {
       <Breadcrumb items={kitchenCrumbs(KITCHEN_PAGES.forecast, title)} />
       <div className="page__head">
         <h1 className="page__title">{title}</h1>
+        {forecast && <ForecastStatusBadge status={forecast.status} />}
       </div>
       {content}
       <div className="page-actions">
@@ -144,15 +219,24 @@ export function FreshForecastDetail({ campus }) {
         </Link>
         {forecast && (
           <div className="row">
-            {/* NUT-12: bản đã làm căn cứ kiểm nhận thì BE không cho xóa (deletable false) */}
-            {forecast.canManage && forecast.deletable !== false && (
+            {forecast.deletable && (
               <Button variant="outline-danger" icon={Trash2} onClick={() => setDeleting(true)}>
                 Xóa bản dự trù
               </Button>
             )}
             <Button icon={Printer} disabled={!forecast.lines.length && !forecast.dryOrder.length} onClick={() => setPrinting(true)}>
-              In danh sách đặt hàng
+              {isDraft ? 'In danh sách đặt hàng (nháp)' : 'In danh sách đặt hàng'}
             </Button>
+            {editable && (
+              <>
+                <Button icon={Save} loading={saving} disabled={!edit} onClick={save}>
+                  Lưu
+                </Button>
+                <Button variant="primary" icon={CheckCircle2} disabledReason={confirmBlocked} onClick={() => setConfirming(true)}>
+                  Chốt bản dự trù
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -171,6 +255,18 @@ export function FreshForecastDetail({ campus }) {
           </PrintPaperFit>
         </Modal>
       )}
+      <ConfirmationModal
+        open={confirming}
+        title="Chốt bản dự trù?"
+        message="Sau khi chốt, số không đổi nữa và dùng để kiểm nhận lần 1. Thay đổi sau đó bạn báo NCC qua điện thoại."
+        confirmLabel="Chốt bản dự trù"
+        error={confirmError}
+        onConfirm={confirm}
+        onClose={() => {
+          setConfirming(false);
+          setConfirmError('');
+        }}
+      />
       <ConfirmationModal
         open={deleting}
         danger
