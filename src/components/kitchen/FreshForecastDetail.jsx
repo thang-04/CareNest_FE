@@ -120,7 +120,7 @@ export function FreshForecastDetail({ campus }) {
   if (missingBalance.length) confirmBlocked = `Cân đối lần 1 các ngày: ${missingBalance.map((d) => formatDate(d.date)).join(', ')}`;
   else if (edit) confirmBlocked = 'Lưu thay đổi trước khi chốt';
   // Kỳ đã qua thì không chốt được nữa
-  else if (forecast.periodTo < todayInput()) confirmBlocked = 'Kỳ đã qua, không chốt được';
+  else if (forecast?.periodTo && forecast.periodTo < todayInput()) confirmBlocked = 'Kỳ đã qua, không chốt được';
 
   let content;
   if (forecastQ.error) content = <ErrorState error={forecastQ.error} onRetry={forecastQ.reload} />;

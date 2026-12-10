@@ -129,6 +129,11 @@ test('draft whose period has passed cannot be confirmed', async () => {
   assert.match(html, /<button disabled="" title="Kỳ đã qua, không chốt được">Chốt bản dự trù<\/button>/);
 });
 
+test('detail renders without throwing while the forecast is still loading', async () => {
+  const html = await detailFor(undefined);
+  assert.doesNotMatch(html, /Chốt bản dự trù/);
+});
+
 test('draft without manage right shows no edit or confirm controls', async () => {
   const html = await detailFor({ ...draft, canManage: false, deletable: false });
   assert.doesNotMatch(html, /Chốt bản dự trù|<button[^>]*>Lưu<\/button>|Xóa bản dự trù|aria-label="Lượng đặt/);
