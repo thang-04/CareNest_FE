@@ -1494,12 +1494,23 @@ tr.kb-dm__group th {
   white-space: pre-line;
 }
 /* Chênh lệch bản dự trù đã chốt: chip trong ô ngày, vạch trái ở dòng có thay đổi (không tô nền cả dòng để các dòng liền nhau vẫn tách rõ) */
+/* Ô ngày: số lượng ở trên, chip chênh lệch ở dưới, cùng căn phải để cột số thẳng hàng */
+.kb-qty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.kb-qty__value {
+  white-space: nowrap;
+}
 .kb-delta {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  margin-top: var(--space-1);
   padding: 0 var(--space-2);
+  font-variant-numeric: tabular-nums;
   line-height: 1.6;
   border-radius: var(--radius-full);
   font-size: var(--fs-xs);
@@ -1518,18 +1529,29 @@ tr.kb-dm__group th {
 .kb-delta-row > td:first-child {
   box-shadow: inset 3px 0 0 var(--warning);
 }
-.kb-delta-bar {
-  display: flex;
+/* Thanh tóm tắt nằm trong card: thụt lề khớp tiêu đề và bảng thay vì tràn sát mép card */
+/* Header card hàng tươi khi bản đã chốt có chênh lệch: tóm tắt ở dòng phụ, tab lọc + nút in bên phải */
+.kb-fresh-head {
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  align-items: flex-start;
 }
-.kb-delta-bar__actions {
+.kb-fresh-head__summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-muted);
+}
+.kb-fresh-head__summary b {
+  color: var(--color-text);
+}
+.kb-fresh-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 /* Phiếu điều chỉnh: mỗi nhà cung cấp một trang */

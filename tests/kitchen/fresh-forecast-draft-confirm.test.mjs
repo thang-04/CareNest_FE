@@ -27,7 +27,8 @@ const EmptyState = ({title}) => <p>{title}</p>;
 const ErrorState = () => <p>Lỗi</p>, LoadingState = () => <p>Đang tải</p>;
 const Breadcrumb = () => null, PageHeader = () => null, Modal = ({open, children, footer}) => open ? <div>{children}{footer}</div> : null;
 const ConfirmationModal = () => null, PrintPaperFit = () => null, PrintToolbar = () => null, Spinner = () => null, StatCard = () => null;
-const Tabs = () => null, WeekPicker = () => null, DateInput = () => null, FormField = ({children}) => <div>{children}</div>;
+const Tabs = ({items}) => <div role="tablist">{items.map((t) => <button key={t.key}>{t.label} {t.count}</button>)}</div>;
+const WeekPicker = () => null, DateInput = () => null, FormField = ({children}) => <div>{children}</div>;
 const Link = ({children, to}) => <a href={to}>{children}</a>;
 const ForecastStatusBadge = ({status}) => <span className="badge">{({DRAFT: 'Nháp', CONFIRMED: 'Đã chốt'})[status]}</span>;
 const ForecastDayPlanBadge = () => null, dayShort = String, fmtQty = (v) => String(Number(v));
@@ -187,8 +188,8 @@ test('confirmed detail shows who confirmed, without edit or delete', async () =>
 
 test('confirmed detail shows differences inline in the fresh goods table with summary, filter and print menu', async () => {
   const html = await detailFor(confirmedWithDiffs);
-  assert.match(html, /Cân đối đổi sau khi chốt: <b>2<\/b> thực phẩm, <b>2<\/b> nhà cung cấp cần báo/);
-  assert.match(html, /Chỉ hiện dòng có thay đổi/);
+  assert.match(html, /Cân đối đổi sau khi chốt<\/span><span><b>2<\/b> thực phẩm · <b>2<\/b> nhà cung cấp cần báo/);
+  assert.match(html, /<button>Có thay đổi 2<\/button>/);
   assert.match(html, /In phiếu điều chỉnh/);
   assert.match(html, /<span class="kb-delta kb-delta--up" title="Cần 6\.6 kg · đã đặt 6 kg">▲ 0\.6<\/span>/);
   assert.match(html, /<span class="kb-delta kb-delta--down" title="Cần 5\.2 kg · đã đặt 5\.5 kg">▼ 0\.3<\/span>/);
@@ -261,7 +262,7 @@ test('confirmed table shows a food that only exists in the balance as a dash cel
     ],
   });
   assert.match(html, /Tôm/);
-  assert.match(html, /<span class="muted">—<\/span><span class="kb-delta kb-delta--up" title="[^"]*">▲ 2<\/span>/);
+  assert.match(html, /<span class="kb-qty__value"><span class="muted">—<\/span><\/span><span class="kb-delta kb-delta--up" title="[^"]*">▲ 2<\/span>/);
 });
 
 test('adjustment print gives one page per supplier with the new quantity, not an accumulated one', () => {
