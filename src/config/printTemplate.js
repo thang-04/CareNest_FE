@@ -16,8 +16,8 @@ export const DEFAULT_PRINT_TEMPLATE = {
   code: 'SCHOOL_DOCUMENT',
   title: 'TRƯỜNG MẦM NON THƯỢNG HỒNG',
   schoolName: 'TRƯỜNG MẦM NON THƯỢNG HỒNG',
-  address: 'Thôn Thượng Hồng, xã Thượng Hồng, tỉnh Hưng Yên',
-  phone: '0221 3 888 999',
-  email: 'mnthuonghong@carenest.vn',
+  address: 'Thôn Ngọc Lâm, xã Thượng Hồng, thành phố Hải Phòng',
+  phone: '0225 3876 125',
+  email: 'carenestg94@gmail.com',
   slogan: 'Vì một thế hệ mầm non hạnh phúc',
 };
