@@ -903,6 +903,11 @@ tr.sortable-item--moved > td {
 .table.table--grid tbody tr:hover td {
   background: var(--color-surface);
 }
+/* Dòng lệch sau khi chốt bản dự trù (kb-diff-row) vẫn giữ nền cảnh báo trên bảng kẻ ô */
+.table.table--grid tbody tr.kb-diff-row td,
+.table.table--grid tbody tr.kb-diff-row:hover td {
+  background: var(--warning-25);
+}
 /* Dòng tiêu đề nhóm của bảng hai cấp (DataTable groupBy) */
 .table.table--grid tbody tr.table__group th {
   padding-block: var(--space-2);

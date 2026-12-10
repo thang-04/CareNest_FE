@@ -13,13 +13,8 @@ import {
   PrintToolbar,
   TextField,
 } from '@/components';
-import {
-  ForecastCountsTable,
-  ForecastDryCard,
-  ForecastDryOrderTable,
-  ForecastLinesTable,
-  ForecastSupplierDiffTable,
-} from '@/components/kitchen/FreshForecastTables';
+import { ForecastCountsTable, ForecastDryCard, ForecastDryOrderTable } from '@/components/kitchen/FreshForecastTables';
+import { ForecastFreshSection } from '@/components/kitchen/ForecastFreshSection';
 import { FreshForecastPrint } from '@/components/kitchen/FreshForecastPrint';
 import { ForecastStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { useToast } from '@/contexts/ToastContext';
@@ -154,14 +149,6 @@ export function FreshForecastDetail({ campus }) {
             </div>
           </div>
         )}
-        {!isDraft && forecast.supplierDiffs.length > 0 && (
-          <section className="card mb-16">
-            <div className="alert alert--warning mb-16" role="alert">
-              ⚠ Cân đối đã đổi sau khi chốt — cần báo NCC:
-            </div>
-            <ForecastSupplierDiffTable diffs={forecast.supplierDiffs} />
-          </section>
-        )}
         {editable && (
           <section className="card mb-16">
             <div className="card__header">
@@ -185,19 +172,7 @@ export function FreshForecastDetail({ campus }) {
             <ForecastCountsTable counts={forecast.counts} />
           </section>
         )}
-        <section className="card mb-16">
-          <div className="card__header">
-            <div className="card__title">Hàng tươi cần đặt</div>
-          </div>
-          {forecast.lines.length ? (
-            <ForecastLinesTable forecast={forecast} />
-          ) : (
-            <EmptyState
-              title="Kỳ này chưa có thực phẩm tươi cần đặt"
-              description="Kiểm tra thực đơn của các ngày trong kỳ đã được lập chưa."
-            />
-          )}
-        </section>
+        <ForecastFreshSection forecast={forecast} campusName={campusName?.shortName || campusName?.name} />
         <section className="card mb-16">
           <div className="card__header">
             <div>

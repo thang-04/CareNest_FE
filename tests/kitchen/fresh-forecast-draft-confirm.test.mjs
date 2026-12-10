@@ -33,16 +33,30 @@ const ForecastStatusBadge = ({status}) => <span className="badge">{({DRAFT: 'Nh�
 const ForecastDayPlanBadge = () => null, dayShort = String, fmtQty = (v) => String(Number(v));
 const formatDate = (v) => v.split('-').reverse().join('/'), formatDateTime = String, formatWeekdayDate = String;
 const todayInput = () => '2026-12-10', isIsoDate = (v) => /^\\d{4}-\\d{2}-\\d{2}$/.test(v || '');
-const ArrowLeft = () => null, Printer = () => null, Trash2 = () => null, Save = () => null, Plus = () => null;
+const ArrowLeft = () => null, Trash2 = () => null, Save = () => null, Plus = () => null;
 const CheckCircle2 = () => null, AlertTriangle = () => null, Lock = () => null;
+const Checkbox = ({checked}) => <input type="checkbox" checked={checked} readOnly />;
+const Printer = forwardRef(() => null);
+const RowMenu = ({icon, text}) => <button>{icon} {text}</button>, useSuppliers = () => ({ data: [] });
 const useToast = () => ({success() {}, error() {}});
 const useNavigate = () => () => {}, useSearchParams = () => [new URLSearchParams()], useParams = () => ({id: '7'});
 const kitchenCrumbs = () => [], KITCHEN_PAGES = {}, personName = (v) => v || '';
 const freshGoodsApi = {}, NOTE_MAX = 500, FORECAST_STATUS_LABELS = {DRAFT: 'Nháp', CONFIRMED: 'Đã chốt'};
 `;
 
+const diffsUtil = await load('utils/kitchen/forecastDiffs.js', '');
 const tables = await load('components/kitchen/FreshForecastTables.jsx', ui);
-const print = await load('components/kitchen/FreshForecastPrint.jsx', `${ui}\nconst PrintHeader = () => null;`);
+const freshSection = await load(
+  'components/kitchen/ForecastFreshSection.jsx',
+  `${ui}
+const ForecastAdjustmentPrint = () => null;
+import { ${Object.keys(tables.exports).join(', ')} } from ${JSON.stringify(tables.url)};
+import { ${Object.keys(diffsUtil.exports).join(', ')} } from ${JSON.stringify(diffsUtil.url)};`,
+);
+const print = await load(
+  'components/kitchen/FreshForecastPrint.jsx',
+  `${ui}\nconst PrintHeader = () => null;\nconst PrintSignRow = ({signers}) => <div>{signers.map((s) => <span key={s.title}>{s.title}</span>)}</div>;`,
+);
 
 const food = (id, name, unit = 'kg') => ({ id, name, purchaseUnit: unit });
 const base = {
@@ -75,6 +89,31 @@ const confirmed = {
   ],
 };
 
+const confirmedWithDiffs = {
+  ...confirmed,
+  lines: [
+    {
+      food: food(5, 'Cá basa'),
+      purchaseTotal: 6,
+      byDate: [{ date: '2026-12-16', purchaseQuantity: 6 }],
+      supplierId: 1,
+      supplierName: 'NCC A',
+    },
+    {
+      food: food(6, 'Cải ngọt'),
+      purchaseTotal: 5.5,
+      byDate: [{ date: '2026-12-16', purchaseQuantity: 5.5 }],
+      supplierId: 2,
+      supplierName: 'NCC B',
+    },
+  ],
+  days: [{ date: '2026-12-16' }],
+  supplierDiffs: [
+    { date: '2026-12-16', food: food(5, 'Cá basa'), purchaseOrdered: 6, purchaseNeeded: 6.6, purchaseDiff: 0.6 },
+    { date: '2026-12-16', food: food(6, 'Cải ngọt'), purchaseOrdered: 5.5, purchaseNeeded: 5.2, purchaseDiff: -0.3 },
+  ],
+};
+
 const detailFor = async (forecast) => {
   const tableNames = Object.keys(tables.exports).join(', ');
   const detail = await load(
@@ -82,6 +121,7 @@ const detailFor = async (forecast) => {
     `${ui}
 import { ${tableNames} } from ${JSON.stringify(tables.url)};
 const FreshForecastPrint = () => null;
+import { ForecastFreshSection } from ${JSON.stringify(freshSection.url)};
 const useFreshForecast = () => ({ data: ${JSON.stringify(forecast)}, setData() {}, reload() {} });`,
   );
   return renderToStaticMarkup(createElement(detail.exports.FreshForecastDetail, { campus: { campusId: '1', campuses: [] } }));
@@ -139,19 +179,32 @@ test('draft without manage right shows no edit or confirm controls', async () =>
   assert.doesNotMatch(html, /Chốt bản dự trù|<button[^>]*>Lưu<\/button>|Xóa bản dự trù|aria-label="Lượng đặt/);
 });
 
-test('confirmed detail shows who confirmed and the supplier differences, without edit or delete', async () => {
+test('confirmed detail shows who confirmed, without edit or delete', async () => {
   const html = await detailFor(confirmed);
   assert.match(html, /Đã chốt bởi Cô Hoa lúc 2026-12-11T09:00/);
-  assert.match(html, /⚠ Cân đối đã đổi sau khi chốt — cần báo NCC:/);
-  for (const header of ['Ngày', 'Thực phẩm', 'Đã đặt', 'Cần', 'Chênh lệch']) assert.match(html, new RegExp(`<th>${header}</th>`));
-  assert.match(html, /\+2 kg/);
-  assert.match(html, /−1 kg/);
   assert.doesNotMatch(html, /Xóa bản dự trù|Chốt bản dự trù|aria-label="Lượng đặt/);
 });
 
-test('confirmed detail without differences shows no supplier warning', async () => {
-  const html = await detailFor({ ...confirmed, supplierDiffs: [] });
+test('confirmed detail shows differences inline in the fresh goods table with summary, filter and print menu', async () => {
+  const html = await detailFor(confirmedWithDiffs);
+  assert.match(html, /⚠ Cân đối đổi sau khi chốt: 2 thực phẩm, 2 nhà cung cấp cần báo/);
+  assert.match(html, /Chỉ hiện dòng có thay đổi/);
+  assert.match(html, /In phiếu điều chỉnh/);
+  assert.match(html, /<span class="kb-diff kb-diff--up">▲ \+0\.6 → 6\.6<\/span>/);
+  assert.match(html, /<span class="kb-diff kb-diff--down">▼ −0\.3 → 5\.2<\/span>/);
+  assert.match(html, /kb-diff-row/);
   assert.doesNotMatch(html, /cần báo NCC/);
+});
+
+test('draft and unchanged confirmed forecasts show no difference summary, print menu or diff cells', async () => {
+  for (const forecast of [
+    { ...draft, supplierDiffs: [] },
+    { ...confirmedWithDiffs, status: 'DRAFT', supplierDiffs: [] },
+    { ...confirmed, supplierDiffs: [] },
+  ]) {
+    const html = await detailFor(forecast);
+    assert.doesNotMatch(html, /Cân đối đổi sau khi chốt|In phiếu điều chỉnh|kb-diff/);
+  }
 });
 
 test('draft print carries a large NHÁP band; confirmed print does not', () => {
@@ -196,4 +249,42 @@ const FreshForecastPrint = () => null, useFreshForecast = () => ({});`,
   assert.deepEqual(draftUpdateBody(edited), { note: 'Đổi ghi chú', dryOrder: draft.dryOrder });
   const suggested = { ...draftEditValues({ ...draft, dryOrderEdited: false }), note: 'Đổi ghi chú' };
   assert.deepEqual(draftUpdateBody(suggested), { note: 'Đổi ghi chú', dryOrder: null });
+});
+
+test('confirmed table shows a food that only exists in the balance as a dash cell with the rise', async () => {
+  const html = await detailFor({
+    ...confirmedWithDiffs,
+    supplierDiffs: [
+      ...confirmedWithDiffs.supplierDiffs,
+      { date: '2026-12-16', food: food(9, 'Tôm'), purchaseOrdered: 0, purchaseNeeded: 2, purchaseDiff: 2 },
+    ],
+  });
+  assert.match(html, /Tôm/);
+  assert.match(html, /<span class="muted">—<\/span><span class="kb-diff kb-diff--up">▲ \+2 → 2<\/span>/);
+});
+
+test('adjustment print gives one page per supplier with the new quantity, not an accumulated one', () => {
+  const groups = [
+    { key: 'id:1', name: 'Thủy sản Minh Thu', rows: [confirmedWithDiffs.supplierDiffs[0]] },
+    { key: 'id:2', name: 'HTX Rau', rows: [confirmedWithDiffs.supplierDiffs[1]] },
+  ];
+  const html = renderToStaticMarkup(
+    createElement(print.exports.ForecastAdjustmentPrint, {
+      forecast: { ...confirmedWithDiffs, confirmedAt: '2026-12-11T08:20:00Z' },
+      campusName: 'Cơ sở 2',
+      groups,
+    }),
+  );
+  assert.equal(html.match(/PHIẾU ĐIỀU CHỈNH ĐẶT HÀNG/g).length, 2);
+  assert.equal(html.match(/kb-adjust-page/g).length, 2);
+  assert.match(html, /Gửi: Thủy sản Minh Thu/);
+  assert.match(html, /Cơ sở 2/);
+  assert.match(html, /GIAO THEO SỐ MỚI/);
+  assert.match(html, />6\.6</);
+  assert.doesNotMatch(html, />0\.6</);
+  assert.match(html, /▲ \+0\.6/);
+  assert.match(html, /▼ −0\.3/);
+  assert.match(html, /Các mặt hàng và ngày khác giữ nguyên như đơn đã gửi\./);
+  assert.match(html, /Người lập/);
+  assert.match(html, /Nhà cung cấp xác nhận/);
 });
