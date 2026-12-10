@@ -1,6 +1,6 @@
 {
   "source": "CareNest_BE docs/api/openapi.yaml",
-  "syncedAt": "2026-12-04",
+  "syncedAt": "2026-12-10",
   "routes": [
     "DELETE /accounts/me/photo",
     "DELETE /age-groups/{x}",
@@ -380,6 +380,7 @@
     "POST /nutrition/fresh-forecasts",
     "POST /nutrition/fresh-forecasts/preview",
     "POST /nutrition/fresh-forecasts/school/ensure",
+    "POST /nutrition/fresh-forecasts/{x}/confirm",
     "POST /nutrition/meal-photos",
     "POST /nutrition/meal-plans/{x}/publish",
     "POST /nutrition/menu-statistics",
@@ -450,6 +451,7 @@
     "PUT /nutrition/foods/{x}",
     "PUT /nutrition/foods/{x}/prices/{x}",
     "PUT /nutrition/fresh-checks",
+    "PUT /nutrition/fresh-forecasts/{x}",
     "PUT /nutrition/meal-photo-windows",
     "PUT /nutrition/meal-plans/{x}",
     "PUT /nutrition/meal-plans/{x}/days/{x}/amend",
