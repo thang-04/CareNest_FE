@@ -48,10 +48,14 @@ const tables = await load('components/kitchen/FreshForecastTables.jsx', ui);
 const freshSection = await load(
   'components/kitchen/ForecastFreshSection.jsx',
   `${ui}
+const ForecastAdjustmentPrint = () => null;
 import { ${Object.keys(tables.exports).join(', ')} } from ${JSON.stringify(tables.url)};
 import { ${Object.keys(diffsUtil.exports).join(', ')} } from ${JSON.stringify(diffsUtil.url)};`,
 );
-const print = await load('components/kitchen/FreshForecastPrint.jsx', `${ui}\nconst PrintHeader = () => null;`);
+const print = await load(
+  'components/kitchen/FreshForecastPrint.jsx',
+  `${ui}\nconst PrintHeader = () => null;\nconst PrintSignRow = ({signers}) => <div>{signers.map((s) => <span key={s.title}>{s.title}</span>)}</div>;`,
+);
 
 const food = (id, name, unit = 'kg') => ({ id, name, purchaseUnit: unit });
 const base = {
@@ -244,4 +248,42 @@ const FreshForecastPrint = () => null, useFreshForecast = () => ({});`,
   assert.deepEqual(draftUpdateBody(edited), { note: 'Đổi ghi chú', dryOrder: draft.dryOrder });
   const suggested = { ...draftEditValues({ ...draft, dryOrderEdited: false }), note: 'Đổi ghi chú' };
   assert.deepEqual(draftUpdateBody(suggested), { note: 'Đổi ghi chú', dryOrder: null });
+});
+
+test('confirmed table shows a food that only exists in the balance as a dash cell with the rise', async () => {
+  const html = await detailFor({
+    ...confirmedWithDiffs,
+    supplierDiffs: [
+      ...confirmedWithDiffs.supplierDiffs,
+      { date: '2026-12-16', food: food(9, 'Tôm'), purchaseOrdered: 0, purchaseNeeded: 2, purchaseDiff: 2 },
+    ],
+  });
+  assert.match(html, /Tôm/);
+  assert.match(html, /<span class="muted">—<\/span><span class="kb-diff kb-diff--up">▲ \+2 → 2<\/span>/);
+});
+
+test('adjustment print gives one page per supplier with the new quantity, not an accumulated one', () => {
+  const groups = [
+    { key: 'id:1', name: 'Thủy sản Minh Thu', rows: [confirmedWithDiffs.supplierDiffs[0]] },
+    { key: 'id:2', name: 'HTX Rau', rows: [confirmedWithDiffs.supplierDiffs[1]] },
+  ];
+  const html = renderToStaticMarkup(
+    createElement(print.exports.ForecastAdjustmentPrint, {
+      forecast: { ...confirmedWithDiffs, confirmedAt: '2026-12-11T08:20:00Z' },
+      campusName: 'Cơ sở 2',
+      groups,
+    }),
+  );
+  assert.equal(html.match(/PHIẾU ĐIỀU CHỈNH ĐẶT HÀNG/g).length, 2);
+  assert.equal(html.match(/kb-adjust-page/g).length, 2);
+  assert.match(html, /Gửi: Thủy sản Minh Thu/);
+  assert.match(html, /Cơ sở 2/);
+  assert.match(html, /GIAO THEO SỐ MỚI/);
+  assert.match(html, />6\.6</);
+  assert.doesNotMatch(html, />0\.6</);
+  assert.match(html, /▲ \+0\.6/);
+  assert.match(html, /▼ −0\.3/);
+  assert.match(html, /Các mặt hàng và ngày khác giữ nguyên như đơn đã gửi\./);
+  assert.match(html, /Người lập/);
+  assert.match(html, /Nhà cung cấp xác nhận/);
 });

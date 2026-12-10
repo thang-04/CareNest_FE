@@ -1515,3 +1515,9 @@ tr.kb-dm__group th {
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
+
+/* Phiếu điều chỉnh: mỗi nhà cung cấp một trang */
+.print-sheet .kb-adjust-page + .kb-adjust-page {
+  break-before: page;
+  page-break-before: always;
+}

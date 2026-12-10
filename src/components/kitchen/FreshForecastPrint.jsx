@@ -1,8 +1,9 @@
 import { forwardRef } from 'react';
 import { PrintHeader } from '@/components/print/PrintHeader';
+import { PrintSignRow } from '@/components/print/PrintSignRow';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { dayShort } from '@/components/kitchen/ForecastBlocks';
-import { formatDate, formatWeekdayDate } from '@/utils/format';
+import { formatDate, formatDateTime, formatWeekdayDate } from '@/utils/format';
 
 /**
  * Bảng đặt hàng A4 dùng chung các phiếu dự trù. `sections` = [{ key, label?, rows }], dòng `{ food, qty, need?, days? }`
@@ -103,6 +104,69 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
           <OrderTable sections={[{ key: 'dry', rows: dry }]} needLabel="Cần trước" />
         </>
       )}
+    </div>
+  );
+});
+
+// Lệch 0 không có dấu ▲/▼
+const signedQty = (qty) => (qty === 0 ? fmtQty(0) : `${qty > 0 ? '▲ +' : '▼ −'}${fmtQty(Math.abs(qty))}`);
+
+/**
+ * Phiếu điều chỉnh đặt hàng (A4): mỗi NCC một trang, chỉ dòng thay đổi sau khi chốt. Lệnh là số phải giao cuối cùng
+ * nên in nhiều lần vẫn đúng (thay thế đơn đã gửi và mọi phiếu trước), không cộng dồn.
+ */
+export const ForecastAdjustmentPrint = forwardRef(function ForecastAdjustmentPrint({ forecast, campusName, groups }, ref) {
+  const printedAt = formatDateTime(new Date().toISOString());
+  return (
+    <div className="print-sheet" ref={ref}>
+      {groups.map((g) => (
+        <div key={g.key} className="kb-adjust-page">
+          <PrintHeader />
+          <div className="ps-title">
+            <h1>PHIẾU ĐIỀU CHỈNH ĐẶT HÀNG</h1>
+            <div>
+              Kỳ {formatDate(forecast.periodFrom)} – {formatDate(forecast.periodTo)}
+              {campusName ? ` · ${campusName}` : ''}
+            </div>
+          </div>
+          <p>Gửi: {g.name}</p>
+          <p>
+            Thay thế các số tương ứng trong đơn đã gửi lúc {formatDateTime(forecast.confirmedAt)} và mọi phiếu điều chỉnh trước. Lập lúc{' '}
+            {printedAt}.
+          </p>
+          <table className="ps-table">
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Thực phẩm</th>
+                <th>ĐVT</th>
+                <th>Đơn đã gửi</th>
+                <th>GIAO THEO SỐ MỚI</th>
+                <th>Chênh</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.rows.map((r) => (
+                <tr key={`${r.date}-${r.food.id}`}>
+                  <td className="c nowrap">{formatDate(r.date)}</td>
+                  <td>{r.food.name}</td>
+                  <td className="c">{r.food.purchaseUnit}</td>
+                  <td className="c">{fmtQty(r.purchaseOrdered)}</td>
+                  <td className="c fw-600">{fmtQty(r.purchaseNeeded)}</td>
+                  <td className="c nowrap">{signedQty(r.purchaseDiff)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>Các mặt hàng và ngày khác giữ nguyên như đơn đã gửi.</p>
+          <PrintSignRow
+            signers={[
+              { title: 'Người lập', name: '' },
+              { title: 'Nhà cung cấp xác nhận', name: '' },
+            ]}
+          />
+        </div>
+      ))}
     </div>
   );
 });

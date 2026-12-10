@@ -176,7 +176,7 @@ export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = n
                   return (
                     <td key={day.date} className="num">
                       {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
-                      {d && (
+                      {d && d.purchaseDiff !== 0 && (
                         <span className={`kb-diff ${d.purchaseDiff > 0 ? 'kb-diff--up' : 'kb-diff--down'}`}>
                           {d.purchaseDiff > 0 ? '▲' : '▼'} {signedQty(d.purchaseDiff)} → {fmtQty(d.purchaseNeeded)}
                         </span>

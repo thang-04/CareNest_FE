@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Checkbox, EmptyState, RowMenu } from '@/components';
+import { useMemo, useRef, useState } from 'react';
+import { Checkbox, EmptyState, Modal, PrintPaperFit, PrintToolbar, RowMenu } from '@/components';
 import { Printer } from '@/components/ui/icons';
+import { ForecastAdjustmentPrint } from '@/components/kitchen/FreshForecastPrint';
 import { ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useSuppliers } from '@/hooks/kitchen/useKitchen';
 import { adjustmentBySupplier, adjustmentSummary, changedLines, diffCells, linesWithDiffs } from '@/utils/kitchen/forecastDiffs';
@@ -9,9 +10,10 @@ import { adjustmentBySupplier, adjustmentSummary, changedLines, diffCells, lines
 export function ForecastFreshSection({ forecast, campusName }) {
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [printKey, setPrintKey] = useState(null);
-  // Không lọc trạng thái để NCC đã ngưng vẫn ra tên trên phiếu
-  const suppliersQ = useSuppliers();
+  const sheetRef = useRef(null);
   const hasDiffs = forecast.status === 'CONFIRMED' && forecast.supplierDiffs.length > 0;
+  // Không lọc trạng thái để NCC đã ngưng vẫn ra tên trên phiếu; chỉ tải khi có chênh lệch
+  const suppliersQ = useSuppliers({ enabled: hasDiffs });
   const supplierNames = useMemo(
     () => new Map((suppliersQ.data || []).filter((s) => s.id != null && s.name).map((s) => [String(s.id), s.name])),
     [suppliersQ.data],
@@ -20,6 +22,7 @@ export function ForecastFreshSection({ forecast, campusName }) {
   const diffs = useMemo(() => (hasDiffs ? diffCells(forecast.supplierDiffs) : new Map()), [forecast, hasDiffs]);
   const lines = hasDiffs ? (onlyChanged ? changedLines(forecast) : linesWithDiffs(forecast)) : forecast.lines;
   const summary = adjustmentSummary(groups);
+  const printGroups = printKey === 'all' ? groups : groups.filter((g) => g.key === printKey);
   return (
     <section className="card mb-16">
       <div className="card__header">
@@ -50,6 +53,20 @@ export function ForecastFreshSection({ forecast, campusName }) {
       ) : (
         <EmptyState title="Kỳ này chưa có thực phẩm tươi cần đặt" description="Kiểm tra thực đơn của các ngày trong kỳ đã được lập chưa." />
       )}
+      <Modal
+        open={printKey != null}
+        onClose={() => setPrintKey(null)}
+        size="print"
+        className="print-modal"
+        title="Phiếu điều chỉnh đặt hàng"
+        footer={
+          <PrintToolbar sheetRef={sheetRef} fileBase={`Dieu_chinh_dat_hang_${forecast.periodFrom}`} onClose={() => setPrintKey(null)} />
+        }
+      >
+        <PrintPaperFit>
+          <ForecastAdjustmentPrint ref={sheetRef} forecast={forecast} campusName={campusName} groups={printGroups} />
+        </PrintPaperFit>
+      </Modal>
     </section>
   );
 }
