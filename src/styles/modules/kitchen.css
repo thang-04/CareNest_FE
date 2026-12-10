@@ -1493,3 +1493,25 @@ tr.kb-dm__group th {
 .kb-return-msg {
   white-space: pre-line;
 }
+/* Chênh lệch bản dự trù đã chốt: dòng phụ trong ô ngày */
+.kb-diff {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.kb-diff--up {
+  color: var(--success-700);
+}
+.kb-diff--down {
+  color: var(--danger-700);
+}
+.kb-diff-row > td {
+  background: var(--warning-25);
+}
+.kb-diff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

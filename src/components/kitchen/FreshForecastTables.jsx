@@ -135,28 +135,11 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
   return <DataTable columns={columns} rows={lines} rowKey={(line) => line.food.id} />;
 }
 
-const signedQty = (qty) => `${qty > 0 ? '+' : qty < 0 ? '−' : ''}${fmtQty(Math.abs(qty))}`;
+const signedQty = (qty) => `${qty > 0 ? '+' : '−'}${fmtQty(Math.abs(qty))}`;
 
-/** Chênh lệch giữa lượng đã đặt NCC (bản đã chốt) và lượng cần theo cân đối hiện tại; BE tính, theo đơn vị mua. */
-export function ForecastSupplierDiffTable({ diffs }) {
-  const columns = [
-    { key: 'date', header: 'Ngày', className: 'nowrap center', render: (d) => formatDate(d.date) },
-    { key: 'food', header: 'Thực phẩm', render: (d) => d.food.name },
-    { key: 'ordered', header: 'Đã đặt', className: 'num', render: (d) => `${fmtQty(d.purchaseOrdered)} ${d.food.purchaseUnit}` },
-    { key: 'needed', header: 'Cần', className: 'num', render: (d) => `${fmtQty(d.purchaseNeeded)} ${d.food.purchaseUnit}` },
-    {
-      key: 'diff',
-      header: 'Chênh lệch',
-      className: 'num fw-600',
-      render: (d) => `${signedQty(d.purchaseDiff)} ${d.food.purchaseUnit}`,
-    },
-  ];
-  return <DataTable columns={columns} rows={diffs} rowKey={(d) => `${d.date}-${d.food.id}`} />;
-}
-
-/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Đầu cột ngày kèm tình trạng thực đơn của ngày đó. */
-export function ForecastLinesTable({ forecast }) {
-  const { days, lines } = forecast;
+/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Bản đã chốt có chênh lệch thì ô lệch thêm dòng ▲/▼ → số mới. */
+export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = new Map() }) {
+  const { days } = forecast;
   return (
     <div className="table-wrap">
       <table className="table table--grid">
@@ -180,18 +163,27 @@ export function ForecastLinesTable({ forecast }) {
         <tbody>
           {lines.map((line, i) => {
             const byDate = Object.fromEntries(line.byDate.map((cell) => [cell.date, cell]));
+            const changed = days.some((day) => diffs.has(`${line.food.id}|${day.date}`));
             return (
-              <tr key={line.food.id}>
+              <tr key={line.food.id} className={changed ? 'kb-diff-row' : undefined}>
                 <td className="num">{i + 1}</td>
                 <td>{line.food.name}</td>
                 <td>{line.supplierName || <span className="muted">Chưa gán</span>}</td>
                 <td className="num fw-600">{fmtQty(line.purchaseTotal)}</td>
                 <td className="center">{line.food.purchaseUnit}</td>
-                {days.map((day) => (
-                  <td key={day.date} className="num">
-                    {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
-                  </td>
-                ))}
+                {days.map((day) => {
+                  const d = diffs.get(`${line.food.id}|${day.date}`);
+                  return (
+                    <td key={day.date} className="num">
+                      {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
+                      {d && (
+                        <span className={`kb-diff ${d.purchaseDiff > 0 ? 'kb-diff--up' : 'kb-diff--down'}`}>
+                          {d.purchaseDiff > 0 ? '▲' : '▼'} {signedQty(d.purchaseDiff)} → {fmtQty(d.purchaseNeeded)}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
