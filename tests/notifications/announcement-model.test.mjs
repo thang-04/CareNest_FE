@@ -152,13 +152,14 @@ test('bấm gửi tự xem trước người nhận, chuẩn bị dữ liệu x�
   });
 });
 
-test('nội dung có định dạng gửi bodyHtml và để BE suy ra body chữ thường', async () => {
+// BE AnnouncementRequest chỉ có body; để trống body thì BE trả "Nội dung bắt buộc" dù đã nhập (G94-576).
+test('nội dung có định dạng vẫn gửi body chữ thường kèm bodyHtml', async () => {
   const bodyHtml = '<p>Xin <strong>chào</strong></p>';
   const result = await prepareAnnouncementSubmission(
     draft({ body: 'Xin chào', bodyHtml }),
     createPreviewCoordinator(async () => ({ total: 1 })),
   );
-  assert.equal(result.data.body, '');
+  assert.equal(result.data.body, 'Xin chào');
   assert.equal(result.data.bodyHtml, bodyHtml);
 });
 
