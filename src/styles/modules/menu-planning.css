@@ -4969,3 +4969,36 @@
   padding-left: var(--space-6);
   font-weight: var(--fw-regular);
 }
+
+/* Áp mẫu tuần/tháng: chọn giữ hay thay ngày đã có món — thẻ chọn, ô radio ẩn nên viền thể hiện lựa chọn */
+.td-apply {
+  display: grid;
+  gap: var(--space-2);
+}
+.td-apply__opt {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.td-apply__opt:hover {
+  border-color: var(--color-primary-border);
+}
+.td-apply__opt.is-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.td-apply__opt:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.td-apply__text {
+  display: grid;
+  gap: var(--space-1);
+}
+.td-apply__days {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
