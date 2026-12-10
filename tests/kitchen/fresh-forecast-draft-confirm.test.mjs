@@ -187,12 +187,13 @@ test('confirmed detail shows who confirmed, without edit or delete', async () =>
 
 test('confirmed detail shows differences inline in the fresh goods table with summary, filter and print menu', async () => {
   const html = await detailFor(confirmedWithDiffs);
-  assert.match(html, /⚠ Cân đối đổi sau khi chốt: 2 thực phẩm, 2 nhà cung cấp cần báo/);
+  assert.match(html, /Cân đối đổi sau khi chốt: <b>2<\/b> thực phẩm, <b>2<\/b> nhà cung cấp cần báo/);
   assert.match(html, /Chỉ hiện dòng có thay đổi/);
   assert.match(html, /In phiếu điều chỉnh/);
-  assert.match(html, /<span class="kb-diff kb-diff--up">▲ \+0\.6 → 6\.6<\/span>/);
-  assert.match(html, /<span class="kb-diff kb-diff--down">▼ −0\.3 → 5\.2<\/span>/);
-  assert.match(html, /kb-diff-row/);
+  assert.match(html, /<span class="kb-delta kb-delta--up" title="Cần 6\.6 kg · đã đặt 6 kg">▲ 0\.6<\/span>/);
+  assert.match(html, /<span class="kb-delta kb-delta--down" title="Cần 5\.2 kg · đã đặt 5\.5 kg">▼ 0\.3<\/span>/);
+  assert.doesNotMatch(html, /[▲▼] [+−]/);
+  assert.match(html, /kb-delta-row/);
   assert.doesNotMatch(html, /cần báo NCC/);
 });
 
@@ -203,7 +204,7 @@ test('draft and unchanged confirmed forecasts show no difference summary, print 
     { ...confirmed, supplierDiffs: [] },
   ]) {
     const html = await detailFor(forecast);
-    assert.doesNotMatch(html, /Cân đối đổi sau khi chốt|In phiếu điều chỉnh|kb-diff/);
+    assert.doesNotMatch(html, /Cân đối đổi sau khi chốt|In phiếu điều chỉnh|kb-delta/);
   }
 });
 
@@ -260,7 +261,7 @@ test('confirmed table shows a food that only exists in the balance as a dash cel
     ],
   });
   assert.match(html, /Tôm/);
-  assert.match(html, /<span class="muted">—<\/span><span class="kb-diff kb-diff--up">▲ \+2 → 2<\/span>/);
+  assert.match(html, /<span class="muted">—<\/span><span class="kb-delta kb-delta--up" title="[^"]*">▲ 2<\/span>/);
 });
 
 test('adjustment print gives one page per supplier with the new quantity, not an accumulated one', () => {
@@ -282,8 +283,8 @@ test('adjustment print gives one page per supplier with the new quantity, not an
   assert.match(html, /GIAO THEO SỐ MỚI/);
   assert.match(html, />6\.6</);
   assert.doesNotMatch(html, />0\.6</);
-  assert.match(html, /▲ \+0\.6/);
-  assert.match(html, /▼ −0\.3/);
+  assert.match(html, />▲ 0\.6</);
+  assert.match(html, />▼ 0\.3</);
   assert.match(html, /Các mặt hàng và ngày khác giữ nguyên như đơn đã gửi\./);
   assert.match(html, /Người lập/);
   assert.match(html, /Nhà cung cấp xác nhận/);
