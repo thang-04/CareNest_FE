@@ -1010,6 +1010,27 @@
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   margin-top: 0;
 }
+/* Tab "Tất cả": mỗi khối một section, tiêu đề mang màu nhấn của khối */
+.td-tpl-block {
+  --tpl-accent-soft: var(--color-primary-soft);
+}
+.td-tpl-block--nursery {
+  --tpl-accent-soft: var(--color-warning-bg);
+}
+.td-tpl-block + .td-tpl-block {
+  margin-top: var(--space-6);
+}
+.td-tpl-block__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+.td-tpl-block__head .td-tpl-card__avatar {
+  width: 32px;
+  height: 32px;
+}
 .td-tpl-toolbar {
   display: flex;
   flex-wrap: wrap;

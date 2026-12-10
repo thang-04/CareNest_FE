@@ -179,3 +179,26 @@ test('mẫu tuần/tháng điền cả tuần: đúng thứ của tuần chọn,
   assert.deepEqual(out.days[3], plan.days[3]); // ngày nghỉ
   assert.deepEqual(templateWeekImpact(plan, month, 2, 'KINDERGARTEN'), { days: 2, replaced: 2 });
 });
+
+test('groupTemplatesByBlock: Nhà trẻ trước Mẫu giáo, ẩn khối rỗng, khối lạ vào "Khác"', async () => {
+  const { groupTemplatesByBlock } = await import('@/utils/menu-planning/menuTemplateGrid');
+  const rows = [
+    { id: 1, block: 'KINDERGARTEN' },
+    { id: 2, block: 'NURSERY' },
+    { id: 3, block: 'KINDERGARTEN' },
+    { id: 4, block: 'OTHER_X' },
+  ];
+  assert.deepEqual(
+    groupTemplatesByBlock(rows).map((g) => [g.key, g.label, g.items.map((t) => t.id)]),
+    [
+      ['NURSERY', 'Nhà trẻ', [2]],
+      ['KINDERGARTEN', 'Mẫu giáo', [1, 3]],
+      ['OTHER', 'Khác', [4]],
+    ],
+  );
+  assert.deepEqual(
+    groupTemplatesByBlock([{ id: 5, block: 'KINDERGARTEN' }]).map((g) => g.key),
+    ['KINDERGARTEN'],
+  );
+  assert.deepEqual(groupTemplatesByBlock([]), []);
+});
