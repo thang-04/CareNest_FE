@@ -1,12 +1,24 @@
 import { PageHeader, PageToolbar, createStatusBadge } from '@/components';
-import { Check, Clock, Send, X } from '@/components/ui/icons';
+import { AlertTriangle, Check, Clock, Send, X } from '@/components/ui/icons';
 import '@/styles/modules/announcement.css';
 
 export const recipientRoleLabels = { PARENT: 'Phụ huynh', TEACHER: 'Giáo viên', KITCHEN: 'Nhân viên bếp', BGH: 'Ban giám hiệu' };
 export const scopeLabels = { SCHOOL: 'Toàn trường', CAMPUS: 'Điểm trường', AGE_GROUP: 'Nhóm tuổi', CLASSROOM: 'Lớp' };
-export const announcementStatusLabels = { SCHEDULED: 'Đã hẹn gửi', SENDING: 'Đang gửi', SENT: 'Đã gửi', CANCELLED: 'Đã hủy' };
+export const announcementStatusLabels = {
+  SCHEDULED: 'Đã hẹn gửi',
+  SENDING: 'Đang gửi',
+  SENT: 'Đã gửi',
+  CANCELLED: 'Đã hủy',
+  FAILED: 'Không gửi được',
+};
 export const AnnouncementStatusBadge = createStatusBadge(
-  { SCHEDULED: ['orange', Clock], SENDING: ['blue', Send], SENT: ['green', Check], CANCELLED: ['gray', X] },
+  {
+    SCHEDULED: ['orange', Clock],
+    SENDING: ['blue', Send],
+    SENT: ['green', Check],
+    CANCELLED: ['gray', X],
+    FAILED: ['red', AlertTriangle],
+  },
   announcementStatusLabels,
 );
 
