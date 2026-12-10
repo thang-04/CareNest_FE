@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, newSession } from '../support/realBe.mjs';
+import { api, beReachable, newSession, teamLeaderOf } from '../support/realBe.mjs';
 import { randomUUID } from 'node:crypto';
 
 // Integration spec 002 (luồng duyệt, quyền xem bản ban hành, hàng chờ, giáo viên xem kế hoạch năm) trên dữ liệu dev
@@ -28,19 +28,27 @@ test.beforeAll(async () => {
   ageGroupId = tlTeams.data.items[0]?.ageGroupId;
   annual = list.data.items.find((p) => p.ageGroupId === ageGroupId && p.status === 'APPROVED' && p.current);
   test.skip(!annual, 'Không có kế hoạch năm đã ban hành của nhóm tuổi Tổ trưởng teamlead34');
+  // teacher1 chỉ là GV lớp của nhóm tuổi này (Tổ trưởng đổi theo phân công) ⇒ bản tổ Nháp tự sinh thuộc Tổ trưởng đang phân công
+  const leader = teamLeaderOf(ageGroupId, annual.schoolYearId);
+  if (leader) U.tl = leader;
 });
 
+async function expectHardLocked() {
+  const locked = await api(U.vp, 'POST', `${GOALS}/${annual.id}/versions`, { body: {}, headers: headers(annual.revision) });
+  expect(locked.status).toBe(409);
+  expect(locked.errorCode ?? locked.code).toBe(7389);
+  const until = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const body = { note: '[E2E] mở khóa', deadline: until };
+  expect((await api(U.vp, 'POST', `${GOALS}/${annual.id}/unlock`, { body })).status).toBe(403);
+  expect((await api(U.ht, 'POST', `${GOALS}/${annual.id}/unlock`, { body })).status).toBe(400);
+}
+
 test('IT-002-01 PHT tạo phiên bản năm, gửi kèm ghi chú; HT thấy trong hàng chờ kèm ghi chú và ban hành', async () => {
-  // Spec 004 Q3b/Q5: năm học đã bắt đầu ⇒ kế hoạch năm khóa (7389) tới khi Hiệu trưởng mở khóa; PHT không mở khóa được
+  // EDU-76 (4), EDU-112 (1): năm học đã bắt đầu ⇒ bản đã ban hành khóa cứng: không tạo phiên bản điều chỉnh (7389),
+  // không ai mở khóa (PHT 403, HT 400)
   if ((await api(U.vp, 'GET', `${GOALS}/${annual.id}`)).data.timeLock?.timeLocked) {
-    const locked = await api(U.vp, 'POST', `${GOALS}/${annual.id}/versions`, { body: {}, headers: headers(annual.revision) });
-    expect(locked.status).toBe(409);
-    expect(locked.errorCode ?? locked.code).toBe(7389);
-    const until = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-    expect((await api(U.vp, 'POST', `${GOALS}/${annual.id}/unlock`, { body: { note: '[E2E] mở khóa', deadline: until } })).status).toBe(403);
-    const unlocked = await api(U.ht, 'POST', `${GOALS}/${annual.id}/unlock`, { body: { note: '[E2E] mở khóa', deadline: until } });
-    expect(unlocked.status, unlocked.desc).toBe(200);
-    expect((await api(U.vp, 'GET', `${GOALS}/${annual.id}`)).data.timeLock).toMatchObject({ timeLocked: false, extendedTo: until });
+    await expectHardLocked();
+    test.skip(true, 'Năm học đã bắt đầu: không tạo được phiên bản điều chỉnh (EDU-112 (1))');
   }
   // Lần chạy trước dừng giữa chừng để lại phiên bản Nháp ⇒ dùng tiếp (mỗi chuỗi chỉ một phiên bản đang soạn)
   const left = (await api(U.vp, 'GET', `${GOALS}?planLevel=SCHOOL_YEAR&size=100`)).data.items.find(
@@ -73,7 +81,10 @@ test('IT-002-02 bản tổ Nháp tự sinh: chỉ Tổ trưởng thấy; PHT/HT/
     // Spec 004 Q6: kế hoạch tổ khóa cập nhật từ ngày bắt đầu năm học ⇒ không tự sinh bản tổ mới tới khi HT mở khóa
     const prior = tlTeams.data.items.find((p) => p.ageGroupId === ageGroupId && p.status === 'APPROVED' && p.current);
     test.skip(!prior, 'Chưa có kế hoạch tổ đã ban hành của nhóm tuổi');
-    expect((await api(U.tl, 'GET', `${GOALS}/${prior.id}`)).data.timeLock?.timeLocked, 'không có bản tổ Nháp thì kế hoạch tổ phải đang khóa').toBe(true);
+    expect(
+      (await api(U.tl, 'GET', `${GOALS}/${prior.id}`)).data.timeLock?.timeLocked,
+      'không có bản tổ Nháp thì kế hoạch tổ phải đang khóa',
+    ).toBe(true);
     return;
   }
   for (const user of [U.vp, U.ht, U.gv2]) {
@@ -109,6 +120,10 @@ test('IT-002-03 giáo viên thứ hai xem kế hoạch năm đã ban hành của
 });
 
 test('IT-002-04 HT không còn thấy bản năm PHT đang soạn (Nháp)', async () => {
+  if ((await api(U.vp, 'GET', `${GOALS}/${annual.id}`)).data.timeLock?.timeLocked) {
+    await expectHardLocked();
+    test.skip(true, 'Năm học đã bắt đầu: không tạo được phiên bản điều chỉnh (EDU-112 (1))');
+  }
   const v = await api(U.vp, 'POST', `${GOALS}/${annual.id}/versions`, { body: {}, headers: headers(annual.revision) });
   expect(v.status, v.desc).toBe(201);
   try {

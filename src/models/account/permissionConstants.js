@@ -262,14 +262,24 @@ export const PERMISSION_TASKS = {
   EDU_TEAM_PLAN_EDIT: { label: 'Soạn kế hoạch tổ', hint: 'Tạo, sửa, gửi, xóa nháp', group: 'education-workflow', level: 'edit' },
   EDU_TEAM_PLAN_APPROVE: { label: 'Duyệt kế hoạch tổ', hint: 'Duyệt, trả lại, ban hành', group: 'education-workflow', level: 'approve' },
   EDU_SEMESTER_PACKAGE_EDIT: {
-    label: 'Soạn gói học kỳ',
+    label: 'Soạn kế hoạch giáo dục chủ đề',
     hint: 'Chủ đề nhánh, kế hoạch chủ đề, kế hoạch tuần theo kỳ',
     group: 'education-workflow',
     level: 'edit',
   },
-  EDU_SEMESTER_PACKAGE_APPROVE: { label: 'Duyệt gói học kỳ', hint: 'Mọi điểm trường', group: 'education-workflow', level: 'approve' },
-  EDU_THEME_PLAN_EDIT: { label: 'Soạn hồ sơ chủ đề', hint: 'Kế hoạch tuần, kế hoạch ngày', group: 'education-workflow', level: 'edit' },
-  EDU_THEME_PLAN_APPROVE: { label: 'Duyệt hồ sơ chủ đề', hint: 'Mọi điểm trường', group: 'education-workflow', level: 'approve' },
+  EDU_SEMESTER_PACKAGE_APPROVE: {
+    label: 'Duyệt kế hoạch giáo dục chủ đề',
+    hint: 'Mọi điểm trường',
+    group: 'education-workflow',
+    level: 'approve',
+  },
+  EDU_THEME_PLAN_EDIT: {
+    label: 'Soạn kế hoạch giáo dục ngày',
+    hint: 'Kế hoạch tuần, kế hoạch ngày',
+    group: 'education-workflow',
+    level: 'edit',
+  },
+  EDU_THEME_PLAN_APPROVE: { label: 'Duyệt kế hoạch giáo dục ngày', hint: 'Mọi điểm trường', group: 'education-workflow', level: 'approve' },
   EDU_PLAN_CONFIG: {
     label: 'Sửa cấu hình kế hoạch giáo dục',
     hint: 'Lĩnh vực, dòng hoạt động; không gồm người soạn/duyệt',

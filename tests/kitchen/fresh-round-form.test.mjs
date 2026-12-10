@@ -41,3 +41,9 @@ test('lý do sửa lại đứng đầu ghi chú chung', () => {
   assert.equal(withEditReason('', '  Nhập nhầm  '), 'Sửa lại: Nhập nhầm');
   assert.equal(withEditReason('Hàng về muộn', 'Nhập nhầm'), 'Sửa lại: Nhập nhầm. Hàng về muộn');
 });
+
+test('cột Đã chốt chỉ có ở lần 1', async () => {
+  const { showsConfirmedColumn } = await import('../../src/utils/kitchen/freshGoodsForm.js');
+  assert.equal(showsConfirmedColumn({ round: 1 }), true);
+  assert.equal(showsConfirmedColumn({ round: 2 }), false);
+});

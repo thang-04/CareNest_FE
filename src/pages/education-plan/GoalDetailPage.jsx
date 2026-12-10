@@ -66,6 +66,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     refreshGoal,
     unlockGoal,
     eduConfig,
+    yearOption,
   } = useEducationPlan();
   const goals = allGoals.filter((g) => levelOf(g) === planLevel);
   const [preview, setPreview] = useState(null);
@@ -189,8 +190,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     setCreating(false);
     setModal(null);
     if (plan) {
-      toast(`Đã tạo ${plan.code}. Sửa rồi gửi / ban hành như kế hoạch mới.`);
-      navigate(`${basePath}/${plan.id}/edit`, { replace: true, state: { backTo: basePath } });
+      toast(`Đã tạo ${plan.code}. Bấm Chỉnh sửa để sửa rồi gửi / ban hành như kế hoạch mới.`);
+      // Mở trang xem của bản mới; phải bấm Chỉnh sửa mới vào màn sửa
+      navigate(`${basePath}/${plan.id}`, { replace: true, state: { backTo: basePath } });
     }
   };
 
@@ -211,8 +213,9 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
       return null;
     }
     setActionError('');
-    if (sending && g.durationPolicySnapshot?.mode === 'BOUNDED') {
-      const limits = g.durationPolicySnapshot;
+    // BE:EDU-56 số tuần cố định, BE trả qua cấu hình
+    if (sending && eduConfig?.durationPolicy) {
+      const limits = eduConfig.durationPolicy;
       const issue =
         (g.themes || []).map((t) => durationRangeIssue(t, g.breaks || [], limits.theme, `Chủ đề "${t.name || t.abbr}"`)).find(Boolean) ||
         branchScheduleIssue(g.branchTemplates || [], g.breaks || [], limits.branch);
@@ -438,6 +441,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           newItems={g.newItems}
           hideGoals={annual}
           fixedFields={!annual}
+          semesters={annual ? yearOption : null}
           branchTemplates={g.branchTemplates || []}
           themes={themes}
           breaks={g.breaks || []}

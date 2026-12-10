@@ -114,7 +114,7 @@ const BaseYearPlanStatusBadge = createStatusBadge(
     REPLACED: ['gray', FileText],
     REJECTED: ['red', XCircle],
   },
-  { ...EDU_STATUS_LABELS, APPROVED: 'Đã ban hành', REPLACED: 'Đã thay thế' },
+  { ...EDU_STATUS_LABELS, APPROVED: 'Đã ban hành', REPLACED: 'Đã được thay thế' },
 );
 export const YearPlanStatusBadge = ({ status, doc, ...props }) => {
   if (isOverdueDoc({ ...doc, status })) return <OverdueBadge size={props.size} />;

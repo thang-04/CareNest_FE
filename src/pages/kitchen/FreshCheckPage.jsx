@@ -4,7 +4,7 @@ import { ShoppingBasket } from '@/components/ui/icons';
 import { Button, ConfirmationModal, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
-import { roundTwoBalanceTarget } from '@/utils/kitchen/freshBalanceNavigation';
+import { roundOneForecastTarget, roundTwoBalanceTarget } from '@/utils/kitchen/freshBalanceNavigation';
 // import { DryIntakeCard } from '@/components/kitchen/DryIntakeCard';
 import { FreshRoundCard } from '@/components/kitchen/FreshRoundCard';
 import { FreshHandlingCard } from '@/components/kitchen/FreshHandlingCard';
@@ -31,6 +31,8 @@ export default function FreshCheckPage() {
   const foodGroups = useFoodGroupMap();
 
   const balanceAction = (round) => {
+    const forecastTarget = roundOneForecastTarget(round, campus.campusId);
+    if (forecastTarget) return <Button onClick={() => navigate(forecastTarget)}>Mở bản dự trù để chốt</Button>;
     const target = roundTwoBalanceTarget(round, date, user);
     return target ? <Button onClick={() => setBalanceRequest({ target, date })}>Cân đối lần 2</Button> : null;
   };
@@ -72,7 +74,10 @@ export default function FreshCheckPage() {
           <section className="card">
             <EmptyState
               title="Chưa có lần kiểm nhận hàng tươi nào mở trong ngày này"
-              action={balanceAction(check.data.rounds.find((round) => round.round === 2))}
+              action={
+                balanceAction(check.data.rounds.find((round) => round.round === 1)) ||
+                balanceAction(check.data.rounds.find((round) => round.round === 2))
+              }
               description={
                 <ul className="kb-reasons">
                   {check.data.rounds.map((r) => (

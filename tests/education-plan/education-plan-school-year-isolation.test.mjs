@@ -369,6 +369,7 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
 
 test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
   const app = await compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
+import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
 const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{};

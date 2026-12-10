@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card, Notice, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
 import { usePlanChanges } from '@/hooks/education-plan/usePlanChanges';
 import { CHANGE, chainOf, currentPlanOf, unresolvedFlags, versionOf } from '@/models/education-plan/planVersions.mjs';
+import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
 
 /*
  * Phiên bản kế hoạch năm và ô đỏ của tài liệu lớp (BE:EDU-25/26). Chỉ hiển thị; trạng thái, quyền và việc chặn gửi do
@@ -58,13 +59,14 @@ const CHANGE_TONE = { CHANGED: 'red', REMOVED: 'red', ADDED: 'blue' };
 export function YearPlanVersionPanel({ plan, goals }) {
   const chain = chainOf(goals, plan);
   const { data: changes, loading, error, reload } = usePlanChanges(plan.id, null, !!plan.sourcePlanId);
+  const labels = goalLabelsById(plan.domains);
   const changed = [
     ...(changes?.goals || [])
       .filter((g) => g.change !== CHANGE.UNCHANGED)
       .map((g) => ({
         key: `g${g.lineageId}`,
         change: g.change,
-        code: `MT${g.change === CHANGE.REMOVED ? g.fromGoalNo : g.goalNo}`,
+        code: g.change === CHANGE.REMOVED ? `MT${g.fromGoalNo}` : labelOfGoal(labels, g.id, g.goalNo),
         text:
           g.change === CHANGE.REMOVED
             ? g.fromText

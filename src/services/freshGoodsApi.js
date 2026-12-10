@@ -29,6 +29,13 @@ const toDryLine = (line) => ({
 });
 // Lượng hàng khô đặt cho kỳ (NUT-12): xem trước là gợi ý, đã lưu là số chụp dùng để in và kiểm nhận
 const toDryOrderLine = (line) => ({ ...line, purchaseQuantity: toPurchaseQuantity(line.quantity, line.food) });
+// Chênh lệch hàng tươi đã đặt NCC so với cần dùng (bản đã chốt): BE tính, FE chỉ đổi sang đơn vị mua
+const toSupplierDiff = (line) => ({
+  ...line,
+  purchaseOrdered: toPurchaseQuantity(line.orderedQty, line.food),
+  purchaseNeeded: toPurchaseQuantity(line.neededQty, line.food),
+  purchaseDiff: toPurchaseQuantity(line.diffQty, line.food),
+});
 // BE luôn trả đủ các mảng; chuẩn hóa để màn không phải kiểm null từng chỗ
 const toForecast = (forecast) => ({
   ...forecast,
@@ -37,12 +44,15 @@ const toForecast = (forecast) => ({
   lines: (forecast?.lines || []).map(toForecastLine),
   dryLines: (forecast?.dryLines || []).map(toDryLine),
   dryOrder: (forecast?.dryOrder || []).map(toDryOrderLine),
+  supplierDiffs: (forecast?.supplierDiffs || []).map(toSupplierDiff),
 });
 
 const toCheckLine = (line) => ({
   ...line,
   purchaseExpectedQty: toPurchaseQuantity(line.expectedQty, line.food),
   purchaseReceivedQty: line.receivedQty == null ? null : toPurchaseQuantity(line.receivedQty, line.food),
+  // Lần 1: lượng trong bản đã chốt, để đối chiếu
+  ...(line.confirmedQty == null ? {} : { purchaseConfirmedQty: toPurchaseQuantity(line.confirmedQty, line.food) }),
   // Lần 2 theo cân đối: hàng đã nhận lần 1 và lượng đã gọi thêm / trả lại
   ...(line.round1Qty == null ? {} : { purchaseRound1Qty: toPurchaseQuantity(line.round1Qty, line.food) }),
   ...(line.handlingQty == null ? {} : { purchaseHandlingQty: toPurchaseQuantity(line.handlingQty, line.food) }),
@@ -143,6 +153,15 @@ export const toDayMarket = (market) => {
   };
 };
 
+/** Lượng PHT đã sửa (nhập theo đơn vị mua) -> body BE; dùng chung cho lập và sửa nháp. */
+const toDryOrderRequest = (dryOrder) =>
+  dryOrder.map((line, i) => {
+    const qty = Number(line.purchaseQuantity);
+    if (blank(line.purchaseQuantity) || !Number.isFinite(qty) || qty < 0)
+      throw fieldError('Lượng hàng khô đặt phải là số từ 0', { [`dryOrder.${i}`]: 'Nhập lượng đặt (số từ 0)' });
+    return { foodId: line.food.id, quantity: toBaseQuantity(qty, line.food) };
+  });
+
 /**
  * Form bản dự trù -> body BE. `counts` rỗng (null) = để BE điền sẵn số trẻ đang theo học; có `counts` = số trẻ dự kiến
  * người dùng đã sửa. Số trẻ không phải số nguyên không âm bị chặn ở đây thay vì gửi sai.
@@ -158,14 +177,7 @@ export const toForecastRequest = (form) => {
     });
   }
   // dryOrder null = để BE lấy gợi ý phần thiếu tới hết kỳ; có mảng = lượng PHT đã sửa (nhập theo đơn vị mua)
-  if (form.dryOrder) {
-    body.dryOrder = form.dryOrder.map((line, i) => {
-      const qty = Number(line.purchaseQuantity);
-      if (blank(line.purchaseQuantity) || !Number.isFinite(qty) || qty < 0)
-        throw fieldError('Lượng hàng khô đặt phải là số từ 0', { [`dryOrder.${i}`]: 'Nhập lượng đặt (số từ 0)' });
-      return { foodId: line.food.id, quantity: toBaseQuantity(qty, line.food) };
-    });
-  }
+  if (form.dryOrder) body.dryOrder = toDryOrderRequest(form.dryOrder);
   return body;
 };
 
@@ -245,8 +257,8 @@ export const createFreshGoodsApi = ({ client = beClient } = {}) => ({
   },
 
   /**
-   * Các bản dự trù đã lưu của điểm trường, mới nhất trước: [{ id, periodFrom, periodTo, note, foodCount, createdAt, version, current }];
-   * `current` = bản đang dùng cho kiểm nhận, `version` = thứ tự lập trong cùng kỳ.
+   * Các bản dự trù đã lưu của điểm trường, mới nhất trước: [{ id, campusId, periodFrom, periodTo, note, foodCount, createdAt, deletable, status, confirmedAt }];
+   * `status` = DRAFT | CONFIRMED; chỉ bản đã chốt dùng cho kiểm nhận.
    */
   async listForecasts({ campusId } = {}) {
     return (await client.get('/nutrition/fresh-forecasts', { params: params({ campusId }) })) || [];
@@ -263,6 +275,17 @@ export const createFreshGoodsApi = ({ client = beClient } = {}) => ({
 
   async saveForecast(form) {
     return toForecast(await client.post('/nutrition/fresh-forecasts', toForecastRequest(form)));
+  },
+
+  /** Sửa bản nháp: `dryOrder` null = BE dùng gợi ý, mảng = lượng PHT đã sửa (đơn vị mua). */
+  async updateForecast(id, { note, dryOrder = null }) {
+    const body = { note: text(note), dryOrder: dryOrder ? toDryOrderRequest(dryOrder) : null };
+    return toForecast(await client.put(`/nutrition/fresh-forecasts/${id}`, body));
+  },
+
+  /** Chốt bản nháp: số không đổi nữa và dùng để kiểm nhận lần 1. */
+  async confirmForecast(id) {
+    return toForecast(await client.post(`/nutrition/fresh-forecasts/${id}/confirm`));
   },
 
   async deleteForecast(id) {

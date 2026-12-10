@@ -30,3 +30,9 @@ Chạy với **BE thật**: không dùng mock. Không nằm trong `scripts/verif
 - Cần năm học đang hoạt động, teacher1 dạy một lớp còn chỗ, điểm trường của lớp đó chưa có đợt khám/kỳ cân đo nào đang mở.
 - `cleanup()` xóa trẻ (mọi bảng tham chiếu `children`), kỳ cân đo `[E2E]%` và thông báo của chúng.
 - Chạy riêng: `npx playwright test tests/e2e/system/children-records.spec.mjs --project=system --no-deps`.
+
+## Lịch chủ đề theo học kỳ, ẩn Nhập file (`system/edu-semester-theme-coverage.spec.mjs`)
+
+- EDU-122 (cảnh báo trống đầu HK1/cuối HK2, tổng tuần học), EDU-39 (trống giữa chủ đề vẫn chặn), EDU-47 (không có Nhập file ở trang chủ đề nhánh).
+- Đặt tạm ngày học kỳ cho năm 2027-2028 và thêm tạm nhóm tuổi của bộ test vào năm đó nếu thiếu; chạy xong trả lại. Mỗi bước xóa kế hoạch `[E2E]` trước khi tạo (một nhóm tuổi chỉ một kế hoạch năm học).
+- Chạy riêng: `npx playwright test tests/e2e/system/edu-semester-theme-coverage.spec.mjs --project=system --no-deps`.

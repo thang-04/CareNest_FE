@@ -12,7 +12,7 @@ const commonFields = {
   ethnicity: 'Kinh',
   beneficiary: 'Trẻ em dưới 6 tuổi',
   province: 'Hải Phòng',
-  ward: 'Phường Thượng Hồng',
+  ward: 'Xã Thượng Hồng',
   selfHistory: 'Không',
   familyHistory: 'Không',
   tbContact: 'Không',

@@ -33,7 +33,7 @@ import {
 } from '@/models/education-plan/educationPlanConstants';
 import {
   duplicateAbbrThemeIds,
-  duplicateNameIds,
+  firstDuplicateText,
   durationRangeIssue,
   mixedSubDomains,
   goalIdsToTicks,
@@ -341,14 +341,11 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     [x.start, x.end].some((d) => d && (d < yearRange.start || d > yearRange.end)),
   );
   const outOfYearMsg = `Có chủ đề hoặc đợt nghỉ nằm ngoài năm học (${fmtDate(yearRange.start)} – ${fmtDate(yearRange.end)}).`;
-  const durationPolicy =
-    form.durationPolicySnapshot ||
-    (existing
-      ? { mode: 'MISSING_OR_UNKNOWN' }
-      : {
-          mode: 'BOUNDED',
-          ...(eduConfig?.durationPolicy || { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } }),
-        });
+  // BE:EDU-56 số tuần cố định, BE trả qua cấu hình
+  const durationPolicy = {
+    mode: 'BOUNDED',
+    ...(eduConfig?.durationPolicy || { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } }),
+  };
   const durationTheme = themes
     .map((t) => durationRangeIssue(t, form.breaks, durationPolicy?.theme, `Chủ đề "${t.name || t.abbr}"`))
     .find(Boolean);
@@ -409,9 +406,9 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       else if (action === 'approve' && themeWithoutDates(themes))
         e.themes = `Chủ đề "${themeWithoutDates(themes).name || themeWithoutDates(themes).abbr}" chưa chọn Từ ngày, Đến ngày. Chọn ngày cho mọi chủ đề trước khi ban hành.`;
       else if (totalGoals === 0) e.domains = 'Nhập ít nhất một mục tiêu';
-      // EDU-51: tên trùng trong cùng lĩnh vực con đã báo đỏ tại ô
-      else if (duplicateNameIds(form.domains).size)
-        e.domains = 'Có tên bị trùng trong cùng lĩnh vực con (dòng báo đỏ). Sửa trước khi gửi hoặc ban hành.';
+      // EDU-51: tên trùng đã báo đỏ tại ô; thông báo nêu tên trùng đầu tiên, bấm vào thì tới đúng ô
+      else if (firstDuplicateText(form.domains) !== null)
+        e.domains = `Tên bị trùng: "${firstDuplicateText(form.domains)}" — sửa ô báo đỏ "… đã có" trước khi gửi hoặc ban hành.`;
       // EDU-53: lĩnh vực có lĩnh vực con thì mọi dòng phải thuộc một lĩnh vực con
       else if (mixedSubDomains(form.domains).length)
         e.domains = `Lĩnh vực ${mixedSubDomains(form.domains).join(', ')} đã có lĩnh vực con nhưng còn dòng chưa thuộc lĩnh vực con nào. Thêm lĩnh vực con ở ô trên cùng của lĩnh vực trước khi gửi hoặc ban hành.`;
@@ -440,12 +437,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       sourceMode: source.sourceMode,
       curriculumSourcePlanId: source.curriculumSourcePlanId,
       branchTemplates: source.branchTemplates || [],
-      durationPolicySnapshot:
-        source.durationPolicySnapshot?.mode && source.durationPolicySnapshot.mode !== 'MISSING_OR_UNKNOWN'
-          ? source.durationPolicySnapshot
-          : eduConfig?.durationPolicy
-            ? { mode: 'BOUNDED', ...eduConfig.durationPolicy }
-            : { mode: 'BOUNDED', theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } },
       remapWarnings: source.remapWarnings,
       sourceChanges: source.sourceChanges,
       previousSourcePlanId: source.previousSourcePlanId,
@@ -740,7 +731,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       const saved = await saveGoal(
         {
           ...build(item.status, {}, saver.current()),
-          durationPolicySnapshot: durationPolicy,
           history: item.history,
           issued: item.issued,
           sentBy: item.sentBy,
@@ -1385,6 +1375,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             hideGoals={annual}
             branchTemplates={form.branchTemplates || []}
             durationPolicy={durationPolicy}
+            semesters={annual ? yearOption : null}
             readOnly={!annual}
             fixedFields={!annual}
             branchEditable={!annual}

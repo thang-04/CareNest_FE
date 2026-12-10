@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Check, Pencil, RotateCcw, Save, Trash2, X } from '@/components/ui/icons';
 import { Card, Notice, PageHead } from '@/components/education-plan/eduUi';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { Cell, focusCell } from '@/components/education-plan/planUi';
+import { Cell, enterKey, focusCell } from '@/components/education-plan/planUi';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { DOMAIN_ROMAN } from '@/models/education-plan/goalTable';
 import { resetEduConfig } from '@/models/education-plan/eduConfig';
@@ -180,79 +180,7 @@ export default function EduConfigPage() {
         </ResponsiveToolbar>
       </div>
 
-      <Card title="1. Thời lượng chủ đề / chủ đề nhánh" bodyClass={null}>
-        <div className="card__body stack">
-          {eduConfig.durationPolicyAvailable === false && (
-            <Notice tone="info">Máy chủ hiện chưa hỗ trợ cấu hình thời lượng. Các cấu hình hiện có vẫn sử dụng bình thường.</Notice>
-          )}
-          <div className="table-wrap">
-            <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
-              <thead>
-                <tr>
-                  <th className={editing ? 'cell--fixed' : ''}>Loại chủ đề</th>
-                  <th
-                    className={
-                      editing ? (isPrincipal && eduConfig.durationPolicyAvailable !== false ? 'ga-th-editable' : 'cell--fixed') : ''
-                    }
-                  >
-                    Tối thiểu (tuần)
-                  </th>
-                  <th
-                    className={
-                      editing ? (isPrincipal && eduConfig.durationPolicyAvailable !== false ? 'ga-th-editable' : 'cell--fixed') : ''
-                    }
-                  >
-                    Tối đa (tuần)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ['theme', 'Chủ đề lớn'],
-                  ['branch', 'Chủ đề nhánh'],
-                ].map(([key, label]) => (
-                  <tr key={key}>
-                    <td className={editing ? 'cell--fixed' : ''}>
-                      <div className="ga-goal-table__pad ga-cell-text">{label}</div>
-                    </td>
-                    {['minWeeks', 'maxWeeks'].map((bound) => (
-                      <td
-                        key={bound}
-                        className={
-                          editing ? (isPrincipal && eduConfig.durationPolicyAvailable !== false ? 'ga-cell-editable' : 'cell--fixed') : ''
-                        }
-                      >
-                        {editing && isPrincipal && eduConfig.durationPolicyAvailable !== false ? (
-                          <input
-                            className="ga-cell-input"
-                            type="number"
-                            min="1"
-                            step="1"
-                            aria-label={`${label} ${bound === 'minWeeks' ? 'tối thiểu' : 'tối đa'}`}
-                            value={draft.durationPolicy?.[key]?.[bound] ?? ''}
-                            onChange={(e) =>
-                              setDraft((d) => ({
-                                ...d,
-                                durationPolicy: {
-                                  ...d.durationPolicy,
-                                  [key]: { ...d.durationPolicy[key], [bound]: Number(e.target.value) },
-                                },
-                              }))
-                            }
-                          />
-                        ) : (
-                          <div className="ga-goal-table__pad ga-cell-text">{draft.durationPolicy?.[key]?.[bound] ?? '—'}</div>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Card>
-      <Card title="2. Lĩnh vực giáo dục" bodyClass={null}>
+      <Card title="1. Lĩnh vực giáo dục" bodyClass={null}>
         <div className="card__body stack">
           <div className="table-wrap">
             <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
@@ -323,7 +251,7 @@ export default function EduConfigPage() {
                         placeholder="Nhập tên lĩnh vực mới rồi Enter"
                         onChange={(v) => setNewDomain(v.replace(/\n/g, ''))}
                         onKeyDown={(e) => {
-                          if (e.key !== 'Enter') return;
+                          if (!enterKey(e)) return;
                           e.preventDefault();
                           addDomain();
                         }}
@@ -338,7 +266,7 @@ export default function EduConfigPage() {
         </div>
       </Card>
 
-      <Card title="3. Các dòng hoạt động của kế hoạch tuần" bodyClass={null}>
+      <Card title="2. Các dòng hoạt động của kế hoạch tuần" bodyClass={null}>
         <div className="card__body stack">
           <div className="table-wrap">
             <SortableList

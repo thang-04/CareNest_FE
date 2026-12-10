@@ -586,7 +586,7 @@ function StaffCreateModal({ campuses, onClose }) {
               type="email"
               required={emailRequired(form.role)}
               maxLength={EMAIL_MAX}
-              placeholder="ten@carenest.edu.vn"
+              placeholder="ten@thuonghong.carenest.edu.vn"
               hint={emailRequired(form.role) ? 'Nhận thư đặt mật khẩu lần đầu.' : 'Không bắt buộc với tài khoản bếp.'}
               error={errors.email}
               value={form.email}

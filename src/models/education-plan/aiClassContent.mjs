@@ -47,6 +47,8 @@ export function applyRewrite({ requestGoals, current, cards, matches }) {
     rows[asked.id] = formatContentLines(lines);
     pending[asked.id] = {
       before: now.text,
+      // Viết lại một dòng ⇒ chỉ tô dòng đó; null = cả mục tiêu
+      lineIndex: asked.lineIndex,
       sources: [...new Set((asked.lineIndex == null ? mine : mine.slice(0, 1)).map((m) => m.source || 'AI'))],
       refs: mine.map((m) => m.ref).filter(Boolean),
       removed,
@@ -62,16 +64,33 @@ export const restoreCards = (cards, removed) => [...cards, ...removed.filter((r)
  * BE:EDU-114 — dòng nội dung cần gợi ý hoạt động: nút chung (goalId null) lấy dòng chưa có thẻ; nút từng MT lấy mọi dòng của
  * MT đó; MT không còn dòng nào thì bỏ. `index` giữ vị trí thật của từng dòng, `all` để nhận ra bảng đã đổi.
  */
-export function activityTargets(goals, cards, goalId = null) {
+export function activityTargets(goals, cards, goalId = null, lineIndex = null) {
   const used = new Set(cards.flatMap((c) => c.contentRefs || []));
   return goals
     .filter((g) => goalId == null || String(g.id) === String(goalId))
     .map((g) => {
-      const index = g.lines.map((_, i) => i).filter((i) => goalId != null || !used.has(`${g.id}:${i}`));
+      // Tiền 08/12/2026: nút ✨ của một dòng nội dung chỉ gửi đúng dòng đó
+      const index = g.lines
+        .map((_, i) => i)
+        .filter((i) => (lineIndex != null ? i === lineIndex : goalId != null || !used.has(`${g.id}:${i}`)));
       return { id: g.id, no: g.no, text: g.text, lines: index.map((i) => g.lines[i]), index, all: g.lines };
     })
     .filter((g) => g.lines.length);
 }
+
+const ofGoal = (c, goalId) => (c.goalIds || []).map(String).includes(String(goalId));
+
+/** BE:EDU-114 (Tiền 06/12/2026): bấm ✨ một MT ⇒ thẻ AI chưa ✓/✗ của MT đó bị thay bằng lượt mới; nút chung không thay. */
+export const replacedDrafts = (cards, pending, goalId, lineIndex = null) =>
+  goalId == null
+    ? []
+    : cards.filter(
+        (c) => c.id in pending && ofGoal(c, goalId) && (lineIndex == null || (c.contentRefs || []).includes(`${goalId}:${lineIndex}`)),
+      );
+
+/** Tên hoạt động đã có của MT (gửi kèm để AI không lặp), tối đa 40 như BE. */
+export const existingNames = (cards, goalId) =>
+  [...new Set(cards.filter((c) => ofGoal(c, goalId)).map((c) => String(c.name || '').trim()))].filter(Boolean).slice(0, 40);
 
 /** Đổi chỉ số dòng AI trả về thành contentRefs thật; MT đã sửa nội dung trong lúc chờ thì bỏ gợi ý của MT đó. */
 export function activityDrafts(items, targets, current) {

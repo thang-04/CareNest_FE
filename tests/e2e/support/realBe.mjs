@@ -78,6 +78,39 @@ export const editHeaders = (session, revision) => ({
 });
 export const newSession = () => randomUUID();
 
+const ACTIVE_LEADER =
+  `s.staff_role = 'AGE_GROUP_TEAM_LEADER' and s.valid_from <= current_date and (s.valid_to is null or s.valid_to >= current_date)`;
+
+/** Tài khoản Tổ trưởng đang phân công của nhóm tuổi trong năm học (phân công đổi theo dữ liệu dev); không có ⇒ ''. */
+export const teamLeaderOf = (ageGroupId, schoolYearId) =>
+  sql(
+    `select u.username from staff_assignments s join user_accounts u on u.id = s.user_id where ${ACTIVE_LEADER} ` +
+      `and s.age_group_id = ${Number(ageGroupId)} and s.school_year_id = ${Number(schoolYearId)} order by s.valid_from desc limit 1`,
+  );
+
+/** Tổ trưởng đang phân công của nhóm tuổi của lớp. */
+export const teamLeaderOfClass = (classId) => {
+  const [ageGroupId, schoolYearId] = sql(`select age_group_id, school_year_id from classrooms where id = ${Number(classId)}`).split('|');
+  return teamLeaderOf(ageGroupId, schoolYearId);
+};
+
+const CLASS_DOC_LISTS = ['branchPlans', 'semesterPackages', 'themeDossiers', 'dayPlans', 'weekPlans', 'classThemePlans'];
+
+/**
+ * Danh sách tài liệu lớp còn trả tài liệu của kế hoạch tổ đã có phiên bản mới; Web chỉ dùng bản hiện hành
+ * (planUi: yearPlanId = kế hoạch đang xem) ⇒ test lọc giống vậy. Không xác định được bản hiện hành thì giữ nguyên.
+ */
+export async function classDocsOf(email, path = '/education-plans/class-docs') {
+  const res = await api(email, 'GET', path);
+  const teams = await api(email, 'GET', '/education-plans/goals?planLevel=TEAM&size=100');
+  const current = new Set((teams.data?.items || []).filter((p) => p.current).map((p) => String(p.id)));
+  if (res.data && current.size)
+    for (const key of CLASS_DOC_LISTS)
+      if (Array.isArray(res.data[key]))
+        res.data[key] = res.data[key].filter((d) => d.yearPlanId == null || current.has(String(d.yearPlanId)));
+  return res;
+}
+
 export function sql(query) {
   return execFileSync('docker', ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', PG_DB, '-At', '-v', 'ON_ERROR_STOP=1', '-c', query], {
     encoding: 'utf8',
@@ -107,20 +140,44 @@ export const ids = () => {
   };
 };
 
+/**
+ * Xóa tài liệu lớp và kế hoạch tổ/năm theo danh sách id (SQL con). Tài liệu lớp tách bảng theo loại (V233–V239):
+ * lịch nhánh, gói học kỳ, kế hoạch chủ đề, kế hoạch tuần, hồ sơ chủ đề, giáo án ngày, bản ban hành.
+ */
+export function deletePlans(teams, years) {
+  const days = `select id from edu_day_plans where team_plan_id in (${teams})`;
+  sql(
+    `begin;` +
+      `delete from edu_resource_attachments where day_plan_id in (${days});` +
+      `delete from edu_week_resource_attachments where day_plan_id in (${days});` +
+      `delete from daily_activity_results where week_plan_id in (select id from edu_week_plans where team_plan_id in (${teams}));` +
+      `delete from edu_class_doc_releases where semester_package_id in (select id from edu_semester_packages where team_plan_id in (${teams})) ` +
+      `or day_dossier_id in (select id from edu_day_dossiers where team_plan_id in (${teams}));` +
+      `delete from edu_day_plans where team_plan_id in (${teams});` +
+      `delete from edu_day_dossiers where team_plan_id in (${teams});` +
+      `delete from edu_week_plans where team_plan_id in (${teams});` +
+      `update edu_theme_plans set semester_package_id = null, source_doc_id = null where team_plan_id in (${teams});` +
+      `delete from edu_theme_plans where team_plan_id in (${teams});` +
+      `delete from edu_semester_packages where team_plan_id in (${teams});` +
+      `delete from edu_branch_calendars where team_plan_id in (${teams});` +
+      `delete from edu_team_review_items where team_plan_id in (${teams}) or source_plan_id in (${years});` +
+      `delete from edu_team_plans where id in (${teams});` +
+      `delete from edu_year_plans where id in (${years});` +
+      `commit;`,
+  );
+}
+
 /** Xóa dữ liệu bộ test để lại (chỉ kế hoạch có tiêu đề [E2E] và phân công có ngày đánh dấu). */
 export function cleanup() {
   const { year, ageGroup } = ids();
-  const testYearPlans = `select id from edu_year_plans where title like '${E2E.titlePrefix}%'`;
+  const years = `select id from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup}`;
+  // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
+  const teams =
+    `select id from edu_team_plans where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${years})) ` +
+    `and school_year_id = ${year} and age_group_id = ${ageGroup}`;
+  deletePlans(teams, years);
   sql(
-    // Kế hoạch năm và tổ tách bảng (edu_year_plans / edu_team_plans); tài liệu lớp trỏ qua team_plan_id hoặc school_year_plan_id
-    // V128: học liệu gắn giáo án ở edu_resource_attachments (thay edu_learning_resources)
-    `delete from edu_resource_attachments where class_doc_id in (select d.id from edu_class_docs d ` +
-      `left join edu_team_plans t on t.id = d.team_plan_id left join edu_year_plans y on y.id = d.school_year_plan_id ` +
-      `where t.title like '${E2E.titlePrefix}%' or y.title like '${E2E.titlePrefix}%' or t.curriculum_source_plan_id in (${testYearPlans}));` +
-      // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
-      `delete from edu_team_plans where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${testYearPlans})) and school_year_id = ${year} and age_group_id = ${ageGroup};` +
-      `delete from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup};` +
-      `delete from staff_assignments where valid_from = '${E2E.markerDate}' and staff_role = 'AGE_GROUP_TEAM_LEADER';` +
+    `delete from staff_assignments where valid_from = '${E2E.markerDate}' and staff_role = 'AGE_GROUP_TEAM_LEADER';` +
       // Khôi phục phân công Tổ trưởng bị tạm ngưng (dời valid_from +100 năm) về đúng ngày cũ
       `update staff_assignments set valid_from = valid_from - interval '100 years', valid_to = valid_to - interval '100 years' where staff_role = 'AGE_GROUP_TEAM_LEADER' and valid_from >= '2100-01-01';`,
   );

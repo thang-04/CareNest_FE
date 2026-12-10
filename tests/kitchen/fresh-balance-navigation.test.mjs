@@ -39,3 +39,13 @@ test('stock permission alone cannot offer a balance edit action; invalid date is
   assert.equal(roundTwoBalanceTarget(missing, '2026-02-30', user), null);
   assert.equal(roundTwoBalanceTarget(null, '2026-12-02', user), null);
 });
+
+test('round one blocked by a draft forecast links to that forecast for confirming', async () => {
+  const { roundOneForecastTarget } = await import('@/utils/kitchen/freshBalanceNavigation');
+  const draft = { round: 1, available: false, forecastId: '9' };
+  assert.equal(roundOneForecastTarget(draft, '2'), '/kitchen/forecast/9?campusId=2');
+  assert.equal(roundOneForecastTarget({ ...draft, available: true }, '2'), null);
+  assert.equal(roundOneForecastTarget({ ...draft, round: 2 }, '2'), null);
+  assert.equal(roundOneForecastTarget({ ...draft, forecastId: null }, '2'), null);
+  assert.equal(roundOneForecastTarget(null, '2'), null);
+});

@@ -3,14 +3,11 @@ import { Check, RotateCcw } from '@/components/ui/icons';
 import { Modal } from '@/components/education-plan/eduUi';
 import { GoalPicker } from '@/components/education-plan/GoalPicker';
 import { numberGoals } from '@/models/education-plan/goalTable';
+import { goalDisplayLabel } from '@/models/education-plan/goalLabels.mjs';
 
 /**
- * Modal tùy chọn mục tiêu giáo dục cho chủ đề:
- * - Dùng chung mẫu thiết kế và component GoalPicker với modal "Lấy từ Chương trình của Bộ"
- *   và "Lấy từ kế hoạch có sẵn" ở màn Tạo kế hoạch năm học.
- * - Hỗ trợ cây: Lĩnh vực → Lĩnh vực con → Nhóm kết quả mong đợi → Mục tiêu.
- * - Có nút "Khôi phục về mặc định mục tiêu sẵn có của năm" để đưa toàn bộ lựa chọn
- *   về đúng các mục tiêu đã phân bổ cho chủ đề theo Kế hoạch năm.
+ * Modal tùy chọn mục tiêu giáo dục cho chủ đề (BE:EDU-121): tích từng nội dung như kế hoạch tổ, tích MT là chọn cả nội dung;
+ * mặc định đúng các nội dung kế hoạch tổ đã tích cho chủ đề. customTicks lưu theo id nội dung (khóa id MT cũ vẫn đọc được).
  */
 export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, customTicks = {}, onApply }) {
   const tree = useMemo(() => {
@@ -35,24 +32,26 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
           }
           currentSub.groups.push(currentGroup);
         } else if (r.kind === 'goal' && numbers[r.id]) {
+          // MT không có nội dung không vào được chủ đề (themeGoalBlocks bỏ qua)
+          const contents = (r.contents || []).filter((c) => c.text?.trim());
+          if (!contents.length) return;
           if (!domainObj.subs.includes(currentSub)) {
             domainObj.subs.push(currentSub);
           }
           if (!currentSub.groups.includes(currentGroup)) {
             currentSub.groups.push(currentGroup);
           }
-          const defaultTicked = (r.contents || []).some((c) => (c.themes || []).includes(theme?.id));
           currentGroup.goals.push({
             id: r.id,
-            code: `MT${numbers[r.id]}`,
+            code: goalDisplayLabel(r, numbers[r.id]),
             text: r.text || '',
-            contents: (r.contents || []).map((c) => c.text).filter(Boolean),
-            defaultTicked,
+            contents: contents.map((c) => c.text),
+            contentIds: contents.map((c) => c.id),
+            defaults: contents.map((c) => (c.themes || []).includes(theme?.id)),
           });
         }
       });
 
-      // Lọc các nhánh không có mục tiêu
       domainObj.subs = domainObj.subs
         .map((s) => ({
           ...s,
@@ -68,49 +67,60 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
     return domainList;
   }, [yearPlan, theme?.id]);
 
-  const allGoals = useMemo(() => {
-    return tree.flatMap((d) => d.subs.flatMap((s) => s.groups.flatMap((g) => g.goals)));
-  }, [tree]);
+  const allGoals = useMemo(() => tree.flatMap((d) => d.subs.flatMap((s) => s.groups.flatMap((g) => g.goals))), [tree]);
+  const goalById = useMemo(() => new Map(allGoals.map((g) => [g.id, g])), [allGoals]);
+  const keysOf = (g) => g.contents.map((_, i) => `${g.id}:${i}`);
+  const defaultSet = () => new Set(allGoals.flatMap((g) => keysOf(g).filter((_, i) => g.defaults[i])));
 
-  const [picked, setPicked] = useState(() => {
-    const set = new Set();
-    allGoals.forEach((g) => {
-      const isTicked = customTicks[g.id] !== undefined ? Boolean(customTicks[g.id]) : Boolean(g.defaultTicked);
-      if (isTicked) set.add(g.id);
-    });
-    return set;
-  });
+  // Khóa `${goalId}:${index}` như GoalPicker; nội dung tự khóa trước, rồi khóa MT (bản cũ), rồi mặc định của tổ
+  const [initial] = useState(
+    () =>
+      new Set(
+        allGoals.flatMap((g) =>
+          keysOf(g).filter((_, i) => {
+            const own = customTicks[g.contentIds[i]];
+            if (own !== undefined) return Boolean(own);
+            if (customTicks[g.id] !== undefined) return Boolean(customTicks[g.id]);
+            return g.defaults[i];
+          }),
+        ),
+      ),
+  );
+  const [contentPicked, setContentPicked] = useState(initial);
+  const goalsOf = (set) => new Set(allGoals.filter((g) => keysOf(g).some((k) => set.has(k))).map((g) => g.id));
+  const picked = goalsOf(contentPicked);
 
   const toggle = (ids) => {
-    const on = !ids.every((id) => picked.has(id));
-    const next = new Set(picked);
-    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
-    setPicked(next);
+    // MT đang chọn một phần nội dung: tích lần nữa là chọn đủ mọi nội dung, chỉ bỏ hết khi đã chọn đủ
+    const on = !ids.every((id) => keysOf(goalById.get(id)).every((k) => contentPicked.has(k)));
+    const next = new Set(contentPicked);
+    ids.forEach((id) => keysOf(goalById.get(id)).forEach((k) => (on ? next.add(k) : next.delete(k))));
+    setContentPicked(next);
   };
 
-  const handleResetToDefault = () => {
-    const set = new Set();
-    allGoals.forEach((g) => {
-      if (g.defaultTicked) set.add(g.id);
-    });
-    setPicked(set);
+  const toggleContent = (goalId, index) => {
+    const key = `${goalId}:${index}`;
+    const next = new Set(contentPicked);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setContentPicked(next);
   };
+
+  const handleResetToDefault = () => setContentPicked(defaultSet());
 
   const handleApply = () => {
     const nextTicks = {};
-    allGoals.forEach((g) => {
-      const isNowTicked = picked.has(g.id);
-      if (isNowTicked !== g.defaultTicked) {
-        nextTicks[g.id] = isNowTicked;
-      }
-    });
+    allGoals.forEach((g) =>
+      g.contentIds.forEach((id, i) => {
+        const on = contentPicked.has(`${g.id}:${i}`);
+        if (on !== g.defaults[i]) nextTicks[id] = on;
+      }),
+    );
     onApply?.(nextTicks);
     onClose?.();
   };
 
-  const hasCustom = useMemo(() => {
-    return allGoals.some((g) => picked.has(g.id) !== Boolean(g.defaultTicked));
-  }, [allGoals, picked]);
+  const hasCustom = allGoals.some((g) => g.defaults.some((d, i) => d !== contentPicked.has(`${g.id}:${i}`)));
 
   if (!open) return null;
 
@@ -126,7 +136,7 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
             type="button"
             className="btn btn--outline-secondary btn--sm"
             onClick={handleResetToDefault}
-            title="Khôi phục toàn bộ lựa chọn về đúng các mục tiêu mặc định đã phân bổ theo kế hoạch năm"
+            title="Khôi phục toàn bộ lựa chọn về đúng các nội dung kế hoạch tổ đã tích cho chủ đề"
           >
             <RotateCcw size={16} aria-hidden /> Khôi phục về mặc định mục tiêu sẵn có của năm
           </button>
@@ -145,13 +155,13 @@ export default function ThemeGoalPickerModal({ open, onClose, theme, yearPlan, c
         <span className="chip chip--blue">{theme?.name || 'Chủ đề'}</span>
         <span className="muted text-sm">Kế hoạch năm học: {yearPlan?.schoolYear}</span>
         {hasCustom && (
-          <span className="chip chip--orange text-xs" title="Đang có mục tiêu chọn khác với phân bổ của Kế hoạch năm">
+          <span className="chip chip--orange text-xs" title="Đang có nội dung chọn khác với phân bổ của kế hoạch tổ">
             Đã tùy chỉnh khác Kế hoạch năm
           </span>
         )}
       </div>
 
-      <GoalPicker tree={tree} picked={picked} onToggle={toggle} />
+      <GoalPicker tree={tree} picked={picked} onToggle={toggle} contentPicked={contentPicked} onToggleContent={toggleContent} />
     </Modal>
   );
 }

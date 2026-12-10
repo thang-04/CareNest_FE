@@ -101,6 +101,11 @@ test('branch endpoints are always independently editable compact dates with sibl
   assert.match(messages, /Trùng/);
 });
 
+// enterKey, useCellFocus dùng chung ở TableCell.jsx: nạp đúng mã thật vào bảng (import bị bỏ khi dựng)
+const tableCell = await readFile(new URL('../../src/components/ui/TableCell.jsx', import.meta.url), 'utf8');
+const sharedEnter = tableCell
+  .slice(tableCell.indexOf('export const enterKey'), tableCell.indexOf('/** Ô chữ trong bảng:'))
+  .replaceAll('export ', '');
 const tableStubs = `
 import {branchDateIssues} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/branchTemplateSchedule.mjs'))};
 import React, {Fragment,useState,useRef,useEffect,useMemo} from ${JSON.stringify(import.meta.resolve('react'))};
@@ -120,6 +125,7 @@ const Trash2=()=>null, X=()=>null, domainLabel=v=>v, fmtDate=v=>v;
 const FloatingPanel=({children})=>children, DatePickerCell=()=> <button data-calendar="true"/>;
 const expectedResultsFor=()=>[], normalizeText=v=>String(v||'').toLowerCase();
 const ConfirmationModal=()=>null, NATIVE_FIT=true, fitHeight=()=>{}, moveItem=items=>items;
+${sharedEnter}
 const RenumberButton=()=>null, SortButtons=()=>null, SortHandle=()=> <button data-drag-handle="true"/>, SortIndex=({index})=><span>{index+1}</span>;
 const SortableList=({children})=>children, SortableRow=({children,as:Tag='tr',...props})=><Tag data-group={props.id}>{children}</Tag>;
 `;

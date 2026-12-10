@@ -61,7 +61,7 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
 
 /**
  * Danh sách đặt hàng A4 (mẫu `.print-sheet`) của một bản dự trù: hàng tươi tổng cả kỳ và hàng khô đặt cho kỳ, theo đơn
- * vị mua, hàng tươi chia theo nhà cung cấp; cột ghi chú nhà cung cấp để trống. Phần nào không có dòng thì bỏ.
+ * vị mua, hàng tươi chia theo nhà cung cấp; cột ghi chú nhà cung cấp để trống. Phần nào không có dòng thì bỏ. Bản nháp in kèm dải NHÁP.
  */
 export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forecast, campusName }, ref) {
   // Hàng tươi tách theo NCC (BE trả theo mức giá hiệu lực) để gửi từng nhà cung cấp
@@ -81,6 +81,7 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
   }));
   return (
     <div className="print-sheet" ref={ref}>
+      {forecast.status === 'DRAFT' && <div className="ps-stamp ps-stamp--orange kb-print-draft">NHÁP</div>}
       <PrintHeader />
       <div className="ps-title">
         <h1>DANH SÁCH ĐẶT HÀNG</h1>

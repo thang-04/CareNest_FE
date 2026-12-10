@@ -1,7 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Download, Printer } from '@/components/ui/icons';
-import { Breadcrumb, Button, EmptyState, ErrorState, LoadingState, Modal, PrintPaperFit, PrintToolbar, SelectField } from '@/components';
+import {
+  Breadcrumb,
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Modal,
+  Pagination,
+  paginate,
+  PrintPaperFit,
+  PrintToolbar,
+  SelectField,
+} from '@/components';
 import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
 import { DayBandRow } from '@/components/kitchen/DayBandRow';
 import { FoodSampleFormPrint } from '@/components/kitchen/FoodSampleFormPrint';
@@ -63,6 +75,9 @@ function SampleRow({ sample, sameMeal, busy, onApprove }) {
   );
 }
 
+// Chia trang theo ngày để một ngày không bị cắt qua hai trang
+const DAY_PAGE_SIZE = 7;
+
 /**
  * Lưu mẫu thức ăn (`/kitchen/food-samples`): hàng chờ duyệt của điểm trường theo khoảng ngày, duyệt lưu mẫu / duyệt hủy mẫu
  * (nút chỉ hiện khi BE đánh dấu `canApprove`; BE vẫn kiểm quyền) và in biểu mẫu chung từ các bản đã duyệt. Bếp ghi qua App.
@@ -78,6 +93,11 @@ export default function FoodSampleQueuePage() {
   const samples = useFoodSamples(campus.campusId, from, to);
   const [busyId, setBusyId] = useState('');
   const [printing, setPrinting] = useState(false);
+  // Trang gắn với bộ lọc đang xem: đổi điểm trường, khoảng ngày hay "chờ duyệt" thì về trang 1
+  const pageKey = `${campus.campusId}|${from}|${to}|${pendingOnly}`;
+  const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
+  const page = pageState.key === pageKey ? pageState.page : 1;
+  const setPage = (next) => setPageState({ key: pageKey, page: next });
   const sheetRef = useRef(null);
 
   const setParam = (key, value) =>
@@ -106,6 +126,7 @@ export default function FoodSampleQueuePage() {
     });
     return [...byDate.values()];
   }, [rows]);
+  const dayPage = Math.min(page, Math.max(1, Math.ceil(days.length / DAY_PAGE_SIZE)));
   const dayToggle = useDayGroupToggle(pendingOnly);
   const printable = useMemo(() => printableSamples(samples.data), [samples.data]);
   const mealCountOf = useMemo(() => sameMealCount(samples.data), [samples.data]);
@@ -161,7 +182,7 @@ export default function FoodSampleQueuePage() {
                 <th className="cell--actions">Thao tác</th>
               </tr>
             </thead>
-            {days.map((day, i) => {
+            {paginate(days, dayPage, DAY_PAGE_SIZE).map((day, i) => {
               // Ngày còn bản ghi chờ duyệt tự mở và có nhãn cảnh báo
               const open = dayToggle.isOpen(day.date, i, day.pending > 0);
               return (
@@ -189,6 +210,7 @@ export default function FoodSampleQueuePage() {
               );
             })}
           </table>
+          <Pagination page={dayPage} total={days.length} onChange={setPage} pageSize={DAY_PAGE_SIZE} unit="ngày" />
         </div>
       </section>
     );

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Save } from '@/components/ui/icons';
 import { Button, DateInput, FormField, Modal, Spinner, StatCard, TextField } from '@/components';
-import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { WeekPicker } from '@/components/form/WeekPicker';
 import { Tabs } from '@/components/ui/Tabs';
 import { ForecastCountsTable, ForecastDryCard, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useToast } from '@/contexts/ToastContext';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
-import { NOTE_MAX } from '@/models/kitchen/kitchenConstants';
+import { FORECAST_STATUS_LABELS, NOTE_MAX } from '@/models/kitchen/kitchenConstants';
 import {
   PERIOD_FROM_PAST,
   countsToForm,
@@ -17,7 +16,8 @@ import {
   validateForecastForm,
   weekPeriod,
 } from '@/utils/kitchen/freshGoodsForm';
-import { formatWeekdayDate, isIsoDate, todayInput } from '@/utils/format';
+import { overlapsRange } from '@/utils/kitchen/listFilters';
+import { formatDate, formatWeekdayDate, isIsoDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart, weekShortLabel } from '@/utils/week';
 
 // Mã BE của kỳ dự trù sai; thứ tự ngày đã kiểm ở ô nhập nên còn lại là kỳ quá dài, câu của BE dài và gộp hai lỗi
@@ -29,11 +29,11 @@ const PERIOD_FROM_PAST_CODE = 6052;
  * Lập bản dự trù trong modal: chọn kỳ theo tuần (hoặc tùy chọn ngày), BE tính lượng thực phẩm ngay (xem trước, chưa lưu)
  * theo bản cân đối khẩu phần lần 1 của từng ngày; số trẻ dự kiến chỉ xem. Còn ngày có bữa chưa cân đối thì chưa lưu được.
  * Cột trái là đầu vào (kỳ, số trẻ, ghi chú), cột phải là kết quả BE tính.
- * Lưu xong gọi `onSaved(id)` để mở bản vừa lập.
+ * Lưu thành bản Nháp rồi gọi `onSaved(id)` để mở bản vừa lập.
  */
 export function FreshForecastCreateModal({ campusId, existing = [], onClose, onSaved }) {
   const toast = useToast();
-  const [confirmReplace, setConfirmReplace] = useState(false);
+  const navigate = useNavigate();
   const today = todayInput();
   const thisWeek = schoolWeekStart(today);
   const [form, setForm] = useState(() => ({ ...emptyForecastForm({ campusId, today: thisWeek }), ...weekPeriod(thisWeek, today) }));
@@ -102,16 +102,17 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
     if (isIsoDate(form.periodFrom) && isIsoDate(form.periodTo)) calculate(formRef.current);
   }, [form.periodFrom, form.periodTo, calculate]);
 
-  // Cùng điểm trường và cùng kỳ đã có bản: chỉ bản mới nhất được dùng cho kiểm nhận nên hỏi xác nhận trước khi lập thêm
-  const samePeriod = existing.some((f) => f.periodFrom === form.periodFrom && f.periodTo === form.periodTo);
-  const requestSave = () => (samePeriod ? setConfirmReplace(true) : save());
+  // Báo sớm kỳ chồng bản đã có để khỏi bấm lưu rồi mới bị BE từ chối; BE vẫn là nơi chặn
+  const overlap =
+    isIsoDate(form.periodFrom) && isIsoDate(form.periodTo)
+      ? existing.find((f) => overlapsRange(f.periodFrom, f.periodTo, form.periodFrom, form.periodTo))
+      : undefined;
 
   const save = async () => {
-    setConfirmReplace(false);
     setBusy('save');
     try {
       const saved = await freshGoodsApi.saveForecast({ ...form, counts: null });
-      toast.success('Đã lưu bản dự trù.');
+      toast.success('Đã lưu bản dự trù nháp.');
       onSaved(saved.id);
     } catch (err) {
       setErrors(inlineErrors(err));
@@ -202,10 +203,10 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
             variant="primary"
             icon={Save}
             loading={busy === 'save'}
-            disabled={!data || stale || blocked || busy === 'preview'}
-            onClick={requestSave}
+            disabled={!data || stale || blocked || !!overlap || busy === 'preview'}
+            onClick={save}
           >
-            Lưu bản dự trù
+            Lưu nháp
           </Button>
         </>
       }
@@ -213,6 +214,12 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
       {errors._form && (
         <div className="alert alert--danger mb-16" role="alert">
           {errors._form}
+        </div>
+      )}
+      {overlap && (
+        <div className="alert alert--warning mb-16" role="alert">
+          <div>{`Kỳ ${formatDate(overlap.periodFrom)} – ${formatDate(overlap.periodTo)} đã có bản dự trù (${FORECAST_STATUS_LABELS[overlap.status] || overlap.status})`}</div>
+          <Button onClick={() => navigate(`/kitchen/forecast/${overlap.id}?campusId=${campusId}`)}>Mở bản dự trù đang có</Button>
         </div>
       )}
       <div className="kb-fcm">
@@ -349,14 +356,6 @@ export function FreshForecastCreateModal({ campusId, existing = [], onClose, onS
           )}
         </div>
       </div>
-      <ConfirmationModal
-        open={confirmReplace}
-        title="Đã có bản dự trù cùng kỳ"
-        message="Điểm trường này đã có bản dự trù cho đúng kỳ đã chọn. Bản mới sẽ được dùng cho kiểm nhận; bản cũ giữ lại để xem và chuyển thành Đã thay thế."
-        confirmLabel="Lập bản mới"
-        onConfirm={save}
-        onClose={() => setConfirmReplace(false)}
-      />
     </Modal>
   );
 }

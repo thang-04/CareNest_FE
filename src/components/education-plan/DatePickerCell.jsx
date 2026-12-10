@@ -24,7 +24,7 @@ const monthGrid = (first) => {
 
 /**
  * Ô chọn ngày trong bảng chủ đề / đợt nghỉ: lịch thả xuống tô màu theo tuần đã dùng.
- * taken: [{ start, end, label }] các khoảng của dòng khác (ngày thuộc khoảng này tô đỏ, rê chuột thấy tên);
+ * taken: [{ start, end, label }] các khoảng của dòng khác (ngày thuộc khoảng này tô đỏ; tên dòng ghi dưới lịch, máy cảm ứng không rê chuột được);
  * range: khoảng của chính dòng này (tô xanh lá). Ngày đỏ vẫn chọn được, bảng tự báo trùng.
  * min / max (yyyy-mm-dd): chỉ chọn, gõ được ngày trong khoảng này (vd. ngày bắt đầu, kết thúc năm học).
  */
@@ -117,6 +117,8 @@ export default function DatePickerCell({
   // Khoảng của chính dòng; mới có Từ ngày thì vẫn đánh dấu ngày bắt đầu để chọn Đến ngày cho dễ
   const inRange = (iso) => range.start && (range.end ? range.start <= iso && iso <= range.end : iso === range.start);
   const today = isoOf(devNow());
+  const monthKey = isoOf(view).slice(0, 7);
+  const takenInView = taken.filter((t) => t.start && t.start.slice(0, 7) <= monthKey && (t.end || t.start).slice(0, 7) >= monthKey);
   const displayDate = value ? fmtDate(value) : '';
 
   return (
@@ -229,6 +231,15 @@ export default function DatePickerCell({
                 </button>
               )}
             </div>
+            {takenInView.length > 0 && (
+              <ul className="ga-cal__taken text-sm">
+                {takenInView.map((t) => (
+                  <li key={`${t.label}-${t.start}`}>
+                    {fmtDate(t.start)} – {fmtDate(t.end || t.start)}: {t.label}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </FloatingPanel>
       )}

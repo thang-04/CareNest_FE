@@ -8,8 +8,13 @@ import { PERMISSION_ROLE_LABELS } from '@/models/account/permissionConstants';
 export const EDU_DOC_TYPES = [
   { docType: 'SCHOOL_YEAR', label: 'Kế hoạch năm học', edit: 'EDU_SCHOOL_YEAR_PLAN_EDIT', approve: 'EDU_SCHOOL_YEAR_PLAN_APPROVE' },
   { docType: 'TEAM', label: 'Kế hoạch tổ', edit: 'EDU_TEAM_PLAN_EDIT', approve: 'EDU_TEAM_PLAN_APPROVE' },
-  { docType: 'SEMESTER_PACKAGE', label: 'Gói học kỳ', edit: 'EDU_SEMESTER_PACKAGE_EDIT', approve: 'EDU_SEMESTER_PACKAGE_APPROVE' },
-  { docType: 'THEME_PLAN', label: 'Hồ sơ chủ đề', edit: 'EDU_THEME_PLAN_EDIT', approve: 'EDU_THEME_PLAN_APPROVE' },
+  {
+    docType: 'SEMESTER_PACKAGE',
+    label: 'Kế hoạch giáo dục chủ đề',
+    edit: 'EDU_SEMESTER_PACKAGE_EDIT',
+    approve: 'EDU_SEMESTER_PACKAGE_APPROVE',
+  },
+  { docType: 'THEME_PLAN', label: 'Kế hoạch giáo dục ngày', edit: 'EDU_THEME_PLAN_EDIT', approve: 'EDU_THEME_PLAN_APPROVE' },
 ];
 
 export const EDU_WORKFLOW_CODES = EDU_DOC_TYPES.flatMap((doc) => [doc.edit, doc.approve]);

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable, sql } from '../support/realBe.mjs';
+import { api, beReachable, sql, classDocsOf, teamLeaderOfClass } from '../support/realBe.mjs';
 import { login, spaGo } from '../support/ui.mjs';
 
 // Giao diện cho các phần spec 002/003 trước đây chỉ có test API (IT-002-02/03/04, IT-003-04/05, thông báo có đường dẫn).
@@ -14,7 +14,7 @@ let myAge;
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   const annual = (await api(U.gv2, 'GET', `${GOALS}?planLevel=SCHOOL_YEAR&size=100`)).data.items;
   myAge = annual[0]?.ageGroupId;
@@ -23,7 +23,9 @@ test.beforeAll(async () => {
 test('ST-002-08 bản chưa ban hành: HT/PHT mở đường dẫn thấy "Bản này chưa ban hành"; danh sách tổ của HT chỉ có bản ban hành', async ({
   page,
 }) => {
-  const teams = (await api(U.tl, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
+  // Bản tổ Nháp chỉ Tổ trưởng đang phân công thấy (có thể khác GV phụ trách chính)
+  const leader = (cls && teamLeaderOfClass(cls.id)) || U.tl;
+  const teams = (await api(leader, 'GET', `${GOALS}?planLevel=TEAM&size=100`)).data.items;
   const draft = teams.find((p) => p.status === 'DRAFT');
   test.skip(!draft, 'Không có bản tổ Nháp để thử');
   await login(page, U.ht);
@@ -59,19 +61,19 @@ test('ST-002-09 GV thứ hai: chỉ thấy kế hoạch năm đã ban hành củ
   await expect(page.getByRole('link', { name: 'Về danh sách' })).toBeVisible({ timeout: 15_000 });
 });
 
-test('ST-003-09 trang kế hoạch chủ đề không hiện hạn (chỉ ở trang danh sách), không còn cách gửi và nút gửi (spec 004: gửi ở Kế hoạch giáo dục chủ đề)', async ({
+test('ST-003-09 trang kế hoạch chủ đề hiện hạn ở hàng nút, không còn cách gửi và nút gửi (spec 004: gửi ở Kế hoạch giáo dục chủ đề)', async ({
   page,
 }) => {
   test.skip(!cls, 'Thiếu lớp');
-  const dossier = (await api(U.tl, 'GET', '/education-plans/class-docs')).data.themeDossiers?.find(
+  const dossier = (await classDocsOf(U.tl, '/education-plans/class-docs')).data.themeDossiers?.find(
     (d) => String(d.classId) === String(cls.id),
   );
   test.skip(!dossier, 'Lớp chưa có kế hoạch giáo dục ngày');
   await login(page, U.tl);
   await spaGo(page, `/education/class/${cls.id}/themes/${dossier.themeId}`);
-  // Trạng thái, hạn chỉ ở hàng nút trang danh sách học kỳ, không lặp ở trang kế hoạch chủ đề (Tiền 14/11/2026)
+  // Tiền 28/11/2026 (thay 14/11): trạng thái và hạn hiện ở hàng nút đầu trang kế hoạch chủ đề, như kế hoạch năm
   await expect(page.locator('.ga-page .card__title').first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.ga-year-toolbar').getByText(/Gần đến hạn|Quá hạn|Đúng hạn|Hạn/)).toHaveCount(0);
+  await expect(page.locator('.ga-year-toolbar').getByText(/Hạn:/).first()).toBeVisible();
   await expect(page.getByText('Cách gửi duyệt kế hoạch chủ đề và kế hoạch tuần')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Gửi duyệt$|Gửi .* duyệt kế hoạch chủ đề/ })).toHaveCount(0);
 });

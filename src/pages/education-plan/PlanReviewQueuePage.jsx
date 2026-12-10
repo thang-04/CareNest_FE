@@ -10,12 +10,13 @@ import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { useAsync } from '@/hooks/useAsync';
 import { usePolling } from '@/hooks/usePolling';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
-import { getClassDocSummaries, getReviewQueue } from '@/services/education-plan/educationPlanService';
+import { actOnClassDoc, getClassDocSummaries, getReviewQueue, saveGoal } from '@/services/education-plan/educationPlanService';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { CLASS_DOC_LABELS } from '@/models/education-plan/classPlan';
 import { mixedPage } from '@/models/education-plan/classDocSummary.mjs';
 import { clickableRowProps } from '@/utils/clickableRow';
-import { Eye } from '@/components/ui/icons';
+import { ReviewActions } from '@/components/education-plan/reviewUi';
+import { todayInput } from '@/utils/format';
 import { LoadingState } from '@/components/ui/States';
 import { Pagination } from '@/components/ui/Pagination';
 import { FilterText } from '@/components/education-plan/planUi';
@@ -29,8 +30,11 @@ import { isEduVicePrincipal } from '@/utils/education-plan/eduPermissions';
 /**
  * Hộp duyệt: kế hoạch giáo dục ngày (kế hoạch chủ đề + giáo án các nhánh) của các lớp trong khối đang chờ duyệt.
  */
+// Click trong ô nút, hoặc trong hộp xác nhận (portal, không nằm trong <tr>) thì không mở chi tiết
+const insideActions = (e) => !!e?.currentTarget && (!e.currentTarget.contains(e.target) || !!e.target.closest('.cell--actions'));
+
 export default function PlanReviewQueuePage() {
-  const { user, schoolYearId, classes } = useEducationPlan();
+  const { user, schoolYearId, classes, toast } = useEducationPlan();
   const navigate = useNavigate();
   const filterId = useId();
   const [ageGroupId, setAgeGroupId] = useState('');
@@ -130,6 +134,47 @@ export default function PlanReviewQueuePage() {
     turn: isReviewTurn(it.doc) !== false,
   }));
 
+  // EDU-93 (Tiền 06/12/2026): người đúng lượt duyệt / trả lại ngay trên dòng; quyền và bước do BE quyết
+  const canOf = (doc) => {
+    const p = doc.permissions || {};
+    return { approve: !!(p.canApprove ?? p.canIssue), reject: !!(p.canReject ?? p.canReturn) };
+  };
+  const approveLabelOf = (doc) => (doc.review?.roles?.at(-1) === doc.review?.waitingRole ? 'Ban hành' : 'Duyệt');
+  const act = (it) => async (action, note) => {
+    try {
+      const out =
+        it.kind === 'year'
+          ? await saveGoal(
+              {
+                ...it.doc,
+                history: [
+                  ...(it.doc.history || []),
+                  { at: todayInput(), by: user.name, action: action === 'reject' ? 'Trả lại để sửa' : approveLabelOf(it.doc), note },
+                ],
+              },
+              { action, silent: true },
+            )
+          : await actOnClassDoc(it.kind === 'semester' ? 'semester' : 'dossier', it.doc.id, { action, note }, user, {
+              version: it.doc.version,
+            });
+      if (out) {
+        toast(
+          action === 'reject'
+            ? 'Đã trả lại để sửa'
+            : approveLabelOf(it.doc) === 'Ban hành'
+              ? 'Đã ban hành'
+              : 'Đã duyệt và chuyển bước tiếp theo',
+        );
+        queue.reload({ silent: true });
+        docs.reload({ silent: true });
+      }
+      return out;
+    } catch (error) {
+      toast(error.message || 'Không thực hiện được. Tải lại trang rồi thử lại.', 'err');
+      return null;
+    }
+  };
+
   const shown = items;
   // HT mặc định chỉ duyệt kế hoạch năm học, không theo lớp (EDU-54) ⇒ bỏ cột Lớp; vẫn hiện khi trường cấu hình HT duyệt tài liệu lớp
   const showClass = user.role !== ROLES.PRINCIPAL || shown.some((it) => it.cls !== '—');
@@ -217,7 +262,7 @@ export default function PlanReviewQueuePage() {
               </thead>
               <tbody>
                 {shown.map((it) => (
-                  <tr key={it.key} className="row-click" {...clickableRowProps(() => navigate(it.to))}>
+                  <tr key={it.key} className="row-click" {...clickableRowProps((e) => !insideActions(e) && navigate(it.to))}>
                     <td className="nowrap">
                       <div className="ga-cell-title">{it.label || CLASS_DOC_LABELS[it.kind]}</div>
                     </td>
@@ -238,18 +283,21 @@ export default function PlanReviewQueuePage() {
                     <td className="center nowrap">
                       <DeadlineBadge doc={it.kind === 'year' ? it.doc.timeLock : it.doc} />
                     </td>
+                    {/* Bấm dòng (chuột, Enter) mở chi tiết; click trong ô nút và hộp xác nhận không mở dòng (insideActions) */}
                     <td className="cell--actions">
-                      {/* Cả dòng bấm được; nút cho thấy rõ chỗ mở và dùng được bằng bàn phím */}
-                      <button
-                        type="button"
-                        className="btn btn--sm btn--outline-primary nowrap"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(it.to);
-                        }}
-                      >
-                        <Eye size={16} aria-hidden /> {it.turn ? 'Mở duyệt' : 'Xem'}
-                      </button>
+                      {/* Nút Trả lại / Duyệt–Ban hành giống trang chi tiết, chỉ biểu tượng, cùng một hàng (Tiền 06/12/2026) */}
+                      {it.turn && (
+                        <div className="row">
+                          <ReviewActions
+                            name={`${(it.label || CLASS_DOC_LABELS[it.kind] || '').toLowerCase()} ${it.cls !== '—' ? it.cls : ''}`.trim()}
+                            approveLabel={approveLabelOf(it.doc)}
+                            variant="btn--outline-primary"
+                            iconOnly
+                            can={canOf(it.doc)}
+                            onAct={act(it)}
+                          />
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}

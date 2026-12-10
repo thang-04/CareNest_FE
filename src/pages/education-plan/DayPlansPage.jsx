@@ -16,6 +16,7 @@ import {
   DAY_SECTIONS,
   ddmm,
   isEditableStatus,
+  draftedDayCount,
   semesterChoices,
   themeBranchGroups,
   todayIso,
@@ -24,6 +25,7 @@ import {
 import { BLOCKED_TEXT, dayComposeText } from '@/models/education-plan/deadline.mjs';
 import { Button } from '@/components/ui/Button';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
+import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
 import { WeekPlanInner } from '@/pages/education-plan/WeekPlanPage';
 
 /** Đường dẫn cũ /education/class/:classId/weeks/:weekStart/days ⇒ trang Kế hoạch giáo dục ngày của tuần đó. */
@@ -184,6 +186,7 @@ function DayPlansList({ classId }) {
         const errs = sendErr[t.id] || [];
         const emptyErrs = errs.filter((x) => x.section && x.date);
         const goalErrs = errs.filter((x) => x.goalNo != null);
+        const goalLabels = goalLabelsById(yearPlan.domains);
         const dayDoc = (ws) => dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === ws) || null;
         const savedWeek = (ws) => !!dayDoc(ws);
         // Người chỉ xem mà chủ đề chưa có kế hoạch ngày nào: ẩn cột Thao tác trống (Tiền 12/11/2026)
@@ -194,8 +197,8 @@ function DayPlansList({ classId }) {
         const composeBlocked = viewer
           ? null
           : themeSaved
-            ? dayComposeText(dossier)
-            : 'Cần lưu kế hoạch giáo dục chủ đề trước khi soạn kế hoạch ngày.';
+            ? dayComposeText(dossier, choices.find((c) => c.themeIds.includes(String(t.id)))?.semesterNo)
+            : 'Bấm Soạn ở kế hoạch giáo dục chủ đề, nhập rồi Lưu trước khi soạn kế hoạch ngày.';
         return (
           <Card
             key={t.id}
@@ -238,12 +241,12 @@ function DayPlansList({ classId }) {
             <div className="card__body">
               {composeBlocked && themeRows.some((r) => r.type !== 'break' && !savedWeek(r.start)) && (
                 <p className="muted text-sm" role="status">
-                  {composeBlocked} Giáo án ngày mới soạn được sau khi kế hoạch giáo dục chủ đề của học kỳ được duyệt.
+                  {composeBlocked}
                 </p>
               )}
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
-                  MT chưa được dạy ngày nào: {goalErrs.map((g) => `MT${g.goalNo}`).join(', ')}
+                  MT chưa được dạy ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
                 </p>
               )}
               {emptyErrs.length > 0 && (
@@ -303,6 +306,7 @@ function DayPlansList({ classId }) {
                         <td className="cell--fixed">
                           <div className="ga-goal-table__pad">
                             Tuần {r.no}: {ddmm(r.start)} → {ddmm(r.end)}
+                            {saved && <div className="muted text-sm">{draftedDayCount(saved, r.offDays)} ngày đã soạn</div>}
                           </div>
                         </td>
                         {showActions && (

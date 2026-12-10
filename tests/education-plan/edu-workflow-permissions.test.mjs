@@ -56,7 +56,8 @@ test('EDU-14 (Tiền 30/11/2026): lớp đã lưu lịch nhánh (kể cả bỏ 
 
 test('EDU-118: lý do chưa soạn được giáo án ngày mới theo dayComposeBlocked của BE', async () => {
   const { dayComposeText } = await import('@/models/education-plan/deadline.mjs');
-  assert.equal(dayComposeText(null), null);
+  assert.equal(dayComposeText(null), 'Chưa xác định được học kỳ của chủ đề.');
+  assert.equal(dayComposeText(null, 2), 'Kế hoạch giáo dục chủ đề của học kỳ 2 chưa được duyệt.');
   assert.equal(dayComposeText({ dayComposeBlocked: null, themeSemesterNo: 1 }), null);
   assert.equal(
     dayComposeText({ dayComposeBlocked: 'SEMESTER_NOT_RELEASED', themeSemesterNo: 2 }),

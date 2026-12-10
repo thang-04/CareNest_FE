@@ -123,7 +123,6 @@ export const toUiGoal = (detail, refs) => {
     sourceMode: detail.sourceMode || 'LEGACY',
     curriculumSourcePlanId: detail.curriculumSourcePlanId == null ? null : String(detail.curriculumSourcePlanId),
     branchTemplates: (detail.branchTemplates || []).map((t) => ({ ...t, id: String(t.id), themeId: String(t.themeId) })),
-    durationPolicySnapshot: detail.durationPolicySnapshot,
     sourceChanges: detail.sourceChanges || null,
     remapWarnings: detail.remapWarnings || [],
     id: String(detail.id),
@@ -143,6 +142,8 @@ export const toUiGoal = (detail, refs) => {
     sentAt: localDate(detail.sentAt ?? detail.sentBy?.at),
     createdBy: detail.owner?.name || '',
     owner: actor(detail.owner),
+    // EDU-21 (Tiền 08/12/2026): cột Người soạn hiện người soạn cuối
+    lastAuthor: actor(detail.lastAuthor),
     sentBy: actor(detail.sentBy),
     issued: actor(detail.issued),
     editing: null,

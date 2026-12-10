@@ -1,7 +1,7 @@
 import { adaptCalendar, calendarPlan, publishedBranchCalendar, seedTeamBranchTemplates } from '@/models/education-plan/branchCalendar.mjs';
 import { Tabs } from '@/components/ui/Tabs';
 import { useId, useMemo, useRef } from 'react';
-import { EmptyCard, PageHead } from '@/components/education-plan/eduUi';
+import { EmptyCard, fmtDate, PageHead } from '@/components/education-plan/eduUi';
 import { useSearchParams } from 'react-router-dom';
 import { SIGNER_SHORT } from '@/components/education-plan/reviewUi';
 import { ROLES } from '@/models/User';
@@ -23,7 +23,7 @@ export const lockTarget = (lock, base, themeId) =>
     : { to: `${base}/themes/${themeId}`, label: 'Mở kế hoạch chủ đề' };
 
 // Ô nhập trong bảng đã chuyển lên phần chung (dùng cả ở Đánh giá hằng ngày)
-export { Cell, focusCell } from '@/components/ui/TableCell';
+export { Cell, enterKey, focusCell, useCellFocus } from '@/components/ui/TableCell';
 
 /* ---------- Lớp, kế hoạch năm đã ban hành và vai trò của người dùng với lớp ---------- */
 
@@ -306,35 +306,41 @@ export function ClassFilterBar({
   );
 }
 
+/** Thẻ tên một dòng của chủ đề: tên · ngày đầu → ngày cuối · số tuần; giữ nguyên khi sang tab tuần (Tiền 13/11, 06/12/2026). */
+export function ThemeTitle({ yearPlan, theme }) {
+  const weeks = yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === theme.id);
+  return (
+    <div className="card__body">
+      <div className="ga-week-hero__name">
+        {theme.name}
+        {weeks.length > 0 && (
+          <span className="ga-week-hero__meta">
+            {' '}
+            · {fmtDate(weeks[0].start)} → {fmtDate(weeks[weeks.length - 1].end)} · {weeks.length} tuần
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Hàng tab của một chủ đề (Tiền 12/11/2026): "Kế hoạch chủ đề" đứng đầu, sau đó mỗi chủ đề nhánh một tab
  * "Tuần a+b: tên" (Tiền 12/11/2026 bỏ chữ "Nhánh n"). current = 'theme' hoặc ngày bắt đầu tuần đang mở; nhánh nhiều tuần có thêm hàng chọn tuần.
- * onGo(to) đi qua guard của trang để hỏi khi còn thay đổi chưa lưu.
+ * onGo(to) đi qua guard của trang để hỏi khi còn thay đổi chưa lưu. Tab tuần luôn mở được: chưa lưu kế hoạch chủ đề thì
+ * trang tuần/ngày tự hiện trống kèm lý do và nút Mở kế hoạch chủ đề (EDU-13, Tiền 06/12/2026), không báo nổi.
  */
-export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo, weeksDisabledReason = '', onBlocked }) {
+export function ThemeBranchTabs({ yearPlan, branchDoc, themeId, classId, current, onGo }) {
   const groups = themeBranchGroups(yearPlan, branchDoc, themeId);
   const base = `/education/class/${classId}`;
   const active = groups.find((g) => g.weeks.some((w) => w.start === current));
-  // Tab tuần bị khóa vẫn bấm được để báo lý do (onBlocked), không im lặng
-  const item = (key, label, to, blocked = false) => ({
-    key,
-    to,
-    blocked,
-    disabled: blocked && !onBlocked,
-    title: blocked ? weeksDisabledReason : label,
-    label: <span className="ga-theme-tabs__label">{label}</span>,
-  });
+  const item = (key, label, to) => ({ key, to, title: label, label: <span className="ga-theme-tabs__label">{label}</span> });
   const go = (items, value) => (key) => {
-    if (key === value) return;
-    const target = items.find((t) => t.key === key);
-    if (target.blocked) onBlocked?.(weeksDisabledReason);
-    else onGo(target.to);
+    if (key !== value) onGo(items.find((t) => t.key === key).to);
   };
   const branchItems = [
     item('theme', 'Kế hoạch chủ đề', `${base}/themes/${themeId}`),
-    ...groups.map((g) =>
-      item(g.weeks[0].start, `${g.label}${g.name ? `: ${g.name}` : ''}`, `${base}/weeks/${g.weeks[0].start}`, !!weeksDisabledReason),
-    ),
+    ...groups.map((g) => item(g.weeks[0].start, `${g.label}${g.name ? `: ${g.name}` : ''}`, `${base}/weeks/${g.weeks[0].start}`)),
     // Spec 006 FR-013: tab riêng "Bảng phủ MT" sau tab tuần cuối
     item('coverage', 'Bảng phủ MT', `${base}/themes/${themeId}?tab=coverage`),
   ];

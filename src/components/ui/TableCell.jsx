@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /* Ô nhập trong bảng kiểu bảng mục tiêu năm / giáo án (lớp CSS ga-cell-input, ga-cell-text trong education-plan.css). */
 
@@ -11,8 +11,31 @@ export const fitHeight = (el) => {
   el.style.height = `${el.scrollHeight}px`;
 };
 
+/** Enter dùng chung các bảng kế hoạch giáo dục: không tính Shift+Enter và lúc bộ gõ tiếng Việt đang ghép dấu. */
+export const enterKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing;
+
+/** Đặt con trỏ vào ô vừa tạo sau lần vẽ lại; ô trong bảng đo lại chiều cao khi đổi cỡ cửa sổ. */
+export function useCellFocus() {
+  const [focusId, setFocusId] = useState(null);
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.querySelector(`[data-focus="${focusId}"]`);
+    // Dòng mới nằm đúng chỗ đang gõ nên không cuộn trang khi chuyển con trỏ sang ô mới
+    el?.focus({ preventScroll: true });
+    el?.setSelectionRange?.(el.value.length, el.value.length);
+    setFocusId(null);
+  }, [focusId]);
+  useEffect(() => {
+    if (NATIVE_FIT) return undefined;
+    const fitAll = () => document.querySelectorAll('.ga-cell-input').forEach(fitHeight);
+    window.addEventListener('resize', fitAll);
+    return () => window.removeEventListener('resize', fitAll);
+  }, []);
+  return setFocusId;
+}
+
 /** Ô chữ trong bảng: gõ thẳng khi sửa được, chữ thường (giữ xuống dòng) khi chỉ xem. */
-export function Cell({ value, onChange, editable, label, placeholder, onKeyDown }) {
+export function Cell({ value, onChange, editable, label, placeholder, onKeyDown, ...rest }) {
   const ref = useRef(null);
   // Đo lại chiều cao sau khi bảng có độ rộng thật (lần vẽ đầu cột còn hẹp nên ô bị cao) và khi đổi cỡ cửa sổ;
   // chỉ đo khi chữ đổi hoặc đổi chế độ sửa, vì trang dài có hàng trăm ô, đo mỗi lần vẽ lại sẽ giật
@@ -40,6 +63,7 @@ export function Cell({ value, onChange, editable, label, placeholder, onKeyDown 
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
+      {...rest}
     />
   );
 }

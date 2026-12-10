@@ -3,6 +3,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { FormField } from '@/components/form/FormField';
 import { Trash2 } from '@/components/ui/icons';
+import { enterKey } from '@/components/ui/TableCell';
 import { CARD_NAME_MAX, contentLinesOf, newCard, weekRows } from '@/models/education-plan/classPlan';
 import { Button, Checkbox, SelectField, TextField } from '@/components';
 
@@ -16,6 +17,8 @@ export default function ActivityCardEditor({
   goals,
   contentsOf,
   defaultGoalIds = [],
+  // Bấm + ở một dòng nội dung (Tiền 08/12/2026): chỉ tích sẵn dòng đó
+  defaultRefs = null,
   defaultName = '',
   defaultSlot = '',
   usedCells = 0,
@@ -31,6 +34,7 @@ export default function ActivityCardEditor({
   const [refs, setRefs] = useState(
     () =>
       card?.contentRefs ||
+      defaultRefs ||
       defaultGoalIds.map(String).flatMap((id) => {
         const g = goals.find((x) => String(x.id) === id);
         return g ? contentLinesOf(contentsOf(g)).map((_, i) => `${id}:${i}`) : [];
@@ -126,7 +130,7 @@ export default function ActivityCardEditor({
               onChange={(e) => setName(e.target.value)}
               // Enter ở ô tên: lưu luôn để nhập nhanh nhiều hoạt động
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                if (enterKey(e)) {
                   e.preventDefault();
                   save();
                 }
@@ -146,7 +150,7 @@ export default function ActivityCardEditor({
                   <label className="checkbox">
                     <Checkbox checked={on} onChange={() => toggleGoal(id)} />
                     <span>
-                      <span className="ga-goal-code">MT{g.no}</span> {g.text}
+                      <span className="ga-goal-code">{g.label ?? `MT${g.no}`}</span> {g.text}
                     </span>
                   </label>
                   {/* Nội dung gắn thẻ là tùy chọn (Q3), chỉ trong các MT đã chọn */}

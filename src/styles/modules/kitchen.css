@@ -1259,6 +1259,14 @@ tr.kb-dm__group th {
   min-width: 40mm;
   height: 10mm;
 }
+/* Dải NHÁP đầu bản in dự trù: dùng màu .ps-stamp nhưng nằm trong dòng chảy, chữ to */
+.print-sheet .kb-print-draft {
+  position: static;
+  margin-bottom: var(--space-3);
+  text-align: center;
+  font-size: var(--fs-2xl);
+  letter-spacing: 0.3em;
+}
 
 /* Kho: nút xuất Excel và nhóm nút dòng phiếu nhập */
 .kb-export {

@@ -1,11 +1,11 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowLeftRight, Info, Trash2 } from '@/components/ui/icons';
+import { AlertTriangle } from '@/components/ui/icons';
 import { SearchSelect } from '@/components/ui/SearchSelect';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { dishTypeClass } from '@/utils/dishTypeClass';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { DishInfoModal } from '@/components/menu-planning/DishInfoModal';
+import { DishActions } from '@/components/menu-planning/DishActions';
 import { DISH_TYPE_LABELS, MEAL_SESSION_LABELS, WEEKDAY_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import {
   addDish,
@@ -48,8 +48,6 @@ export function MealPlanGrid({
   holidays = {},
 }) {
   const dishById = useMemo(() => Object.fromEntries(dishes.map((dish) => [String(dish.id), dish])), [dishes]);
-  // Món đang xem thông tin: { id, name }
-  const [info, setInfo] = useState(null);
   const sections = gridSections(draft, block, sessions, { keepEmpty: !!editable });
   const notesOf = (day) => (day.off ? [] : dayAllergenNotes(day, block, dishById));
   const hasNotes = draft.days.some((day) => notesOf(day).length > 0);
@@ -69,56 +67,19 @@ export function MealPlanGrid({
           <ul className="td-week__dishes">
             {items.map((item) => {
               const name = item.dishName || 'Món đã xóa';
-              // Thay thế: chỉ món cùng loại, trừ món đã có trong ô (user chốt 09/11/2026)
-              const swaps = dishes.filter((dish) => dish.type === item.dishType && !chosen.has(String(dish.id)));
               return (
                 <li key={item.dishId} className={`td-dish ${dishTypeClass(item.dishType)}`}>
                   <span className="td-grow" title={name}>
                     {name}
                   </span>
-                  <span className="td-dish__actions">
-                    {editable && swaps.length > 0 && (
-                      <SearchSelect
-                        variant="icon"
-                        icon={ArrowLeftRight}
-                        ariaLabel={`Thay ${name}`}
-                        heading={`Thay ${name} · ${DISH_TYPE_LABELS[item.dishType] || 'cùng loại'}`}
-                        searchable
-                        searchPlaceholder="Tìm món cùng loại"
-                        disabled={busy}
-                        options={swaps.map((dish) => ({
-                          value: String(dish.id),
-                          label: dish.name,
-                          hint: dish.allergens?.length ? `Có ${dish.allergens.join(', ').toLowerCase()}` : '',
-                        }))}
-                        onChange={(id) => {
-                          const dish = dishById[id];
-                          if (dish) onEdit((d) => replaceDish(d, day.date, block, session, item.dishId, dish));
-                        }}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`Thông tin ${name}`}
-                      title={`Thông tin ${name}`}
-                      onClick={() => setInfo({ id: item.dishId, name })}
-                    >
-                      <Info size={16} aria-hidden="true" />
-                    </button>
-                    {editable && (
-                      <button
-                        type="button"
-                        className="icon-action icon-action--danger"
-                        aria-label={`Xóa ${name}`}
-                        title={`Xóa ${name}`}
-                        disabled={busy}
-                        onClick={() => onEdit((d) => removeDish(d, day.date, block, session, item.dishId))}
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                  </span>
+                  <DishActions
+                    item={item}
+                    dishes={dishes}
+                    chosenIds={chosen}
+                    busy={busy}
+                    onSwap={editable ? (dish) => onEdit((d) => replaceDish(d, day.date, block, session, item.dishId, dish)) : undefined}
+                    onRemove={editable ? () => onEdit((d) => removeDish(d, day.date, block, session, item.dishId)) : undefined}
+                  />
                 </li>
               );
             })}
@@ -290,7 +251,6 @@ export function MealPlanGrid({
           )}
         </tbody>
       </table>
-      {info && <DishInfoModal dishId={info.id} fallbackName={info.name} onClose={() => setInfo(null)} />}
     </div>
   );
 }

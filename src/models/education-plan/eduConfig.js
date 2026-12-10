@@ -97,7 +97,7 @@ export const DEFAULT_EDU_CONFIG = {
 export const DEFAULT_DURATION = { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } };
 
 /**
- * "Khôi phục mặc định" của trang Cấu hình (Tiền 11/11/2026): đưa thời lượng, tên lĩnh vực, lĩnh vực thêm, người tạo/duyệt và dòng
+ * "Khôi phục mặc định" của trang Cấu hình (Tiền 11/11/2026): đưa tên lĩnh vực, lĩnh vực thêm, người tạo/duyệt và dòng
  * kế hoạch tuần về mặc định; giữ số phiên bản và các cờ quyền BE trả. Chỉ đổi bản đang sửa, bấm Lưu mới ghi.
  */
 export const resetEduConfig = (cfg) =>
@@ -105,14 +105,13 @@ export const resetEduConfig = (cfg) =>
     ? {
         ...cfg,
         ...structuredClone(cfg.planDefaults.config_reset),
-        durationPolicy: { ...cfg.durationPolicy, ...cfg.planDefaults.config_reset.durationPolicy },
+        durationPolicy: cfg.durationPolicy,
       }
     : {
         ...cfg,
         domainLabels: { ...DEFAULT_EDU_CONFIG.domainLabels },
         extraDomains: [],
         workflowPolicy: structuredClone(DEFAULT_WORKFLOW_POLICY),
-        durationPolicy: { ...cfg.durationPolicy, ...structuredClone(DEFAULT_DURATION) },
         weekRows: structuredClone(DEFAULT_WEEK_ROWS),
       };
 

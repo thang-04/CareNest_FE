@@ -27,6 +27,8 @@ export default defineConfig({
   projects: [
     { name: 'integration', testDir: './tests/e2e/integration', use: { ...devices['Desktop Chrome'] } },
     { name: 'system', testDir: './tests/e2e/system', dependencies: ['integration'], use: { ...devices['Desktop Chrome'] } },
+    // Seed kế hoạch giáo dục năm 2026-2027 (tests/e2e/seed): dựng dữ liệu qua API thật và để lại sau khi chạy
+    { name: 'seed', testDir: './tests/e2e/seed', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
     command: `npx vite build --outDir ${OUT} --emptyOutDir && npx vite preview --outDir ${OUT} --port ${PORT} --strictPort`,

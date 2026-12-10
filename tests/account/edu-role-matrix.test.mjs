@@ -34,7 +34,7 @@ const defaults = () => ({
 
 test('mặc định EDU-54 hợp lệ; chuỗi duyệt xếp cấp dưới trước', () => {
   assert.deepEqual(eduLocalIssues(defaults()), []);
-  assert.equal(eduChainLabel(defaults(), 'SEMESTER_PACKAGE'), 'Gói học kỳ – chuỗi duyệt: Tổ trưởng → Phó hiệu trưởng.');
+  assert.equal(eduChainLabel(defaults(), 'SEMESTER_PACKAGE'), 'Kế hoạch giáo dục chủ đề – chuỗi duyệt: Tổ trưởng → Phó hiệu trưởng.');
 });
 
 test('US1.2: dòng Soạn đã có vai trò ⇒ ô Soạn vai trò khác khóa, bỏ tick thì mở', () => {

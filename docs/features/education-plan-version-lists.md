@@ -6,11 +6,12 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 
 - Menu "Kế hoạch giáo dục chủ đề" (`/education/theme-plans`) và "Kế hoạch giáo dục ngày" (`/education/day-plans`) mở
   trang danh sách trước (`ClassDocListPage`, kind `semester` / `dossier`), bấm dòng mới vào trang chi tiết của lớp.
-- Mỗi dòng là một hồ sơ: Lớp · Nội dung (học kỳ / chủ đề, theo kế hoạch tổ phiên bản mấy) · Phiên bản ("Đang hiệu lực"
-  hoặc "Bản cũ") · Các lần ban hành · Trạng thái · Hạn. Lọc nhóm tuổi, lớp; 10 hồ sơ/trang (phân trang ở BE).
+- Mỗi dòng là một hồ sơ: Lớp · Nội dung (học kỳ / chủ đề, theo kế hoạch tổ phiên bản mấy) · Phiên bản ("Phiên bản n": bản đã ban hành là lần ban hành
+  cuối, bản Nháp/điều chỉnh là n+1, như kế hoạch năm học và tổ, Tiền 10/12/2026; "Bản cũ" nếu thuộc kế hoạch tổ đã thay) · Các lần ban hành · Trạng thái · Hạn. Lọc nhóm tuổi, lớp; 10 hồ sơ/trang (phân trang ở BE).
   Tổ trưởng: nhóm tuổi cố định theo nhóm được giao (dạng chữ), ô Lớp chỉ lớp của nhóm đó; giáo viên: nhóm tuổi theo lớp đang dạy (BE:EDU-98, Tiền 29/11/2026).
-- Mặc định chỉ bản đang hiệu lực (`currentOnly=true`); tích "Xem cả bản cũ" thì hiện cả hồ sơ theo kế hoạch tổ đã bị
-  thay thế.
+- Ô chọn **Phiên bản** (Tất cả, Hiện hành, Bản cũ; mặc định Hiện hành, Tiền 10/12/2026) dùng chung cho mọi danh sách
+  (kế hoạch năm học, tổ, kế hoạch giáo dục chủ đề, ngày). Hiện hành = `currentOnly=true`; Tất cả = cả bản đã thay thế và
+  hồ sơ theo kế hoạch tổ đã bị thay thế; Bản cũ chỉ các bản đó (lọc ở FE, lấy tối đa 200 dòng rồi cắt trang).
 - "Lần n" trong cột Các lần ban hành mở trang kế hoạch chủ đề kèm `?release=<id>`, trang tự mở bản xem chỉ đọc của lần
   ban hành đó.
 - Ai thấy hồ sơ nào do BE quyết định; HT, PHT xem mọi bản đã ban hành cũ và mới (EDU-112 (5)).

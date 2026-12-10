@@ -17,7 +17,6 @@ after(async () => {
 });
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
-const { BranchCalendarEditor } = await server.ssrLoadModule('/src/components/education-plan/BranchCalendarEditor.jsx');
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
 const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
@@ -70,6 +69,31 @@ test('annual goal table identifies required groups, goals and contents for assis
   const html = renderToStaticMarkup(React.createElement(GoalTable, { ...props, readOnly: false, onChange() {} }));
   assert.equal((html.match(/Bắt buộc khi gửi duyệt/g) || []).length >= 3, true);
 });
+// BE:EDU-51: ô trùng tên báo đỏ ngay tại ô (aria-invalid + dòng "… đã có") ở cả kế hoạch năm và kế hoạch tổ
+const dupDomains = [{
+  id: 'd', name: 'D', rows: [
+    { id: 's1', kind: 'sub', text: 'Con' },
+    { id: 'r1', kind: 'group', text: 'Nhóm' },
+    { id: 'g1', kind: 'goal', text: 'MT', contents: [{ id: 'c1', text: 'Hát', themes: [] }, { id: 'c2', text: 'hát', themes: [] }] },
+    { id: 'g2', kind: 'goal', text: 'mt', contents: [{ id: 'c3', text: 'Múa', themes: [] }] },
+    { id: 'r2', kind: 'group', text: 'nhóm' },
+    { id: 's2', kind: 'sub', text: 'con' },
+  ],
+}];
+const invalidOf = (html, id) => new RegExp(`aria-invalid="true"[^>]*aria-describedby="dup-${id}"`).test(html);
+test('annual goal table marks duplicate names on every tier cell', () => {
+  const html = renderToStaticMarkup(React.createElement(GoalTable, { ...props, domains: dupDomains, numbers: { g1: 1, g2: 2 }, readOnly: false, onChange() {} }));
+  for (const id of ['s1', 's2', 'r1', 'r2', 'g1', 'g2', 'c1', 'c2']) assert.ok(invalidOf(html, id), id);
+  assert.ok(!invalidOf(html, 'c3'));
+  for (const hint of ['Lĩnh vực con đã có', 'Kết quả mong đợi đã có', 'Mục tiêu đã có', 'Nội dung đã có']) assert.match(html, new RegExp(hint));
+});
+test('team goal table marks duplicate contents on the content cell', () => {
+  const html = renderToStaticMarkup(React.createElement(GoalTable, {
+    ...props, domains: dupDomains, numbers: { g1: 1, g2: 2 }, fixedCells: true, canEditContents: true, canAssignContents: true, onChange() {},
+  }));
+  assert.ok(invalidOf(html, 'c1') && invalidOf(html, 'c2'));
+  assert.match(html, /id="dup-c1"[^>]*>Nội dung đã có/);
+});
 test('restoring team draft retains edited and newly added content and ticks', () => {
   const fresh = { themes: [{ id: 't' }], domains: [{ id: 'd', rows: [{ id: 'g', contents: [{ id: 'c', text: 'Nguồn', themes: [] }] }] }] };
   const draft = { title: 'Tổ', themes: fresh.themes, domains: [{ id: 'd', rows: [{ id: 'g', contents: [
@@ -105,16 +129,6 @@ test('annual source keeps branch layout without TEAM goal select', () => {
   assert.doesNotMatch(html, /Xem mục tiêu|<select/);
 });
 
-test('nhập ngày sai thời lượng lịch lớp hiện lỗi trước khi gửi', () => {
-  const durationPolicy = { theme: { minWeeks: 2, maxWeeks: 4 }, branch: { minWeeks: 1, maxWeeks: 2 } };
-  const themes = [{ id: 't', name: 'A', abbr: 'A', start: '2026-09-07', end: '2026-09-11' }];
-  const plan = { themes, breaks: [], branchTemplates: [] };
-  const doc = { themeSchedules: [{ themeId: 't', startDate: '2026-09-07', endDate: '2026-09-11' }], branches: [{ key: 'b', themeId: 't', name: 'B', startDate: '2026-09-07', endDate: '2026-09-25' }], durationPolicySnapshot: { mode: 'BOUNDED', ...durationPolicy } };
-  const classHtml = renderToStaticMarkup(React.createElement(BranchCalendarEditor, { plan, doc, editable: true, onChange() {}, toast() {} }));
-  assert.match(classHtml, /Chủ đề cần từ 2 đến 4 tuần học/);
-  assert.match(classHtml, /Nhánh cần từ 1 đến 2 tuần học/);
-});
-
 test('semester theme picker shows the active subject and limits choices to the open semester and view scope', () => {
   const theme = (id, name, start) => ({ id, name, start, end: start });
   const ctx = {
@@ -141,7 +155,11 @@ test('semester theme picker shows the active subject and limits choices to the o
     onGo() {},
   };
   const html = renderToStaticMarkup(React.createElement(SemesterThemePicker, pickerProps));
-  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><span[^>]*>Đang mở/);
+  // Không ghi chữ trạng thái trên nút: đã có kế hoạch có dấu tích (lớp --saved), đang mở chỉ có aria-current
+  assert.match(html, /aria-current="true"[^>]*><span[^>]*>Bác Hồ<\/span><\/button>/);
+  assert.match(html, /ga-class-plan-picker__choice--saved"[^>]*aria-label="Ngày của cô giáo: Đã có kế hoạch"/);
+  assert.doesNotMatch(html, /class="[^"]*--saved"[^>]*aria-label="Bé đến trường/);
+  assert.doesNotMatch(html, /Đang mở/);
   assert.match(html, /<option value="current" selected="">Bác Hồ/);
   assert.match(html, /<option value="next">Bé đến trường · Chưa soạn/);
   assert.match(html, /<option value="saved">Ngày của cô giáo · Đã có kế hoạch/);
@@ -174,7 +192,8 @@ test('day plan picker switches among weeks of the current theme and retains the 
   };
   const day = renderToStaticMarkup(React.createElement(DayWeekPicker, dayProps));
   assert.match(day, /Chuyển tuần/);
-  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><span[^>]*>Đang mở/);
+  assert.match(day, /aria-current="true"[^>]*><span[^>]*>Tuần 1<\/span><\/button>/);
+  assert.match(day, /--saved"[^>]*aria-label="Tuần 3: Đã có kế hoạch"/);
   assert.match(day, /Tuần 2 · Chưa soạn/);
   assert.match(day, /Tuần 3 · Đã có kế hoạch/);
   assert.doesNotMatch(day, /Chuyển chủ đề|\d{2}\/\d{2}|→/);

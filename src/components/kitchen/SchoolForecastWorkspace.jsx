@@ -8,6 +8,7 @@ import { PrintPaperFit } from '@/components/print/PrintPaperFit';
 import { PrintToolbar } from '@/components/print/PrintToolbar';
 import { WeekPicker } from '@/components/form/WeekPicker';
 import { KbCampusFilter, KbDateFilter, fmtQty } from '@/components/kitchen/KitchenFilters';
+import { ForecastStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { FreshForecastPrint } from '@/components/kitchen/FreshForecastPrint';
 import { SchoolForecastPrint } from '@/components/kitchen/SchoolForecastPrint';
 import { useFoodGroupMap } from '@/hooks/kitchen/useFreshGoods';
@@ -19,7 +20,7 @@ import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 import { ForecastCountsTable, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useAuth } from '@/contexts/AuthContext';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
-import { createMissingSchoolForecasts } from '@/utils/kitchen/schoolForecast';
+import { createMissingSchoolForecasts, schoolCampusStatus } from '@/utils/kitchen/schoolForecast';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart } from '@/utils/week';
@@ -140,7 +141,10 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
         {
           key: 'status',
           header: 'Trạng thái',
-          render: (campus) => <StatusBadge tone={campus.saved ? 'green' : 'orange'} label={campus.saved ? 'Đã có dự trù' : 'Chưa lập'} />,
+          render: (campus) => {
+            const status = schoolCampusStatus(campus);
+            return status ? <ForecastStatusBadge status={status} /> : <StatusBadge tone="orange" label="Chưa lập" />;
+          },
         },
         {
           key: 'period',
@@ -148,7 +152,7 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
           render: (campus) =>
             campus.forecast ? `${formatDate(campus.forecast.periodFrom)} – ${formatDate(campus.forecast.periodTo)}` : '—',
         },
-        { key: 'reason', header: 'Thông tin', render: (campus) => campus.reason || (campus.saved ? 'Giữ bản đang dùng' : 'Sẵn sàng lập') },
+        { key: 'reason', header: 'Thông tin', render: (campus) => campus.reason || (campus.saved ? 'Đã có bản dự trù' : 'Sẵn sàng lập') },
       ]}
     />
   );

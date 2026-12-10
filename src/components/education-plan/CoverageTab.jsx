@@ -113,7 +113,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen }) {
                         <tr key={id}>
                           <td className="ga-stt">
                             <div className="ga-goal-table__pad">
-                              <span className="ga-goal-code">MT{g.no}</span>
+                              <span className="ga-goal-code">{g.label ?? `MT${g.no}`}</span>
                             </div>
                           </td>
                           <td>

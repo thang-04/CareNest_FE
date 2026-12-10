@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { duplicateNameIds, mixedSubDomains, nameKey, themeWithoutDates } = await import('@/models/education-plan/goalTable');
+const { duplicateNameIds, firstDuplicateText, mixedSubDomains, nameKey, themeWithoutDates } = await import('@/models/education-plan/goalTable');
 
 const goal = (id, text, contents = []) => ({ id, kind: 'goal', text, contents });
 const content = (id, text) => ({ id, text, themes: [] });
@@ -39,6 +39,16 @@ test('lĩnh vực không có lĩnh vực con: so trong cả lĩnh vực; khác l
   assert.equal(duplicateNameIds(domains).size, 0);
   domains[0].rows.push(goal('a3', 'mục tiêu x'));
   assert.deepEqual([...duplicateNameIds(domains)].sort(), ['a1', 'a3']);
+});
+
+test('thông báo trùng tên nêu chữ của ô trùng đầu tiên theo thứ tự bảng (BE:EDU-51)', () => {
+  const domains = [
+    { name: 'A', rows: [goal('a1', 'Mục tiêu X', [content('c1', ' Hát '), content('c2', 'hát')])] },
+    { name: 'B', rows: [goal('b1', 'Đi'), goal('b2', 'đi')] },
+  ];
+  assert.equal(firstDuplicateText(domains), 'Hát');
+  assert.equal(firstDuplicateText([domains[1]]), 'Đi');
+  assert.equal(firstDuplicateText([{ name: 'C', rows: [goal('x', 'Một')] }]), null);
 });
 
 test('ban hành cần đủ Từ ngày, Đến ngày cho mọi chủ đề (BE:EDU-52)', () => {

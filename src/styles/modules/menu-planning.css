@@ -1010,6 +1010,27 @@
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   margin-top: 0;
 }
+/* Tab "Tất cả": mỗi khối một section, tiêu đề mang màu nhấn của khối */
+.td-tpl-block {
+  --tpl-accent-soft: var(--color-primary-soft);
+}
+.td-tpl-block--nursery {
+  --tpl-accent-soft: var(--color-warning-bg);
+}
+.td-tpl-block + .td-tpl-block {
+  margin-top: var(--space-6);
+}
+.td-tpl-block__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+.td-tpl-block__head .td-tpl-card__avatar {
+  width: 32px;
+  height: 32px;
+}
 .td-tpl-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -4947,4 +4968,37 @@
 .td-setup-input-table th.td-setup-sub {
   padding-left: var(--space-6);
   font-weight: var(--fw-regular);
+}
+
+/* Áp mẫu tuần/tháng: chọn giữ hay thay ngày đã có món — thẻ chọn, ô radio ẩn nên viền thể hiện lựa chọn */
+.td-apply {
+  display: grid;
+  gap: var(--space-2);
+}
+.td-apply__opt {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.td-apply__opt:hover {
+  border-color: var(--color-primary-border);
+}
+.td-apply__opt.is-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.td-apply__opt:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.td-apply__text {
+  display: grid;
+  gap: var(--space-1);
+}
+.td-apply__days {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
 }

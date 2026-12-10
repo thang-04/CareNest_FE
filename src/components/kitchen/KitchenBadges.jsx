@@ -16,6 +16,7 @@ import { StatusBadge, createStatusBadge } from '@/components/ui/StatusBadge';
 import { MEAL_PHOTO_STATUS_LABELS } from '@/models/kitchen/kitchenRecordConstants';
 import {
   FORECAST_DAY_PLAN_LABELS,
+  FORECAST_STATUS_LABELS,
   FRESH_CHECK_RESULT_LABELS,
   FRESH_RECEIPT_STATUS_LABELS,
   FRESH_ROUND_STATE_LABELS,
@@ -65,6 +66,11 @@ export const FreshRoundStateBadge = createStatusBadge(
 export const ForecastDayPlanBadge = createStatusBadge(
   { NONE: ['gray', FileQuestion], DRAFT: ['orange', Clock], PUBLISHED: ['green', CheckCircle2] },
   FORECAST_DAY_PLAN_LABELS,
+);
+
+export const ForecastStatusBadge = createStatusBadge(
+  { DRAFT: ['orange', Clock], CONFIRMED: ['green', CheckCircle2] },
+  FORECAST_STATUS_LABELS,
 );
 
 export const ReceiptStatusBadge = createStatusBadge(

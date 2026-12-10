@@ -416,15 +416,8 @@ export const educationPlanApi = {
   // BE:EDU-11 — lưu xong thì dùng luôn bản BE trả về làm dữ liệu tham chiếu của phiên
   saveEduConfig: async (cfg) => {
     const current = await loadConfig();
-    let durationPolicy = current.durationPolicy;
-    if (
-      cfg.durationPolicyAvailable !== false &&
-      cfg.durationPolicy &&
-      JSON.stringify(cfg.durationPolicy) !== JSON.stringify(durationPolicy)
-    ) {
-      const { revision, theme, branch } = cfg.durationPolicy;
-      durationPolicy = await axiosClient.put('/education-plans/duration-policy', { revision, theme, branch });
-    }
+    // BE:EDU-56 số tuần cố định, chỉ đọc
+    const { durationPolicy } = current;
     const saved = await axiosClient.put('/education-plans/config', {
       domainLabels: cfg.domainLabels || {},
       extraDomains: cfg.extraDomains || [],
@@ -470,9 +463,7 @@ export const educationPlanApi = {
   // BE:EDU-95 — gợi ý thẻ hoạt động cho MT chưa có hoạt động
   suggestActivityCards: (input) => axiosClient.post('/education-plans/ai/activities', input),
   // BE:EDU-96 — tiêu chí gửi duyệt đạt / chưa đạt (khung Kiểm tra)
-  getClassDocChecks: (kind, docKey) => axiosClient.get(`/education-plans/class-docs/${kind}/${docKey}/checks`),
   // BE:EDU-95 — sửa giáo án ngày theo một câu yêu cầu: trả danh sách ô cũ → mới, không lưu
-  editDayByRequest: (docKey, prompt) => axiosClient.post(`/education-plans/ai/class-docs/day/${docKey}/edit`, { prompt }),
   // BE:EDU-103 — gom nội dung vào chủ đề của kế hoạch tổ (song song theo lĩnh vực, ~40–60s): timeout riêng dài hơn mặc định
   matchThemeContents: (planId, body) =>
     axiosClient.post(`/education-plans/ai/team-plans/${serverId(planId)}/theme-content-map`, body, { timeout: AI_MATCH_TIMEOUT }),

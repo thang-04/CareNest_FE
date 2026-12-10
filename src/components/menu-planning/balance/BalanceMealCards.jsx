@@ -1,21 +1,31 @@
 import { useState } from 'react';
 import { Button, StatusBadge } from '@/components';
-import { Plus, Trash2 } from '@/components/ui/icons';
+import { Plus } from '@/components/ui/icons';
 import { AddDishesModal } from '@/components/menu-planning/AddDishesModal';
+import { DishActions } from '@/components/menu-planning/DishActions';
 import { MEAL_SESSION_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import { formatAmount, verdictOf } from '@/utils/menu-planning/dayBalance';
 
 /**
  * "Món trong ngày" thành một thẻ mỗi bữa: số món, calo và % nhu cầu của bữa (BE chấm trong `sessions`), món xếp dòng có số thứ tự.
- * Đổi món ghi vào kế hoạch tuần nháp; `onChangeDishes` không truyền ⇒ chỉ xem.
+ * Mỗi món có ⇄ ⓘ 🗑 như Thực đơn tuần; đổi món ghi vào kế hoạch tuần nháp. `onChangeDishes` không truyền ⇒ chỉ xem (vẫn xem được ⓘ).
  */
 export function BalanceMealCards({ meals, dishes, sessions = [], locked, onChangeDishes }) {
   const [adding, setAdding] = useState(null);
   const current = meals.find((m) => m.session === adding);
+  const itemsOf = (session) => meals.find((m) => m.session === session).items;
   const remove = (session, dishId) =>
     onChangeDishes(
       session,
-      meals.find((m) => m.session === session).items.filter((i) => i.dishId !== dishId),
+      itemsOf(session).filter((i) => i.dishId !== dishId),
+    );
+  // Món thay đứng đúng chỗ món cũ trong bữa
+  const swap = (session, dishId, dish) =>
+    onChangeDishes(
+      session,
+      itemsOf(session).map((i) =>
+        i.dishId === dishId ? { dishId: String(dish.id), dishName: dish.name || '', dishType: dish.type || '' } : i,
+      ),
     );
 
   return (
@@ -46,16 +56,14 @@ export function BalanceMealCards({ meals, dishes, sessions = [], locked, onChang
                   {meal.items.map((item) => (
                     <li key={item.dishId} className="td-bal-meal__dish">
                       <span className="td-bal-meal__name">{item.dishName || 'Món đã xóa'}</span>
-                      {onChangeDishes && (
-                        <Button
-                          variant="icon"
-                          aria-label={`Bỏ ${item.dishName}`}
-                          disabledReason={locked || undefined}
-                          onClick={() => remove(meal.session, item.dishId)}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      )}
+                      <DishActions
+                        item={item}
+                        dishes={dishes}
+                        chosenIds={new Set(meal.items.map((i) => String(i.dishId)))}
+                        lockedReason={locked}
+                        onSwap={onChangeDishes ? (dish) => swap(meal.session, item.dishId, dish) : undefined}
+                        onRemove={onChangeDishes ? () => remove(meal.session, item.dishId) : undefined}
+                      />
                     </li>
                   ))}
                 </ol>

@@ -10,3 +10,9 @@ export function roundTwoBalanceTarget(round, date, user) {
   if (!['PRINCIPAL', 'VICE_PRINCIPAL'].includes(user?.role) || !hasBePermission(user, 'MENU_MANAGE')) return null;
   return `/menu/nutrition?week=${mondayOf(date)}&date=${date}&round=2`;
 }
+
+// Lần 1 bị chặn vì bản dự trù còn nháp: BE trả id bản nháp để mở chốt
+export function roundOneForecastTarget(round, campusId) {
+  if (round?.round !== 1 || round.available || !round.forecastId) return null;
+  return `/kitchen/forecast/${round.forecastId}?campusId=${campusId}`;
+}

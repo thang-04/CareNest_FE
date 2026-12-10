@@ -52,6 +52,7 @@ import {
 import {
   applyTemplateDay,
   applyTemplateWeek,
+  templateWeekImpact,
   dayBlockItemCount,
   TEMPLATE_KIND,
   templateItemsForDate,
@@ -149,9 +150,10 @@ export default function WeeklyPlanPage() {
     editDraft((d) => applyTemplateDay(d, day.date, template));
     toast.success('Đã điền món theo mẫu.');
   };
-  const fillWeek = (template, weekNo) => {
-    editDraft((d) => applyTemplateWeek(d, template, weekNo));
-    toast.success('Đã điền món cả tuần theo mẫu.');
+  const fillWeek = (template, weekNo, { keepFilled }) => {
+    const kept = keepFilled ? templateWeekImpact(draft, template, weekNo, block).filled.length : 0;
+    editDraft((d) => applyTemplateWeek(d, template, weekNo, { keepFilled }));
+    toast.success(kept ? `Đã điền món theo mẫu, giữ nguyên ${kept} ngày đã có món.` : 'Đã điền món cả tuần theo mẫu.');
   };
   // Ngày đã có món của khối ⇒ hỏi trước khi thay bằng mẫu (agent chọn 2026-11-04, xem plan)
   const pickTemplate = (day, template) => {
@@ -432,8 +434,8 @@ export default function WeeklyPlanPage() {
           block={block}
           blockLabel={MEAL_BLOCK_LABELS[block] || block}
           syncNote={syncMeals && shared.length ? ' Bữa chung của khối còn lại cũng đổi theo.' : ''}
-          onApply={(weekNo) => {
-            fillWeek(weekTemplate, weekNo);
+          onApply={(weekNo, options) => {
+            fillWeek(weekTemplate, weekNo, options);
             setWeekTemplate(null);
           }}
           onClose={() => setWeekTemplate(null)}

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, beReachable } from '../support/realBe.mjs';
+import { api, beReachable, classDocsOf } from '../support/realBe.mjs';
 import { login, spaGo } from '../support/ui.mjs';
 
 // System spec 003 trên dữ liệu dev (chạy sau integration edu-lead-time-api: học kỳ đã cấu hình, kế hoạch giáo dục chủ đề đã có).
@@ -12,7 +12,7 @@ let week;
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy ở :8080');
   const me = await api(U.tl, 'GET', '/accounts/me');
-  const docs = await api(U.tl, 'GET', '/education-plans/class-docs');
+  const docs = await classDocsOf(U.tl, '/education-plans/class-docs');
   cls = docs.data.classes.find((c) => String(c.homeroomTeacherId) === String(me.data.userId));
   week = (docs.data.weekPlans || []).find((w) => String(w.classId) === String(cls?.id));
   if (!week && cls) {
@@ -53,9 +53,10 @@ test('ST-003-02 trang chi tiết kế hoạch giáo dục chủ đề không có
   test.skip(!cls, 'Thiếu lớp');
   await login(page, U.vp);
   await spaGo(page, `/education/theme-plans/${cls.id}?hk=1`);
-  // Tiền 11/11/2026: người chỉ xem (kể cả PHT không duyệt) chỉ thấy bản đã ban hành; trang vẫn mở kèm hàng lọc
+  // Tiền 11/11/2026: người chỉ xem (kể cả PHT không duyệt) chỉ thấy bản đã ban hành; trang vẫn mở.
+  // Tiền 26/11/2026: trang chi tiết không còn hàng lọc (chỉ trang danh sách có)
   await expect(page.getByRole('heading', { name: /Kế hoạch giáo dục chủ đề/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'Nhóm tuổi' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Nhóm tuổi' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Mở hạn|Mở khóa/ })).toHaveCount(0);
   const other = await (await browser.newContext()).newPage();
   await login(other, U.gv2);
@@ -75,6 +76,9 @@ test('ST-003-03 Kế hoạch tuần và Kế hoạch giáo dục ngày là hai t
   await expect(page.locator('.ga-page a[href^="/education/day-plans"]:not(nav[aria-label="Breadcrumb"] a)')).toHaveCount(0);
   await spaGo(page, `/education/day-plans/${cls.id}?week=${week.weekStart}`);
   await expect(page.getByRole('heading', { level: 1, name: /Kế hoạch giáo dục ngày/ })).toBeVisible({ timeout: 30_000 });
+  // Giáo án ngày chỉ mở khi kế hoạch giáo dục chủ đề của học kỳ đã duyệt (dữ liệu dev có thể chưa tới bước đó)
+  const waiting = page.getByText(/Kế hoạch giáo dục chủ đề của học kỳ \d chưa được duyệt/);
+  test.skip((await waiting.count()) > 0, 'Kế hoạch giáo dục chủ đề của học kỳ chưa duyệt');
   await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible();
   await expect(page.locator('.ga-page a[href*="/weeks/"]:not(nav[aria-label="Breadcrumb"] a)')).toHaveCount(0);
 });

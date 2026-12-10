@@ -106,3 +106,26 @@ test('batch never posts a campus denied by BE', async () => {
   assert.equal(result[0].status, 'blocked');
   assert.equal(result[0].message, 'Thiếu cân đối');
 });
+
+test('batch messages tell existing forecast apart from a newly saved draft', async () => {
+  const { createMissingSchoolForecasts } = await import('@/utils/kitchen/schoolForecast');
+  const result = await createMissingSchoolForecasts({
+    request,
+    campuses: [
+      { campusId: '1', saved: true, forecast: { id: '1' } },
+      { campusId: '2', canCreate: true },
+    ],
+    api: { ensureSchoolForecast: async () => ({ id: '2', status: 'DRAFT' }) },
+  });
+  assert.deepEqual(
+    result.map((r) => r.message),
+    ['Đã có bản dự trù.', 'Đã lưu bản dự trù nháp.'],
+  );
+});
+
+test('school status column shows forecast status when saved, else Chưa lập', async () => {
+  const { schoolCampusStatus } = await import('@/utils/kitchen/schoolForecast');
+  assert.equal(schoolCampusStatus({ saved: true, forecast: { status: 'DRAFT' } }), 'DRAFT');
+  assert.equal(schoolCampusStatus({ saved: true, forecast: { status: 'CONFIRMED' } }), 'CONFIRMED');
+  assert.equal(schoolCampusStatus({ saved: false, forecast: { status: 'DRAFT' } }), null);
+});
