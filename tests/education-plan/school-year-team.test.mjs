@@ -23,13 +23,13 @@ const annual = {
 test('multiweek branch occupies one display row and keeps uncovered weeks available', () => {
   const base = adaptCalendar({ names: {}, notes: {} }, annual);
   const doc = projectCalendar({ ...base, branches: [{
-    key: 'two-weeks', themeId: 'a', name: 'Hai tuần', startDate: '2026-09-07', endDate: '2026-09-18', weekNotes: { 0: 'Một', 1: 'Hai' },
+    key: 'two-weeks', themeId: 'a', name: 'Hai tuần', startDate: '2026-09-07', endDate: '2026-09-18', note: 'Một',
   }] }, annual);
   const rows = branchDisplayRows(annual, doc).filter((row) => row.type === 'week');
   assert.equal(rows.filter((row) => row.theme.id === 'a').length, 1);
   assert.equal(rows.filter((row) => row.theme.id === 'b').length, 1);
   assert.equal(doc.notes['2026-09-07'], 'Một');
-  assert.equal(doc.notes['2026-09-14'], 'Hai');
+  assert.equal(doc.notes['2026-09-14'], 'Một');
 });
 test('legacy defaults TEAM; route and annual inheritance isolate source', () => {
   assert.equal(planLevel({}), 'TEAM');
@@ -47,7 +47,7 @@ test('curriculum guard ignores content ticks but detects edited text', () => {
   copy.domains[0].rows[0].text = 'changed';
   assert.notDeepEqual(curriculumShape(copy), curriculumShape(annual));
 });
-test('v1 adapter keeps separate weekly branches; v2 projections retain two weeks and offset notes', () => {
+test('v1 adapter keeps separate weekly branches; v2 projections retain two weeks and share the branch note', () => {
   const doc = adaptCalendar({ names: { '2026-09-07': 'X', '2026-09-14': 'X' }, notes: {} }, annual);
   assert.equal(doc.branches.length, 2);
   const v2 = {
@@ -60,15 +60,16 @@ test('v1 adapter keeps separate weekly branches; v2 projections retain two weeks
         name: 'Đổi tên',
         startDate: '2026-09-07',
         endDate: '2026-09-18',
-        weekNotes: { 0: 'một', 1: 'hai' },
+        note: 'một',
       },
     ],
   };
   const projected = projectCalendar(v2, annual);
   assert.equal(projected.names['2026-09-14'], 'Đổi tên');
-  assert.equal(projected.notes['2026-09-14'], 'hai');
+  assert.equal(projected.notes['2026-09-14'], 'một');
   const edited = updateWeek(v2, annual, 'notes', '2026-09-14', 'sửa');
-  assert.equal(edited.branches[0].weekNotes[1], 'sửa');
+  assert.equal(edited.branches[0].note, 'sửa');
+  assert.equal(edited.notes['2026-09-07'], 'sửa');
 });
 test('mock reorder moves blocks preserving counts, branch identity and notes', () => {
   const doc = adaptCalendar({ names: { '2026-09-07': 'X' }, notes: { '2026-09-07': 'note' } }, annual);

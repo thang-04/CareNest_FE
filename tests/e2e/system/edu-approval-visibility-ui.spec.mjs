@@ -236,7 +236,7 @@ test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp
       name: 'Nhánh lớp tự thêm (E2E)',
       startDate: iso(start),
       endDate: iso(end),
-      weekNotes: {},
+      note: '',
     },
   ];
   const put = await api(U.tl, 'PUT', `/education-plans/class-docs/branch/${doc.id}`, {

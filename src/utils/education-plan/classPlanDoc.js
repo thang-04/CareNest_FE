@@ -1,4 +1,4 @@
-import { branchDisplayRows, branchWeeks, calendarPlan } from '@/models/education-plan/branchCalendar.mjs';
+import { branchDisplayRows, calendarPlan } from '@/models/education-plan/branchCalendar.mjs';
 /*
  * Xuất dự kiến chủ đề nhánh, kế hoạch chủ đề và giáo án tuần (kế hoạch tuần + 5 kế hoạch ngày) theo bố cục văn bản
  * của MN Thái Dương. Không có chữ ký trong hệ thống: bản in để trống chỗ ký tay, in sẵn họ tên người soạn / người duyệt.
@@ -425,13 +425,9 @@ export const branchFileHtml = ({ doc, cls, yearPlan, teachers, leaderName, blank
         !blank && doc.schemaVersion === 2
           ? (doc.branches || []).find((b) => String(b.themeId) === String(r.theme.id) && r.start >= b.startDate && r.start <= b.endDate)
           : null;
-      const coveredWeeks = branch ? branchWeeks(branch, yearPlan, doc) : [];
-      const branchNotes = branch
-        ? coveredWeeks
-            .filter((week) => doc.notes?.[week.start]?.trim())
-            .map((week) => `${coveredWeeks.length > 1 ? `Tuần ${week.no}: ` : ''}${text(doc.notes[week.start])}`)
-            .join('<br/>')
-        : esc(doc.notes?.[r.start] || '');
+      // BE:EDU-111 (9): mỗi nhánh một ghi chú; bản chụp cũ không có note thì lấy ghi chú của tuần đầu
+      const note = (branch?.note ?? doc.notes?.[r.start] ?? '').trim();
+      const branchNotes = note ? text(note) : '';
       const dates = branch
         ? `${fmt(branch.startDate)} – ${fmt(branch.endDate)}`
         : !blank && doc.schemaVersion === 2

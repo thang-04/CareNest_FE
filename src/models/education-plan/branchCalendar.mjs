@@ -76,9 +76,10 @@ export function projectCalendar(doc, plan) {
   const names = {},
     notes = {};
   for (const b of doc.branches || [])
-    branchWeeks(b, plan, doc).forEach((w, i) => {
+    branchWeeks(b, plan, doc).forEach((w) => {
       names[w.start] = b.name;
-      notes[w.start] = b.weekNotes?.[i] || '';
+      // BE:EDU-111 (9): các tuần thuộc nhánh hiện cùng ghi chú của nhánh
+      notes[w.start] = b.note || '';
     });
   return { ...doc, names, notes };
 }
@@ -98,7 +99,7 @@ export function adaptCalendar(doc, plan) {
           name: doc.names?.[w.start] || '',
           startDate: w.start,
           endDate: w.end,
-          weekNotes: { 0: doc.notes?.[w.start] || '' },
+          note: doc.notes?.[w.start] || '',
         })),
     },
     plan,
@@ -122,23 +123,18 @@ export function updateWeek(doc, plan, field, monday, value) {
             name: field === 'names' ? value : '',
             startDate: week.start,
             endDate: week.end,
-            weekNotes: field === 'notes' ? { 0: value } : {},
+            note: field === 'notes' ? value : '',
           },
         ],
       },
       plan,
     );
   }
-  const offset = branchWeeks(b, plan, adapted).findIndex((w) => w.start === monday);
   return projectCalendar(
     {
       ...adapted,
       branches: adapted.branches.map((item) =>
-        item.key !== b.key
-          ? item
-          : field === 'names'
-            ? { ...item, name: value }
-            : { ...item, weekNotes: { ...item.weekNotes, [offset]: value } },
+        item.key !== b.key ? item : field === 'names' ? { ...item, name: value } : { ...item, note: value },
       ),
     },
     plan,
@@ -230,7 +226,7 @@ export function takeTemplate(doc, plan, template) {
           name: template.name,
           startDate,
           endDate,
-          weekNotes: {},
+          note: '',
         },
       ],
     },

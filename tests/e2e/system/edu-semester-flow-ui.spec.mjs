@@ -101,7 +101,7 @@ const nameWeeks = async (pick, fresh = false) => {
         name: `[E2E] Nhánh ${dmy(monday).slice(0, 5)}`,
         startDate: monday,
         endDate: addDays(monday, 4),
-        weekNotes: {},
+        note: '',
       });
     }
   }

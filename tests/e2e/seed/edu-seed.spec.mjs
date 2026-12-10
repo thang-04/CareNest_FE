@@ -168,7 +168,7 @@ async function saveBranchFromTemplates(user, cls) {
         name: t.name,
         startDate: t.startDate,
         endDate: t.endDate,
-        weekNotes: {},
+        note: '',
       })),
     },
     headers: { 'X-Class-Doc-Version': '-1' },

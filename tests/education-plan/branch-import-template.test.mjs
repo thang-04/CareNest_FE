@@ -39,11 +39,10 @@ test('file xuất chỉ ghi một lần chủ đề nhánh hai tuần và giữ 
     ...doc,
     schemaVersion: 2,
     names: { '2098-09-08': 'Hai tuần', '2098-09-15': 'Hai tuần' },
-    notes: { '2098-09-08': 'Ghi chú một', '2098-09-15': 'Ghi chú hai' },
-    branches: [{ key: 'two', themeId: 't1', name: 'Hai tuần', startDate: '2098-09-08', endDate: '2098-09-19', weekNotes: { 0: 'Ghi chú một', 1: 'Ghi chú hai' } }],
+    notes: { '2098-09-08': 'Ghi chú một', '2098-09-15': 'Ghi chú một' },
+    branches: [{ key: 'two', themeId: 't1', name: 'Hai tuần', startDate: '2098-09-08', endDate: '2098-09-19', note: 'Ghi chú một' }],
   };
   const html = docs.branchFile({ ...args, doc: branchDoc }).html;
   assert.equal(html.split('- Nhánh 1: Hai tuần').length - 1, 1);
-  assert.match(html, /Ghi chú một/);
-  assert.match(html, /Ghi chú hai/);
+  assert.equal(html.split('Ghi chú một').length - 1, 1);
 });
