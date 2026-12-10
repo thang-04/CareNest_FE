@@ -135,8 +135,6 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
   return <DataTable columns={columns} rows={lines} rowKey={(line) => line.food.id} />;
 }
 
-const signedQty = (qty) => `${qty > 0 ? '+' : '−'}${fmtQty(Math.abs(qty))}`;
-
 /** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Bản đã chốt có chênh lệch thì ô lệch thêm dòng ▲/▼ → số mới. */
 export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = new Map() }) {
   const { days } = forecast;
@@ -165,7 +163,7 @@ export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = n
             const byDate = Object.fromEntries(line.byDate.map((cell) => [cell.date, cell]));
             const changed = days.some((day) => diffs.has(`${line.food.id}|${day.date}`));
             return (
-              <tr key={line.food.id} className={changed ? 'kb-diff-row' : undefined}>
+              <tr key={line.food.id} className={changed ? 'kb-delta-row' : undefined}>
                 <td className="num">{i + 1}</td>
                 <td>{line.food.name}</td>
                 <td>{line.supplierName || <span className="muted">Chưa gán</span>}</td>
@@ -177,8 +175,11 @@ export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = n
                     <td key={day.date} className="num">
                       {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
                       {d && d.purchaseDiff !== 0 && (
-                        <span className={`kb-diff ${d.purchaseDiff > 0 ? 'kb-diff--up' : 'kb-diff--down'}`}>
-                          {d.purchaseDiff > 0 ? '▲' : '▼'} {signedQty(d.purchaseDiff)} → {fmtQty(d.purchaseNeeded)}
+                        <span
+                          className={`kb-delta ${d.purchaseDiff > 0 ? 'kb-delta--up' : 'kb-delta--down'}`}
+                          title={`Cần ${fmtQty(d.purchaseNeeded)} ${line.food.purchaseUnit} · đã đặt ${fmtQty(d.purchaseOrdered)} ${line.food.purchaseUnit}`}
+                        >
+                          {d.purchaseDiff > 0 ? '▲' : '▼'} {fmtQty(Math.abs(d.purchaseDiff))}
                         </span>
                       )}
                     </td>

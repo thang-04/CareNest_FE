@@ -118,7 +118,7 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
 });
 
 // Lệch 0 không có dấu ▲/▼
-const signedQty = (qty) => (qty === 0 ? fmtQty(0) : `${qty > 0 ? '▲ +' : '▼ −'}${fmtQty(Math.abs(qty))}`);
+const signedQty = (qty) => (qty === 0 ? fmtQty(0) : `${qty > 0 ? '▲' : '▼'} ${fmtQty(Math.abs(qty))}`);
 
 /**
  * Phiếu điều chỉnh đặt hàng (A4): mỗi NCC một trang, chỉ dòng thay đổi sau khi chốt. Lệnh là số phải giao cuối cùng

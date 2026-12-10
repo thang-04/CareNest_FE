@@ -1493,20 +1493,39 @@ tr.kb-dm__group th {
 .kb-return-msg {
   white-space: pre-line;
 }
-/* Chênh lệch bản dự trù đã chốt: dòng phụ trong ô ngày */
-.kb-diff {
-  display: block;
+/* Chênh lệch bản dự trù đã chốt: chip trong ô ngày, vạch trái ở dòng có thay đổi (không tô nền cả dòng để các dòng liền nhau vẫn tách rõ) */
+.kb-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  line-height: 1.6;
+  border-radius: var(--radius-full);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
+  cursor: default;
 }
-.kb-diff--up {
-  color: var(--success-700);
+.kb-delta--up {
+  background: var(--success-50);
+  color: var(--color-success-fg);
 }
-.kb-diff--down {
-  color: var(--danger-700);
+.kb-delta--down {
+  background: var(--danger-50);
+  color: var(--color-danger-fg);
 }
-.kb-diff-bar {
+.kb-delta-row > td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+.kb-delta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.kb-delta-bar__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

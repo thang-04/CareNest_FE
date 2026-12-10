@@ -40,23 +40,25 @@ export function ForecastFreshSection({ forecast, campusName }) {
         <div className="card__title">Hàng tươi cần đặt</div>
       </div>
       {hasDiffs && (
-        <div className="alert alert--warning mb-16 kb-diff-bar" role="status">
-          <span>
-            ⚠ Cân đối đổi sau khi chốt: {summary.foodCount} thực phẩm, {summary.supplierCount} nhà cung cấp cần báo
+        <div className="alert alert--warning mb-16 kb-delta-bar" role="status">
+          <span className="kb-delta-bar__text">
+            Cân đối đổi sau khi chốt: <b>{summary.foodCount}</b> thực phẩm, <b>{summary.supplierCount}</b> nhà cung cấp cần báo
           </span>
-          <label className="row gap-2">
-            <Checkbox checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
-            <span>Chỉ hiện dòng có thay đổi</span>
-          </label>
-          <RowMenu
-            label="In phiếu điều chỉnh"
-            text="In phiếu điều chỉnh"
-            icon={<Printer size={16} aria-hidden />}
-            items={[
-              { label: 'Tất cả nhà cung cấp', onClick: () => setPrintKey('all') },
-              ...groups.map((g) => ({ label: g.name, onClick: () => setPrintKey(g.key) })),
-            ]}
-          />
+          <div className="kb-delta-bar__actions">
+            <label className="row gap-2">
+              <Checkbox checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
+              <span>Chỉ hiện dòng có thay đổi</span>
+            </label>
+            <RowMenu
+              label="In phiếu điều chỉnh"
+              text="In phiếu điều chỉnh"
+              icon={<Printer size={16} aria-hidden />}
+              items={[
+                { label: 'Tất cả nhà cung cấp', onClick: () => setPrintKey('all') },
+                ...groups.map((g) => ({ label: g.name, onClick: () => setPrintKey(g.key) })),
+              ]}
+            />
+          </div>
         </div>
       )}
       {lines.length ? (
