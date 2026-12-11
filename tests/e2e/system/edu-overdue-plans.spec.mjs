@@ -20,12 +20,10 @@ let overdue;
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
   // Chạy lại được: bỏ các lần mở hạn của bộ test (lý do bắt đầu "[E2E]") để tài liệu quay lại quá hạn
-  for (const table of ['edu_semester_packages', 'edu_day_dossiers'])
-    sql(
-      `update ${table} set history = coalesce((select jsonb_agg(e) from jsonb_array_elements(history) e ` +
-        `where not (e->>'action' = 'extend' and e->>'note' like '[E2E]%')), '[]'::jsonb) ` +
-        `where history @> '[{"action":"extend"}]'`,
-    );
+  sql(
+    `delete from edu_plan_events where action = 'EXTEND' and note like '[E2E]%' and document_id in ` +
+      `(select id from edu_plan_documents where doc_type in ('SEMESTER', 'DOSSIER'))`,
+  );
   docs = (await classDocsOf(U.ht, DOCS)).data;
   // EDU-73: bản Nháp quá hạn chỉ ở màn Kế hoạch quá hạn của HT, không ở danh sách chính
   const year = sql(`select id from school_years where status = 'ACTIVE' order by id limit 1`);

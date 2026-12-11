@@ -48,7 +48,7 @@ const logicalRows = (detail) =>
 
 async function availableSlots() {
   // Đọc từ DB: PHT không thấy bản nháp của người khác nên danh sách API thiếu chỗ đã có kế hoạch năm học
-  const occupied = new Set(sql("select school_year_id || ':' || age_group_id from edu_year_plan_docs").split('\n').filter(Boolean));
+  const occupied = new Set(sql("select school_year_id || ':' || age_group_id from edu_year_plans").split('\n').filter(Boolean));
   // Năm đã kết thúc chỉ xem (EDU-89) ⇒ không tạo được kế hoạch
   const closed = new Set(sql("select id::text from school_years where status = 'CLOSED'").split('\n').filter(Boolean));
   // EDU-98: chỉ nhóm tuổi có dữ liệu chương trình của Bộ (nhóm 3–12 tháng của V176 chưa có)
@@ -191,7 +191,8 @@ test.beforeAll(async () => {
 test.afterAll(() => {
   // Chỉ xóa ID do suite tạo, kể cả beforeAll thất bại giữa chừng.
   try {
-    for (const id of ownedPlans.reverse()) sql(`delete from edu_year_plan_docs where id = ${Number(id)} and title like '${marker}%'`);
+    for (const id of ownedPlans.reverse())
+      sql(`delete from edu_plan_documents where id = (select id from edu_year_plans where id = ${Number(id)} and title like '${marker}%')`);
   } finally {
     for (const m of ownedMembers)
       sql(`delete from school_year_age_group_members where school_year_id = ${m.yearId} and age_group_id = ${m.groupId}`);
@@ -462,7 +463,9 @@ test('EDU-06 Tổ trưởng không xem kế hoạch năm học của nhóm tuổ
     // Tiền 25/11/2026: Tổ trưởng chỉ xem kế hoạch năm học của nhóm tuổi mình; nhóm khác không thấy, đọc chi tiết bị 403
     expect(await listOf()).not.toContain(source.id);
     expect((await api(USERS.teacher1, 'GET', `${GOALS}/${source.id}`)).status).toBe(403);
-    sql(`update edu_year_plan_docs set status = 'APPROVED' where id = ${Number(source.id)} and title like '${marker}%'`);
+    sql(
+      `update edu_plan_documents set status = 'APPROVED' where id = (select id from edu_year_plans where id = ${Number(source.id)} and title like '${marker}%')`,
+    );
     expect(await listOf()).not.toContain(source.id);
     expect((await api(USERS.teacher1, 'GET', `${GOALS}/${source.id}`)).status).toBe(403);
   } finally {

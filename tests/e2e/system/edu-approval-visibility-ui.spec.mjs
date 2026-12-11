@@ -26,11 +26,11 @@ test.beforeAll(async () => {
   // BE:EDU-100: đã từng ban hành thì không thêm/xóa nhánh ⇒ bỏ cả bản ban hành cũ do bộ test khác để lại
   if (homeroomClass)
     sql(
-      `delete from edu_plan_documents where doc_type='RELEASE' and source_id in (select id from edu_semester_packages where classroom_id=${homeroomClass.id});` +
-        `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb where classroom_id=${homeroomClass.id};` +
+      `delete from edu_plan_documents where doc_type='RELEASE' and source_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${homeroomClass.id});` +
+        `delete from edu_plan_events where document_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${homeroomClass.id});` +
+        `update edu_plan_documents set status='DRAFT', approvals='[]'::jsonb where doc_type='SEMESTER' and classroom_id=${homeroomClass.id};` +
         // Kế hoạch chủ đề, kế hoạch tuần là thành phần của gói: đưa về Nháp cùng gói
-        `update edu_theme_plan_docs set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id};` +
-        `update edu_week_plan_docs set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
+        `update edu_plan_documents set status='DRAFT' where doc_type in ('THEME', 'WEEK') and status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
     );
 });
 

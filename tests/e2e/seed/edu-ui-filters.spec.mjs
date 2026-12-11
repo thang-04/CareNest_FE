@@ -46,10 +46,10 @@ test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
   const year = Number(sql(`select id from school_years where name='${SEED.schoolYearName}'`));
   ctx.year = sql(
-    `select title || '|' || code from edu_year_plan_docs where school_year_id=${year} and age_group_id=${SEED.ageGroupDbId} and not disabled`,
+    `select p.title || '|' || d.code from edu_year_plans p join edu_plan_documents d on d.id = p.id where p.school_year_id=${year} and p.age_group_id=${SEED.ageGroupDbId} and not p.disabled`,
   ).split('|');
   ctx.team = sql(
-    `select title || '|' || code from edu_team_plan_docs where school_year_id=${year} and age_group_id=${SEED.ageGroupDbId} and not disabled`,
+    `select p.title || '|' || d.code from edu_team_plans p join edu_plan_documents d on d.id = p.id where p.school_year_id=${year} and p.age_group_id=${SEED.ageGroupDbId} and not p.disabled`,
   ).split('|');
   test.skip(!ctx.year[0] || !ctx.team[0], 'Chưa chạy seed');
 });

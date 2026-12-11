@@ -153,8 +153,8 @@ export function deletePlans(teams, years) {
       `delete from edu_plan_documents where team_plan_id in (${teams});` +
       `delete from edu_branches where team_plan_id in (${teams});` +
       `delete from edu_team_review_items where team_plan_id in (${teams}) or source_plan_id in (${years});` +
-      `delete from edu_team_plan_docs where id in (${teams});` +
-      `delete from edu_year_plan_docs where id in (${years});` +
+      `delete from edu_plan_documents where id in (${teams});` +
+      `delete from edu_plan_documents where id in (${years});` +
       `commit;`,
   );
 }
@@ -162,10 +162,10 @@ export function deletePlans(teams, years) {
 /** Xóa dữ liệu bộ test để lại (chỉ kế hoạch có tiêu đề [E2E] và phân công có ngày đánh dấu). */
 export function cleanup() {
   const { year, ageGroup } = ids();
-  const years = `select id from edu_year_plan_docs where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup}`;
+  const years = `select id from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup}`;
   // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
   const teams =
-    `select id from edu_team_plan_docs where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${years})) ` +
+    `select id from edu_team_plans where (title like '${E2E.titlePrefix}%' or year_plan_id in (${years})) ` +
     `and school_year_id = ${year} and age_group_id = ${ageGroup}`;
   deletePlans(teams, years);
   sql(

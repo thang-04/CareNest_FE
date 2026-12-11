@@ -33,8 +33,8 @@ const planAct = async (user, id, call, body = {}) => {
 /** Xóa mọi dữ liệu kế hoạch giáo dục của năm học/nhóm tuổi seed (kể cả tài liệu lớp và kết quả đánh giá theo giáo án). */
 const wipeSeed = (yearId, ageGroupId) =>
   deletePlans(
-    `select id from edu_team_plan_docs where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
-    `select id from edu_year_plan_docs where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
+    `select id from edu_team_plans where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
+    `select id from edu_year_plans where school_year_id=${yearId} and age_group_id=${ageGroupId}`,
   );
 
 test.beforeAll(async () => {
@@ -49,9 +49,7 @@ test.beforeAll(async () => {
 
 test('SEED-01 dọn dữ liệu cũ của năm học/nhóm tuổi seed', async () => {
   wipeSeed(ctx.yearId, ctx.ageGroupId);
-  expect(Number(sql(`select count(*) from edu_year_plan_docs where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId}`))).toBe(
-    0,
-  );
+  expect(Number(sql(`select count(*) from edu_year_plans where school_year_id=${ctx.yearId} and age_group_id=${ctx.ageGroupId}`))).toBe(0);
 });
 
 test('SEED-02 PHT lập kế hoạch năm học từ Chương trình GDMN của Bộ (EDU-28, EDU-55); GV không lập được (EDU-02)', async () => {
