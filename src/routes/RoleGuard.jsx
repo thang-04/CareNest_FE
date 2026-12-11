@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageReadOnlyContext, READ_ONLY_REASON } from '@/contexts/PageReadOnlyContext';
 import { StandaloneStatus } from '@/components/ui/StandaloneStatus';
@@ -12,7 +12,10 @@ const DEFAULT_DESCRIPTION = 'Chức năng này chỉ dành cho Phó hiệu trư�
 /** Renders children only for allowed roles, or when `allow(user)` says so (permission-driven pages). */
 export function RoleGuard({ roles = [], allow, children, description = DEFAULT_DESCRIPTION }) {
   const { user } = useAuth();
+  const location = useLocation();
   if (allow ? allow(user) : roles.includes(user.role)) return children;
+  // Vừa đổi sang tài khoản khác mà trang người trước để lại không thuộc quyền ⇒ về trang chủ, không báo 403
+  if (location.state?.accountSwitched) return <Navigate to="/" replace />;
   return <AccessDenied title="Bạn không có quyền truy cập chức năng này" description={description} />;
 }
 

@@ -15,7 +15,7 @@ import {
 } from '@/services/authService';
 import { TakeoverConfirmModal } from '@/components/auth/TakeoverConfirmModal';
 import { ROLE_LABELS } from '@/models/User';
-import { returnPath } from '@/routes/ProtectedRoute';
+import { loginTarget } from '@/routes/loginTarget';
 
 import { setPasswordChallenge } from '@/services/authChallengeStore';
 import { loginErrorText, loginLockSeconds } from '@/utils/auth/loginErrorText';
@@ -109,7 +109,8 @@ export default function LoginPage() {
   const welcome = (user) => {
     setRememberedLogin(form.email.trim(), form.remember);
     toast.success(`Xin chào ${user.fullName}`, 'Đăng nhập thành công');
-    navigate(returnPath(location.state?.from), { replace: true });
+    const { to, state } = loginTarget(location.state, user);
+    navigate(to, { replace: true, state });
   };
 
   const submit = async (event) => {
