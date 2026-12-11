@@ -113,7 +113,7 @@ for (const [kind, path, label] of [
   ['semester', '/education/theme-plans', 'Học kỳ 1'],
   ['dossier', '/education/day-plans', 'Chủ đề 1'],
 ]) {
-  test(`UI-F03 ${path} (PHT): lọc Nhóm tuổi → Lớp, lớp không có bản ban hành ⇒ rỗng; "Xem cả bản cũ"`, async ({ page }) => {
+  test(`UI-F03 ${path} (PHT): lọc Nhóm tuổi → Lớp, lớp không có bản ban hành ⇒ rỗng; Phiên bản Tất cả / Bản cũ`, async ({ page }) => {
     const errors = [];
     await open(page, U.vp, path, errors);
     // Lớp Chồi 1 có bản đã ban hành; Lớp Chồi 2 HK1 đang Chờ duyệt ⇒ không nằm trong danh sách (EDU-73 (2))
@@ -145,9 +145,16 @@ for (const [kind, path, label] of [
     }
     await age.selectOption({ label: 'Tất cả' });
     await cls.selectOption({ label: 'Tất cả' });
-    await page.getByText('Xem cả bản cũ').click();
+    // Ô Phiên bản (Tiền 10/12/2026, thay nút "Xem cả bản cũ"): mặc định Hiện hành; Tất cả gồm cả bản đã thay thế
+    const version = page.getByLabel('Phiên bản', { exact: true });
+    await expect(version).toHaveValue(/./);
+    await version.selectOption({ label: 'Tất cả' });
     await settle(page);
     expect((await rowsText(page)).some((r) => r.includes('Lớp Chồi 1'))).toBe(true);
+    // Seed chưa có kế hoạch tổ bị thay ⇒ Bản cũ rỗng, không lỗi
+    await version.selectOption({ label: 'Bản cũ' });
+    await settle(page);
+    await expect(page.locator('main').getByText(/^Chưa có kế hoạch giáo dục/)).toBeVisible();
     expect(errors).toEqual([]);
     test.info().annotations.push({ type: 'kind', description: kind });
   });
