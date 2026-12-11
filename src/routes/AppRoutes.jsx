@@ -8,7 +8,7 @@ import { ProtectedRoute, GuestRoute } from './ProtectedRoute';
 import { AppSplash } from '@/components/ui/AppSplash';
 import { ROLES } from '@/models/User';
 import { PERMISSIONS } from '@/models/bePermissions';
-import { hasBePermission } from '@/utils/bePermissions';
+import { canOpenPermissionRoute } from '@/utils/bePermissions';
 import HomePage from '@/pages/HomePage';
 import { legacyStatisticsTarget } from '@/utils/menu-planning/menuStatistics';
 import ComingSoonPage from '@/pages/ComingSoonPage';
@@ -235,9 +235,9 @@ const only = (roles, page) => (
     {page}
   </RoleGuard>
 );
-/** Route thuộc ba phân hệ nghiệp vụ: BE cấp quyền hiệu lực; mock vẫn dùng dữ liệu demo hiện có. */
+/** Route theo mã quyền BE; bản demo xét vai trò BE cấp mặc định (canOpenPermissionRoute). */
 const permit = (codes, page) => (
-  <RoleGuard allow={(user) => hasBePermission(user, ...codes)} description={DENIED}>
+  <RoleGuard allow={(user) => canOpenPermissionRoute(user, ...codes)} description={DENIED}>
     {page}
   </RoleGuard>
 );
