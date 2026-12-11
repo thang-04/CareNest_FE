@@ -68,9 +68,11 @@ test('ST-005-11 PHT không vào được màn quá hạn và API mở hạn bị
 });
 
 test('ST-005-12 bản đã ban hành bị khóa từ ngày bắt đầu: HT gọi mở hạn bị từ chối', async () => {
-  const locked = docs.semesterPackages.find((p) => p.status === 'APPROVED' && p.timeLocked);
+  // HT đọc bản đã ban hành (G94-442): không có timeLocked/canExtend ⇒ chọn gói đã ban hành đã tới ngày bắt đầu học kỳ
+  const today = new Date().toISOString().slice(0, 10);
+  const locked = docs.semesterPackages.find((p) => p.status === 'APPROVED' && p.deadline && p.deadline <= today);
   test.skip(!locked, 'Không có kế hoạch giáo dục chủ đề đã ban hành bị khóa');
-  expect(locked.canExtend).toBe(false);
+  expect(locked.canExtend).toBeFalsy();
   const res = await api(U.ht, 'POST', `${DOCS}/semester/${locked.id}/actions`, {
     body: { action: 'extend', note: '[E2E] mở bản đã ban hành', deadline: isoPlus(3) },
     headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Class-Doc-Version': String(locked.version) },

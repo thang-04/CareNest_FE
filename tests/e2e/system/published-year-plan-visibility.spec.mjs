@@ -12,7 +12,7 @@ import {
   yearPlanBody,
   devPassword,
 } from '../support/realBe.mjs';
-import { login, spaGo } from '../support/ui.mjs';
+import { login, pickYear, spaGo } from '../support/ui.mjs';
 
 test.describe.configure({ mode: 'serial' });
 let annual;
@@ -46,7 +46,14 @@ test('EDU-60: Keycloak chặn năm nháp và cho tổ trưởng đọc sau ban h
     const friday = new Date(monday);
     friday.setUTCDate(friday.getUTCDate() + 11);
     const day = (d) => d.toISOString().slice(0, 10);
-    body.themes.push({ ...body.themes[0], key: `t${i + 1}`, name: `Chủ đề E2E ${i + 1}`, abbr: `CD${i + 1}`, startDate: day(monday), endDate: day(friday) });
+    body.themes.push({
+      ...body.themes[0],
+      key: `t${i + 1}`,
+      name: `Chủ đề E2E ${i + 1}`,
+      abbr: `CD${i + 1}`,
+      startDate: day(monday),
+      endDate: day(friday),
+    });
   }
   body.domains[0].rows[0].contents[0].themeKeys = [];
   // Gửi duyệt cần mục tiêu nằm trong một nhóm kết quả mong đợi
@@ -71,20 +78,16 @@ test('EDU-60: Keycloak chặn năm nháp và cho tổ trưởng đọc sau ban h
 });
 
 test('TEAM: tick qua trình duyệt, lưu server và mở lại giữ liên kết', async ({ page }) => {
-  const body = await yearPlanBody(`${E2E.titlePrefix} 013 browser save`);
-  body.planLevel = 'TEAM';
-  body.curriculumSourcePlanId = annual.id;
-  delete body.domains;
-  delete body.themes;
-  delete body.breaks;
-  const session = newSession();
-  const created = await api(USERS.teacher1, 'POST', goals, { body, headers: editHeaders(session, 0) });
-  expect(created.status).toBe(201);
-  team = created.data;
-  expect(
-    (await api(USERS.teacher1, 'POST', `${goals}/${team.id}/finish-editing`, { headers: editHeaders(session, team.revision) })).status,
-  ).toBe(200);
+  // EDU-72: không lập kế hoạch tổ bằng tay; ban hành kế hoạch năm học tự tạo bản tổ Nháp gắn nguồn năm đó
+  const autoId = sql(
+    `select p.id from edu_team_plans p join edu_plan_documents d on d.id = p.id where p.year_plan_id = ${Number(annual.id)} and d.status = 'DRAFT' and not p.disabled`,
+  );
+  expect(autoId, 'bản tổ Nháp tự tạo khi ban hành kế hoạch năm học').toMatch(/^\d+$/);
+  team = (await api(USERS.teacher1, 'GET', `${goals}/${autoId}`)).data;
   await login(page, USERS.teacher1);
+  // Trang chi tiết theo năm học đang chọn trên header: chọn năm của bộ test trước
+  await spaGo(page, '/education/goals');
+  await pickYear(page, E2E.schoolYear);
   await spaGo(page, `/education/goals/${team.id}/edit`);
   const tick = page.locator('.ga-curriculum-fixed .ga-theme-tick').first();
   await expect(tick).toBeEnabled();
@@ -99,17 +102,18 @@ test('TEAM: tick qua trình duyệt, lưu server và mở lại giữ liên kế
     .toBe(1);
   await page.reload();
   await expect(page.locator('.ga-curriculum-fixed .ga-theme-tick').first()).toHaveAttribute('aria-pressed', 'true');
-  const select = page.locator('.ga-theme-goal-preview select');
-  await expect(select).toHaveCount(1);
+  // Bản tổ kế thừa đủ chủ đề của kế hoạch năm học (EDU-72) ⇒ mỗi chủ đề một ô xem MT; dùng ô của chủ đề đầu
+  const preview = page.locator('.ga-theme-goal-preview').first();
+  const select = preview.locator('select');
   await select.selectOption({ label: 'Trẻ tự phục vụ (E2E)' });
-  const detail = page.locator('.ga-theme-goal-preview [role=status]');
+  const detail = preview.locator('[role=status]');
   await expect(detail).toContainText('Trẻ tự phục vụ (E2E)');
   await expect(detail).toContainText('Tự cất đồ dùng (E2E)');
   await expect(page.locator('.ga-theme-edit-fixed').first()).toContainText('Nhánh kế thừa E2E 013');
-  await expect(page.locator('.ga-theme-edit-fixed input, .ga-theme-edit-fixed textarea, .ga-theme-edit-fixed button')).toHaveCount(0);
-  const colors = await page
-    .locator('.ga-theme-edit-fixed th, .ga-theme-edit-fixed td')
-    .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
+  // Tổ trưởng thêm/sửa chủ đề nhánh ở bản tổ Nháp (ô .ga-branch-template-cell); phần kế thừa từ năm học cố định, nền xám
+  const inherited = '.ga-theme-edit-fixed td:not(.ga-branch-template-cell)';
+  await expect(page.locator(`${inherited} input, ${inherited} textarea, ${inherited} button`)).toHaveCount(0);
+  const colors = await page.locator(inherited).evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
   expect(new Set(colors).size).toBe(1);
   expect(colors[0]).not.toBe('rgb(255, 255, 255)');
 });
