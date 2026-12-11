@@ -336,7 +336,8 @@ export function AppRoutes() {
             <Route path="years/:id/setup" element={only([R.PRINCIPAL], <SchoolYearSetupPage />)} />
             <Route path="years/:id/setup/:step" element={only([R.PRINCIPAL], <SchoolYearSetupPage />)} />
             <Route path="years/:id/edit" element={only([R.PRINCIPAL], <SchoolYearFormPage />)} />
-            <Route path="classes" element={only([R.PRINCIPAL, R.VICE_PRINCIPAL, ...CLASS_STAFF], <AgeGroupsClassesPage />)} />
+            {/* Như menu và BE: chỉ HT, PHT xem cấu hình lớp toàn trường; GV, Tổ trưởng xem lớp mình ở các màn theo lớp */}
+            <Route path="classes" element={only([R.PRINCIPAL, R.VICE_PRINCIPAL], <AgeGroupsClassesPage />)} />
             <Route path="rooms" element={only([R.PRINCIPAL, R.VICE_PRINCIPAL], <RoomListPage />)} />
             <Route path="staff" element={only([R.PRINCIPAL, R.VICE_PRINCIPAL, R.ADMIN], <StaffAccountsPage />)} />
             <Route path="placement" element={only([R.PRINCIPAL, R.VICE_PRINCIPAL], <YearPlacementPage />)} />
