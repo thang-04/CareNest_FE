@@ -461,7 +461,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     const key = crypto.randomUUID();
     try {
       // Giữ tên đã gõ cho tuần này khi chọn/đổi ngày (Tiền 11/11/2026: đổi ngày không làm mất tên nhánh)
-      const branch = { key, themeId: row.theme.id, sourceTemplateId: null, name: draft.names?.[row.start] || '', ...next, weekNotes: {} };
+      const branch = { key, themeId: row.theme.id, sourceTemplateId: null, name: draft.names?.[row.start] || '', ...next, note: '' };
       const mapped = resizeBranch({ ...draft, branches: [...draft.branches, branch] }, yearPlan, key, next.startDate, next.endDate);
       const issue = calendarDurationIssue(mapped, yearPlan);
       if (issue) return toast(issue, 'warn');
@@ -813,17 +813,12 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                         </td>
                         <td className={rowEditable && branch ? 'ga-cell-editable' : lockedCell}>
                           {branch ? (
-                            branchWeeks(branch, yearPlan, draft).map((week, _, weeks) => (
-                              <div key={week.start}>
-                                {weeks.length > 1 && <span className="ga-goal-table__pad text-xs muted">Tuần {week.no}</span>}
-                                <Cell
-                                  editable={rowEditable}
-                                  value={draft.notes?.[week.start]}
-                                  label={`Ghi chú tuần ${week.no}`}
-                                  onChange={(value) => set('notes', week.start, value)}
-                                />
-                              </div>
-                            ))
+                            <Cell
+                              editable={rowEditable}
+                              value={branch.note}
+                              label={`Ghi chú chủ đề nhánh tuần ${r.no}`}
+                              onChange={(value) => set('notes', r.start, value)}
+                            />
                           ) : (
                             <Cell editable={false} value="" label="Ghi chú" />
                           )}

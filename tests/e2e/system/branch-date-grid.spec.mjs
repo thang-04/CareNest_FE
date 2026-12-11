@@ -48,7 +48,7 @@ test('ST-BRANCH-18 đổi nhánh thành hai tuần, gộp bảng và báo trùng
         name: '[E2E] Nhánh mở rộng',
         startDate: start,
         endDate: addDays(start, 4),
-        weekNotes: {},
+        note: '',
       },
       {
         key: 'e2e-other',
@@ -56,7 +56,7 @@ test('ST-BRANCH-18 đổi nhánh thành hai tuần, gộp bảng và báo trùng
         name: '[E2E] Nhánh khác',
         startDate: addDays(start, 14),
         endDate: addDays(start, 18),
-        weekNotes: {},
+        note: '',
       },
     ],
   };

@@ -33,9 +33,7 @@ const listOf = (user) => {
   return `${DOCS}?view=REVIEW`;
 };
 const packageOf = async (user, no) =>
-  (await classDocsOf(user, listOf(user))).data.semesterPackages.find(
-    (p) => String(p.classId) === String(cls.id) && p.semesterNo === no,
-  );
+  (await classDocsOf(user, listOf(user))).data.semesterPackages.find((p) => String(p.classId) === String(cls.id) && p.semesterNo === no);
 // Spec 004: kế hoạch giáo dục chủ đề phải đủ kế hoạch chủ đề, kế hoạch tuần mới gửi được ⇒ soạn nhanh phần còn thiếu qua API (trừ tên nhánh)
 const fillPackage = async (no) => {
   const pkg = await packageOf(U.tl, no);
@@ -101,7 +99,7 @@ const nameWeeks = async (pick, fresh = false) => {
         name: `[E2E] Nhánh ${dmy(monday).slice(0, 5)}`,
         startDate: monday,
         endDate: addDays(monday, 4),
-        weekNotes: {},
+        note: '',
       });
     }
   }
@@ -123,8 +121,8 @@ test.beforeAll(async () => {
   test.skip(!branch, 'Lớp chưa có lịch chủ đề nhánh');
   // Chạy lại được: đưa hai kế hoạch giáo dục chủ đề về Nháp, bỏ lần gửi/mở hạn của lần chạy trước (dữ liệu dev do bộ test tạo)
   sql(
-    `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
-      `where classroom_id=${cls.id}`,
+    `delete from edu_plan_events where document_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${cls.id});` +
+      `update edu_plan_documents set status='DRAFT', approvals='[]'::jsonb where doc_type='SEMESTER' and classroom_id=${cls.id}`,
   );
   // Đặt tên mọi tuần học của chủ đề bắt đầu ở HK2 (nhánh 1 tuần), chừa đúng một tuần trống để giao diện nhập tên trước khi
   // chọn ngày. Chủ đề HK1 giữ nguyên: gói HK1 đã qua ngày bắt đầu nên khóa, chỉ sửa được sau khi PHT mở khóa (ST-003-08).
@@ -216,7 +214,14 @@ test('ST-004-02 gói thiếu phần thì chưa gửi được và liệt kê m�
     );
     const pick = { cardId: '[E2E] phủ MT năm', goalIds, text: '[E2E] Hoạt động phủ MT' };
     const put = await api(U.tl, 'PUT', `${DOCS}/week/${week.id}`, {
-      body: { ...content, picks: Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`hoc.${i}`, [pick]])) },
+      // Thêm thẻ phủ MT vào các thẻ sẵn có của tuần (ghi đè sẽ làm mất MT tuần đó đang dạy)
+      body: {
+        ...content,
+        picks: {
+          ...(week.picks || {}),
+          ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`hoc.${i}`, [...(week.picks?.[`hoc.${i}`] || []), pick]])),
+        },
+      },
       headers: { 'X-Class-Doc-Version': String(week.version), 'X-Dossier-Version': String(pkg.version) },
     });
     expect(put.status, put.desc).toBe(200);
@@ -282,15 +287,20 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
     await expect(page.getByRole('tabpanel').locator('textarea:not([disabled])').first()).toBeVisible();
   } else await expect(weekCard.locator('textarea:not([disabled]), input:not([disabled])')).toHaveCount(0);
   // EDU-112 (Tiền 29/11/2026): ô chọn Tuần thay bằng hàng nút "Chuyển tuần"; tuần đang mở đánh dấu aria-current
-  await expect(page.getByRole('navigation', { name: 'Chuyển tuần' }).locator('[aria-current="true"]')).toContainText('Đang mở');
+  // Tiền 07/12/2026: nút tuần không ghi chữ trạng thái; tuần đang mở chỉ nêu trong aria-label
+  await expect(page.getByRole('navigation', { name: 'Chuyển tuần' }).locator('[aria-current="true"]')).toHaveAttribute(
+    'aria-label',
+    /đang mở/,
+  );
   await expect(page.getByText(dmy(week.weekStart)).first()).toBeVisible();
 });
 
 test('ST-004-05 menu tách Kế hoạch giáo dục chủ đề và Kế hoạch giáo dục ngày; đường dẫn cũ chuyển hướng', async ({ page }) => {
   await login(page, U.tl);
   await spaGo(page, '/');
-  await expect(page.getByRole('link', { name: 'Kế hoạch giáo dục chủ đề' }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Kế hoạch giáo dục ngày' }).first()).toBeVisible();
+  // Tên mục menu rút gọn (menuConfig: nhóm "Kế hoạch giáo dục" đứng trước trong breadcrumb)
+  await expect(page.getByRole('link', { name: 'Kế hoạch chủ đề', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Kế hoạch ngày', exact: true }).first()).toBeVisible();
   await spaGo(page, `/education/class/${cls.id}/semesters/2`);
   await page.waitForURL((u) => u.pathname === `/education/theme-plans/${cls.id}` && u.search === '?hk=2');
 });

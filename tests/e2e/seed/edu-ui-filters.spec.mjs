@@ -45,8 +45,12 @@ const rowsText = (page) => page.locator('main table tbody tr').allInnerTexts();
 test.beforeAll(async () => {
   test.skip(!(await beReachable()), 'BE thật không chạy');
   const year = Number(sql(`select id from school_years where name='${SEED.schoolYearName}'`));
-  ctx.year = sql(`select title || '|' || code from edu_year_plans where school_year_id=${year} and age_group_id=${SEED.ageGroupDbId} and not disabled`).split('|');
-  ctx.team = sql(`select title || '|' || code from edu_team_plans where school_year_id=${year} and age_group_id=${SEED.ageGroupDbId} and not disabled`).split('|');
+  ctx.year = sql(
+    `select p.title || '|' || d.code from edu_year_plans p join edu_plan_documents d on d.id = p.id where p.school_year_id=${year} and p.age_group_id=${SEED.ageGroupDbId} and not p.disabled`,
+  ).split('|');
+  ctx.team = sql(
+    `select p.title || '|' || d.code from edu_team_plans p join edu_plan_documents d on d.id = p.id where p.school_year_id=${year} and p.age_group_id=${SEED.ageGroupDbId} and not p.disabled`,
+  ).split('|');
   test.skip(!ctx.year[0] || !ctx.team[0], 'Chưa chạy seed');
 });
 
@@ -54,7 +58,9 @@ for (const [name, path, plan] of [
   ['kế hoạch năm học', '/education/school-year-plans', 'year'],
   ['kế hoạch tổ', '/education/goals', 'team'],
 ]) {
-  test(`UI-F01 ${name}: tìm theo tên, mã, chữ thường; không khớp ⇒ "Không có kết quả phù hợp" + Đặt lại bộ lọc; lọc nhóm tuổi`, async ({ page }) => {
+  test(`UI-F01 ${name}: tìm theo tên, mã, chữ thường; không khớp ⇒ "Không có kết quả phù hợp" + Đặt lại bộ lọc; lọc nhóm tuổi`, async ({
+    page,
+  }) => {
     const errors = [];
     const [title, code] = ctx[plan];
     await open(page, U.vp, path, errors);
@@ -92,7 +98,9 @@ for (const [name, path, plan] of [
   });
 }
 
-test('UI-F02 Tổ trưởng/GV: danh sách kế hoạch năm/tổ không có ô tìm, ô lọc (1–2 kế hoạch mỗi năm); thấy bản đã ban hành', async ({ page }) => {
+test('UI-F02 Tổ trưởng/GV: danh sách kế hoạch năm/tổ không có ô tìm, ô lọc (1–2 kế hoạch mỗi năm); thấy bản đã ban hành', async ({
+  page,
+}) => {
   const errors = [];
   await open(page, U.gv2, '/education/goals', errors);
   await expect(page.locator('form[role="search"]')).toHaveCount(0);
@@ -105,7 +113,7 @@ for (const [kind, path, label] of [
   ['semester', '/education/theme-plans', 'Học kỳ 1'],
   ['dossier', '/education/day-plans', 'Chủ đề 1'],
 ]) {
-  test(`UI-F03 ${path} (PHT): lọc Nhóm tuổi → Lớp, lớp không có bản ban hành ⇒ rỗng; "Xem cả bản cũ"`, async ({ page }) => {
+  test(`UI-F03 ${path} (PHT): lọc Nhóm tuổi → Lớp, lớp không có bản ban hành ⇒ rỗng; Phiên bản Tất cả / Bản cũ`, async ({ page }) => {
     const errors = [];
     await open(page, U.vp, path, errors);
     // Lớp Chồi 1 có bản đã ban hành; Lớp Chồi 2 HK1 đang Chờ duyệt ⇒ không nằm trong danh sách (EDU-73 (2))
@@ -137,9 +145,16 @@ for (const [kind, path, label] of [
     }
     await age.selectOption({ label: 'Tất cả' });
     await cls.selectOption({ label: 'Tất cả' });
-    await page.getByText('Xem cả bản cũ').click();
+    // Ô Phiên bản (Tiền 10/12/2026, thay nút "Xem cả bản cũ"): mặc định Hiện hành; Tất cả gồm cả bản đã thay thế
+    const version = page.getByLabel('Phiên bản', { exact: true });
+    await expect(version).toHaveValue(/./);
+    await version.selectOption({ label: 'Tất cả' });
     await settle(page);
     expect((await rowsText(page)).some((r) => r.includes('Lớp Chồi 1'))).toBe(true);
+    // Seed chưa có kế hoạch tổ bị thay ⇒ Bản cũ rỗng, không lỗi
+    await version.selectOption({ label: 'Bản cũ' });
+    await settle(page);
+    await expect(page.locator('main').getByText(/^Chưa có kế hoạch giáo dục/)).toBeVisible();
     expect(errors).toEqual([]);
     test.info().annotations.push({ type: 'kind', description: kind });
   });
@@ -172,7 +187,14 @@ test('UI-F06 Quét mọi ô lọc của các trang (PHT, HT, GV): mỗi lựa ch
   test.setTimeout(600_000);
   const errors = [];
   const pages = {
-    [U.vp]: ['/education/school-year-plans', '/education/goals', '/education/theme-plans', '/education/day-plans', '/education/plan-reviews', '/education/resources'],
+    [U.vp]: [
+      '/education/school-year-plans',
+      '/education/goals',
+      '/education/theme-plans',
+      '/education/day-plans',
+      '/education/plan-reviews',
+      '/education/resources',
+    ],
     [U.ht]: ['/education/school-year-plans', '/education/theme-plans', '/education/overdue', '/education/plan-reviews'],
     [U.tl]: ['/education/goals', '/education/theme-plans', '/education/day-plans', '/education/branches', '/education/resources'],
   };
@@ -180,7 +202,11 @@ test('UI-F06 Quét mọi ô lọc của các trang (PHT, HT, GV): mỗi lựa ch
   let where = '';
   for (const [user, paths] of Object.entries(pages)) {
     // Mỗi người một context: phiên đăng nhập trước không chuyển hướng khỏi trang đăng nhập
-    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, locale: 'vi-VN', viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      locale: 'vi-VN',
+      viewport: { width: 1440, height: 900 },
+    });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(`${where} · JS: ${e.message}`));
     page.on('response', (r) => r.url().includes('/api/') && r.status() >= 500 && errors.push(`${where} · API ${r.status()} ${r.url()}`));
@@ -191,7 +217,14 @@ test('UI-F06 Quét mọi ô lọc của các trang (PHT, HT, GV): mỗi lựa ch
       await settle(page);
       for (let i = 0; i < (await page.locator(FILTERS).count()); i++) {
         const select = () => page.locator(FILTERS).nth(i);
-        const values = await select().locator('option').evaluateAll((os) => os.filter((o) => !o.disabled).map((o) => o.value).slice(0, 8));
+        const values = await select()
+          .locator('option')
+          .evaluateAll((os) =>
+            os
+              .filter((o) => !o.disabled)
+              .map((o) => o.value)
+              .slice(0, 8),
+          );
         for (const v of values) {
           if (i >= (await page.locator(FILTERS).count())) break;
           where = `${user} ${path} ô ${i + 1}=${v}`;

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, USERS, beReachable, editHeaders, newSession } from '../support/realBe.mjs';
+import { api, USERS, beReachable, editHeaders, newSession, sql } from '../support/realBe.mjs';
 import { login, pickYear, saveStatus } from '../support/ui.mjs';
 
 test.setTimeout(120_000);
@@ -45,9 +45,15 @@ test('EDU-48 xóa cả nhánh, lưu/mở lại BE thật và Lĩnh vực ellipsi
     const goals = await api(USERS.vp, 'GET', `/education-plans/curriculum/goals?ageGroupId=${group.id}`);
     if (goals.status === 200 && goals.data.length) withCurriculum.add(group.id);
   }
+  // Nhóm tuổi phải được cấu hình cho năm học (school_year_age_group_members), không thì BE từ chối
+  const configured = new Set(
+    sql("select school_year_id || ':' || age_group_id from school_year_age_group_members").split(/\r?\n/).filter(Boolean),
+  );
   const slot = config.schoolYears.flatMap((year) =>
     config.ageGroups
-      .filter((group) => withCurriculum.has(group.id) && !occupied.has(`${year.id}:${group.id}`))
+      .filter(
+        (group) => withCurriculum.has(group.id) && configured.has(`${year.id}:${group.id}`) && !occupied.has(`${year.id}:${group.id}`),
+      )
       .map((group) => ({ year, group })),
   )[0];
   expect(slot, 'Cần một cặp năm/nhóm trống; không xóa dữ liệu có sẵn để lấy chỗ').toBeTruthy();
@@ -109,8 +115,7 @@ test('EDU-48 xóa cả nhánh, lưu/mở lại BE thật và Lĩnh vực ellipsi
   const dialog = page.getByRole('dialog', { name: 'Xóa lĩnh vực con', exact: true });
   await expect(dialog).toContainText('Lĩnh vực con 1 "Nhánh cần xóa"');
   // Kế hoạch năm học không giữ dấu tích chủ đề (BE bỏ themeKeys) ⇒ chỉ đếm nhóm, mục tiêu, nội dung
-  for (const label of ['2 nhóm kết quả mong đợi', '3 mục tiêu', '4 nội dung'])
-    await expect(dialog).toContainText(label);
+  for (const label of ['2 nhóm kết quả mong đợi', '3 mục tiêu', '4 nội dung']) await expect(dialog).toContainText(label);
   await dialog.getByRole('button', { name: 'Quay lại', exact: true }).click();
   expect((await read()).domains).toEqual(before.domains);
   await expect(remove).toBeVisible();

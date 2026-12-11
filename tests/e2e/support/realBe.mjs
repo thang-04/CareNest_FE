@@ -78,8 +78,7 @@ export const editHeaders = (session, revision) => ({
 });
 export const newSession = () => randomUUID();
 
-const ACTIVE_LEADER =
-  `s.staff_role = 'AGE_GROUP_TEAM_LEADER' and s.valid_from <= current_date and (s.valid_to is null or s.valid_to >= current_date)`;
+const ACTIVE_LEADER = `s.staff_role = 'AGE_GROUP_TEAM_LEADER' and s.valid_from <= current_date and (s.valid_to is null or s.valid_to >= current_date)`;
 
 /** Tài khoản Tổ trưởng đang phân công của nhóm tuổi trong năm học (phân công đổi theo dữ liệu dev); không có ⇒ ''. */
 export const teamLeaderOf = (ageGroupId, schoolYearId) =>
@@ -141,28 +140,21 @@ export const ids = () => {
 };
 
 /**
- * Xóa tài liệu lớp và kế hoạch tổ/năm theo danh sách id (SQL con). Tài liệu lớp tách bảng theo loại (V233–V239):
- * lịch nhánh, gói học kỳ, kế hoạch chủ đề, kế hoạch tuần, hồ sơ chủ đề, giáo án ngày, bản ban hành.
+ * Xóa tài liệu lớp và kế hoạch tổ/năm theo danh sách id (SQL con). Từ V264–V268 mọi hồ sơ là dòng edu_plan_documents
+ * (xóa dòng thì bảng nội dung, lịch sử đi theo); bản ban hành (RELEASE) xóa trước vì cần hồ sơ gốc.
  */
 export function deletePlans(teams, years) {
-  const days = `select id from edu_day_plans where team_plan_id in (${teams})`;
+  const docs = `select id from edu_plan_documents where team_plan_id in (${teams})`;
   sql(
     `begin;` +
-      `delete from edu_resource_attachments where day_plan_id in (${days});` +
-      `delete from edu_week_resource_attachments where day_plan_id in (${days});` +
-      `delete from daily_activity_results where week_plan_id in (select id from edu_week_plans where team_plan_id in (${teams}));` +
-      `delete from edu_class_doc_releases where semester_package_id in (select id from edu_semester_packages where team_plan_id in (${teams})) ` +
-      `or day_dossier_id in (select id from edu_day_dossiers where team_plan_id in (${teams}));` +
-      `delete from edu_day_plans where team_plan_id in (${teams});` +
-      `delete from edu_day_dossiers where team_plan_id in (${teams});` +
-      `delete from edu_week_plans where team_plan_id in (${teams});` +
-      `update edu_theme_plans set semester_package_id = null, source_doc_id = null where team_plan_id in (${teams});` +
-      `delete from edu_theme_plans where team_plan_id in (${teams});` +
-      `delete from edu_semester_packages where team_plan_id in (${teams});` +
-      `delete from edu_branch_calendars where team_plan_id in (${teams});` +
+      `delete from edu_resource_attachments where day_plan_id in (${docs});` +
+      `delete from daily_activity_results where week_plan_id in (${docs});` +
+      `delete from edu_plan_documents where doc_type = 'RELEASE' and team_plan_id in (${teams});` +
+      `delete from edu_plan_documents where team_plan_id in (${teams});` +
+      `delete from edu_branches where team_plan_id in (${teams});` +
       `delete from edu_team_review_items where team_plan_id in (${teams}) or source_plan_id in (${years});` +
-      `delete from edu_team_plans where id in (${teams});` +
-      `delete from edu_year_plans where id in (${years});` +
+      `delete from edu_plan_documents where id in (${teams});` +
+      `delete from edu_plan_documents where id in (${years});` +
       `commit;`,
   );
 }
@@ -173,7 +165,7 @@ export function cleanup() {
   const years = `select id from edu_year_plans where title like '${E2E.titlePrefix}%' and school_year_id = ${year} and age_group_id = ${ageGroup}`;
   // Ban hành kế hoạch năm tự sinh bản tổ (không mang tiền tố [E2E]) trỏ về bản năm nguồn
   const teams =
-    `select id from edu_team_plans where (title like '${E2E.titlePrefix}%' or curriculum_source_plan_id in (${years})) ` +
+    `select id from edu_team_plans where (title like '${E2E.titlePrefix}%' or year_plan_id in (${years})) ` +
     `and school_year_id = ${year} and age_group_id = ${ageGroup}`;
   deletePlans(teams, years);
   sql(

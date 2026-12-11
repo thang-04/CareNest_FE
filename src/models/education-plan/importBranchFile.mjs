@@ -41,7 +41,7 @@ export function applyBranchFile(draft, pending, preview) {
         name: match.name,
         startDate: match.startDate || match.weekStart,
         endDate: match.endDate || addDays(match.weekStart, 4),
-        weekNotes: {},
+        note: '',
       });
   }
   return { draft: { ...draft, names, ...(branches ? { branches } : {}) }, pending: nextPending };

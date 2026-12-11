@@ -38,7 +38,12 @@ test.beforeAll(async () => {
     const starts = docs.weekPlans
       .filter((w) => String(w.classId) === String(cls.id) && String(w.themeId) === String(week.themeId))
       .map((w) => `'${w.weekStart}'`);
-    sql(`delete from edu_day_plans where classroom_id=${cls.id} and week_start in (${starts.join(',')})`);
+    // Giáo án tuần = các dòng ngày + dòng tuần của hồ sơ ngày (D13)
+    sql(
+      `delete from edu_plan_documents where classroom_id=${cls.id} and id in (` +
+        `select id from edu_day_plans where week_start in (${starts.join(',')}) union ` +
+        `select id from edu_week_plans where day_dossier_id is not null and week_start in (${starts.join(',')}))`,
+    );
   }
 });
 
