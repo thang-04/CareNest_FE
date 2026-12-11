@@ -297,14 +297,14 @@ export default function ClassRatingsPage() {
         </div>
         {/* Kỳ chưa mở chấm (BE OBS-24): HK theo ngày học kỳ, cuối năm từ tháng cuối năm học */}
         {leader && !loading && rows.length > 0 && editable.length === 0 && (
-          <div className="alert alert--info mb-12">
+          <div className="alert alert--info dg-rating-alert">
             {ratings?.openFrom
               ? `${CLASS_RATING_PERIOD_LABELS[period]} xếp loại được từ ngày ${formatDate(ratings.openFrom)}.`
               : 'Chưa đặt ngày học kỳ ở Cấu hình thời gian nên chưa xếp loại được kỳ này.'}
           </div>
         )}
         {errors._form && (
-          <div className="alert alert--danger mb-12" role="alert">
+          <div className="alert alert--danger dg-rating-alert" role="alert">
             {errors._form}
           </div>
         )}

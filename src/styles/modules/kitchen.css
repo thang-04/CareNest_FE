@@ -1259,6 +1259,14 @@ tr.kb-dm__group th {
   min-width: 40mm;
   height: 10mm;
 }
+/* Dải NHÁP đầu bản in dự trù: dùng màu .ps-stamp nhưng nằm trong dòng chảy, chữ to */
+.print-sheet .kb-print-draft {
+  position: static;
+  margin-bottom: var(--space-3);
+  text-align: center;
+  font-size: var(--fs-2xl);
+  letter-spacing: 0.3em;
+}
 
 /* Kho: nút xuất Excel và nhóm nút dòng phiếu nhập */
 .kb-export {
@@ -1484,4 +1492,70 @@ tr.kb-dm__group th {
 /* Ghi chú PHT trả về ghép nhiều dòng "Tên: nội dung" ⇒ giữ xuống dòng khi hiện ở đầu phiếu */
 .kb-return-msg {
   white-space: pre-line;
+}
+/* Chênh lệch bản dự trù đã chốt: chip trong ô ngày, vạch trái ở dòng có thay đổi (không tô nền cả dòng để các dòng liền nhau vẫn tách rõ) */
+/* Ô ngày: số lượng ở trên, chip chênh lệch ở dưới, cùng căn phải để cột số thẳng hàng */
+.kb-qty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.kb-qty__value {
+  white-space: nowrap;
+}
+.kb-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  border-radius: var(--radius-full);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: default;
+}
+.kb-delta--up {
+  background: var(--success-50);
+  color: var(--color-success-fg);
+}
+.kb-delta--down {
+  background: var(--danger-50);
+  color: var(--color-danger-fg);
+}
+.kb-delta-row > td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+/* Thanh tóm tắt nằm trong card: thụt lề khớp tiêu đề và bảng thay vì tràn sát mép card */
+/* Header card hàng tươi khi bản đã chốt có chênh lệch: tóm tắt ở dòng phụ, tab lọc + nút in bên phải */
+.kb-fresh-head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.kb-fresh-head__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-muted);
+}
+.kb-fresh-head__summary b {
+  color: var(--color-text);
+}
+.kb-fresh-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Phiếu điều chỉnh: mỗi nhà cung cấp một trang */
+.print-sheet .kb-adjust-page + .kb-adjust-page {
+  break-before: page;
+  page-break-before: always;
 }

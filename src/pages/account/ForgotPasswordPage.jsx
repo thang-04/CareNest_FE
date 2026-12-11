@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
             type="email"
             autoComplete="username"
             autoFocus
-            placeholder="ten@carenest.edu.vn"
+            placeholder="ten@thuonghong.carenest.edu.vn"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);

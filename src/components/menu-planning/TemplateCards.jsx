@@ -33,7 +33,14 @@ import {
   RECORD_STATUS,
   SESSION_ORDER,
 } from '@/models/menu-planning/menuPlanningConstants';
-import { TEMPLATE_KIND_LABELS, dayItems, hasTemplateDays, itemsBySession, templateKind } from '@/utils/menu-planning/menuTemplateGrid';
+import {
+  TEMPLATE_KIND_LABELS,
+  dayItems,
+  groupTemplatesByBlock,
+  hasTemplateDays,
+  itemsBySession,
+  templateKind,
+} from '@/utils/menu-planning/menuTemplateGrid';
 import { normalizeText } from '@/utils/format';
 import { Button, TextField } from '@/components';
 
@@ -63,6 +70,20 @@ function MealRow({ session, items }) {
         </span>
       </div>
     </li>
+  );
+}
+
+/** Tiêu đề nhóm khối ở tab "Tất cả": icon khối + tên + tổng số mẫu của khối. */
+function BlockHead({ group, total }) {
+  const Icon = BLOCK_ICONS[group.key] || School;
+  return (
+    <h2 className="td-tpl-block__head">
+      <span className="td-tpl-card__avatar" aria-hidden="true">
+        <Icon size={18} />
+      </span>
+      {group.label}
+      <span className="chip">{total} mẫu</span>
+    </h2>
   );
 }
 
@@ -156,6 +177,13 @@ export function TemplateCards({ canCreate, onOpen }) {
     return all.filter((t) => (!block || t.block === block) && (!q || normalizeText(t.name).includes(q)));
   }, [all, keyword, block]);
   const cardPage = Math.min(page, Math.max(1, Math.ceil(rows.length / CARD_PAGE_SIZE)));
+  // Tab "Tất cả": xếp mẫu theo khối trước khi chia trang để mỗi trang tách section Nhà trẻ / Mẫu giáo liền mạch
+  const allGroups = useMemo(() => (block ? null : groupTemplatesByBlock(rows)), [rows, block]);
+  const pageGroups = useMemo(() => {
+    const ordered = allGroups ? allGroups.flatMap((g) => g.items) : rows;
+    const items = paginate(ordered, cardPage, CARD_PAGE_SIZE);
+    return allGroups ? groupTemplatesByBlock(items) : [{ key: block, label: MEAL_BLOCK_LABELS[block], items }];
+  }, [allGroups, rows, block, cardPage]);
   const changeBlock = (next) => {
     setBlock(next);
     setPage(1);
@@ -222,18 +250,23 @@ export function TemplateCards({ canCreate, onOpen }) {
         </section>
       ) : (
         <>
-          <div className="td-tpl-cards td-tpl-cards--page">
-            {paginate(rows, cardPage, CARD_PAGE_SIZE).map((t) => (
-              <TemplateCard
-                key={t.id}
-                template={t}
-                canCreate={canCreate}
-                onOpen={onOpen}
-                onDuplicate={setCopyId}
-                onToggleStatus={toggleStatus}
-              />
-            ))}
-          </div>
+          {pageGroups.map((g) => (
+            <section key={g.key} className={`td-tpl-block td-tpl-block--${g.key.toLowerCase()}`} aria-label={g.label}>
+              {allGroups && <BlockHead group={g} total={allGroups.find((a) => a.key === g.key)?.items.length} />}
+              <div className="td-tpl-cards td-tpl-cards--page">
+                {g.items.map((t) => (
+                  <TemplateCard
+                    key={t.id}
+                    template={t}
+                    canCreate={canCreate}
+                    onOpen={onOpen}
+                    onDuplicate={setCopyId}
+                    onToggleStatus={toggleStatus}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
           <Pagination page={cardPage} total={rows.length} onChange={setPage} pageSize={CARD_PAGE_SIZE} unit="mẫu" />
         </>
       )}

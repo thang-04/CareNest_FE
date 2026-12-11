@@ -57,9 +57,9 @@ export default function AnnouncementTemplatesPage() {
     setBusy(true);
     setActionError('');
     try {
-      const payload = { ...form, body: form.bodyHtml ? '' : form.body };
-      if (id) await announcements.updateTemplate(id, payload, user);
-      else await announcements.createTemplate(payload, user);
+      // BE chỉ đọc body (chữ thường) nên gửi nguyên form, không xóa body khi có bodyHtml.
+      if (id) await announcements.updateTemplate(id, form, user);
+      else await announcements.createTemplate(form, user);
       setForm(null);
       toast?.success('Đã lưu.');
       await reload({ silent: true });

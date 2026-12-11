@@ -135,9 +135,9 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
   return <DataTable columns={columns} rows={lines} rowKey={(line) => line.food.id} />;
 }
 
-/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Đầu cột ngày kèm tình trạng thực đơn của ngày đó. */
-export function ForecastLinesTable({ forecast }) {
-  const { days, lines } = forecast;
+/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Bản đã chốt có chênh lệch thì ô lệch thêm dòng ▲/▼ → số mới. */
+export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = new Map() }) {
+  const { days } = forecast;
   return (
     <div className="table-wrap">
       <table className="table table--grid">
@@ -161,18 +161,34 @@ export function ForecastLinesTable({ forecast }) {
         <tbody>
           {lines.map((line, i) => {
             const byDate = Object.fromEntries(line.byDate.map((cell) => [cell.date, cell]));
+            const changed = days.some((day) => diffs.has(`${line.food.id}|${day.date}`));
             return (
-              <tr key={line.food.id}>
+              <tr key={line.food.id} className={changed ? 'kb-delta-row' : undefined}>
                 <td className="num">{i + 1}</td>
                 <td>{line.food.name}</td>
                 <td>{line.supplierName || <span className="muted">Chưa gán</span>}</td>
                 <td className="num fw-600">{fmtQty(line.purchaseTotal)}</td>
                 <td className="center">{line.food.purchaseUnit}</td>
-                {days.map((day) => (
-                  <td key={day.date} className="num">
-                    {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
-                  </td>
-                ))}
+                {days.map((day) => {
+                  const d = diffs.get(`${line.food.id}|${day.date}`);
+                  return (
+                    <td key={day.date} className="num">
+                      <div className="kb-qty">
+                        <span className="kb-qty__value">
+                          {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
+                        </span>
+                        {d && d.purchaseDiff !== 0 && (
+                          <span
+                            className={`kb-delta ${d.purchaseDiff > 0 ? 'kb-delta--up' : 'kb-delta--down'}`}
+                            title={`Cần ${fmtQty(d.purchaseNeeded)} ${line.food.purchaseUnit} · đã đặt ${fmtQty(d.purchaseOrdered)} ${line.food.purchaseUnit}`}
+                          >
+                            {d.purchaseDiff > 0 ? '▲' : '▼'} {fmtQty(Math.abs(d.purchaseDiff))}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}

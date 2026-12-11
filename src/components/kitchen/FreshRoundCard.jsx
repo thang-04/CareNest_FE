@@ -14,6 +14,7 @@ import {
   markEnough,
   roundState,
   roundToForm,
+  showsConfirmedColumn,
   tallyResults,
   validateRoundForm,
   withEditReason,
@@ -22,7 +23,7 @@ import { personName } from '@/utils/kitchen/stockLots';
 import { formatDateTime } from '@/utils/format';
 
 const REASON_MAX = 200;
-const COLUMNS = 7;
+const COLUMNS = 7; // + 1 khi lần 1 có cột Đã chốt
 
 /** Nhóm nút Đủ / Thiếu / Thừa của một dòng. */
 function ResultSeg({ value, onChange, label }) {
@@ -53,6 +54,7 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
   const [saveError, setSaveError] = useState('');
   const { data: activeSuppliers } = useSuppliers({ status: 'ACTIVE' });
   const state = roundState(round);
+  const withConfirmed = showsConfirmedColumn(round);
   const canWrite = canManage && round.available && round.lines.length > 0;
   const editable = canWrite && (!round.recorded || editing);
   const groups = useMemo(() => groupRoundLines(round.lines, groupOfFood, FOOD_GROUP_LABELS), [round.lines, groupOfFood]);
@@ -188,6 +190,7 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
                   <th>STT</th>
                   <th className="min-w-220 kb-fresh__left">Thực phẩm</th>
                   <th className="kb-fresh__left">Nhà cung cấp</th>
+                  {withConfirmed && <th>Đã chốt</th>}
                   <th>Cần nhận</th>
                   <th>Thực nhận</th>
                   <th>Kết quả</th>
@@ -288,7 +291,7 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
     return (
       <Fragment key={group.key}>
         <tr className="kb-fresh__group">
-          <th colSpan={COLUMNS} scope="colgroup">
+          <th colSpan={withConfirmed ? COLUMNS + 1 : COLUMNS} scope="colgroup">
             {group.label} <span className="muted">· {group.rows.length} thực phẩm</span>
           </th>
         </tr>
@@ -322,6 +325,15 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
                   line.supplier?.name || <span className="muted">—</span>
                 )}
               </td>
+              {withConfirmed && (
+                <td className="nowrap">
+                  {line.purchaseConfirmedQty === undefined ? (
+                    <span className="muted">—</span>
+                  ) : (
+                    `${fmtQty(line.purchaseConfirmedQty)} ${unit}`
+                  )}
+                </td>
+              )}
               <td className="nowrap">
                 {fmtQty(line.purchaseExpectedQty)} {unit}
               </td>

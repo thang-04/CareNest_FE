@@ -99,6 +99,10 @@ export default function AnnouncementDetailPage() {
                   <dt>Trạng thái</dt>
                   <dd>
                     <AnnouncementStatusBadge status={data.status} />
+                    {/* BE ghi FAILED khi tới giờ gửi không còn người nhận (G94-592) */}
+                    {data.status === 'FAILED' && (
+                      <div className="muted">Tới giờ gửi không còn người nhận phù hợp nên thông báo chưa gửi tới ai.</div>
+                    )}
                   </dd>
                 </div>
                 <div>
