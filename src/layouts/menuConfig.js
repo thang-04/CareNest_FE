@@ -532,7 +532,8 @@ const MENUS = {
   [ROLES.TEAM_LEADER]: () => [
     ...inSection(DAILY_SECTION, [link('home'), link('approvals'), notificationLink(), ...CLASS_DAILY()]),
     ...inSection(CLASS_SECTION, [
-      group('children', ['childList', 'healthChecks', 'healthTrends']),
+      // CFG-YR-05: tổ trưởng xem lớp năm mới của nhóm tuổi mình như GV
+      group('children', ['childList', 'healthChecks', 'healthTrends', 'childNewYearClass']),
       group('attendance', ['attendanceSummary', 'leaveRequests']),
       group('education', [
         'eduSchoolYear',
