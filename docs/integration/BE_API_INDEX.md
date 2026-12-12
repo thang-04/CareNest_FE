@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml tại commit 9a1203e1 2026-12-08
+Nguồn: CareNest_BE docs/api/openapi.yaml tại commit b9523766 2026-12-10
 
-Tổng: 462 endpoint.
+Tổng: 456 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -296,13 +296,8 @@ POST /health-checks/{campaignId}/close · src/main/java/com/carenest/controller/
 POST /health-checks/{campaignId}/reopen · src/main/java/com/carenest/controller/health/HealthCheckController.java#reopenHealthCheck
 GET /health-checks/growth-report · src/main/java/com/carenest/controller/health/HealthCheckController.java#getGrowthReport
 GET /health-checks/schedule-warnings · src/main/java/com/carenest/controller/health/HealthCheckController.java#getScheduleWarnings
-GET /inspections/approvals · src/main/java/com/carenest/controller/meals/InspectionController.java#getApprovals
-POST /inspections/approvals/{approvalId}/approve · src/main/java/com/carenest/controller/meals/InspectionController.java#approveApproval
-POST /inspections/approvals/{approvalId}/reject · src/main/java/com/carenest/controller/meals/InspectionController.java#rejectApproval
-POST /inspections/approvals/{approvalId}/revoke · src/main/java/com/carenest/controller/meals/InspectionController.java#revokeApproval
 GET /inspections/day · src/main/java/com/carenest/controller/meals/InspectionController.java#getDay
 PUT /inspections/day/{tab} · src/main/java/com/carenest/controller/meals/InspectionController.java#saveSheet
-POST /inspections/day/{tab}/approvals · src/main/java/com/carenest/controller/meals/InspectionController.java#requestApproval
 POST /inspections/day/{tab}/reopen · src/main/java/com/carenest/controller/meals/InspectionController.java#reopenSheet
 POST /inspections/day/{tab}/sign · src/main/java/com/carenest/controller/meals/InspectionController.java#signSheet
 GET /leave-requests · src/main/java/com/carenest/controller/attendance/LeaveRequestController.java#searchLeaveRequests
@@ -366,10 +361,6 @@ GET /nutrition/foods/{foodId} · src/main/java/com/carenest/controller/meals/Nut
 PUT /nutrition/foods/{foodId} · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#updateFood
 GET /nutrition/foods/{foodId}/dishes · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#getFoodDishes
 GET /nutrition/foods/{foodId}/history · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#getFoodHistory
-GET /nutrition/foods/{foodId}/prices · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#getFoodPrices
-POST /nutrition/foods/{foodId}/prices · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#adjustFoodPrice
-DELETE /nutrition/foods/{foodId}/prices/{priceId} · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#deleteFoodPrice
-PUT /nutrition/foods/{foodId}/prices/{priceId} · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#updateFoodPrice
 PATCH /nutrition/foods/{foodId}/status · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#changeFoodStatus
 POST /nutrition/foods/import · src/main/java/com/carenest/controller/meals/NutritionFoodController.java#importFoods
 GET /nutrition/fresh-checks · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#getChecks
@@ -378,6 +369,8 @@ GET /nutrition/fresh-forecasts · src/main/java/com/carenest/controller/meals/Fr
 POST /nutrition/fresh-forecasts · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#createForecast
 DELETE /nutrition/fresh-forecasts/{forecastId} · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#deleteForecast
 GET /nutrition/fresh-forecasts/{forecastId} · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#getForecast
+PUT /nutrition/fresh-forecasts/{forecastId} · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#updateForecast
+POST /nutrition/fresh-forecasts/{forecastId}/confirm · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#confirmForecast
 POST /nutrition/fresh-forecasts/preview · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#previewForecast
 GET /nutrition/fresh-forecasts/school · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#getSchoolForecast
 POST /nutrition/fresh-forecasts/school/ensure · src/main/java/com/carenest/controller/meals/FreshGoodsController.java#ensureSchoolForecast
@@ -430,11 +423,12 @@ POST /parent-accounts/phone-change-requests/{requestId}/approve · src/main/java
 POST /parent-accounts/phone-change-requests/{requestId}/reject · src/main/java/com/carenest/controller/account/GuardianPhoneChangeController.java#reject
 POST /parent-activation · src/main/java/com/carenest/controller/account/ParentActivationController.java#activateParentAccount
 GET /parent/attendance-schedule · src/main/java/com/carenest/controller/attendance/ParentAttendanceController.java#getSchedule
+POST /parent/phone-change-requests · src/main/java/com/carenest/controller/account/ParentPhoneChangeController.java#submitParentPhoneChange
+GET /parent/phone-change-requests/options · src/main/java/com/carenest/controller/account/ParentPhoneChangeController.java#phoneChangeOptions
 GET /permission-change-logs · src/main/java/com/carenest/controller/account/PermissionController.java#getPermissionChangeLogs
 GET /permissions · src/main/java/com/carenest/controller/account/PermissionController.java#getPermissionCatalog
 GET /pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#listResults
 POST /pickups · src/main/java/com/carenest/controller/attendance/PickupController.java#recordResult
-PATCH /pickups/{pickupId}/handover-time · src/main/java/com/carenest/controller/attendance/PickupController.java#correctHandoverTime
 GET /pickups/children/{childId} · src/main/java/com/carenest/controller/attendance/PickupController.java#getChild
 GET /pickups/classes · src/main/java/com/carenest/controller/attendance/PickupController.java#listClasses
 GET /role-permissions · src/main/java/com/carenest/controller/account/PermissionController.java#getRolePermissions
