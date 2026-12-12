@@ -76,7 +76,8 @@ export const dishAllergens = (dish, foodById) => {
 /** Định lượng một trẻ của nhóm tuổi: chỉ lấy số đã nhập theo nhóm, chưa nhập = null (không suy từ hệ số giả định). */
 export const ingredientQty = (ing, ageGroupId) => {
   const v = ing?.portions?.[ageGroupId];
-  return v === '' || v == null ? null : Number(v);
+  // Ô đang gõ dở sai dạng coi như chưa nhập để bảng dinh dưỡng không ra NaN
+  return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v);
 };
 
 /** Ô định lượng thử không hợp lệ (trống là hợp lệ = chưa nhập). */

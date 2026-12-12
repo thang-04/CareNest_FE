@@ -4,6 +4,7 @@ import {
   Button,
   ConfirmationModal,
   DataTable,
+  DecimalField,
   LockNote,
   Modal,
   PrintPaperFit,
@@ -317,14 +318,11 @@ export function FreshHandlingCard({ round, campusId, campusName, date, canManage
     return (
       <>
         <span className="kb-fresh__qty">
-          <TextField
-            type="number"
-            min="0"
-            step="any"
+          <DecimalField
             className={`input kb-num ${error ? 'input--error' : ''}`}
             value={row.handlingQty}
             aria-label={`Số lượng xử lý ${line.food.name}`}
-            onChange={(e) => setLine(i, { handlingQty: e.target.value })}
+            onChange={(v) => setLine(i, { handlingQty: v })}
           />
           <span className="muted text-xs">{unit}</span>
         </span>

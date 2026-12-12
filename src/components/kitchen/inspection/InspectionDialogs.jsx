@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DateInput } from '@/components/kitchen/inspection/InspectionInputs';
 import { FormField } from '@/components/form/FormField';
+import { DecimalField } from '@/components/form/DecimalField';
 import { SelectField, TextAreaField, TextField } from '@/components/form/Field';
 import { Checkbox } from '@/components/form/Checkbox';
 import { Building, Lock, MapPin, PenLine, Truck, Unlock } from '@/components/ui/icons';
@@ -181,12 +182,12 @@ export function ColumnFillDialog({ col, defaultYear, rows, onApply, onClose }) {
         autoFocus
       />
     );
+  } else if (col.type === 'number') {
+    field = <DecimalField className="input" value={value} aria-label={col.label} autoFocus onChange={setValue} onKeyDown={onEnter} />;
   } else {
     field = (
       <TextField
         className="input"
-        type={col.type === 'number' ? 'number' : 'text'}
-        {...(col.type === 'number' ? { min: 0, step: 'any' } : {})}
         value={value}
         aria-label={col.label}
         autoFocus
