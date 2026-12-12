@@ -1,25 +1,33 @@
-import { Info } from '@/components/ui/icons';
+import { AlertCircle, CircleCheck, Info } from '@/components/ui/icons';
 import { APPLIED_STRUCTURE_COLUMNS, DEFAULT_CONVERSION_FACTORS, quyDoiGam } from '@/utils/menu-planning/nutritionSetup';
-import { DataTable, DecimalField, Tooltip } from '@/components';
+import { DataTable, DecimalField, StatusBadge, Tooltip } from '@/components';
 
 const TONE = { protein: 'p', lipid: 'l', glucid: 'g' };
 const num = (v, digits = 0) => Number(v).toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const gram = (v) => (v == null ? '—' : num(v, 2));
+const gram = (v) => num(v, 2);
 // Tỷ lệ, hệ số: bỏ số 0 thừa (4,1 · 15 · 12,5)
 const pct = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const blank = (v) => v === '' || v == null;
-// Dòng chất chính kèm dòng chia động vật / thực vật; số gam của dòng chính = tổng hai dòng con
-const ROWS = [
-  { key: 'protein', grams: ['animalProteinG', 'plantProteinG'] },
-  { key: 'animalProteinG', parent: 'protein', label: 'động vật', share: (f) => f.animalProteinShare },
-  { key: 'plantProteinG', parent: 'protein', label: 'thực vật', share: (f) => 1 - f.animalProteinShare },
-  { key: 'lipid', grams: ['animalLipidG', 'plantLipidG'] },
-  { key: 'animalLipidG', parent: 'lipid', label: 'động vật', share: (f) => f.animalLipidShare },
-  { key: 'plantLipidG', parent: 'lipid', label: 'thực vật', share: (f) => 1 - f.animalLipidShare },
-  { key: 'glucid', grams: ['glucidG'] },
-  { key: 'total' },
+// Mỗi chất một nhóm dòng: dòng Tổng, đạm và béo thêm dòng động vật / thực vật theo hệ số chia
+const NUTRIENTS = [
+  {
+    key: 'protein',
+    factor: 'proteinKcalPerG',
+    parts: [
+      { key: 'animalProteinG', label: 'Động vật', share: (f) => f.animalProteinShare },
+      { key: 'plantProteinG', label: 'Thực vật', share: (f) => 1 - f.animalProteinShare },
+    ],
+  },
+  {
+    key: 'lipid',
+    factor: 'lipidKcalPerG',
+    parts: [
+      { key: 'animalLipidG', label: 'Động vật', share: (f) => f.animalLipidShare },
+      { key: 'plantLipidG', label: 'Thực vật', share: (f) => 1 - f.animalLipidShare },
+    ],
+  },
+  { key: 'glucid', factor: 'glucidKcalPerG', grams: 'glucidG', parts: [] },
 ];
-const FACTOR_OF = { protein: 'proteinKcalPerG', lipid: 'lipidKcalPerG', glucid: 'glucidKcalPerG' };
 const labelOf = (key) => APPLIED_STRUCTURE_COLUMNS.find((c) => c.key === key)?.label;
 
 function FactorTip({ factors }) {
@@ -42,7 +50,7 @@ function FactorTip({ factors }) {
 
 /**
  * Cơ cấu áp dụng P:L:G và hàm lượng quy đổi trong một bảng: gõ tỷ lệ năng lượng là số gam ở hai mốc kcal của trường tính
- * lại ngay (xem trước, cùng công thức BE NUT-27). Rê ô gam xem cách tính; tổng khác 100% thì chưa quy đổi.
+ * lại ngay (xem trước, cùng công thức BE NUT-27). Rê số gam xem cách tính; tổng khác 100% thì chưa quy đổi.
  */
 export function NutritionAppliedStructure({ applied, norms, kcal, factors, canEdit, error, onChange }) {
   const f = factors || DEFAULT_CONVERSION_FACTORS;
@@ -58,64 +66,71 @@ export function NutritionAppliedStructure({ applied, norms, kcal, factors, canEd
     if (blank(v)) return false;
     return (!blank(min) && Number(v) < Number(min)) || (!blank(max) && Number(v) > Number(max));
   };
-  const gramsAt = (row, i) => {
+  const totalGrams = (n, c) => (n.grams ? c[n.grams] : n.parts.reduce((sum, part) => sum + c[part.key], 0));
+  // Ô gam của dòng Tổng (part bỏ trống) hoặc dòng động vật / thực vật; rê chuột xem cách tính
+  const gramCell = (n, i, part) => {
     const c = converted[i];
-    if (!c) return null;
-    return row.parent ? c[row.key] : row.grams.reduce((sum, k) => sum + c[k], 0);
-  };
-  const formula = (row, i) => {
-    const k = marks[i];
-    const nutrient = row.parent || row.key;
-    const base = `${pct(k)} × ${pct(applied[nutrient])}% ÷ ${pct(f[FACTOR_OF[nutrient]])}`;
-    return row.parent ? `${base} × ${pct(row.share(f) * 100)}%` : base;
-  };
-  const gramCell = (row, i) => {
-    if (row.key === 'total') return null;
-    const value = gramsAt(row, i);
-    if (value == null) return <span className="muted">—</span>;
+    if (!c) return <span className="muted">—</span>;
+    const sum = totalGrams(n, c);
+    const value = part ? c[part.key] : sum;
+    const formula = part
+      ? `${gram(sum)} × ${pct(part.share(f) * 100)}% = ${gram(value)} g`
+      : `${pct(marks[i])} × ${pct(applied[n.key])}% ÷ ${pct(f[n.factor])} = ${gram(value)} g`;
     return (
-      <Tooltip content={`${formula(row, i)} = ${gram(value)} g`}>
-        <span className="td-applied__gram" tabIndex={0}>
+      <Tooltip content={formula}>
+        <span className={`td-applied__gram ${part ? '' : 'td-applied__gram--total'}`} tabIndex={0}>
           {gram(value)}
+          {!part && <small>g</small>}
         </span>
       </Tooltip>
     );
   };
-
+  // Mỗi chất một dòng Tổng kèm các dòng động vật / thực vật; ô tên chất và ô tỷ lệ gộp dọc qua cả nhóm
+  const rows = NUTRIENTS.flatMap((n) => [
+    { key: n.key, n, span: n.parts.length + 1 },
+    ...n.parts.map((part) => ({ key: part.key, n, part, span: 0 })),
+  ]);
   const columns = [
     {
-      key: 'label',
-      header: 'Chất dinh dưỡng',
-      render: (row) => {
-        if (row.key === 'total') return <b>Tổng</b>;
-        if (row.parent) return <span className="td-applied__sub">· {row.label}</span>;
-        return <b className={`td-applied__label td-col-${TONE[row.key]}`}>{labelOf(row.key)}</b>;
+      key: 'name',
+      header: (
+        <>
+          Chất dinh dưỡng
+          <small className="td-applied__head-sub">khoảng cho phép</small>
+        </>
+      ),
+      rowSpan: (r) => r.span,
+      render: ({ n }) => {
+        const [min, max] = norms?.[n.key] || [];
+        const bad = outside(n.key);
+        return (
+          <>
+            <span className="td-applied__name">
+              <i className={`td-applied__dot td-applied__dot--${TONE[n.key]}`} aria-hidden="true" />
+              {labelOf(n.key)}
+            </span>
+            <span className={`td-applied__range ${bad ? 'td-applied__bad' : ''}`}>
+              {blank(min) || blank(max) ? '—' : `${bad ? 'ngoài khoảng ' : ''}${min}–${max}%`}
+            </span>
+          </>
+        );
       },
     },
     {
       key: 'ratio',
       header: 'Tỷ lệ năng lượng',
-      className: 'num',
-      render: (row) => {
-        if (row.parent) return null;
-        if (row.key === 'total')
-          return (
-            <b className={totalOk ? 'td-applied__ok' : total == null ? 'muted' : 'td-applied__bad'}>
-              {total == null ? '—' : `${pct(total)}%`}
-            </b>
-          );
-        const label = labelOf(row.key);
-        const invalid = !!error || outside(row.key);
+      rowSpan: (r) => r.span,
+      render: ({ n }) => {
+        const invalid = !!error || outside(n.key);
         return (
           <span className={`input-unit td-applied__value ${invalid ? 'is-invalid' : ''}`}>
             <DecimalField
-              className="td-applied__input"
-              value={applied?.[row.key] ?? ''}
+              value={applied?.[n.key] ?? ''}
               readOnly={!canEdit}
-              aria-label={`Cơ cấu áp dụng ${label.toLowerCase()}`}
+              aria-label={`Cơ cấu áp dụng ${labelOf(n.key).toLowerCase()}`}
               aria-invalid={invalid}
               aria-describedby={error ? 'applied-structure-error' : undefined}
-              onChange={(v) => onChange(row.key, v)}
+              onChange={(v) => onChange(n.key, v)}
             />
             <span>%</span>
           </span>
@@ -123,47 +138,55 @@ export function NutritionAppliedStructure({ applied, norms, kcal, factors, canEd
       },
     },
     {
-      key: 'range',
-      header: 'Khoảng cho phép',
-      className: 'num',
-      render: (row) => {
-        if (row.parent) return null;
-        if (row.key === 'total') return <span className="muted">cần 100%</span>;
-        const [min, max] = norms?.[row.key] || [];
-        if (blank(min) || blank(max)) return <span className="muted">—</span>;
-        return <span className={outside(row.key) ? 'td-applied__bad' : 'muted'}>{`${min}–${max}%`}</span>;
-      },
+      key: 'part',
+      header: 'Phần',
+      render: ({ part }) =>
+        part ? (
+          <span className="td-applied__part">
+            {part.label} ({pct(part.share(f) * 100)}%)
+          </span>
+        ) : (
+          <b>Tổng</b>
+        ),
     },
     ...[0, 1].map((i) => ({
       key: `kcal${i}`,
       header: (
         <>
-          {marks[i] == null ? `${i ? 'Đến' : 'Từ'} — kcal (g)` : `${i ? 'Đến' : 'Từ'} ${num(marks[i])} kcal (g)`}
-          {i === 1 && (
-            <Tooltip content={<FactorTip factors={f} />}>
-              <span className="td-applied__factor" tabIndex={0} aria-label="Hệ số quy đổi">
-                <Info size={14} aria-hidden="true" />
-              </span>
-            </Tooltip>
-          )}
+          {`${i ? 'Mức cao' : 'Mức thấp'} · ${marks[i] == null ? '—' : num(marks[i])} kcal`}
+          <small className="td-applied__head-sub">gam / trẻ / ngày</small>
         </>
       ),
       className: 'num',
-      render: (row) => gramCell(row, i),
+      render: ({ n, part }) => gramCell(n, i, part),
     })),
   ];
 
   return (
     <div className="td-applied">
-      <DataTable columns={columns} rows={ROWS} rowKey="key" className="table--compact td-applied__table" />
+      <div className="td-applied__summary">
+        <b>Tổng tỷ lệ</b>
+        {total == null ? (
+          <span className="muted">—</span>
+        ) : totalOk ? (
+          <StatusBadge tone="green" icon={CircleCheck} label="100%" />
+        ) : (
+          <StatusBadge tone="red" icon={AlertCircle} label={`${pct(total)}% · cần đúng 100%`} />
+        )}
+        <Tooltip content={<FactorTip factors={f} />}>
+          <span className="td-applied__factor" tabIndex={0}>
+            <Info size={14} aria-hidden="true" /> Hệ số quy đổi
+          </span>
+        </Tooltip>
+      </div>
+      <DataTable columns={columns} rows={rows} rowKey="key" className="table--compact td-applied__table" />
       {error && (
         <p id="applied-structure-error" className="field__error td-applied__error" role="alert">
           {error}
         </p>
       )}
       <p className="td-applied__note">
-        Số gam / trẻ / ngày tính ngay khi gõ, tại hai mốc năng lượng khuyến nghị tại trường. Rê chuột vào ô gam để xem cách tính, vào biểu
-        tượng ⓘ ở tiêu đề cột để xem hệ số quy đổi.
+        {totalOk ? 'Rê chuột vào số gam để xem cách tính.' : 'Tổng chưa đúng 100% nên chưa quy đổi ra gam.'}
       </p>
     </div>
   );
