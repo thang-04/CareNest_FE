@@ -17,7 +17,7 @@ const tooLong = (v, max = NOTE_MAX) => String(v || '').length > max;
 const PHONE = /^(\+84|0)\d{9,10}$/;
 const TAX_CODE = /^\d{10}(-\d{3})?$/;
 
-/** NCC (BA 01): bắt buộc tên; SĐT, mã số thuế chỉ kiểm định dạng khi có nhập. Mã do hệ thống sinh nên không kiểm. */
+/** NCC: bắt buộc tên và SĐT (như `SupplierRequest` của BE); mã số thuế chỉ kiểm định dạng khi có nhập. Mã do hệ thống sinh nên không kiểm. */
 export const validateSupplier = (payload) => {
   const errors = {};
   const name = String(payload.name || '').trim();
@@ -26,7 +26,8 @@ export const validateSupplier = (payload) => {
   if (tooLong(payload.address, 255)) errors.address = 'Tối đa 255 ký tự.';
   if (tooLong(payload.contactName, 100)) errors.contactName = 'Tối đa 100 ký tự.';
   const phone = String(payload.phone || '').replace(/[\s.-]/g, '');
-  if (phone && !PHONE.test(phone)) errors.phone = 'Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84.';
+  if (!phone) errors.phone = 'Nhập số điện thoại.';
+  else if (!PHONE.test(phone)) errors.phone = 'Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84.';
   const taxCode = String(payload.taxCode || '').trim();
   if (taxCode && !TAX_CODE.test(taxCode)) errors.taxCode = 'Mã số thuế gồm 10 chữ số, chi nhánh thêm "-" và 3 chữ số.';
   const idCard = String(payload.idCard || '').trim();
