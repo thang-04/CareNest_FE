@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Question, Save, X } from '@/components/ui/icons';
+import { ExternalLink, Question, Save, X } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { AGE_BLOCKS } from '@/models/ageGroupDisplay';
@@ -17,6 +17,7 @@ import { FormField } from '@/components/form/FormField';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { NutritionGroupList, NutritionSetupGroup, rangeLabel, versionState } from '@/components/menu-planning/NutritionSetupGroup';
 import { addDays, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
+import { NUTRITION_BASIS_FIGURES, NUTRITION_LEGAL_DOCS, NUTRITION_PILOT_NOTE } from '@/models/menu-planning/nutritionBasis';
 import { hasErrors, validateNutritionSetup } from '@/utils/menu-planning/menuPlanningValidation';
 import {
   APPLIED_STRUCTURE_COLUMNS,
@@ -31,7 +32,7 @@ import { setupCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { formatDate, todayInput } from '@/utils/format';
 import '@/styles/modules/menu-planning.css';
-import { Button, TextAreaField, TextField } from '@/components';
+import { Button, DataTable, TextAreaField, TextField } from '@/components';
 
 const TABS = [
   { key: 'overview', label: 'Tổng quan' },
@@ -192,10 +193,11 @@ function NutritionSetupForYear({ schoolYear }) {
       return;
     }
     setSubmitted(true);
-    const tableErrors = Object.keys(validateNutritionSetup({ ...form, effectiveFrom: firstDate }, today, validateOpts));
-    if (tableErrors.length) {
+    const tableErrors = validateNutritionSetup({ ...form, effectiveFrom: firstDate }, today, validateOpts);
+    const badKeys = Object.keys(tableErrors);
+    if (badKeys.length) {
       // Chuyển tới nhóm tuổi đầu tiên có ô lỗi để thấy ngay ô cần sửa
-      const firstBad = form.groups.find((g) => tableErrors.some((k) => k.startsWith(`${g.ageGroupId}.`)));
+      const firstBad = form.groups.find((g) => badKeys.some((k) => k.startsWith(`${g.ageGroupId}.`)));
       if (firstBad) openGroup(firstBad.ageGroupId);
       toast.error(setupErrorMessage(tableErrors), 'Chưa lưu được');
       return;
@@ -224,19 +226,20 @@ function NutritionSetupForYear({ schoolYear }) {
       if (e.details) setServerErrors(e.details);
       // Lỗi ngày áp dụng / lý do sửa ngay trong hộp; lỗi khác đóng hộp để sửa trên bảng
       if (!e.details?.effectiveFrom && !e.details?.reason) setConfirm(false);
-      const summary = e.details ? setupErrorSummary(Object.keys(e.details), form.groups, (id) => groupInfo(id).short) : '';
+      const summary = e.details ? setupErrorSummary(Object.keys(e.details), form.groups, (id) => groupInfo(id).short, e.details) : '';
       toast.error(summary ? `Kiểm tra lại – ${summary}.` : e, 'Không lưu được thay đổi');
     }
   };
 
   const setupOf = (ageGroupId) => items.find((s) => s.ageGroupId === ageGroupId);
   const groupInfo = (ageGroupId) => setupGroupInfo(setupOf(ageGroupId), ageGroupId);
-  // Nêu đúng nhóm và ô còn thiếu (kể cả nhóm chưa mở tới), không chỉ "kiểm tra các ô được đánh dấu"
-  const setupErrorMessage = (keys) => {
-    const summary = setupErrorSummary(keys, form.groups, (id) => groupInfo(id).short);
+  // Nêu đúng nhóm, ô và lý do (kể cả nhóm chưa mở tới); ô sai không phải lúc nào cũng là thiếu nên không ghi "Còn thiếu"
+  const setupErrorMessage = (tableErrors) => {
+    const keys = Object.keys(tableErrors);
+    const summary = setupErrorSummary(keys, form.groups, (id) => groupInfo(id).short, tableErrors);
     if (!summary) return 'Hãy kiểm tra các ô được đánh dấu.';
     const missingPrice = keys.some((k) => k.endsWith('.price'));
-    return `Còn thiếu – ${summary}.${missingPrice ? ' Nhập giá hoặc tắt Áp dụng với nhóm chưa dùng.' : ''}`;
+    return `Cần sửa – ${summary}.${missingPrice ? ' Nhập giá hoặc tắt Áp dụng với nhóm chưa dùng.' : ''}`;
   };
   const historyGroup = historyOf && setupOf(historyOf);
   const childCountOf = (ageGroupId) => setupOf(ageGroupId)?.childCount;
@@ -371,6 +374,7 @@ function NutritionSetupForYear({ schoolYear }) {
             err={err}
             setGroup={setGroup}
             onHistory={() => setHistoryOf(activeGroup.ageGroupId)}
+            onBasis={() => setBasisOpen(true)}
           />
         </div>
       )}
@@ -416,29 +420,59 @@ function NutritionSetupForYear({ schoolYear }) {
 
       <SidePanel open={basisOpen} title="Căn cứ và hướng dẫn tổ chức bữa ăn" onClose={() => setBasisOpen(false)}>
         <div className="td-basis">
+          <section className="td-basis__block" aria-label="Văn bản đang có hiệu lực">
+            <h3 className="td-basis__title">Văn bản đang có hiệu lực</h3>
+            <ul className="td-basis__docs">
+              {NUTRITION_LEGAL_DOCS.map((d) => (
+                <li key={d.code}>
+                  <a href={d.url} target="_blank" rel="noopener noreferrer" className="td-basis__link">
+                    {d.code} ({d.date}) <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                  <span>{d.title}</span>
+                  <span className="text-xs muted">{d.scope}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <DataTable
+            className="table--compact td-basis__figures"
+            rowKey="key"
+            rows={NUTRITION_BASIS_FIGURES}
+            columns={[
+              { key: 'label', header: 'Chỉ số' },
+              { key: 'nursery', header: 'Nhà trẻ' },
+              { key: 'preschool', header: 'Mẫu giáo' },
+            ]}
+          />
+          <p className="text-sm muted td-basis__note">{NUTRITION_PILOT_NOTE}</p>
+          <ul className="td-guide text-sm">
+            <li>Giá suất ăn, phí dịch vụ và biên tiền do trường quyết định, không có định mức của Bộ.</li>
+            <li>
+              Năng lượng khuyến nghị tại trường và khoảng đạm, béo, bột đường do hệ thống đặt theo văn bản trên; thực đơn được chấm theo
+              khoảng này.
+            </li>
+            <li>
+              Hệ số quy đổi gam (4,1 – 9,3 – 4,1 kcal/g; chia động vật/thực vật 60/40, 70/30) là mặc định của hệ thống, không quy định trong
+              văn bản.
+            </li>
+            <li>Bữa thêm chọn "Tính suất theo" một bữa gốc để lấy số suất khi đi chợ.</li>
+          </ul>
           {canEdit ? (
-            <FormField label="Căn cứ (văn bản quy định)" hint="Lưu cùng thiết lập khi bấm Lưu">
+            <FormField label="Căn cứ riêng của trường" hint="Lưu cùng thiết lập khi bấm Lưu">
               <TextAreaField
                 className="textarea"
-                rows={4}
+                rows={3}
                 maxLength={300}
-                placeholder="Số hiệu, tên văn bản quy định chế độ ăn"
+                placeholder="Số hiệu, tên văn bản của trường hoặc địa phương"
                 value={form.basis}
                 onChange={(e) => update((f) => ({ ...f, basis: e.target.value }))}
               />
             </FormField>
           ) : (
             <p>
-              <b>Căn cứ:</b> {form.basis || 'Chưa nhập.'}
+              <b>Căn cứ riêng của trường:</b> {form.basis || 'Chưa nhập.'}
             </p>
           )}
-          <ul className="td-guide text-sm">
-            <li>Mỗi nhóm tuổi có một giá suất ăn một trẻ cho cả ngày và danh sách bữa ăn trong ngày.</li>
-            <li>
-              Khoảng năng lượng và tỷ lệ đạm, béo, bột nhập theo văn bản quy định; thực đơn mẫu và tuần được kiểm tra theo khoảng này.
-            </li>
-            <li>Bữa thêm chọn "Tính suất theo" một bữa gốc để lấy số suất khi đi chợ.</li>
-          </ul>
         </div>
       </SidePanel>
 

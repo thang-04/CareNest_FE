@@ -571,6 +571,35 @@
   display: grid;
   gap: var(--space-4);
 }
+.td-basis__block {
+  display: grid;
+  gap: var(--space-2);
+}
+.td-basis__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.td-basis__docs {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.td-basis__docs li {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+}
+.td-basis__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
+}
+.td-basis__note {
+  margin: 0;
+}
 
 .td-guide {
   display: grid;
@@ -3496,16 +3525,33 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Cơ cấu áp dụng P:L:G và bảng quy đổi gam của nhóm tuổi */
-.td-applied,
-.td-converted {
+/* Cơ cấu P:L:G kèm số gam quy đổi của nhóm tuổi: một bảng, chiếm cả hàng lưới */
+.td-setup-step--wide {
+  grid-column: 1 / -1;
+}
+.td-setup-basis {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+}
+.td-setup-basis--school {
+  color: var(--color-text-muted);
+}
+.td-applied {
   display: grid;
   gap: var(--space-3);
 }
-.td-converted__note {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--fs-sm);
+.td-applied__table {
+  table-layout: fixed;
+}
+.td-applied__table th:first-child {
+  width: 26%;
+}
+.td-applied__table th {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .td-applied__value {
   display: inline-flex;
@@ -3513,8 +3559,27 @@
   max-width: 100%;
   margin-inline: auto;
 }
+.td-applied__value.is-invalid {
+  border-color: var(--color-danger);
+}
 .td-applied__label {
   display: block;
+}
+.td-applied__sub {
+  display: block;
+  padding-left: var(--space-4);
+  color: var(--color-text-secondary);
+}
+.td-applied__gram {
+  border-bottom: 1px dotted var(--color-border-strong);
+  cursor: help;
+  font-variant-numeric: tabular-nums;
+}
+.td-applied__ok {
+  color: var(--color-success-fg);
+}
+.td-applied__bad {
+  color: var(--color-danger-fg);
 }
 .td-applied__table tbody tr td:has(> .td-applied__label.td-col-p),
 .td-applied__table tbody tr:hover td:has(> .td-applied__label.td-col-p) {
@@ -3528,8 +3593,26 @@
 .td-applied__table tbody tr:hover td:has(> .td-applied__label.td-col-g) {
   background: color-mix(in srgb, var(--tone-green) 10%, var(--color-surface));
 }
-.td-applied__error {
+.td-applied__error,
+.td-applied__note {
   margin: 0;
+}
+.td-applied__note {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+.td-applied__factor {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-1);
+  vertical-align: middle;
+  color: var(--color-primary);
+  cursor: help;
+}
+.td-applied__tip {
+  display: grid;
+  gap: var(--space-1);
+  text-align: left;
 }
 
 /* Bảng cân đối khẩu phần một ngày: một bảng 5 cột, chia nhóm bằng dải tiêu đề có màu */
