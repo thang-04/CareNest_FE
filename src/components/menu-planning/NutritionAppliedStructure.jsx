@@ -1,5 +1,5 @@
 import { APPLIED_STRUCTURE_COLUMNS } from '@/utils/menu-planning/nutritionSetup';
-import { DataTable, TextField } from '@/components';
+import { DataTable, DecimalField } from '@/components';
 
 /**
  * Cơ cấu áp dụng P:L:G của nhóm tuổi: tỷ lệ năng lượng từ đạm, béo và đường.
@@ -19,18 +19,14 @@ export function NutritionAppliedStructure({ applied, canEdit, error, onChange })
       className: 'num',
       render: ({ key, label }) => (
         <span className={`input-unit td-applied__value ${error ? 'is-invalid' : ''}`}>
-          <TextField
-            type="number"
-            min={0}
-            max={100}
-            step="any"
+          <DecimalField
             className="td-applied__input"
             value={applied?.[key] ?? ''}
             readOnly={!canEdit}
             aria-label={`Cơ cấu áp dụng ${label.toLowerCase()}`}
             aria-invalid={!!error}
             aria-describedby={error ? 'applied-structure-error' : undefined}
-            onChange={(e) => onChange(key, e.target.value)}
+            onChange={(v) => onChange(key, v)}
           />
           <span>%</span>
         </span>

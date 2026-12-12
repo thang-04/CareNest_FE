@@ -6,7 +6,7 @@ import { NutritionConvertedTable } from '@/components/menu-planning/NutritionCon
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import { DAILY_KCAL_NORM, KCAL_NORM, SESSION_NORM_KEYS, STRUCTURE_NORM_COLUMNS } from '@/utils/menu-planning/nutritionSetup';
 import { formatDate } from '@/utils/format';
-import { Button, DataTable, TextField } from '@/components';
+import { Button, DataTable, DecimalField, TextField } from '@/components';
 
 const NORM_TONE = { protein: 'td-col-p', lipid: 'td-col-l', glucid: 'td-col-g' };
 // Nhu cầu cả ngày do người dùng nhập; năng lượng khuyến nghị và khoảng tỷ lệ P:L:G do hệ thống đặt theo Thông tư 28/2016 (chỉ xem)
@@ -58,19 +58,16 @@ export const versionState = (v, today) =>
     : { tone: 'gray', label: v.effectiveFrom <= today ? 'Phiên bản đã có hiệu lực' : 'Chỉ xem' };
 
 /** Ô số tối thiểu / tối đa của một chỉ số; chỉ xem thì hiện số. */
-function MinMaxCells({ value = ['', ''], readOnly, label, invalid, max, onChange }) {
+function MinMaxCells({ value = ['', ''], readOnly, label, invalid, onChange }) {
   const cell = (i) =>
     readOnly ? (
       <span>{value[i] === '' || value[i] == null ? '—' : value[i]}</span>
     ) : (
-      <TextField
-        type="number"
-        min="0"
-        max={max}
+      <DecimalField
         className={`input td-norm__input ${invalid ? 'is-invalid' : ''}`}
         value={value[i] ?? ''}
         aria-label={`${label} ${i ? 'tối đa' : 'tối thiểu'}`}
-        onChange={(e) => onChange(i ? [value[0], e.target.value] : [e.target.value, value[1]])}
+        onChange={(v) => onChange(i ? [value[0], v] : [v, value[1]])}
       />
     );
   return (
@@ -113,7 +110,6 @@ function NormTable({ norms, readOnly, errorOf, onChange }) {
                     readOnly={readOnly || c.derived}
                     label={c.label}
                     invalid={!!error}
-                    max={c.max}
                     onChange={(v) => onChange(c.key, v)}
                   />
                   <td className="muted">{c.unit}</td>
@@ -330,16 +326,12 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
                       <th scope="row">Biên tiền cho phép (đạt tiền)</th>
                       <td className="center">
                         {canEdit ? (
-                          <TextField
+                          <DecimalField
                             className="input td-setup-table-input"
-                            type="number"
-                            min={0}
-                            max={100}
-                            step="0.5"
                             value={g.budgetTolerancePct ?? ''}
                             aria-label={`Biên tiền cho phép ${info.short}`}
                             aria-invalid={!!errorOf('budgetTolerancePct')}
-                            onChange={(e) => setGroup(g.ageGroupId, (x) => (x.budgetTolerancePct = e.target.value))}
+                            onChange={(v) => setGroup(g.ageGroupId, (x) => (x.budgetTolerancePct = v))}
                           />
                         ) : (
                           <b className="nowrap">±{Number(g.budgetTolerancePct ?? 5).toLocaleString('vi-VN')}</b>
@@ -459,16 +451,13 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
               return (
                 <>
                   {canEdit ? (
-                    <TextField
+                    <DecimalField
                       className="input td-setup-table-input"
-                      type="number"
-                      min={0}
-                      max={100}
                       value={v}
                       placeholder={preset == null ? '' : String(preset)}
                       aria-label={`${label} ${i ? 'đến' : 'từ'} (%)`}
                       aria-invalid={!!errorOf(`norms.${key}`)}
-                      onChange={(e) => setBound(session, i, e.target.value)}
+                      onChange={(v) => setBound(session, i, v)}
                     />
                   ) : (
                     <b className="nowrap">{v === '' ? '—' : v}</b>

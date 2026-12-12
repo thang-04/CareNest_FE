@@ -5,7 +5,7 @@ import { AllergenChips } from '@/components/menu-planning/MenuBadges';
 import { dishAllergens, dishTotals } from '@/utils/menu-planning/menuCalculations';
 import { DISH_TYPE_LABELS, RECORD_STATUS } from '@/models/menu-planning/menuPlanningConstants';
 import { mealLabel } from '@/utils/menu-planning/nutritionSetup';
-import { Button, TextField } from '@/components';
+import { Button, DecimalField } from '@/components';
 
 /**
  * Edits the dishes and portion multipliers of each session.
@@ -72,19 +72,15 @@ export function MealEditor({ meals, sessions, onChange, catalog, ageGroupId, err
                             />
                           </td>
                           <td>
-                            <TextField
-                              type="number"
+                            <DecimalField
                               className="input"
-                              min="0.1"
-                              max="3"
-                              step="0.1"
                               value={item.portion}
                               disabled={disabled}
                               aria-label={`Hệ số khẩu phần món ${idx + 1} – ${mealLabel(catalog.nutritionSetups, ageGroupId, session)}`}
-                              onChange={(e) =>
+                              onChange={(v) =>
                                 update(
                                   session,
-                                  meal.items.map((it, j) => (j === idx ? { ...it, portion: e.target.value } : it)),
+                                  meal.items.map((it, j) => (j === idx ? { ...it, portion: v } : it)),
                                 )
                               }
                             />

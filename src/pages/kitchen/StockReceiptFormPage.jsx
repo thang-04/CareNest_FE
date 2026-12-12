@@ -9,6 +9,7 @@ import {
   Breadcrumb,
   Button,
   ConfirmationModal,
+  DecimalField,
   ErrorState,
   FormField,
   LoadingState,
@@ -167,8 +168,11 @@ export default function StockReceiptFormPage() {
     }
   };
 
-  const accepted = (it) => Math.max(0, Number(it.receivedQty || 0) - Number(it.rejectedQty || 0));
-  const amountOf = (it) => (it.unitPrice === '' || it.unitPrice == null ? null : Math.round(accepted(it) * Number(it.unitPrice)));
+  const accepted = (it) => Math.max(0, (Number(it.receivedQty) || 0) - (Number(it.rejectedQty) || 0));
+  const amountOf = (it) =>
+    it.unitPrice === '' || it.unitPrice == null || Number.isNaN(Number(it.unitPrice))
+      ? null
+      : Math.round(accepted(it) * Number(it.unitPrice));
   const total = form.items.reduce((n, it) => n + (amountOf(it) || 0), 0);
   const title = id ? `Phiếu nhập ${existing.data?.code || ''}` : 'Tạo phiếu nhập kho';
 
@@ -328,26 +332,20 @@ export default function StockReceiptFormPage() {
                             )}
                           </td>
                           <td>
-                            <TextField
-                              type="number"
-                              min="0"
-                              step="any"
+                            <DecimalField
                               className={`input kb-num ${err('receivedQty') ? 'input--error' : ''}`}
                               value={it.receivedQty}
-                              onChange={(e) => setLine(i, 'receivedQty', e.target.value)}
+                              onChange={(v) => setLine(i, 'receivedQty', v)}
                               aria-label={`Số lượng nhận dòng ${i + 1}`}
                             />
                             <span className="muted text-xs"> {unit}</span>
                             {err('receivedQty') && <div className="field__error">{err('receivedQty')}</div>}
                           </td>
                           <td>
-                            <TextField
-                              type="number"
-                              min="0"
-                              step="any"
+                            <DecimalField
                               className={`input kb-num ${err('rejectedQty') ? 'input--error' : ''}`}
                               value={it.rejectedQty}
-                              onChange={(e) => setLine(i, 'rejectedQty', e.target.value)}
+                              onChange={(v) => setLine(i, 'rejectedQty', v)}
                               aria-label={`Số lượng không đạt dòng ${i + 1}`}
                             />
                             {err('rejectedQty') && <div className="field__error">{err('rejectedQty')}</div>}
@@ -387,13 +385,10 @@ export default function StockReceiptFormPage() {
                             {err('expiryDate') && <div className="field__error">{err('expiryDate')}</div>}
                           </td>
                           <td>
-                            <TextField
-                              type="number"
-                              min="0"
-                              step="any"
+                            <DecimalField
                               className={`input kb-num ${err('unitPrice') ? 'input--error' : ''}`}
                               value={it.unitPrice}
-                              onChange={(e) => setLine(i, 'unitPrice', e.target.value)}
+                              onChange={(v) => setLine(i, 'unitPrice', v)}
                               aria-label={`Đơn giá dòng ${i + 1}`}
                             />
                             <span className="muted text-xs"> đ/{unit}</span>

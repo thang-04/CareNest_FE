@@ -17,6 +17,7 @@ Import từ `@/components` trừ khi cột "Từ" ghi khác.
 | Bảng danh sách có đang tải / trống / lỗi / phân trang | `DataTable` | `@/components` |
 | Nút (kể cả nút đang gửi); nút chỉ icon `variant="icon"` (`.icon-btn`), nút dạng chữ `variant="link"` (`.link-btn`) | `Button` — `variant`, `size`, `icon`, `loading` | `@/components` |
 | Ô nhập có nhãn + lỗi | `TextField`, `SelectField`, `TextAreaField`; ô đặc biệt bọc `FormField` | `@/components` |
+| Ô số có phần thập phân (kg, %, hệ số) | `DecimalField` — `onChange(value)` nhận chuỗi số dấu chấm. Không dùng `type="number"` cho số lẻ: Chrome tiếng Anh nhận `3,5` thành 35 | `@/components` |
 | Ô tích (nhãn bọc ngoài do nơi dùng đặt) | `Checkbox` | `@/components` |
 | Ngày, tuần, học kỳ, mật khẩu | `DateInput`, `WeekPicker`, `SemesterSelect`, `PasswordInput` | `@/components/form/…` |
 | Chọn có tìm kiếm | `SearchSelect` | `@/components` |
