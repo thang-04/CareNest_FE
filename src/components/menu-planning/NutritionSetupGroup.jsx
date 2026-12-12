@@ -1,9 +1,9 @@
-import { History } from '@/components/ui/icons';
+import { History, Scale } from '@/components/ui/icons';
 import { AGE_BLOCKS } from '@/models/ageGroupDisplay';
 import { Switch } from '@/components/ui/Switch';
 import { NutritionAppliedStructure } from '@/components/menu-planning/NutritionAppliedStructure';
-import { NutritionConvertedTable } from '@/components/menu-planning/NutritionConvertedTable';
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
+import { SECTION_BASIS } from '@/models/menu-planning/nutritionBasis';
 import { DAILY_KCAL_NORM, KCAL_NORM, SESSION_NORM_KEYS, STRUCTURE_NORM_COLUMNS } from '@/utils/menu-planning/nutritionSetup';
 import { formatDate } from '@/utils/format';
 import { Button, DataTable, DecimalField, TextField } from '@/components';
@@ -37,13 +37,25 @@ const withSessionPrice = (x, session, value) => {
 };
 const ErrorDot = () => <span className="td-tab-error" role="img" aria-label="có ô cần sửa" />;
 
-function SetupSectionHeading({ number, title, description }) {
+/** Tiêu đề từng phần kèm dòng căn cứ: có văn bản thì bấm mở khung Căn cứ, không có thì ghi trường tự quyết định. */
+function SetupSectionHeading({ number, title, description, basis, onBasis }) {
   return (
     <div className="td-setup-step-heading">
       <span aria-hidden="true">{number}</span>
       <div>
         <h3>{title}</h3>
         {description && <p>{description}</p>}
+        {basis === null ? (
+          <span className="td-setup-basis td-setup-basis--school">
+            <Scale size={14} aria-hidden="true" /> Trường tự quyết định
+          </span>
+        ) : (
+          basis && (
+            <Button variant="link" className="td-setup-basis" onClick={onBasis}>
+              <Scale size={14} aria-hidden="true" /> Căn cứ: {basis}
+            </Button>
+          )
+        )}
       </div>
     </div>
   );
@@ -178,9 +190,9 @@ export function NutritionGroupList({ items, value, onChange }) {
 
 /**
  * Chi tiết một nhóm tuổi trong một thẻ: đầu thẻ (tên, lịch sử, áp dụng) → giá suất và nhu cầu năng lượng → bảng định mức
- * (năng lượng, khoảng P:L:G) → cơ cấu áp dụng → hàm lượng quy đổi tại trường. Chỉ hiển thị và gửi ô sửa; kiểm hợp lệ ở trang.
+ * (năng lượng, khoảng P:L:G) → % từng bữa → cơ cấu P:L:G kèm số gam quy đổi. Chỉ hiển thị và gửi ô sửa; kiểm hợp lệ ở trang.
  */
-export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi, canEdit, err, setGroup, onHistory }) {
+export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi, canEdit, err, setGroup, onHistory, onBasis }) {
   const upcoming = !usesApi && setup?.upcoming;
   const errorOf = (k) => err(`${g.ageGroupId}.${k}`);
   const priceError = errorOf('price');
@@ -226,6 +238,7 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
                 number="01"
                 title="Suất ăn và nhu cầu năng lượng"
                 description="Thông tin áp dụng cho một trẻ trong một ngày."
+                basis={SECTION_BASIS.price}
               />
               <div className="table-wrap">
                 <table className="table table--grid table--compact td-setup-input-table">
@@ -355,7 +368,9 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
               <SetupSectionHeading
                 number="02"
                 title="Khoảng định mức dinh dưỡng"
-                description="Nhập nhu cầu cả ngày; năng lượng khuyến nghị và khoảng tỷ lệ cập nhật sau khi lưu. Thực đơn được đánh giá theo khoảng này."
+                description="Nhập nhu cầu năng lượng cả ngày theo bảng khuyến nghị (mẫu giáo 1230–1320 kcal). Sau khi lưu, hệ thống lấy 60–70% (nhà trẻ) hoặc 50–55% (mẫu giáo) làm năng lượng khuyến nghị tại trường và đặt khoảng tỷ lệ đạm, béo, bột đường; thực đơn được chấm theo khoảng này."
+                basis={SECTION_BASIS.norms}
+                onBasis={onBasis}
               />
               <NormTable
                 norms={{ ...g.norms, [DAILY_KCAL_NORM.key]: g.dailyKcal }}
@@ -364,27 +379,24 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
                 onChange={(k, v) => setGroup(g.ageGroupId, (x) => (k === DAILY_KCAL_NORM.key ? (x.dailyKcal = v) : (x.norms[k] = v)))}
               />
             </section>
-            <SessionKcalSection group={g} sessions={sessions} canEdit={canEdit} errorOf={errorOf} setGroup={setGroup} />
-            <section className="td-setup-step">
+            <SessionKcalSection group={g} sessions={sessions} canEdit={canEdit} errorOf={errorOf} setGroup={setGroup} onBasis={onBasis} />
+            <section className="td-setup-step td-setup-step--wide">
               <SetupSectionHeading
                 number="04"
-                title="Cơ cấu áp dụng P:L:G"
-                description="Nhập tỷ lệ năng lượng từ đạm, béo và đường; tổng ba tỷ lệ phải bằng 100%."
+                title="Cơ cấu P:L:G và hàm lượng quy đổi"
+                description="Nhập tỷ lệ năng lượng từ đạm, béo, bột đường: tổng đúng 100% và mỗi chất nằm trong khoảng cho phép. Số gam tính ngay khi gõ."
+                basis={SECTION_BASIS.structure}
+                onBasis={onBasis}
               />
               <NutritionAppliedStructure
                 applied={g.applied}
+                norms={g.norms}
+                kcal={g.norms.kcal}
+                factors={setup?.factors}
                 canEdit={canEdit}
                 error={errorOf('applied')}
                 onChange={(k, v) => setGroup(g.ageGroupId, (x) => (x.applied[k] = v))}
               />
-            </section>
-            <section className="td-setup-step">
-              <SetupSectionHeading
-                number="05"
-                title="Hàm lượng quy đổi tại trường"
-                description="Xem giá trị ước tính tại hai mốc năng lượng đã thiết lập."
-              />
-              <NutritionConvertedTable kcal={g.norms.kcal} applied={g.applied} factors={setup?.factors} />
             </section>
           </div>
         </>
@@ -397,7 +409,7 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
  * Tỷ lệ năng lượng từng bữa (% nhu cầu cả ngày). Ô để trống thì BE chấm theo khoảng mặc định của khối (NUT-37, số BE trả
  * trong `sessionKcalDefaults`, hiện làm gợi ý); "Đặt về mặc định" xóa số đã nhập của mọi bữa.
  */
-function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) {
+function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup, onBasis }) {
   if (!sessions.length) return null;
   const defaults = g.sessionKcalDefaults || {};
   const customised = sessions.some((s) => (g.norms[SESSION_NORM_KEYS[s]] || []).some((v) => v !== '' && v != null));
@@ -417,7 +429,9 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
       <SetupSectionHeading
         number="03"
         title="Tỷ lệ năng lượng từng bữa"
-        description="% nhu cầu năng lượng cả ngày của mỗi bữa. Để trống thì dùng mặc định theo khối tuổi."
+        description="% nhu cầu năng lượng cả ngày của mỗi bữa. Để trống thì dùng khoảng của văn bản theo khối tuổi."
+        basis={SECTION_BASIS.meals}
+        onBasis={onBasis}
       />
       <DataTable
         className="td-setup-input-table td-skcal__table"
