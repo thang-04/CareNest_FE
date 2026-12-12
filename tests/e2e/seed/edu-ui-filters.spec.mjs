@@ -113,6 +113,29 @@ for (const [kind, path, label] of [
   ['semester', '/education/theme-plans', 'Học kỳ 1'],
   ['dossier', '/education/day-plans', 'Chủ đề 1'],
 ]) {
+  for (const reviewer of [U.ht, U.vp]) {
+    test(`UI-F03a ${path} (${reviewer}): nhóm không có lớp xóa kết quả cũ, Tất cả hiện lại`, async ({ page }) => {
+      const errors = [];
+      await open(page, reviewer, path, errors);
+      const age = page.getByLabel('Nhóm tuổi', { exact: true });
+      const cls = page.getByLabel('Lớp', { exact: true });
+      const published = page.locator('main tbody tr').filter({ hasText: 'Lớp Chồi 1' }).filter({ hasText: label });
+      await page.getByLabel('Phiên bản', { exact: true }).selectOption({ label: 'Tất cả' });
+      await expect(published.first()).toBeVisible();
+      for (const group of ['3–12 tháng', '13–24 tháng']) {
+        await test.step(group, async () => {
+          await age.selectOption({ label: group });
+          await expect(cls.locator('option')).toHaveText(['Tất cả']);
+          await expect(page.locator('main tbody tr')).toHaveCount(0);
+          await expect(page.locator('main').getByText(/^Chưa có kế hoạch giáo dục/)).toBeVisible();
+          await age.selectOption({ label: 'Tất cả' });
+          await expect(published.first()).toBeVisible();
+        });
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
   test(`UI-F03 ${path} (PHT): lọc Nhóm tuổi → Lớp, lớp không có bản ban hành ⇒ rỗng; Phiên bản Tất cả / Bản cũ`, async ({ page }) => {
     const errors = [];
     await open(page, U.vp, path, errors);
