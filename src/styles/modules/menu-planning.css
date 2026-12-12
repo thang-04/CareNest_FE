@@ -3504,15 +3504,10 @@
 .td-setup-input-table td:nth-child(3) {
   width: 96px;
 }
-.td-setup-table__error,
-.td-setup-table__note {
+.td-setup-table__error {
   display: block;
   margin-top: var(--space-2);
   text-align: left;
-}
-.td-setup-table__note {
-  color: var(--color-text-muted);
-  font-size: var(--fs-xs);
 }
 @media (max-width: 1100px) {
   .td-setup-split {
@@ -3539,59 +3534,141 @@
 .td-setup-basis--school {
   color: var(--color-text-muted);
 }
+/* Phần 01: ghi chú dưới tên chỉ tiêu, đơn vị nằm trong ô, số tiền căn phải */
+.td-setup-price th[scope='row'] {
+  width: 58%;
+}
+.td-setup-input-table.td-setup-price th:nth-child(2),
+.td-setup-input-table.td-setup-price td:nth-child(2),
+.td-setup-price .td-setup-table__error {
+  text-align: right;
+}
+.td-setup-price__total .td-setup-value {
+  font-size: var(--fs-md);
+}
+.td-setup-unit {
+  display: inline-flex;
+  width: min(100%, 168px);
+}
+.td-setup-unit input {
+  padding-left: var(--space-2);
+  text-align: right;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.td-setup-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.td-setup-value span {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-weight: var(--fw-regular);
+}
+/* Phần 04: mỗi chất một dòng, số gam kèm dòng chia động vật / thực vật */
 .td-applied {
   display: grid;
+  gap: var(--space-2);
+}
+.td-applied__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
+}
+/* Tooltip bọc nút trong .tooltip-anchor: đẩy chính anchor sang phải */
+.td-applied__summary > .tooltip-anchor {
+  margin-left: auto;
+}
+.td-applied__factor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--fs-sm);
+  cursor: help;
+}
+.td-applied__tip {
+  display: grid;
+  gap: var(--space-1);
+  text-align: left;
 }
 .td-applied__table {
   table-layout: fixed;
 }
-.td-applied__table th:first-child {
-  width: 26%;
+.td-applied__table thead th:nth-child(1) {
+  width: 22%;
+}
+.td-applied__table thead th:nth-child(2) {
+  width: 16%;
+}
+.td-applied__table thead th:nth-child(3) {
+  width: 18%;
+}
+.td-applied__part {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.td-applied__gram--total {
+  font-weight: var(--fw-semibold);
 }
 .td-applied__table th {
   white-space: normal;
-  overflow-wrap: anywhere;
+}
+.td-applied__head-sub {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+.td-applied__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-semibold);
+}
+.td-applied__dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-xs);
+}
+.td-applied__dot--p {
+  background: var(--tone-blue);
+}
+.td-applied__dot--l {
+  background: var(--tone-orange);
+}
+.td-applied__dot--g {
+  background: var(--tone-green);
+}
+.td-applied__range {
+  display: block;
+  margin-left: calc(var(--space-3) + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
 }
 .td-applied__value {
   display: inline-flex;
   width: min(100%, 112px);
-  max-width: 100%;
-  margin-inline: auto;
 }
-.td-applied__value.is-invalid {
-  border-color: var(--color-danger);
-}
-.td-applied__label {
-  display: block;
-}
-.td-applied__sub {
-  display: block;
-  padding-left: var(--space-4);
-  color: var(--color-text-secondary);
+.td-applied__value input {
+  font-weight: var(--fw-semibold);
 }
 .td-applied__gram {
   border-bottom: 1px dotted var(--color-border-strong);
-  cursor: help;
   font-variant-numeric: tabular-nums;
+  cursor: help;
 }
-.td-applied__ok {
-  color: var(--color-success-fg);
+.td-applied__gram small {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
 }
-.td-applied__bad {
+.td-applied__bad,
+.td-applied__table .td-applied__range.td-applied__bad {
   color: var(--color-danger-fg);
-}
-.td-applied__table tbody tr td:has(> .td-applied__label.td-col-p),
-.td-applied__table tbody tr:hover td:has(> .td-applied__label.td-col-p) {
-  background: color-mix(in srgb, var(--tone-blue) 10%, var(--color-surface));
-}
-.td-applied__table tbody tr td:has(> .td-applied__label.td-col-l),
-.td-applied__table tbody tr:hover td:has(> .td-applied__label.td-col-l) {
-  background: color-mix(in srgb, var(--tone-orange) 10%, var(--color-surface));
-}
-.td-applied__table tbody tr td:has(> .td-applied__label.td-col-g),
-.td-applied__table tbody tr:hover td:has(> .td-applied__label.td-col-g) {
-  background: color-mix(in srgb, var(--tone-green) 10%, var(--color-surface));
 }
 .td-applied__error,
 .td-applied__note {
@@ -3600,19 +3677,6 @@
 .td-applied__note {
   color: var(--color-text-muted);
   font-size: var(--fs-sm);
-}
-.td-applied__factor {
-  display: inline-flex;
-  align-items: center;
-  margin-left: var(--space-1);
-  vertical-align: middle;
-  color: var(--color-primary);
-  cursor: help;
-}
-.td-applied__tip {
-  display: grid;
-  gap: var(--space-1);
-  text-align: left;
 }
 
 /* Bảng cân đối khẩu phần một ngày: một bảng 5 cột, chia nhóm bằng dải tiêu đề có màu */
