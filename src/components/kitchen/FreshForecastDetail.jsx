@@ -154,14 +154,16 @@ export function FreshForecastDetail({ campus }) {
             <div className="card__header">
               <div className="card__title">Ghi chú</div>
             </div>
-            <TextField
-              value={values.note}
-              maxLength={NOTE_MAX}
-              error={errors.note}
-              aria-label="Ghi chú bản dự trù"
-              placeholder={`Không bắt buộc, tối đa ${NOTE_MAX} ký tự`}
-              onChange={(e) => change({ note: e.target.value })}
-            />
+            <div className="card__body">
+              <TextField
+                value={values.note}
+                maxLength={NOTE_MAX}
+                error={errors.note}
+                aria-label="Ghi chú bản dự trù"
+                placeholder={`Không bắt buộc, tối đa ${NOTE_MAX} ký tự`}
+                onChange={(e) => change({ note: e.target.value })}
+              />
+            </div>
           </section>
         )}
         {forecast.counts.length > 0 && (

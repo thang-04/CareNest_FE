@@ -160,6 +160,29 @@ test('draft detail offers save, confirm and delete but no outdated refresh', asy
   assert.doesNotMatch(html, /Cập nhật bản dự trù/);
 });
 
+test('draft note field sits inside the padded card body', async () => {
+  const html = await detailFor({ ...draft, note: 'Tuần 3' });
+  assert.match(html, /<div class="card__body"><input aria-label="Ghi chú bản dự trù"/);
+});
+
+test('dry order quantity uses a decimal comma and keeps 3,5 as 3.5 in any browser language', () => {
+  const changes = [];
+  const lines = [{ food: food(2, 'Gạo'), purchaseQuantity: 27.54 }];
+  const table = tables.exports.ForecastDryOrderTable({ lines, editable: true, onChange: (...args) => changes.push(args) });
+  const field = table.props.columns.find((c) => c.key === 'qty').render(lines[0]).props.children[0];
+  // type="number" đổi dấu thập phân theo ngôn ngữ trình duyệt: Chrome tiếng Anh nhận "3,5" thành 35
+  assert.notEqual(field.props.type, 'number');
+  assert.equal(field.props.inputMode, 'decimal');
+  assert.equal(field.props.value, '27,54');
+  for (const typed of ['3,5', '3.5', '3,', '']) field.props.onChange({ target: { value: typed } });
+  assert.deepEqual(changes, [
+    [0, '3.5'],
+    [0, '3.5'],
+    [0, '3.'],
+    [0, ''],
+  ]);
+});
+
 test('draft with a day missing balance round 1 cannot be confirmed and lists that day', async () => {
   const html = await detailFor({ ...draft, days: [{ date: '2026-12-14' }, { date: '2026-12-15', balanceMissing: true }] });
   assert.match(html, /<button disabled="" title="Cân đối lần 1 các ngày: 15\/12\/2026">Chốt bản dự trù<\/button>/);
