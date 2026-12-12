@@ -48,12 +48,14 @@ const LINKS = {
   },
   approvals: {
     label: 'Chờ duyệt',
+    keywords: ['phê duyệt', 'duyệt'],
     icon: ListChecks,
     to: '/approvals',
   },
   // BE meal-management-permissions.md mục 1: "Bán trú hôm nay" là một trang, không có mục con
   boardingToday: {
     label: 'Bán trú hôm nay',
+    keywords: ['bữa ăn', 'ăn trưa'],
     icon: CalendarCheck,
     to: '/boarding/today',
   },
@@ -120,6 +122,7 @@ const ITEMS = {
   },
   schoolPlacement: {
     label: 'Xếp lớp năm học mới',
+    keywords: ['chia lớp', 'chuyển lớp', 'lên lớp'],
     to: '/school/placement',
   },
   schoolClasses: {
@@ -132,6 +135,7 @@ const ITEMS = {
   },
   schoolStaff: {
     label: 'Tài khoản nhân sự',
+    keywords: ['user', 'người dùng', 'đăng nhập', 'mật khẩu'],
     to: '/school/staff',
   },
   schoolStaffView: {
@@ -152,14 +156,17 @@ const ITEMS = {
   },
   schoolTeachers: {
     label: 'Phân công giáo viên',
+    keywords: ['gán giáo viên', 'phụ trách lớp'],
     to: '/school/teachers',
   },
   schoolRoles: {
     label: 'Vai trò & quyền',
+    keywords: ['phân quyền', 'permission'],
     to: '/school/roles',
   },
   childList: {
     label: 'Danh sách trẻ',
+    keywords: ['học sinh', 'bé', 'hồ sơ trẻ'],
     to: '/children',
   },
   // CFG-YR-05: GV xem lớp, trẻ năm đang chuẩn bị (chỉ xem)
@@ -169,14 +176,17 @@ const ITEMS = {
   },
   childEnroll: {
     label: 'Tiếp nhận trẻ',
+    keywords: ['nhập học', 'thêm trẻ'],
     to: '/children/new',
   },
   childPlacement: {
     label: 'Xếp lớp',
+    keywords: ['chia lớp', 'chuyển lớp', 'lên lớp'],
     to: '/children/placement',
   },
   parentActivation: {
     label: 'Tài khoản phụ huynh',
+    keywords: ['user', 'người dùng', 'đăng nhập', 'mật khẩu'],
     to: '/children/activation',
   },
   healthChecks: {
@@ -189,16 +199,19 @@ const ITEMS = {
   },
   growthReport: {
     label: 'Tổng hợp cân đo',
+    keywords: ['cân nặng', 'chiều cao', 'bmi', 'suy dinh dưỡng'],
     to: '/children/growth-report',
   },
   attendance: {
     label: 'Điểm danh & báo ăn',
+    keywords: ['có mặt', 'vắng', 'nghỉ', 'suất ăn'],
     to: '/attendance',
     // Chỉ sáng ở màn điểm danh, không sáng cùng các màn con /attendance/*
     exact: true,
   },
   attendanceSummary: {
     label: 'Tổng hợp điểm danh',
+    keywords: ['báo cáo điểm danh', 'chuyên cần'],
     to: '/attendance/summary',
   },
   attendanceDayUnlocks: {
@@ -211,6 +224,7 @@ const ITEMS = {
   },
   dailyHealthOverview: {
     label: 'Sức khỏe trong ngày',
+    keywords: ['ốm', 'sốt', 'khám'],
     to: '/attendance/health',
   },
   leaveRequests: {
@@ -229,6 +243,7 @@ const ITEMS = {
   // Tên mục rút gọn: tên nhóm "Kế hoạch giáo dục" đã đứng trước trong breadcrumb; tiêu đề trang giữ tên đầy đủ
   eduGoals: {
     label: 'Kế hoạch tổ',
+    keywords: ['giáo án', 'soạn bài', 'kế hoạch giáo dục'],
     to: '/education/goals',
   },
   eduBranch: {
@@ -237,11 +252,13 @@ const ITEMS = {
   },
   eduThemePlans: {
     label: 'Kế hoạch chủ đề',
+    keywords: ['giáo án', 'soạn bài', 'kế hoạch giáo dục'],
     to: '/education/theme-plans',
     also: ['/education/class/'],
   },
   eduDayPlans: {
     label: 'Kế hoạch ngày',
+    keywords: ['giáo án', 'soạn bài', 'kế hoạch giáo dục'],
     to: '/education/day-plans',
   },
   // Spec 900 (EDU-88): kho học liệu dùng lại cho giáo án ngày
@@ -251,6 +268,7 @@ const ITEMS = {
   },
   eduPlanReviews: {
     label: 'Duyệt kế hoạch',
+    keywords: ['phê duyệt', 'kế hoạch giáo dục'],
     to: '/education/plan-reviews',
   },
   eduOverdue: {
@@ -267,6 +285,7 @@ const ITEMS = {
   },
   assessDaily: {
     label: 'Đánh giá hằng ngày',
+    keywords: ['nhận xét', 'đánh giá trẻ'],
     to: '/assessment/daily',
   },
   assessOverview: {
@@ -299,14 +318,17 @@ const ITEMS = {
   },
   assessSemester: {
     label: 'Đánh giá học kỳ',
+    keywords: ['nhận xét', 'đánh giá trẻ'],
     to: '/assessment/semester',
   },
   assessYearEnd: {
     label: 'Đánh giá cuối năm',
+    keywords: ['nhận xét', 'đánh giá trẻ'],
     to: '/assessment/year-end',
   },
   assessTickets: {
     label: 'Phiếu bé ngoan',
+    keywords: ['khen thưởng'],
     to: '/assessment/tickets',
   },
   assessWeeklyComments: {
@@ -315,6 +337,7 @@ const ITEMS = {
   },
   assessRewards: {
     label: 'Đề xuất khen thưởng',
+    keywords: ['bé ngoan'],
     to: '/assessment/rewards',
   },
   nutritionSetup: {
@@ -323,23 +346,28 @@ const ITEMS = {
   },
   foods: {
     label: 'Thực phẩm',
+    keywords: ['nguyên liệu'],
     to: '/menu/foods',
   },
   dishes: {
     label: 'Món ăn',
+    keywords: ['công thức', 'nguyên liệu'],
     to: '/menu/dishes',
   },
   menus: {
     label: 'Mẫu thực đơn',
+    keywords: ['menu', 'khẩu phần'],
     // Bản nối BE: /menu/menus chuyển hướng sang /menu/templates ⇒ trỏ thẳng để mục sáng đúng và breadcrumb khớp
     to: MENU_TEMPLATE_API ? '/menu/templates' : '/menu/menus',
   },
   weeklyMenus: {
     label: 'Thực đơn tuần',
+    keywords: ['menu', 'khẩu phần', 'lên thực đơn'],
     to: '/menu/weekly',
   },
   nutrition: {
     label: 'Cân đối khẩu phần',
+    keywords: ['dinh dưỡng', 'calo', 'kcal', 'định mức'],
     to: '/menu/nutrition',
   },
   publishedMenu: {
@@ -352,10 +380,12 @@ const ITEMS = {
   },
   stockReceipts: {
     label: 'Phiếu nhập',
+    keywords: ['nhập hàng', 'nhận hàng', 'mua hàng', 'hóa đơn'],
     to: '/kitchen/stock-receipts',
   },
   stockHistory: {
     label: 'Lịch sử nhập/trừ',
+    keywords: ['xuất kho', 'trừ kho', 'lịch sử kho'],
     to: '/kitchen/stock-history',
   },
   stockShortfalls: {
@@ -364,26 +394,32 @@ const ITEMS = {
   },
   suppliers: {
     label: 'Nhà cung cấp',
+    keywords: ['ncc', 'đối tác', 'bên giao'],
     to: '/menu/suppliers',
   },
   dryStock: {
     label: 'Tồn kho khô',
+    keywords: ['tồn', 'hàng tồn'],
     to: '/kitchen/dry-stock',
   },
   freshReceipts: {
     label: 'Kiểm nhận hàng tươi',
+    keywords: ['kiểm hàng', 'giao hàng', 'nhận thực phẩm'],
     to: '/kitchen/fresh-receipts',
   },
   inspections: {
     label: 'Kiểm thực ba bước',
+    keywords: ['an toàn thực phẩm'],
     to: '/kitchen/inspections',
   },
   foodSamples: {
     label: 'Lưu mẫu thực phẩm',
+    keywords: ['mẫu lưu', 'an toàn thực phẩm'],
     to: '/kitchen/food-samples',
   },
   forecast: {
     label: 'Bản dự trù',
+    keywords: ['đặt hàng', 'mua thực phẩm'],
     to: '/kitchen/forecast',
   },
   dayMarket: {
