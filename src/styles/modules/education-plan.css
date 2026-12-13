@@ -3198,6 +3198,19 @@ html:has(.ga-page) {
 .ga-day-activity-tables > .ga-plan-table + .ga-plan-table {
   border-top: 0;
 }
+/* Hai cột hoạt động chia đều phần còn lại, kể cả khi có tay nắm và nút xóa. */
+.ga-day-activity-tables .ga-day-step {
+  width: 20%;
+}
+.ga-day-activity-tables .ga-day-note {
+  width: 15%;
+}
+.ga-day-activity-tables .ga-day-actions {
+  width: 108px;
+}
+.ga-day-activity-tables .table.ga-plan-table th[scope='col'] {
+  white-space: normal;
+}
 /* Bảng nội dung chủ đề, lịch tuần và từng hoạt động ngày dính tiêu đề theo cuộn trang khi hết cuộn ngang. */
 @media (min-width: 768px) {
   .ga-page :is(.ga-theme-goals-table, .ga-day-activity-tables, .ga-week-activities-table) {

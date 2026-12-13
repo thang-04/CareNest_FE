@@ -116,3 +116,86 @@ test('EDU-22 đổi tab giữ bản soạn, Ctrl+S lưu, mở lại đúng dữ 
   await tabs.nth(1).click();
   await expect(input).toHaveValue(value);
 });
+for (const width of [375, 1024, 1280, 1366, 1440, 1536, 1920]) {
+  test('UI-DAY-01 tiêu đề cột không đè nhau ở ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = [];
+    page.on('console', (msg) => {
+      if (/validateDOMNesting|cannot be a child of <tbody>/i.test(msg.text())) errors.push(msg.text());
+    });
+    await openEditor(page, 'week');
+    await page.getByRole('tab', { name: /Thứ 2/ }).click();
+    const heads = page.locator('.ga-day-activity-tables th').filter({ hasText: 'Hoạt động của cô' });
+    await expect(heads.first()).toBeAttached();
+    await heads.first().scrollIntoViewIfNeeded();
+    const tables = page.locator('.ga-day-activity-tables');
+    if (width >= 768) {
+      expect(await tables.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(tables.locator('thead th').first()).toHaveCSS('position', 'sticky');
+    } else {
+      await expect(tables).toHaveCSS('overflow-x', 'auto');
+    }
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const metrics = await heads.evaluateAll((nodes) =>
+      nodes.map((th) => {
+        const other = th.nextElementSibling;
+        const measure = (el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }));
+        };
+        const overlap = measure(th).some((a) =>
+          measure(other).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1),
+        );
+        return { width: th.clientWidth, other: other.clientWidth, overlap };
+      }),
+    );
+    info.annotations.push({ type: 'metrics', description: JSON.stringify(metrics) });
+    await info.attach('columns-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    expect(metrics).toHaveLength(4);
+    expect(metrics.filter((m) => m.overlap || Math.min(m.width, m.other) < 120)).toEqual([]);
+    await expect(page.locator('.ga-day-activity-tables tbody > div')).toHaveCount(0);
+    expect(errors).toEqual([]);
+    await checkYear(page);
+  });
+}
+
+async function checkYear(page) {
+  const select = page.locator('.header__year-select');
+  const label = page.locator('.header__year-label');
+  const year = (await select.locator('option:checked').innerText()).split(' · ')[0];
+  await expect(label).toContainText(year);
+  await expect(label).toBeInViewport({ ratio: 1 });
+  const icon = page.locator('.header__year > svg').last();
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  const box = await label.boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual((await icon.boundingBox()).x);
+}
+
+test('UI-02 chuyển năm học ở 375px', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await login(page, teacher);
+  const select = page.locator('.header__year-select');
+  await expect(select.locator('option').nth(1)).toBeAttached();
+  await expect(select).not.toHaveValue('');
+  const current = await select.inputValue();
+  const next = await select.locator('option:not(:checked)').first().getAttribute('value');
+  for (const value of [next, current]) {
+    await select.selectOption(value);
+    await expect(select).toHaveValue(value);
+    await checkYear(page);
+  }
+});
+
+test('FE-01 nhấc và hủy kéo hàng bằng bàn phím trong bảng ngày', async ({ page }) => {
+  await openEditor(page, 'week');
+  await page.getByRole('tab', { name: /Thứ 2/ }).click();
+  const handle = page.locator('.ga-day-activity-tables .drag-handle').first();
+  await expect(handle).toBeVisible();
+  const id = await handle.getAttribute('aria-describedby');
+  await expect(page.locator('body > [id="' + id + '"]')).toContainText('Nhấn Space');
+  await handle.press('Space');
+  await expect(page.locator('.sortable-overlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sortable-overlay')).toHaveCount(0);
+});

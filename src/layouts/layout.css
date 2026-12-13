@@ -523,11 +523,13 @@
 /* Năm học = chip ngữ cảnh bên trái: viền mảnh, focus chỉ đổi màu viền (không vòng sáng) */
 .header__year {
   flex: none;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   height: 40px;
   padding-left: var(--space-3);
+  padding-right: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--input-radius);
   background: var(--color-surface);
@@ -544,39 +546,29 @@
 .header__year-icon {
   flex: none;
 }
-/* Tiền tố .header: thắng .select/.select:focus của components.css (có thể nạp sau layout.css) */
-.header .header__year-select,
-.header .header__year-select:focus,
-.header .header__year-select:focus:hover {
-  width: auto;
-  height: 100%;
-  padding-left: 0;
-  border: 0;
-  border-radius: var(--input-radius);
-  background-color: transparent;
-  box-shadow: none;
-  outline: none;
+/* Select gốc nhận chuột, bàn phím và đọc đầy đủ trạng thái. Nhãn hiển thị co theo màn hình. */
+.header__year-label {
   font-weight: var(--fw-semibold);
   color: var(--color-text);
+  white-space: nowrap;
+}
+.header .header__year-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  opacity: 0;
   cursor: pointer;
 }
-
-/* Topbar: đường dẫn + tên trang bên trái (chiếm phần còn lại) · ô tìm chức năng gọn · năm học · chuông bên phải */
 .header__crumb {
   flex: 1 1 auto;
-  min-width: 200px;
-}
-/* Thiếu chỗ: ô năm học co lại và cắt "…" trước khi tên trang bị cắt */
-.header .header__year {
-  flex: 0 3 auto;
   min-width: 0;
 }
-.header .header__year .header__year-select {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (max-width: 1199px) {
+  .header__year-status {
+    display: none;
+  }
 }
 .header__crumb .breadcrumb {
   min-height: 0;
@@ -790,23 +782,11 @@
     flex: 1;
     min-width: 0;
   }
-  /* Chip năm học gọn: bỏ icon lịch, co lại và cắt "…" — select rộng theo option dài nhất từng đẩy chuông ra ngoài màn (FE-BUG-261028-header-mobile-overflow). Thêm tiền tố .header: layout.css có thể nạp trước components.css nên .select cùng độ ưu tiên sẽ đè */
-  /* Tên trang được ưu tiên chỗ hơn năm học */
-  .header__crumb {
-    min-width: 120px;
-  }
   .header .header__year {
-    flex: 0 1 96px;
-    min-width: 0;
     height: 36px;
-    padding-left: var(--space-2-5);
-  }
-  .header .header__year-select {
-    min-width: 0;
-    width: 100%;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    font-size: var(--fs-sm);
   }
   .header__year-icon {
     display: none;

@@ -861,11 +861,11 @@ export function DayTab({
             return (
               <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
                 <colgroup>
-                  <col className="ga-goal-table__group" />
+                  <col className="ga-day-step" />
                   <col />
                   <col />
-                  <col className="ga-goal-table__group" />
-                  {editable && <col className="ga-goal-table__group" />}
+                  <col className="ga-day-note" />
+                  {editable && <col className="ga-day-actions" />}
                 </colgroup>
                 <thead>
                   <tr>
