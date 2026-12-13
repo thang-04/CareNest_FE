@@ -228,10 +228,10 @@ function ThemePlanInner() {
         themeFile({
           ...exportArgs,
           themeDoc: { ...draft, ...content('theme') },
-          weekDocs: exportArgs.weekDocs.map((w) => ({
-            ...w,
-            doc: weekContent(w.week.start) ? { ...w.doc, ...weekContent(w.week.start) } : undefined,
-          })),
+          weekDocs: exportArgs.weekDocs.flatMap((w) => {
+            const saved = weekContent(w.week.start);
+            return saved ? [{ ...w, doc: { ...w.doc, ...saved } }] : [];
+          }),
         }),
       );
     } catch (err) {

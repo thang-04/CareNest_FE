@@ -14,6 +14,7 @@ import {
   WEEKDAY_LABELS,
   addDays,
   branchNumber,
+  cellKey,
   contentLinesOf,
   coverageOf,
   dayDraftFromWeek,
@@ -215,11 +216,30 @@ const weekSigners = (doc, leaderName) => {
   )}${cell('Người lập kế hoạch', creator.join(', '))}</tr></table>`;
 };
 
+// Một số tuần cũ chỉ lưu thẻ đã chọn. Ưu tiên bảng đã soạn, kể cả ô giáo viên chủ động để trống.
+const printableWeekRow = (doc, row) => {
+  const cell = rowCell(doc, row);
+  if (doc.grid || !doc.picks) return cell;
+  const selected = (day) =>
+    (doc.picks[cellKey(row.key, day)] || [])
+      .map((pick) => pick.text)
+      .filter(Boolean)
+      .join('\n');
+  const common = selected('all');
+  if (row.canMerge && common) return { ...cell, allWeek: true, common };
+  return {
+    ...cell,
+    allWeek: false,
+    days: cell.days.map((value, i) => (row.key === 'hoc' ? { ...value, topic: selected(i) } : selected(i))),
+    extra: selected('extra'),
+  };
+};
+
 /** Bảng "KẾ HOẠCH TUẦN n" của mẫu 1: Thời điểm × Thứ 2–6, dòng cả tuần gộp ô. */
 const themeWeekTable = ({ doc, week, branchNo, branchName, theme, leaderName }) => {
   const rows = weekRows()
     .map((r) => {
-      const g = rowCell(doc, r);
+      const g = printableWeekRow(doc, r);
       if (r.canMerge && g.allWeek) return `<tr><td><b>${esc(r.label)}</b></td><td colspan="5">${text(g.common)}</td></tr>`;
       const cells = g.days.map((v, i) =>
         week.offDays?.[i]

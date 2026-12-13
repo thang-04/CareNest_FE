@@ -5,6 +5,37 @@ import { test } from 'node:test';
 const cp = await import('@/models/education-plan/classPlan');
 const { themeFileHtml } = await import('@/utils/education-plan/classPlanDoc');
 
+test('EDU-21/111: xuất chủ đề có tuần chưa có bảng, giữ tuần đã soạn và không in ghi chú nhánh', () => {
+  const weeks = [
+    { no: 1, start: '2027-01-18', end: '2027-01-22' },
+    { no: 2, start: '2027-01-25', end: '2027-01-29', offDays: ['Nghỉ lễ'] },
+  ];
+  const days = Array.from({ length: 5 }, () => ({ subject: 'Âm nhạc', topic: 'Chú mèo con' }));
+  const html = themeFileHtml({
+    theme: { name: 'Động vật', start: weeks[0].start, end: weeks[1].end },
+    cls: { name: 'Chồi 1' },
+    weeks,
+    blocks: [],
+    weekDocs: weeks.map((week, i) => ({
+      week,
+      branchName: 'Vật nuôi',
+      branchNo: 1,
+      doc: {
+        note: 'Ghi chú riêng',
+        picks: { 'hoc.1': [{ text: i ? 'Hoạt động tuần hai' : 'Nội dung cũ' }] },
+        ...(i ? {} : { grid: { hoc: { days } } }),
+      },
+    })),
+  });
+  assert.match(html, /KẾ HOẠCH TUẦN 1/);
+  assert.match(html, /Chú mèo con/);
+  assert.match(html, /KẾ HOẠCH TUẦN 2/);
+  assert.match(html, /Hoạt động tuần hai/);
+  assert.doesNotMatch(html, /Nội dung cũ/);
+  assert.match(html, /Nghỉ lễ/);
+  assert.doesNotMatch(html, /Ghi chú riêng|undefined/);
+});
+
 const blocks = [
   {
     domain: 'Phát triển thể chất',

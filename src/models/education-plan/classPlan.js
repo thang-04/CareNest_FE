@@ -339,7 +339,7 @@ export function draftedDayCount(doc, offDays = []) {
 
 /** Ô của một dòng trong bảng tuần; dòng thêm vào cấu hình sau khi soạn giáo án thì trả ô trống. */
 export const rowCell = (doc, r) =>
-  doc.grid[r.key] || {
+  doc.grid?.[r.key] || {
     allWeek: r.allWeek,
     common: '',
     days: r.key === 'hoc' ? [0, 1, 2, 3, 4].map(() => ({ subject: '', topic: '' })) : ['', '', '', '', ''],
