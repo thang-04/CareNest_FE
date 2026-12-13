@@ -117,7 +117,7 @@ export const READINESS_STEPS = [
   {
     key: 'teamLeaders',
     label: 'Tổ trưởng nhóm tuổi',
-    required: false,
+    required: true,
     to: (y) => `/school/teachers?year=${y}`,
     action: 'Phân công',
   },
