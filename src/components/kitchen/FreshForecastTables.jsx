@@ -116,13 +116,12 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
         if (!editable) return <span className="fw-600">{fmtQty(line.purchaseQuantity)}</span>;
         return (
           <>
+            {/* Không dùng type="number": dấu thập phân của ô đó theo ngôn ngữ trình duyệt, Chrome tiếng Anh nhận "3,5" thành 35 */}
             <TextField
-              type="number"
-              min="0"
-              step="any"
+              inputMode="decimal"
               className={`input kb-num ${errors[`dryOrder.${i}`] ? 'input--error' : ''}`}
-              value={line.purchaseQuantity}
-              onChange={(e) => onChange(i, e.target.value)}
+              value={String(line.purchaseQuantity ?? '').replace('.', ',')}
+              onChange={(e) => onChange(i, e.target.value.replace(',', '.'))}
               aria-label={`Lượng đặt ${line.food.name}`}
             />
             {errors[`dryOrder.${i}`] && <div className="field__error">{errors[`dryOrder.${i}`]}</div>}

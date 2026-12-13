@@ -169,3 +169,12 @@ test('thông báo chặn lưu nêu tên nhóm và ô thiếu, bỏ lỗi không 
     '',
   );
 });
+
+test('thông báo chặn lưu nêu lý do cơ cấu P:L:G sai, không gọi là còn thiếu', () => {
+  const groups = [{ ageGroupId: 'ag-1' }];
+  const errors = { 'ag-1.applied': 'Tổng là 140%, cần đúng 100%.', 'ag-1.price': 'Nhập giá suất ăn.' };
+  assert.equal(
+    setupErrorSummary(Object.keys(errors), groups, () => 'Nhà trẻ', errors),
+    'Nhà trẻ: cơ cấu P:L:G (tổng là 140%, cần đúng 100%), giá suất ăn',
+  );
+});

@@ -48,6 +48,7 @@ import {
   Checkbox,
   DataTable,
   RichBody,
+  DecimalField,
   TextField,
   SelectField,
   LABELS,
@@ -255,6 +256,7 @@ export default function UiKitPage() {
     ai.run(() => new Promise((resolve) => setTimeout(resolve, 2400)));
   };
   const [modal, setModal] = useState(false);
+  const [decimal, setDecimal] = useState('3.5');
   const [demoTab, setDemoTab] = useState('week');
   const [demoCampus, setDemoCampus] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -311,7 +313,8 @@ export default function UiKitPage() {
 </ListPage>
 
 <Button variant="primary" type="submit" loading={saving} icon={Save}>{LABELS.save}</Button>
-<TextField label="Tên" required value={name} onChange={…} error={errors.name} />`}
+<TextField label="Tên" required value={name} onChange={…} error={errors.name} />
+<DecimalField label="Số lượng (kg)" value={qty} onChange={(v) => setQty(v)} />`}
         >
           <div className="row gap-2 mb-16">
             <Button variant="primary" icon={Plus}>
@@ -335,6 +338,7 @@ export default function UiKitPage() {
           </div>
           <div className="row gap-2 mb-16">
             <TextField label="Tên nhà cung cấp" required defaultValue="" error="Nhập tên nhà cung cấp" />
+            <DecimalField label="Số lượng (kg)" hint="Gõ 3,5 hoặc 3.5" value={decimal} onChange={setDecimal} />
             <SelectField
               label="Trạng thái"
               defaultValue=""

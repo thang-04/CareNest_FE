@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { PackageCheck } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { Button, ConfirmationModal } from '@/components';
+import { Button, ConfirmationModal, DecimalField } from '@/components';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { allocateIssueLots } from '@/services/kitchen/kitchenService';
 import { formatDate } from '@/utils/format';
+import { overLotStock } from '@/utils/kitchen/stockLots';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const keyOf = (foodId, lotId) => `${foodId}|${lotId}`;
@@ -23,7 +24,8 @@ export function IssueLotAllocation({ issue, onPosted }) {
   const [saving, setSaving] = useState(false);
 
   const picked = (it) => r3(it.lots.reduce((n, l) => n + (Number(qty[keyOf(it.foodId, l.id)]) || 0), 0));
-  const ready = issue.items.every((it) => picked(it) === r3(it.requiredQty));
+  const over = (it) => overLotStock(it.lots, Object.fromEntries(it.lots.map((l) => [l.id, qty[keyOf(it.foodId, l.id)]])));
+  const ready = issue.items.every((it) => picked(it) === r3(it.requiredQty) && !over(it));
 
   // Gợi ý: lô hạn gần lấy trước; bếp vẫn sửa được từng ô
   const fillByExpiry = () => {
@@ -73,7 +75,7 @@ export function IssueLotAllocation({ issue, onPosted }) {
       </div>
       {issue.items.map((it) => {
         const sum = picked(it);
-        const err = errors[`items.${it.foodId}`];
+        const err = errors[`items.${it.foodId}`] || (over(it) && 'Lượng lấy vượt tồn của lô');
         return (
           <div key={it.foodId} className="kb-alloc">
             <div className="row row--between">
@@ -100,15 +102,11 @@ export function IssueLotAllocation({ issue, onPosted }) {
                       <td className="num">{fmtQty(l.qty)}</td>
                       <td className="num">
                         {l.usable ? (
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            max={l.qty}
+                          <DecimalField
                             className="input kb-num"
                             value={qty[keyOf(it.foodId, l.id)] || ''}
-                            onChange={(e) => {
-                              setQty((q) => ({ ...q, [keyOf(it.foodId, l.id)]: e.target.value }));
+                            onChange={(v) => {
+                              setQty((q) => ({ ...q, [keyOf(it.foodId, l.id)]: v }));
                               setErrors((x) => ({ ...x, [`items.${it.foodId}`]: undefined }));
                             }}
                             aria-label={`Lượng lấy từ lô ${l.lotNo || 'tồn đầu kỳ'} của ${it.name}`}

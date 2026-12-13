@@ -40,10 +40,8 @@ export const MICRO_NORM_GROUPS = MICRONUTRIENT_GROUPS.map((g) => ({
 export const APPLIED_STRUCTURE_COLUMNS = [
   { key: 'protein', label: 'Đạm' },
   { key: 'lipid', label: 'Béo' },
-  { key: 'glucid', label: 'Đường' },
+  { key: 'glucid', label: 'Bột đường' },
 ];
-/** Hàm lượng quy đổi tại trường (g/trẻ/ngày), chỉ đọc: BE trả kèm bản ghi (NUT-27), FE tính lại để xem trước khi đang gõ. */
-export const CONVERTED_GRAM_ROWS = GRAM_NORM_COLUMNS.map(({ key, label }) => ({ key, label }));
 /** Hệ số dùng khi BE chưa trả kèm: khớp dữ liệu mẫu NutriBot/PMS (BE `carenest.nutrition.conversion`). */
 export const DEFAULT_CONVERSION_FACTORS = {
   proteinKcalPerG: 4.1,
@@ -169,18 +167,29 @@ const SETUP_FIELD_LABELS = {
   norms: 'khoảng định mức',
 };
 
+// Ô cần nêu kèm lý do trong thông báo: cơ cấu P:L:G sai có nhiều kiểu (thiếu số, tổng khác 100%, ngoài khoảng)
+const DETAILED_SETUP_FIELDS = ['applied'];
+const inlineDetail = (msg) =>
+  String(msg)
+    .replace(/\.$/, '')
+    .replace(/^./, (c) => c.toLowerCase());
+
 /**
- * Lỗi `${ageGroupId}.<ô>` → "3–12 tháng: giá suất ăn; 13–24 tháng: giá suất ăn" để người dùng biết nhóm nào còn thiếu,
- * kể cả nhóm họ không mở tới. Lỗi không thuộc nhóm (ngày áp dụng, lý do) không đưa vào.
+ * Lỗi `${ageGroupId}.<ô>` → "3–12 tháng: giá suất ăn; Nhà trẻ: cơ cấu P:L:G (tổng là 140%, cần đúng 100%)" để người dùng
+ * biết nhóm nào cần sửa, kể cả nhóm họ không mở tới. Lỗi không thuộc nhóm (ngày áp dụng, lý do) không đưa vào.
  */
-export const setupErrorSummary = (errorKeys, groups, nameOf) =>
+export const setupErrorSummary = (errorKeys, groups, nameOf, details = {}) =>
   (groups || [])
     .map((g) => {
       const fields = [
         ...new Set(
           errorKeys
             .filter((k) => k.startsWith(`${g.ageGroupId}.`))
-            .map((k) => SETUP_FIELD_LABELS[k.slice(g.ageGroupId.length + 1).split('.')[0]] || 'ô nhập'),
+            .map((k) => {
+              const field = k.slice(g.ageGroupId.length + 1).split('.')[0];
+              const label = SETUP_FIELD_LABELS[field] || 'ô nhập';
+              return DETAILED_SETUP_FIELDS.includes(field) && details[k] ? `${label} (${inlineDetail(details[k])})` : label;
+            }),
         ),
       ];
       return fields.length ? `${nameOf(g.ageGroupId)}: ${fields.join(', ')}` : null;

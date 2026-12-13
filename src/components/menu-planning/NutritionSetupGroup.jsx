@@ -1,20 +1,20 @@
-import { History } from '@/components/ui/icons';
+import { History, Scale } from '@/components/ui/icons';
 import { AGE_BLOCKS } from '@/models/ageGroupDisplay';
 import { Switch } from '@/components/ui/Switch';
 import { NutritionAppliedStructure } from '@/components/menu-planning/NutritionAppliedStructure';
-import { NutritionConvertedTable } from '@/components/menu-planning/NutritionConvertedTable';
 import { MEAL_SESSION_LABELS, SESSION_ORDER, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
+import { SECTION_BASIS } from '@/models/menu-planning/nutritionBasis';
 import { DAILY_KCAL_NORM, KCAL_NORM, SESSION_NORM_KEYS, STRUCTURE_NORM_COLUMNS } from '@/utils/menu-planning/nutritionSetup';
 import { formatDate } from '@/utils/format';
-import { Button, DataTable, TextField } from '@/components';
+import { Button, DataTable, DecimalField, TextField } from '@/components';
 
 const NORM_TONE = { protein: 'td-col-p', lipid: 'td-col-l', glucid: 'td-col-g' };
 // Nhu cầu cả ngày do người dùng nhập; năng lượng khuyến nghị và khoảng tỷ lệ P:L:G do hệ thống đặt theo Thông tư 28/2016 (chỉ xem)
 const NORM_SECTIONS = [
-  { key: 'daily', label: 'Nhu cầu năng lượng cả ngày (nhập)', rows: [DAILY_KCAL_NORM] },
+  { key: 'daily', label: 'Nhu cầu cả ngày (nhập)', rows: [DAILY_KCAL_NORM] },
   {
     key: 'school',
-    label: 'Khuyến nghị tại trường theo Thông tư 28/2016 (hệ thống tính, chỉ xem)',
+    label: 'Khuyến nghị tại trường (hệ thống tính)',
     rows: [
       { ...KCAL_NORM, derived: true },
       ...STRUCTURE_NORM_COLUMNS.map((c) => ({
@@ -37,15 +37,52 @@ const withSessionPrice = (x, session, value) => {
 };
 const ErrorDot = () => <span className="td-tab-error" role="img" aria-label="có ô cần sửa" />;
 
-function SetupSectionHeading({ number, title, description }) {
+/** Tiêu đề từng phần kèm dòng căn cứ: có văn bản thì bấm mở khung Căn cứ, không có thì ghi trường tự quyết định. */
+function SetupSectionHeading({ number, title, description, basis, onBasis }) {
   return (
     <div className="td-setup-step-heading">
       <span aria-hidden="true">{number}</span>
       <div>
         <h3>{title}</h3>
         {description && <p>{description}</p>}
+        {basis === null ? (
+          <span className="td-setup-basis td-setup-basis--school">
+            <Scale size={14} aria-hidden="true" /> Trường tự quyết định
+          </span>
+        ) : (
+          basis && (
+            <Button variant="link" className="td-setup-basis" onClick={onBasis}>
+              <Scale size={14} aria-hidden="true" /> Căn cứ: {basis}
+            </Button>
+          )
+        )}
       </div>
     </div>
+  );
+}
+
+/** Ô giá trị phần 01: đơn vị nằm trong ô nhập, chỉ xem thì hiện số kèm đơn vị (và tiền tố như ±); lỗi ngay dưới ô. */
+function SetupValueCell({ editing, prefix, unit, shown, error, errorId, children }) {
+  return (
+    <td className="num">
+      {editing ? (
+        <span className={`input-unit td-setup-unit ${error ? 'is-invalid' : ''}`}>
+          {children}
+          <span>{unit}</span>
+        </span>
+      ) : (
+        <b className="td-setup-value">
+          {prefix}
+          {shown}
+          <span>{unit}</span>
+        </b>
+      )}
+      {error && (
+        <span id={errorId} className="field__error td-setup-table__error" role="alert">
+          {error}
+        </span>
+      )}
+    </td>
   );
 }
 
@@ -58,19 +95,16 @@ export const versionState = (v, today) =>
     : { tone: 'gray', label: v.effectiveFrom <= today ? 'Phiên bản đã có hiệu lực' : 'Chỉ xem' };
 
 /** Ô số tối thiểu / tối đa của một chỉ số; chỉ xem thì hiện số. */
-function MinMaxCells({ value = ['', ''], readOnly, label, invalid, max, onChange }) {
+function MinMaxCells({ value = ['', ''], readOnly, label, invalid, onChange }) {
   const cell = (i) =>
     readOnly ? (
       <span>{value[i] === '' || value[i] == null ? '—' : value[i]}</span>
     ) : (
-      <TextField
-        type="number"
-        min="0"
-        max={max}
+      <DecimalField
         className={`input td-norm__input ${invalid ? 'is-invalid' : ''}`}
         value={value[i] ?? ''}
         aria-label={`${label} ${i ? 'tối đa' : 'tối thiểu'}`}
-        onChange={(e) => onChange(i ? [value[0], e.target.value] : [e.target.value, value[1]])}
+        onChange={(v) => onChange(i ? [value[0], v] : [v, value[1]])}
       />
     );
   return (
@@ -113,7 +147,6 @@ function NormTable({ norms, readOnly, errorOf, onChange }) {
                     readOnly={readOnly || c.derived}
                     label={c.label}
                     invalid={!!error}
-                    max={c.max}
                     onChange={(v) => onChange(c.key, v)}
                   />
                   <td className="muted">{c.unit}</td>
@@ -182,9 +215,9 @@ export function NutritionGroupList({ items, value, onChange }) {
 
 /**
  * Chi tiết một nhóm tuổi trong một thẻ: đầu thẻ (tên, lịch sử, áp dụng) → giá suất và nhu cầu năng lượng → bảng định mức
- * (năng lượng, khoảng P:L:G) → cơ cấu áp dụng → hàm lượng quy đổi tại trường. Chỉ hiển thị và gửi ô sửa; kiểm hợp lệ ở trang.
+ * (năng lượng, khoảng P:L:G) → % từng bữa → cơ cấu P:L:G kèm số gam quy đổi. Chỉ hiển thị và gửi ô sửa; kiểm hợp lệ ở trang.
  */
-export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi, canEdit, err, setGroup, onHistory }) {
+export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi, canEdit, err, setGroup, onHistory, onBasis }) {
   const upcoming = !usesApi && setup?.upcoming;
   const errorOf = (k) => err(`${g.ageGroupId}.${k}`);
   const priceError = errorOf('price');
@@ -230,130 +263,103 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
                 number="01"
                 title="Suất ăn và nhu cầu năng lượng"
                 description="Thông tin áp dụng cho một trẻ trong một ngày."
+                basis={SECTION_BASIS.price}
               />
               <div className="table-wrap">
-                <table className="table table--grid table--compact td-setup-input-table">
+                <table className="table table--grid table--compact td-setup-input-table td-setup-price">
                   <thead>
                     <tr>
                       <th>Chỉ tiêu</th>
-                      <th className="center">Mức thiết lập</th>
-                      <th className="center">Đơn vị</th>
+                      <th className="num">Mức thiết lập</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <th scope="row">Giá suất ăn / trẻ / ngày</th>
-                      <td className="center">
-                        {canEdit && !bySession ? (
-                          <TextField
-                            className="input td-setup-table-input"
-                            inputMode="numeric"
-                            value={money(g.price)}
-                            aria-label={`Giá suất ăn một ngày ${info.short}`}
-                            aria-invalid={!!priceError}
-                            aria-describedby={priceError ? priceErrorId : undefined}
-                            onChange={(e) => setGroup(g.ageGroupId, (x) => (x.price = digits(e.target.value)))}
-                          />
-                        ) : (
-                          <b className="nowrap">{g.price ? Number(g.price).toLocaleString('vi-VN') : '—'}</b>
-                        )}
-                        {bySession && <span className="td-setup-table__note">Bằng tổng giá các bữa bên dưới.</span>}
-                        {priceError && (
-                          <span id={priceErrorId} className="field__error td-setup-table__error" role="alert">
-                            {priceError}
-                          </span>
-                        )}
+                    <tr className={bySession ? 'td-setup-price__total' : undefined}>
+                      <th scope="row">
+                        Giá suất ăn / trẻ / ngày
+                        {bySession && <span className="td-setup-sub__hint">Bằng tổng giá các bữa bên dưới.</span>}
                         {upcoming && (
-                          <span className="td-setup-table__note">
+                          <span className="td-setup-sub__hint">
                             Giá mới {formatMoney(upcoming.price)} từ {formatDate(upcoming.effectiveFrom)}
                           </span>
                         )}
-                      </td>
-                      <td className="center">đ</td>
+                      </th>
+                      <SetupValueCell
+                        editing={canEdit && !bySession}
+                        unit="đ"
+                        shown={g.price ? money(g.price) : '—'}
+                        error={priceError}
+                        errorId={priceErrorId}
+                      >
+                        <TextField
+                          inputMode="numeric"
+                          value={money(g.price)}
+                          aria-label={`Giá suất ăn một ngày ${info.short}`}
+                          aria-invalid={!!priceError}
+                          aria-describedby={priceError ? priceErrorId : undefined}
+                          onChange={(e) => setGroup(g.ageGroupId, (x) => (x.price = digits(e.target.value)))}
+                        />
+                      </SetupValueCell>
                     </tr>
                     {sessions.length > 1 &&
                       sessions.map((s) => {
                         const error = errorOf(`sessionPrices.${s}`);
                         return (
-                          <tr key={s}>
+                          <tr key={s} className="td-setup-price__session">
                             <th scope="row" className="td-setup-sub">
                               Giá {MEAL_SESSION_LABELS[s]?.toLowerCase() || s}
                             </th>
-                            <td className="center">
-                              {canEdit ? (
-                                <TextField
-                                  className="input td-setup-table-input"
-                                  inputMode="numeric"
-                                  placeholder="Không tách"
-                                  value={money(g.sessionPrices?.[s] ?? '')}
-                                  aria-label={`Giá ${MEAL_SESSION_LABELS[s] || s} ${info.short}`}
-                                  aria-invalid={!!error}
-                                  onChange={(e) => setGroup(g.ageGroupId, (x) => withSessionPrice(x, s, digits(e.target.value)))}
-                                />
-                              ) : (
-                                <b className="nowrap">{g.sessionPrices?.[s] ? formatMoney(Number(g.sessionPrices[s])) : '—'}</b>
-                              )}
-                              {error && (
-                                <span className="field__error td-setup-table__error" role="alert">
-                                  {error}
-                                </span>
-                              )}
-                            </td>
-                            <td className="center">đ</td>
+                            <SetupValueCell
+                              editing={canEdit}
+                              unit="đ"
+                              shown={g.sessionPrices?.[s] ? money(g.sessionPrices[s]) : '—'}
+                              error={error}
+                            >
+                              <TextField
+                                inputMode="numeric"
+                                placeholder="Không tách"
+                                value={money(g.sessionPrices?.[s] ?? '')}
+                                aria-label={`Giá ${MEAL_SESSION_LABELS[s] || s} ${info.short}`}
+                                aria-invalid={!!error}
+                                onChange={(e) => setGroup(g.ageGroupId, (x) => withSessionPrice(x, s, digits(e.target.value)))}
+                              />
+                            </SetupValueCell>
                           </tr>
                         );
                       })}
                     <tr>
                       <th scope="row">Phí dịch vụ / trẻ / ngày</th>
-                      <td className="center">
-                        {canEdit ? (
-                          <TextField
-                            className="input td-setup-table-input"
-                            inputMode="numeric"
-                            value={money(g.serviceFee ?? '')}
-                            aria-label={`Phí dịch vụ một ngày ${info.short}`}
-                            aria-invalid={!!errorOf('serviceFee')}
-                            onChange={(e) => setGroup(g.ageGroupId, (x) => (x.serviceFee = digits(e.target.value)))}
-                          />
-                        ) : (
-                          <b className="nowrap">{formatMoney(Number(g.serviceFee) || 0)}</b>
-                        )}
-                        {errorOf('serviceFee') && (
-                          <span className="field__error td-setup-table__error" role="alert">
-                            {errorOf('serviceFee')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="center">đ</td>
+                      <SetupValueCell editing={canEdit} unit="đ" shown={money(Number(g.serviceFee) || 0)} error={errorOf('serviceFee')}>
+                        <TextField
+                          inputMode="numeric"
+                          value={money(g.serviceFee ?? '')}
+                          aria-label={`Phí dịch vụ một ngày ${info.short}`}
+                          aria-invalid={!!errorOf('serviceFee')}
+                          onChange={(e) => setGroup(g.ageGroupId, (x) => (x.serviceFee = digits(e.target.value)))}
+                        />
+                      </SetupValueCell>
                     </tr>
                     <tr>
-                      <th scope="row">Biên tiền cho phép (đạt tiền)</th>
-                      <td className="center">
-                        {canEdit ? (
-                          <TextField
-                            className="input td-setup-table-input"
-                            type="number"
-                            min={0}
-                            max={100}
-                            step="0.5"
-                            value={g.budgetTolerancePct ?? ''}
-                            aria-label={`Biên tiền cho phép ${info.short}`}
-                            aria-invalid={!!errorOf('budgetTolerancePct')}
-                            onChange={(e) => setGroup(g.ageGroupId, (x) => (x.budgetTolerancePct = e.target.value))}
-                          />
-                        ) : (
-                          <b className="nowrap">±{Number(g.budgetTolerancePct ?? 5).toLocaleString('vi-VN')}</b>
-                        )}
-                        {errorOf('budgetTolerancePct') && (
-                          <span className="field__error td-setup-table__error" role="alert">
-                            {errorOf('budgetTolerancePct')}
-                          </span>
-                        )}
-                        <span className="td-setup-table__note">
+                      <th scope="row">
+                        Biên tiền cho phép (đạt tiền)
+                        <span className="td-setup-sub__hint">
                           Tiền thực phẩm lệch ngân sách (giá suất − phí dịch vụ) trong biên này thì đạt.
                         </span>
-                      </td>
-                      <td className="center">%</td>
+                      </th>
+                      <SetupValueCell
+                        editing={canEdit}
+                        prefix="±"
+                        unit="%"
+                        shown={Number(g.budgetTolerancePct ?? 5).toLocaleString('vi-VN')}
+                        error={errorOf('budgetTolerancePct')}
+                      >
+                        <DecimalField
+                          value={g.budgetTolerancePct ?? ''}
+                          aria-label={`Biên tiền cho phép ${info.short}`}
+                          aria-invalid={!!errorOf('budgetTolerancePct')}
+                          onChange={(v) => setGroup(g.ageGroupId, (x) => (x.budgetTolerancePct = v))}
+                        />
+                      </SetupValueCell>
                     </tr>
                   </tbody>
                 </table>
@@ -363,7 +369,9 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
               <SetupSectionHeading
                 number="02"
                 title="Khoảng định mức dinh dưỡng"
-                description="Nhập nhu cầu cả ngày; năng lượng khuyến nghị và khoảng tỷ lệ cập nhật sau khi lưu. Thực đơn được đánh giá theo khoảng này."
+                description="Nhập nhu cầu năng lượng cả ngày; phần tại trường và khoảng P:L:G hệ thống tự tính."
+                basis={SECTION_BASIS.norms}
+                onBasis={onBasis}
               />
               <NormTable
                 norms={{ ...g.norms, [DAILY_KCAL_NORM.key]: g.dailyKcal }}
@@ -372,27 +380,24 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
                 onChange={(k, v) => setGroup(g.ageGroupId, (x) => (k === DAILY_KCAL_NORM.key ? (x.dailyKcal = v) : (x.norms[k] = v)))}
               />
             </section>
-            <SessionKcalSection group={g} sessions={sessions} canEdit={canEdit} errorOf={errorOf} setGroup={setGroup} />
-            <section className="td-setup-step">
+            <SessionKcalSection group={g} sessions={sessions} canEdit={canEdit} errorOf={errorOf} setGroup={setGroup} onBasis={onBasis} />
+            <section className="td-setup-step td-setup-step--wide">
               <SetupSectionHeading
                 number="04"
-                title="Cơ cấu áp dụng P:L:G"
-                description="Nhập tỷ lệ năng lượng từ đạm, béo và đường; tổng ba tỷ lệ phải bằng 100%."
+                title="Cơ cấu P:L:G và hàm lượng quy đổi"
+                description="Tổng đúng 100%, mỗi chất trong khoảng cho phép. Số gam tính ngay khi gõ."
+                basis={SECTION_BASIS.structure}
+                onBasis={onBasis}
               />
               <NutritionAppliedStructure
                 applied={g.applied}
+                norms={g.norms}
+                kcal={g.norms.kcal}
+                factors={setup?.factors}
                 canEdit={canEdit}
                 error={errorOf('applied')}
                 onChange={(k, v) => setGroup(g.ageGroupId, (x) => (x.applied[k] = v))}
               />
-            </section>
-            <section className="td-setup-step">
-              <SetupSectionHeading
-                number="05"
-                title="Hàm lượng quy đổi tại trường"
-                description="Xem giá trị ước tính tại hai mốc năng lượng đã thiết lập."
-              />
-              <NutritionConvertedTable kcal={g.norms.kcal} applied={g.applied} factors={setup?.factors} />
             </section>
           </div>
         </>
@@ -405,7 +410,7 @@ export function NutritionSetupGroup({ group: g, info, childCount, setup, usesApi
  * Tỷ lệ năng lượng từng bữa (% nhu cầu cả ngày). Ô để trống thì BE chấm theo khoảng mặc định của khối (NUT-37, số BE trả
  * trong `sessionKcalDefaults`, hiện làm gợi ý); "Đặt về mặc định" xóa số đã nhập của mọi bữa.
  */
-function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) {
+function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup, onBasis }) {
   if (!sessions.length) return null;
   const defaults = g.sessionKcalDefaults || {};
   const customised = sessions.some((s) => (g.norms[SESSION_NORM_KEYS[s]] || []).some((v) => v !== '' && v != null));
@@ -425,7 +430,9 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
       <SetupSectionHeading
         number="03"
         title="Tỷ lệ năng lượng từng bữa"
-        description="% nhu cầu năng lượng cả ngày của mỗi bữa. Để trống thì dùng mặc định theo khối tuổi."
+        description="% nhu cầu cả ngày của mỗi bữa. Để trống thì dùng mặc định."
+        basis={SECTION_BASIS.meals}
+        onBasis={onBasis}
       />
       <DataTable
         className="td-setup-input-table td-skcal__table"
@@ -459,16 +466,13 @@ function SessionKcalSection({ group: g, sessions, canEdit, errorOf, setGroup }) 
               return (
                 <>
                   {canEdit ? (
-                    <TextField
+                    <DecimalField
                       className="input td-setup-table-input"
-                      type="number"
-                      min={0}
-                      max={100}
                       value={v}
                       placeholder={preset == null ? '' : String(preset)}
                       aria-label={`${label} ${i ? 'đến' : 'từ'} (%)`}
                       aria-invalid={!!errorOf(`norms.${key}`)}
-                      onChange={(e) => setBound(session, i, e.target.value)}
+                      onChange={(v) => setBound(session, i, v)}
                     />
                   ) : (
                     <b className="nowrap">{v === '' ? '—' : v}</b>

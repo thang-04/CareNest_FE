@@ -16,7 +16,7 @@ import { NoManageAccess } from '@/components/menu-planning/MenuBadges';
 import { EditHead } from '@/components/ui/EditHead';
 import { AutoChecks } from '@/components/menu-planning/AutoChecks';
 import { DishPortionTable } from '@/components/menu-planning/DishPortionTable';
-import { dishAllergens, dishTotals, hasNutrition, hasOrigin, purchaseQty } from '@/utils/menu-planning/menuCalculations';
+import { dishAllergens, dishTotals, hasNutrition, hasOrigin, ingredientQty, purchaseQty } from '@/utils/menu-planning/menuCalculations';
 import { activeAgeGroups, ageAbbr } from '@/utils/menu-planning/nutritionSetup';
 import { validateDish, hasErrors } from '@/utils/menu-planning/menuPlanningValidation';
 import { copyPortions, countReplacedCells, duplicateDishForm, recipeRow } from '@/utils/menu-planning/recipeCopy';
@@ -24,7 +24,7 @@ import { dishCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { AGE_GROUPS } from '@/models/School';
 import { DISH_STATUS, DISH_TYPE_LABELS, FOOD_GROUP_LABELS, RECORD_STATUS } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';
-import { Button, Checkbox, SelectField, TextField } from '@/components';
+import { Button, Checkbox, DecimalField, SelectField, TextField } from '@/components';
 
 const emptyRow = () => ({ isNew: true, foodId: '', portions: Object.fromEntries(AGE_GROUPS.map((a) => [a.id, ''])) });
 const AGE_IDS = AGE_GROUPS.map((a) => a.id);
@@ -416,19 +416,17 @@ export default function DishFormPage() {
                           const v = r.portions[a.id];
                           const bad = submitted && errors[`ing_${i}_${a.id}`];
                           // G94-379: Thực mua tự tính từ % thải bỏ (display-only, không lưu)
-                          const purchased = v !== '' && v != null ? purchaseQty(Number(v), food?.wastePct) : null;
+                          const eaten = ingredientQty(r, a.id);
+                          const purchased = eaten == null ? null : purchaseQty(eaten, food?.wastePct);
                           return (
                             <Fragment key={a.id}>
                               <td className="num">
-                                <TextField
-                                  type="number"
-                                  min="0"
-                                  step="1"
+                                <DecimalField
                                   className={`input td-qty ${v == null || v === '' ? 'td-qty--empty' : ''} ${bad ? 'is-invalid' : ''}`}
                                   value={v ?? ''}
                                   placeholder="Nhập"
                                   title={bad || undefined}
-                                  onChange={(e) => setQty(i, a.id, e.target.value)}
+                                  onChange={(v) => setQty(i, a.id, v)}
                                   aria-label={`Thực ăn ${food?.name || `thực phẩm ${i + 1}`} cho ${a.name}`}
                                 />
                               </td>
