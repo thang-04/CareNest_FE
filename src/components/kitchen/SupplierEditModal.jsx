@@ -158,6 +158,7 @@ export function SupplierEditModal({ supplierId, onClose, onSaved }) {
               />
               <TextField
                 label="Số điện thoại"
+                required
                 type="tel"
                 inputMode="tel"
                 maxLength={20}
