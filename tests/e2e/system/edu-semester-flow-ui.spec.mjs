@@ -282,8 +282,8 @@ test('ST-004-04 Kế hoạch giáo dục ngày: kế hoạch tuần đã duyệt
   const weekCard = page.getByRole('tabpanel');
   await expect(weekCard.getByText('Kế hoạch tuần chưa được duyệt')).toHaveCount(0);
   if (editable) {
-    // Trang mở ở chế độ xem; gói học kỳ đã ban hành nên nút Soạn mở được chế độ sửa (EDU-118)
-    await clickAction(page, 'Soạn');
+    // Trang mở ở chế độ xem; gói học kỳ đã ban hành nên mở Soạn hoặc Chỉnh sửa tùy dữ liệu đã lưu (EDU-118)
+    await clickAction(page, /^(Soạn|Chỉnh sửa)$/);
     await expect(page.getByRole('tabpanel').locator('textarea:not([disabled])').first()).toBeVisible();
   } else await expect(weekCard.locator('textarea:not([disabled]), input:not([disabled])')).toHaveCount(0);
   // EDU-112 (Tiền 29/11/2026): ô chọn Tuần thay bằng hàng nút "Chuyển tuần"; tuần đang mở đánh dấu aria-current

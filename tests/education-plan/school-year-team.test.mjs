@@ -158,20 +158,30 @@ test('typing into an empty teaching week creates one custom branch and later ren
   assert.equal(renamed.names['2026-09-07'], 'Đổi tên');
   assert.equal(empty.branches.length, 0);
 });
-test('notes on a blank week survive naming and writes outside the teaching calendar are ignored', () => {
+test('EDU-111 ghi chú của nhánh chưa tên được giữ khi đặt tên, bỏ qua ngày ngoài lịch', () => {
   const empty = adaptCalendar({ names: {}, notes: {} }, annual);
   const notes = updateWeek(empty, annual, 'notes', '2026-09-14', 'Ghi chú');
   assert.equal(notes.branches[0].name, '');
   assert.equal(notes.notes['2026-09-14'], 'Ghi chú');
   const named = updateWeek(notes, annual, 'names', '2026-09-14', 'Tên');
   assert.equal(named.notes['2026-09-14'], 'Ghi chú');
+  assert.equal(named.branches[0].note, 'Ghi chú');
   assert.deepEqual(updateWeek(named, annual, 'names', '2026-08-03', 'Ngoài lịch'), named);
 });
-test('valid two-week resize keeps UUID and per-week notes', () => {
+test('EDU-111 nhánh hai tuần dùng cùng ghi chú khi sửa, tải lại và thu ngắn', () => {
   const one = updateWeek(adaptCalendar({ names: {}, notes: {} }, annual), annual, 'names', '2026-09-07', 'Nhánh');
   const resized = resizeBranch(one, annual, one.branches[0].key, '2026-09-07', '2026-09-18');
   assert.equal(resized.branches[0].key, one.branches[0].key);
   assert.equal(resized.names['2026-09-14'], 'Nhánh');
+  const adjacent = updateWeek(resized, annual, 'notes', '2026-09-21', 'Riêng');
+  const first = updateWeek(adjacent, annual, 'notes', '2026-09-07', 'Cũ');
+  const edited = updateWeek(first, annual, 'notes', '2026-09-14', 'Mới');
+  const reopened = adaptCalendar({ ...edited, names: {}, notes: {} }, annual);
+  assert.equal(reopened.branches.length, 2);
+  assert.equal(reopened.branches[0].note, 'Mới');
+  assert.deepEqual(reopened.notes, { '2026-09-07': 'Mới', '2026-09-14': 'Mới', '2026-09-21': 'Riêng' });
+  const shorter = resizeBranch(reopened, annual, one.branches[0].key, '2026-09-07', '2026-09-11');
+  assert.deepEqual(shorter.notes, { '2026-09-07': 'Mới', '2026-09-21': 'Riêng' });
   assert.throws(() => resizeBranch(one, annual, one.branches[0].key, '2026-09-08', '2026-09-18'));
 });
 

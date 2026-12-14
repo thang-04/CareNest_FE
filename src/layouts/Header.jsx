@@ -1,5 +1,5 @@
 import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
-import { CalendarDays, SidebarExpand } from '@/components/ui/icons';
+import { CalendarDays, ChevronDown, SidebarExpand } from '@/components/ui/icons';
 import { NotificationBell } from './NotificationBell';
 import { HeaderSearch } from './HeaderSearch';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
@@ -10,6 +10,7 @@ import { useSchoolYear } from '@/contexts/SchoolYearContext';
  */
 export function Header({ role, showMenuButton, menuOpen, onToggleSidebar, crumbRef }) {
   const { schoolYear, setSchoolYear, schoolYears } = useSchoolYear();
+  const selected = schoolYears.find((year) => String(year.id) === String(schoolYear));
   const guarded = useGuardedNavigate();
   return (
     <header className="header no-print">
@@ -22,8 +23,13 @@ export function Header({ role, showMenuButton, menuOpen, onToggleSidebar, crumbR
       <div className="header__center">
         <HeaderSearch role={role} />
       </div>
-      <label className="header__year" title="Năm học">
+      <label className="header__year" title={selected ? [selected.label, selected.statusLabel].filter(Boolean).join(' · ') : 'Năm học'}>
         <CalendarDays size={18} aria-hidden className="header__year-icon" />
+        <span className="header__year-label" aria-hidden="true">
+          {selected?.label || 'Chưa có năm học'}
+          {selected?.statusLabel && <span className="header__year-status"> · {selected.statusLabel}</span>}
+        </span>
+        <ChevronDown size={16} aria-hidden />
         <select
           className="select header__year-select"
           aria-label="Năm học"

@@ -11,6 +11,10 @@ import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
 import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { curriculumPickTree, curriculumTree } from '@/models/education-plan/curriculum.mjs';
 
+// Số mục tiêu của các lĩnh vực (lĩnh vực → lĩnh vực con → kết quả cần đạt → mục tiêu)
+const goalCount = (domains) =>
+  domains.reduce((n, d) => n + d.subs.reduce((m, s) => m + s.groups.reduce((k, g) => k + g.goals.length, 0), 0), 0);
+
 const fmtIso = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
 /**
@@ -35,6 +39,7 @@ export default function CurriculumSourcesPage() {
   // Mục tiêu giữ id cg-{id} để đường dẫn đối chiếu (#cg-…) từ kế hoạch vẫn cuộn đúng chỗ
   const pickTree = useMemo(() => curriculumPickTree(tree, (id) => `cg-${id}`), [tree]);
   const [domainFilter, setDomainFilter] = useState('');
+  const [goalDomain, setGoalDomain] = useState('');
   const [subFilter, setSubFilter] = useState('');
   const source = data.sources[0];
   const inDomain = data.contents.filter((c) => !domainFilter || c.domainName === domainFilter);
@@ -68,6 +73,7 @@ export default function CurriculumSourcesPage() {
                 onChange={(e) => {
                   setParam('ageGroup', e.target.value);
                   setDomainFilter('');
+                  setGoalDomain('');
                   setSubFilter('');
                 }}
               >
@@ -87,44 +93,23 @@ export default function CurriculumSourcesPage() {
                 <option value="contents">Gợi ý nội dung ({data.contents.length})</option>
               </SelectField>
             </div>
-            {source && (
-              <div className="filter-bar__end ga-cur-meta">
-                <span className="muted text-sm ga-cur-meta__source" title={`${source.title} — ${source.issuer}`}>
-                  {source.documentNo} · {fmtIso(source.issuedDate)}
-                </span>
-                {source.officialUrl && (
-                  <a className="text-sm" href={source.officialUrl} target="_blank" rel="noopener noreferrer">
-                    Bản gốc
-                  </a>
-                )}
+            {tab === 'goals' && pickTree.length > 0 && (
+              <div className="field">
+                <label className="field__label" htmlFor="src-goal-domain">
+                  Lĩnh vực
+                </label>
+                <SelectField id="src-goal-domain" value={goalDomain} onChange={(e) => setGoalDomain(e.target.value)}>
+                  <option value="">Tất cả ({goalCount(pickTree)})</option>
+                  {pickTree.map((d) => (
+                    <option key={d.name} value={d.name}>
+                      {d.name} ({goalCount([d])})
+                    </option>
+                  ))}
+                </SelectField>
               </div>
             )}
-          </div>
-        </div>
-      </div>
-      <Card bodyClass={null}>
-        <div className="card__body stack">
-          {waitingForYearGroups || data.loading ? (
-            <LoadingState />
-          ) : data.error ? (
-            <ErrorState error={data.error} onRetry={data.reload} />
-          ) : tab === 'goals' ? (
-            !data.goals.length ? (
-              <EmptyState title="Chưa có dữ liệu của Bộ cho nhóm tuổi này" />
-            ) : (
-              <GoalPicker
-                key={ageGroupId}
-                tree={pickTree}
-                readOnly
-                showSearch={false}
-                kindLabels={{ sub: 'Lĩnh vực con', group: 'Kết quả cần đạt' }}
-              />
-            )
-          ) : !data.contents.length ? (
-            <EmptyState title="Chưa có gợi ý nội dung cho nhóm tuổi này" />
-          ) : (
-            <>
-              <div className="ga-cur-toolbar ga-cur-filters ga-cur-content-filters">
+            {tab === 'contents' && data.contents.length > 0 && (
+              <>
                 <div className="field">
                   <label className="field__label" htmlFor="src-domain">
                     Lĩnh vực
@@ -168,7 +153,52 @@ export default function CurriculumSourcesPage() {
                     </select>
                   </div>
                 )}
+              </>
+            )}
+            {source && (
+              <div className="filter-bar__end ga-cur-meta">
+                <span className="muted text-sm ga-cur-meta__source" title={`${source.title} — ${source.issuer}`}>
+                  {source.documentNo} · {fmtIso(source.issuedDate)}
+                </span>
+                {source.retrievedFromUrl && (
+                  <a
+                    className="text-sm"
+                    href={source.retrievedFromUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Trang văn bản dùng để lấy dữ liệu${source.retrievedAt ? `, lấy ngày ${fmtIso(source.retrievedAt)}` : ''}`}
+                  >
+                    Trang nguồn
+                  </a>
+                )}
               </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <Card bodyClass={null}>
+        <div className="card__body stack">
+          {waitingForYearGroups || data.loading ? (
+            <LoadingState />
+          ) : data.error ? (
+            <ErrorState error={data.error} onRetry={data.reload} />
+          ) : tab === 'goals' ? (
+            !data.goals.length ? (
+              <EmptyState title="Chưa có dữ liệu của Bộ cho nhóm tuổi này" />
+            ) : (
+              <GoalPicker
+                key={ageGroupId}
+                tree={pickTree}
+                readOnly
+                domain={goalDomain}
+                showSearch={false}
+                kindLabels={{ sub: 'Lĩnh vực con', group: 'Kết quả cần đạt' }}
+              />
+            )
+          ) : !data.contents.length ? (
+            <EmptyState title="Chưa có gợi ý nội dung cho nhóm tuổi này" />
+          ) : (
+            <>
               <div className="ga-cur-list ga-cur-content-list">
                 {!suggestions.length && (
                   <p className="muted" role="status">

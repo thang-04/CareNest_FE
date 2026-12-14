@@ -7,6 +7,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Card, Notice } from '@/components/education-plan/eduUi';
 import { docReview } from '@/components/education-plan/planUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
+import { usePolling } from '@/hooks/usePolling';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { numberGoals } from '@/models/education-plan/goalTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
@@ -20,12 +21,18 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * Tiến độ học kỳ ở đầu trang kế hoạch giáo dục chủ đề: gửi/duyệt gói học kỳ một lần (cùng đơn vị với trang danh sách),
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
-export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver, onRevised }) {
-  const { user, classThemePlans, weekPlans, actOnClassDoc, eduConfig } = useEducationPlan();
+export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver, editMode, onRevised }) {
+  const { user, classThemePlans, weekPlans, actOnClassDoc, eduConfig, refreshClassDocs } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [reported, setReported] = useState(null);
+  // EDU-112: a colleague may fill the gaps on another page. Never replace a local edit.
+  const checked = !!pkg && reported?.id === pkg.id;
+  const allMissing = pkg && pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
+  usePolling(() => refreshClassDocs().catch(() => {}), {
+    enabled: checked && allMissing.length > 0 && !editMode && !saver.unsaved && !saver.saving,
+  });
   if (!yearPlan || !pkg || pkg.unreleased) return {};
 
   const path = (to) => classPlanVersionPath(to, ctx.superseded ? yearPlan.id : null);
@@ -76,8 +83,6 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
     ).missing.map((g) => g.label ?? `MT${g.no}`);
   });
 
-  const checked = reported?.id === pkg.id;
-  const allMissing = pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
   const themeNo = (id) => allThemes.findIndex((t) => String(t.id) === String(id)) + 1;
   const missingOf = (id, start) =>
     allMissing.filter((m) => String(m.themeId) === String(id) && (start ? m.weekStart === start : !m.weekStart));

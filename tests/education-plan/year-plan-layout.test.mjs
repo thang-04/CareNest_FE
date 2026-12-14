@@ -113,6 +113,7 @@ test('thông tin chung nhập trong bảng và các nút dùng cùng kiểu trê
 const detailSource = await readFile(new URL('../../src/pages/education-plan/GoalDetailPage.jsx', import.meta.url), 'utf8');
 const detailStubs = `
 import React, {useState} from 'react';
+import {publishedDomainLabels} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/educationPlanConstants.js'))};
 const devNow=()=>new Date(), todayInput=()=>'2026-11-28';
 import {BLOCKED_TEXT} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 import {planLevel as levelOf, planRoute} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/planLevel.mjs'))};

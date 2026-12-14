@@ -36,3 +36,15 @@ Chạy với **BE thật**: không dùng mock. Không nằm trong `scripts/verif
 - EDU-122 (cảnh báo trống đầu HK1/cuối HK2, tổng tuần học), EDU-39 (trống giữa chủ đề vẫn chặn), EDU-47 (không có Nhập file ở trang chủ đề nhánh).
 - Đặt tạm ngày học kỳ cho năm 2027-2028 và thêm tạm nhóm tuổi của bộ test vào năm đó nếu thiếu; chạy xong trả lại. Mỗi bước xóa kế hoạch `[E2E]` trước khi tạo (một nhóm tuổi chỉ một kế hoạch năm học).
 - Chạy riêng: `npx playwright test tests/e2e/system/edu-semester-theme-coverage.spec.mjs --project=system --no-deps`.
+
+## Chạy riêng giao diện soạn kế hoạch
+
+Dùng BE dev local kết nối **bản sao tạm** có tên bắt đầu bằng `eduqa_`. Kiểm tra tên DB trong log khởi động BE trước khi chạy. Biến E2E_PG_DB chỉ là tên do người chạy khai báo, không chuyển kết nối BE. Ca Ctrl+S ghi vào giáo án ngày. Cần teacher1 phụ trách chính, có chủ đề được phép sửa và một tuần trong học kỳ đã duyệt có hồ sơ nháp cho phép soạn ngày. Cần ít nhất hai năm để kiểm tra chuyển năm.
+
+Nạp E2E_DEV_PASSWORD theo cấu hình dev, đặt E2E_PG_DB trùng tên bản sao và E2E_BE_URL theo địa chỉ API local. Từ thư mục FE chạy
+
+```powershell
+node node_modules/@playwright/test/cli.js test -c tests/e2e/playwright.editors.config.mjs
+```
+
+Playwright mở Vite ở cổng 5191, chạy riêng 13 ca soạn, 7 kích thước màn hình, chuyển năm, kéo thả bàn phím và ST-BRANCH-18. Riêng ST-BRANCH-18 đọc dữ liệu thật rồi mô phỏng lưu và tải lại nhánh trong trang. Cấu hình này thay cho bộ UI mock cũ.

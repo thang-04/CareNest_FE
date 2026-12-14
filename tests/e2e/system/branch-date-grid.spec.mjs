@@ -93,10 +93,13 @@ test('ST-BRANCH-18 đổi nhánh thành hai tuần, gộp bảng và báo trùng
   await pickEnd(addDays(start, 18));
   await expect(page.getByText('Thời gian bị trùng với nhánh khác.', { exact: true })).toBeVisible();
   await expect(endButton).toContainText(dmy(addDays(start, 11)));
+  const note = '[E2E] Ghi chú chung hai tuần';
+  await branchRow.getByRole('textbox', { name: /^Ghi chú chủ đề nhánh/ }).fill(note);
   await name.fill('[E2E] Nhánh hai tuần');
   await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   // Lưu xong vẫn đang sửa; bấm Hủy (đã lưu nên không hỏi) để về chế độ xem có tab Bảng
   await expect(page.getByText(/Đã lưu lúc/)).toBeVisible();
+  expect(stored.branches.filter((b) => b.note === note)).toMatchObject([{ name: '[E2E] Nhánh hai tuần' }]);
   await page.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Chỉnh sửa', exact: true })).toBeVisible();
   await page.getByRole('combobox', { name: 'Kiểu hiển thị' }).selectOption({ label: 'Bảng' });
@@ -104,5 +107,9 @@ test('ST-BRANCH-18 đổi nhánh thành hai tuần, gộp bảng và báo trùng
   await expect(merged).toHaveAttribute('colspan', '2');
   await expect(merged).toContainText(dmy(addDays(start, 11)).slice(0, 5));
   await expect(page.getByRole('combobox', { name: 'Tháng', exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+  const reopened = page.locator('textarea').filter({ hasText: '[E2E] Nhánh hai tuần' }).locator('xpath=ancestor::tr');
+  await expect(reopened.getByRole('textbox', { name: /^Ghi chú chủ đề nhánh/ })).toHaveValue(note);
   expect(errors).toEqual([]);
 });

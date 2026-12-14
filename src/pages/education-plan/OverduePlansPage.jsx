@@ -288,6 +288,9 @@ function OverduePlansForYear({ schoolYearId }) {
                       <td>
                         <div className="fw-600">
                           {r.title}
+                          {(r.planId ? Number(r.doc.versionNo) > 1 : r.doc.everReleased) && (
+                            <span className="text-muted"> · Bản điều chỉnh</span>
+                          )}
                           {errors[r.key] && <p className="field__error">{errors[r.key]}</p>}
                         </div>
                       </td>

@@ -28,7 +28,7 @@ import {
   themeGoalBlocks,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
-import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
+import { EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import { leaderNameOf, themeFile } from '@/utils/education-plan/classPlanDoc';
 import { ThemePlanBody, themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
@@ -127,6 +127,7 @@ function ThemePlanInner() {
     classId,
     themeId,
     saver,
+    editMode,
     onRevised: () => {
       setDirty(false);
       setEditMode(false);
@@ -228,10 +229,10 @@ function ThemePlanInner() {
         themeFile({
           ...exportArgs,
           themeDoc: { ...draft, ...content('theme') },
-          weekDocs: exportArgs.weekDocs.map((w) => ({
-            ...w,
-            doc: weekContent(w.week.start) ? { ...w.doc, ...weekContent(w.week.start) } : undefined,
-          })),
+          weekDocs: exportArgs.weekDocs.flatMap((w) => {
+            const saved = weekContent(w.week.start);
+            return saved ? [{ ...w, doc: { ...w.doc, ...saved } }] : [];
+          }),
         }),
       );
     } catch (err) {
@@ -388,6 +389,7 @@ function ThemePlanInner() {
       )}
       {coverageTab && (
         <CoverageTab
+          domainLabels={publishedDomainLabels(saved)}
           blocks={blocks}
           cards={coverageCards}
           weeks={coverageWeeks}
@@ -397,6 +399,7 @@ function ThemePlanInner() {
       )}
       {!coverageTab && (
         <ThemePlanBody
+          domainLabels={publishedDomainLabels(saved)}
           yearPlan={yearPlan}
           themeId={themeId}
           draft={draft}
