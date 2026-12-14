@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Copy, Download, Plus, Sparkles, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { SortHandle, SortableList, SortableRow } from '@/components/ui/Sortable';
@@ -99,12 +99,19 @@ function ActivityCell({
       </span>
     );
   };
-  const focusLine = (k) => requestAnimationFrame(() => ref.current?.querySelector(`[data-line="${k}"]`)?.focus());
+  // Chuyển con trỏ ngay khi React dựng dòng mới, trước phím gõ kế tiếp.
+  const [nextLine, setNextLine] = useState(null);
+  useLayoutEffect(() => {
+    if (nextLine === null) return;
+    ref.current?.querySelector(`[data-line="${nextLine}"]`)?.focus({ preventScroll: true });
+    setNextLine(null);
+  }, [nextLine]);
   const enter = (e, k) => {
     if (!enterKey(e)) return;
     e.preventDefault();
-    if (k < lines.length - 1) onChange(insertCellLine(lines, k));
-    focusLine(k + 1);
+    if (k >= lines.length - 1) return;
+    onChange(insertCellLine(lines, k));
+    setNextLine(k + 1);
   };
   return (
     <div ref={ref} className="ga-act-cell">
