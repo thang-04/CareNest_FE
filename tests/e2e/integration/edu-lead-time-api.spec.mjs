@@ -40,13 +40,13 @@ test.beforeAll(async () => {
   // Chạy lại được: đưa các kế hoạch giáo dục chủ đề của lớp về Nháp trước khi lưu lại lịch nhánh (gói đang Chờ duyệt khóa lịch nhánh),
   // bỏ lần mở hạn / gửi của lần chạy trước (dữ liệu dev do bộ test tạo)
   sql(
-    `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb ` +
-      `where classroom_id=${cls.id}`,
+    `delete from edu_plan_events where document_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${cls.id});` +
+      `update edu_plan_documents set status='DRAFT', approvals='[]'::jsonb where doc_type='SEMESTER' and classroom_id=${cls.id}`,
   );
   // Chuỗi đã từng ban hành là khóa cứng, không mở hạn (EDU-76 (4), EDU-112): seed dev có bản ban hành ⇒ xóa để về "chưa từng gửi"
   sql(
-    `delete from edu_class_doc_releases where semester_package_id in ` +
-      `(select id from edu_semester_packages where classroom_id=${cls.id})`,
+    `delete from edu_plan_documents where doc_type='RELEASE' and source_id in ` +
+      `(select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${cls.id})`,
   );
   // Lưu lại lịch nhánh (không đổi nội dung) để BE tạo kế hoạch giáo dục chủ đề / kế hoạch giáo dục ngày còn thiếu
   const branch = docs.data.branchPlans.find((b) => String(b.classId) === String(cls.id));

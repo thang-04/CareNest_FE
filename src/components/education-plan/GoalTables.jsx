@@ -129,6 +129,7 @@ export function GoalTable({
   themes = [],
   numbers,
   onChange,
+  domainLabels,
   readOnly: viewOnly = false,
   canAssignContents = false,
   onReviewThemeTick,
@@ -1026,7 +1027,7 @@ export function GoalTable({
                   <td colSpan={cols} className="ga-goal-table__domain">
                     <div className="ga-goal-table__pad row gap-2">
                       <h3>
-                        {domainRoman(d.name)}. {domainLabel(d.name).toUpperCase()}
+                        {domainRoman(d.name)}. {domainLabel(d.name, domainLabels).toUpperCase()}
                       </h3>
                       <span className="muted text-xs">{d.rows.filter((r) => r.kind === 'goal' && r.text.trim()).length} mục tiêu</span>
                     </div>

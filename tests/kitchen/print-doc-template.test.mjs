@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { docHeaderHtml, docHeaderLines, signCells, signDateText, signRowHtml } from '../../src/components/print/docTemplate.js';
 
-const TPL = { schoolName: 'TRƯỜNG MẦM NON A', address: 'Thôn B, xã Thượng Hồng, tỉnh Hưng Yên' };
+const TPL = { schoolName: 'TRƯỜNG MẦM NON A', address: 'Thôn B, xã Thượng Hồng, thành phố Hải Phòng' };
 
 test('đầu trang: cơ quan chủ quản + tên trường bên trái, quốc hiệu bên phải', () => {
   assert.deepEqual(docHeaderLines(TPL), {

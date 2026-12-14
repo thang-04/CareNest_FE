@@ -1,11 +1,11 @@
-import { branchDisplayRows, branchWeeks, calendarPlan } from '@/models/education-plan/branchCalendar.mjs';
+import { branchDisplayRows, calendarPlan } from '@/models/education-plan/branchCalendar.mjs';
 /*
  * Xuất dự kiến chủ đề nhánh, kế hoạch chủ đề và giáo án tuần (kế hoạch tuần + 5 kế hoạch ngày) theo bố cục văn bản
  * của MN Thái Dương. Không có chữ ký trong hệ thống: bản in để trống chỗ ký tay, in sẵn họ tên người soạn / người duyệt.
  * Dùng chung khung tài liệu với kế hoạch năm (yearPlanDoc).
  */
 import { commune, docShell, downloadDoc, esc, fileTitle, fmt, printDoc } from '@/utils/education-plan/yearPlanDoc';
-import { AGE_GROUPS, domainLabel } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, domainLabel, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import { SIGN_ROLES, getEduConfig, soleSignerName } from '@/models/education-plan/eduConfig';
 import {
   DAY_SECTIONS,
@@ -14,6 +14,7 @@ import {
   WEEKDAY_LABELS,
   addDays,
   branchNumber,
+  cellKey,
   contentLinesOf,
   coverageOf,
   dayDraftFromWeek,
@@ -215,11 +216,30 @@ const weekSigners = (doc, leaderName) => {
   )}${cell('Người lập kế hoạch', creator.join(', '))}</tr></table>`;
 };
 
+// Một số tuần cũ chỉ lưu thẻ đã chọn. Ưu tiên bảng đã soạn, kể cả ô giáo viên chủ động để trống.
+const printableWeekRow = (doc, row) => {
+  const cell = rowCell(doc, row);
+  if (doc.grid || !doc.picks) return cell;
+  const selected = (day) =>
+    (doc.picks[cellKey(row.key, day)] || [])
+      .map((pick) => pick.text)
+      .filter(Boolean)
+      .join('\n');
+  const common = selected('all');
+  if (row.canMerge && common) return { ...cell, allWeek: true, common };
+  return {
+    ...cell,
+    allWeek: false,
+    days: cell.days.map((value, i) => (row.key === 'hoc' ? { ...value, topic: selected(i) } : selected(i))),
+    extra: selected('extra'),
+  };
+};
+
 /** Bảng "KẾ HOẠCH TUẦN n" của mẫu 1: Thời điểm × Thứ 2–6, dòng cả tuần gộp ô. */
 const themeWeekTable = ({ doc, week, branchNo, branchName, theme, leaderName }) => {
   const rows = weekRows()
     .map((r) => {
-      const g = rowCell(doc, r);
+      const g = printableWeekRow(doc, r);
       if (r.canMerge && g.allWeek) return `<tr><td><b>${esc(r.label)}</b></td><td colspan="5">${text(g.common)}</td></tr>`;
       const cells = g.days.map((v, i) =>
         week.offDays?.[i]
@@ -259,7 +279,9 @@ export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, week
           (b) =>
             `${b.sub ? `<b><i>* ${esc(b.sub)}:</i></b><br/>` : ''}${b.goals.map((g) => `${esc(g.label ?? `MT${g.no}`)}. ${esc(g.text)}`).join('<br/>')}`,
         );
-      return parts.length ? `<tr><td><b>${esc(domainLabel(domain))}</b></td><td>${parts.join('<br/>')}</td></tr>` : '';
+      return parts.length
+        ? `<tr><td><b>${esc(domainLabel(domain, publishedDomainLabels(themeDoc)))}</b></td><td>${parts.join('<br/>')}</td></tr>`
+        : '';
     })
     .join('');
   // Bản cũ chỉ có ô chữ hoạt động (FR-006): in nguyên ô chữ; bản có thẻ in "Loại giờ: tên"
@@ -271,7 +293,7 @@ export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, week
     acts ? acts.filter((a) => a.goalIds.includes(String(g.id))).map((a) => a.text) : (rowOf(g).activities || '').split('\n');
   const activityCells = domains.map((domain) => {
     const list = uniq(blocks.filter((b) => b.domain === domain).flatMap((b) => b.goals.flatMap(activitiesOf)));
-    return `<b>${esc(domainLabel(domain))}</b><br/>${list.length ? lines(list.map((a) => (/^[-+]/.test(a) ? a : `- ${a}`))) : ''}`;
+    return `<b>${esc(domainLabel(domain, publishedDomainLabels(themeDoc)))}</b><br/>${list.length ? lines(list.map((a) => (/^[-+]/.test(a) ? a : `- ${a}`))) : ''}`;
   });
   // MẠNG NỘI DUNG: nhánh gộp các tuần liền nhau cùng tên; nội dung = nội dung của MT đã xếp dạy trong các tuần đó
   const cards = normalizeTheme(
@@ -425,13 +447,9 @@ export const branchFileHtml = ({ doc, cls, yearPlan, teachers, leaderName, blank
         !blank && doc.schemaVersion === 2
           ? (doc.branches || []).find((b) => String(b.themeId) === String(r.theme.id) && r.start >= b.startDate && r.start <= b.endDate)
           : null;
-      const coveredWeeks = branch ? branchWeeks(branch, yearPlan, doc) : [];
-      const branchNotes = branch
-        ? coveredWeeks
-            .filter((week) => doc.notes?.[week.start]?.trim())
-            .map((week) => `${coveredWeeks.length > 1 ? `Tuần ${week.no}: ` : ''}${text(doc.notes[week.start])}`)
-            .join('<br/>')
-        : esc(doc.notes?.[r.start] || '');
+      // BE:EDU-111 (9): mỗi nhánh một ghi chú; bản chụp cũ không có note thì lấy ghi chú của tuần đầu
+      const note = (branch?.note ?? doc.notes?.[r.start] ?? '').trim();
+      const branchNotes = note ? text(note) : '';
       const dates = branch
         ? `${fmt(branch.startDate)} – ${fmt(branch.endDate)}`
         : !blank && doc.schemaVersion === 2

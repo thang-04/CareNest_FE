@@ -8,6 +8,7 @@ import {
   ConfirmationModal,
   DataTable,
   DateInput,
+  DecimalField,
   EmptyState,
   ErrorState,
   FormField,
@@ -573,13 +574,10 @@ export default function StockReceiptEditorPage() {
                           {err(i, 'foodId') && <div className="field__error">{err(i, 'foodId')}</div>}
                         </td>
                         <td>
-                          <TextField
-                            type="number"
-                            min="0"
-                            step="any"
+                          <DecimalField
                             className={`input kb-num ${err(i, 'purchaseQty') ? 'input--error' : ''}`}
                             value={line.purchaseQty}
-                            onChange={(e) => setLine(i, 'purchaseQty', e.target.value)}
+                            onChange={(v) => setLine(i, 'purchaseQty', v)}
                             aria-label={`Số lượng dòng ${i + 1}`}
                           />
                           <span className="muted text-xs"> {unit}</span>
@@ -595,13 +593,10 @@ export default function StockReceiptEditorPage() {
                           {err(i, 'expiryDate') && <div className="field__error">{err(i, 'expiryDate')}</div>}
                         </td>
                         <td>
-                          <TextField
-                            type="number"
-                            min="0"
-                            step="any"
+                          <DecimalField
                             className={`input kb-num ${err(i, 'unitPrice') ? 'input--error' : ''}`}
                             value={line.unitPrice}
-                            onChange={(e) => setLine(i, 'unitPrice', e.target.value)}
+                            onChange={(v) => setLine(i, 'unitPrice', v)}
                             aria-label={`Đơn giá dòng ${i + 1}`}
                           />
                           {unit && <span className="muted text-xs"> đ/{unit}</span>}

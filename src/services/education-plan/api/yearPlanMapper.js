@@ -47,6 +47,7 @@ export const toUiEduConfig = (config) => {
     workflowRevision: config?.workflow?.revision ?? config?.workflowRevision ?? 1,
     // Quyền Cấu hình kế hoạch là cờ gốc do BE trả; bản cũ chỉ có trong workflow.
     canConfigure: config?.canConfigure ?? config?.workflow?.canConfigure ?? false,
+    ...(config?.canRenameDomains != null ? { canRenameDomains: config.canRenameDomains } : {}),
     ...(config?.durationPolicy ? { durationPolicy: config.durationPolicy } : {}),
     ...(config?.schoolYearCreationScopes
       ? { schoolYearCreationScopes: config.schoolYearCreationScopes.map((id) => buildRefs(config).ageGroupCode(id)).filter(Boolean) }

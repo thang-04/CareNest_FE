@@ -117,6 +117,7 @@ function ContentAi({ goal, pending, busy, onAsk, onKeep, onDrop }) {
  * duyệt giáo án tuần đầu của chủ đề (kế hoạch chủ đề duyệt chung với tuần đó).
  */
 export function ThemePlanBody({
+  domainLabels,
   yearPlan,
   themeId,
   draft,
@@ -448,7 +449,7 @@ export function ThemePlanBody({
                         <td colSpan={4} className="ga-goal-table__domain">
                           <div className="ga-goal-table__pad">
                             <h3>
-                              {domainRoman(b.domain)}. {domainLabel(b.domain).toUpperCase()}
+                              {domainRoman(b.domain)}. {domainLabel(b.domain, domainLabels).toUpperCase()}
                             </h3>
                           </div>
                         </td>

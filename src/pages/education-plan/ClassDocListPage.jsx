@@ -60,6 +60,8 @@ export default function ClassDocListPage({ kind }) {
   const groupClasses = fixed ? fixed.classes : classes.filter((c) => !age || sameAgeRange(c.ageGroupId, age));
   const scopedClassId = groupClasses.some((c) => c.id === classId) ? classId : '';
   const classIds = scopedClassId ? [scopedClassId] : fixed || age ? groupClasses.map((c) => c.id) : [];
+  // Cả "Tất cả" và nhóm không có lớp đều có classIds rỗng, nhưng không dùng chung kết quả.
+  const emptyGroup = Boolean(fixed || age) && classIds.length === 0;
   const docs = useAsync(
     () =>
       getClassDocSummaries(schoolYearId, user, {
@@ -69,8 +71,8 @@ export default function ClassDocListPage({ kind }) {
         page: oldView ? 0 : page - 1,
         size: oldView ? OLD_FETCH_SIZE : PAGE_SIZE,
       }),
-    [user.id, schoolYearId, kind, page, view, classIds.join(',')],
-    { enabled: !!schoolYearId && !((fixed || age) && !classIds.length), refreshOnDataChange: true },
+    [user.id, schoolYearId, kind, page, view, emptyGroup, classIds.join(',')],
+    { enabled: !!schoolYearId && !emptyGroup, refreshOnDataChange: true },
   );
   // Như danh sách kế hoạch năm: đang có phiên bản điều chỉnh (chưa ban hành) thì vẫn thấy một dòng bản đã ban hành còn hiệu lực;
   // bản mới ban hành rồi thì các bản trước là "Đã được thay thế" (hiện khi chọn Tất cả hoặc Bản cũ). Dữ liệu `releases` do BE trả.

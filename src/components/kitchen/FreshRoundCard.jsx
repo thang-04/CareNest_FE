@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Pencil, Save, X } from '@/components/ui/icons';
-import { Button, ConfirmationModal, LockNote, SelectField, TextAreaField, TextField } from '@/components';
+import { Button, ConfirmationModal, DecimalField, LockNote, SelectField, TextAreaField, TextField } from '@/components';
 import { FreshCheckResultBadge, FreshRoundStateBadge } from '@/components/kitchen/KitchenBadges';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { useToast } from '@/contexts/ToastContext';
@@ -341,13 +341,10 @@ export function FreshRoundCard({ round, campusId, date, canManage, groupOfFood, 
                 {editable ? (
                   <>
                     <span className="kb-fresh__qty">
-                      <TextField
-                        type="number"
-                        min="0"
-                        step="any"
+                      <DecimalField
                         className={`input kb-num ${err('receivedQty') ? 'input--error' : ''}`}
                         value={row.receivedQty}
-                        onChange={(e) => setLine(i, { receivedQty: e.target.value })}
+                        onChange={(v) => setLine(i, { receivedQty: v })}
                         aria-label={`Thực nhận ${line.food.name}`}
                       />
                       <span className="muted text-xs">{unit}</span>

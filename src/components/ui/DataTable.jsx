@@ -17,7 +17,9 @@ const groupRows = (rows, groupBy) => {
  * Bảng danh sách chuẩn: gói sẵn khung `table--grid`, trạng thái đang tải / trống / lỗi và phân trang,
  * để mỗi màn không tự ráp lại (và không quên một trạng thái).
  *
- * columns: [{ key, header, className?, render?: (row) => node }] — `className` áp cho cả th và td (center, num, cell--actions…).
+ * columns: [{ key, header, className?, render?: (row) => node, rowSpan?: (row) => number }] — `className` áp cho cả th và td
+ * (center, num, cell--actions…). `rowSpan` (tùy chọn) gộp ô theo chiều dọc: trả số dòng ô trải xuống, 0 = ô đã bị dòng trên gộp
+ * (bỏ qua); không truyền ⇒ mỗi dòng một ô như cũ. Dòng gộp phải liền nhau, không dùng cùng phân trang.
  * empty:   props của EmptyState ({ title, description, action }).
  * groupBy/groupLabel (tùy chọn): gom dòng thành nhóm theo `groupBy(row)`, mỗi nhóm có một dòng tiêu đề `groupLabel(key, rows)`
  * trải hết bảng (bảng hai cấp); không dùng cùng phân trang.
@@ -53,11 +55,15 @@ export function DataTable({
   const groups = groupBy ? groupRows(visible, groupBy) : null;
   const renderRow = (row) => (
     <tr key={keyOf(row)} className={onRowClick ? 'row-click' : undefined} {...(onRowClick ? clickableRowProps(() => onRowClick(row)) : {})}>
-      {columns.map((col) => (
-        <td key={col.key} className={col.className}>
-          {col.render ? col.render(row) : (row[col.key] ?? <span className="muted">—</span>)}
-        </td>
-      ))}
+      {columns.map((col) => {
+        const span = col.rowSpan ? col.rowSpan(row) : 1;
+        if (span === 0) return null;
+        return (
+          <td key={col.key} className={col.className} rowSpan={span > 1 ? span : undefined}>
+            {col.render ? col.render(row) : (row[col.key] ?? <span className="muted">—</span>)}
+          </td>
+        );
+      })}
     </tr>
   );
 

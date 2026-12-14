@@ -70,9 +70,10 @@ test('modal mẫu rộng cỡ xl; modal quy tắc có chip chèn biến và xem 
   const templates = readFileSync('src/pages/announcement/AnnouncementTemplatesPage.jsx', 'utf8');
   assert.match(templates, /size="xl"/);
   assert.match(templates, /<AnnouncementTemplateForm/);
-  assert.match(templates, /announcements\.createTemplate\(payload, user\)/);
-  assert.match(templates, /announcements\.updateTemplate\(id, payload, user\)/);
-  assert.match(templates, /body: form\.bodyHtml \? '' : form\.body/);
+  assert.match(templates, /announcements\.createTemplate\(form, user\)/);
+  assert.match(templates, /announcements\.updateTemplate\(id, form, user\)/);
+  // BE chỉ đọc body: không được xóa body khi có bodyHtml (G94-576)
+  assert.doesNotMatch(templates, /body: form\.bodyHtml \? ''/);
   const rules = readFileSync('src/pages/announcement/NotificationRulesPage.jsx', 'utf8');
   assert.match(rules, /Chèn biến \$\{variable\}/);
   assert.match(rules, /<AnnouncementPreview/);

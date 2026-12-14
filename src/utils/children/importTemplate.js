@@ -14,7 +14,7 @@ export const importTemplateRows = () => [
     ...['Bé Mẫu An', '15/04/2023', 'Nam', 'Phụ Huynh Mẫu', 'Bố', '0900000941', '099900000111'],
     // Báo ăn: Có (CHD-13), đứng trước Dị ứng.
     ...['phuhuynh.mau@example.com', 'Có', 'Không', ''],
-    ...['', 'Không', '39', 'Kinh', 'Trẻ em dưới 6 tuổi', '', 'Hải Phòng', 'Phường Thượng Hồng', 'Số 1 đường mẫu'],
+    ...['', 'Không', '39', 'Kinh', 'Trẻ em dưới 6 tuổi', '', 'Hải Phòng', 'Xã Thượng Hồng', 'Số 1 đường mẫu'],
     ...['Không', 'Không', 'Không', ''],
     ...['', '', '', '', '', '', '', '', '', '', ''],
   ],

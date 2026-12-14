@@ -33,6 +33,7 @@ import {
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
 import { EmptyState, LoadingState } from '@/components/ui/States';
+import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
@@ -250,6 +251,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   // AI viết lại tên đã có: tuần đang chờ kết quả và số lần đã viết lại (mỗi lần một cách khác)
   // Hộp xác nhận trước mỗi lần dùng AI: { title, message, confirmLabel, run }
   const [confirm, setConfirm] = useState(null);
+  const [dismissed, setDismissed] = useState(null);
   const [copying, setCopying] = useState(false);
   const [view, setView] = useState('list');
   const [semesterNo, setSemesterNo] = useState('');
@@ -281,6 +283,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     },
   });
   const setFocusId = useCellFocus();
+  const recoveryKey = JSON.stringify([user?.id, classId, yearPlan?.id]);
+  const recovery = !editing && autoOk && dismissed !== recoveryKey && saver.drafts[0];
   const guard = useLeaveGuard({ when: editing && autoOk && saver.unsaved, onSave: saver.save });
   useEffect(() => {
     onEditingChange(editing);
@@ -461,7 +465,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     const key = crypto.randomUUID();
     try {
       // Giữ tên đã gõ cho tuần này khi chọn/đổi ngày (Tiền 11/11/2026: đổi ngày không làm mất tên nhánh)
-      const branch = { key, themeId: row.theme.id, sourceTemplateId: null, name: draft.names?.[row.start] || '', ...next, weekNotes: {} };
+      const branch = { key, themeId: row.theme.id, sourceTemplateId: null, name: draft.names?.[row.start] || '', ...next, note: '' };
       const mapped = resizeBranch({ ...draft, branches: [...draft.branches, branch] }, yearPlan, key, next.startDate, next.endDate);
       const issue = calendarDurationIssue(mapped, yearPlan);
       if (issue) return toast(issue, 'warn');
@@ -813,17 +817,12 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                         </td>
                         <td className={rowEditable && branch ? 'ga-cell-editable' : lockedCell}>
                           {branch ? (
-                            branchWeeks(branch, yearPlan, draft).map((week, _, weeks) => (
-                              <div key={week.start}>
-                                {weeks.length > 1 && <span className="ga-goal-table__pad text-xs muted">Tuần {week.no}</span>}
-                                <Cell
-                                  editable={rowEditable}
-                                  value={draft.notes?.[week.start]}
-                                  label={`Ghi chú tuần ${week.no}`}
-                                  onChange={(value) => set('notes', week.start, value)}
-                                />
-                              </div>
-                            ))
+                            <Cell
+                              editable={rowEditable}
+                              value={branch.note}
+                              label={`Ghi chú chủ đề nhánh tuần ${r.no}`}
+                              onChange={(value) => set('notes', r.start, value)}
+                            />
                           ) : (
                             <Cell editable={false} value="" label="Ghi chú" />
                           )}
@@ -857,6 +856,38 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
           onImport={importFile}
           onClose={() => setImportContext(null)}
         />
+      )}
+      {recovery && (
+        <Modal
+          open
+          label="Khôi phục thay đổi chưa lưu?"
+          size="sm"
+          onClose={() => setDismissed(recoveryKey)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setDismissed(recoveryKey);
+                  saver.removeDraft(recovery);
+                }}
+              >
+                Bỏ
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setDismissed(recoveryKey);
+                  saver.restoreDraft(recovery);
+                }}
+              >
+                Khôi phục
+              </Button>
+            </>
+          }
+        >
+          <div className="confirm__title">Khôi phục thay đổi chưa lưu?</div>
+          <p>Máy này có bản chủ đề nhánh chưa lưu. Sau khi khôi phục, bạn cần bấm Lưu để cập nhật lên hệ thống.</p>
+        </Modal>
       )}
       <ConfirmationModal
         open={!!confirm}

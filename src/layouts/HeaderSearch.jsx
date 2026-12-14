@@ -6,30 +6,30 @@ import { getMenuForRole } from './menuConfig';
 import { getQuickActionsForRole } from './quickActions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGuardedNavigate } from '@/hooks/useLeaveGuard';
+import { highlightRanges, queryWords, searchItems } from './headerSearchMatch';
 
-// Bỏ dấu tiếng Việt từng ký tự để chỉ số trong chuỗi gốc và chuỗi đã chuẩn hoá khớp nhau (dùng để tô chữ khớp)
-const fold = (s) =>
-  Array.from(s, (ch) => ch.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().charAt(0)).join('');
-
+/** Tô đậm phần khớp của từng từ đã gõ trong tên trang. */
 function Highlight({ text, query }) {
-  const q = fold(query.trim());
-  const at = q ? fold(text).indexOf(q) : -1;
-  if (at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length)}
-    </>
-  );
+  const ranges = highlightRanges(text, query);
+  if (!ranges.length) return text;
+  const parts = [];
+  let from = 0;
+  ranges.forEach(([start, end]) => {
+    parts.push(text.slice(from, start), <mark key={start}>{text.slice(start, end)}</mark>);
+    from = end;
+  });
+  parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 /** Danh sách mục tìm được: chức năng trong menu của vai trò + thao tác tạo nhanh. Không gọi BE. */
 function buildIndex(role, user) {
   const pages = [];
   getMenuForRole(role, user).forEach((entry) => {
-    if (entry.to) pages.push({ label: entry.label, to: entry.to, group: 'Trang chính', icon: entry.icon });
-    (entry.children || []).forEach((c) => pages.push({ label: c.label, to: c.to, group: entry.label, icon: entry.icon }));
+    if (entry.to) pages.push({ label: entry.label, to: entry.to, group: 'Trang chính', icon: entry.icon, keywords: entry.keywords });
+    (entry.children || []).forEach((c) =>
+      pages.push({ label: c.label, to: c.to, group: entry.label, icon: entry.icon, keywords: c.keywords }),
+    );
   });
   const actions = getQuickActionsForRole(role, user).map((a) => ({ ...a, action: true }));
   return { pages, actions };
@@ -57,10 +57,14 @@ export function HeaderSearch({ role }) {
   const { user } = useAuth();
   const index = useMemo(() => buildIndex(role, user), [role, user]);
 
+  // Chưa gõ: gợi ý 7 trang + 4 thao tác đầu; đã gõ: hiện đủ mọi mục khớp, trang trước thao tác
   const results = useMemo(() => {
-    const q = fold(query.trim());
-    const match = (it) => !q || fold(it.label).includes(q) || fold(it.group).includes(q);
-    return [...index.pages.filter(match).slice(0, MAX_PAGES), ...index.actions.filter(match).slice(0, MAX_ACTIONS)];
+    const typed = queryWords(query).length > 0;
+    const pick = (items, max) => {
+      const found = searchItems(items, query).map(({ item, matchedKeyword }) => ({ ...item, matchedKeyword }));
+      return typed ? found : found.slice(0, max);
+    };
+    return [...pick(index.pages, MAX_PAGES), ...pick(index.actions, MAX_ACTIONS)];
   }, [index, query]);
 
   const close = useCallback(() => {
@@ -204,7 +208,10 @@ export function HeaderSearch({ role }) {
                     <span className="header-search__icon">{Icon ? <Icon size={18} /> : null}</span>
                     <span className="header-search__text">
                       <Highlight text={item.label} query={query} />
-                      <small>{item.group}</small>
+                      <small>
+                        {item.group}
+                        {item.matchedKeyword && ` · khớp “${item.matchedKeyword}”`}
+                      </small>
                     </span>
                     {i === active && <ChevronRight size={16} className="header-search__go" aria-hidden="true" />}
                   </div>
@@ -212,7 +219,11 @@ export function HeaderSearch({ role }) {
               );
             })}
           </ul>
-          {!results.length && <div className="header-search__empty">Không có chức năng nào khớp “{query.trim()}”.</div>}
+          {!results.length && (
+            <div className="header-search__empty">
+              Không có chức năng nào khớp “{query.trim()}”. Thử gõ ngắn hơn, vd “kho”, “điểm danh”.
+            </div>
+          )}
           <div className="header-search__foot" aria-hidden="true">
             <span>↑↓ chọn</span>
             <span>Enter mở</span>

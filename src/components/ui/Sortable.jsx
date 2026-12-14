@@ -80,7 +80,8 @@ export function SortableList({ ids, onMove, labelOf, disabled = false, overlayCl
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis]}
-      accessibility={{ announcements, screenReaderInstructions: { draggable: INSTRUCTIONS } }}
+      // HiddenText và LiveRegion là div, phải nằm ngoài tbody ngay cả khi danh sách chỉ bọc các dòng.
+      accessibility={{ container: document.body, announcements, screenReaderInstructions: { draggable: INSTRUCTIONS } }}
       onDragStart={({ active }) => setActiveId(active.id)}
       onDragCancel={end}
       onDragEnd={({ active, over }) => {

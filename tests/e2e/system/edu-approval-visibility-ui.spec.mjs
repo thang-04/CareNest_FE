@@ -26,11 +26,11 @@ test.beforeAll(async () => {
   // BE:EDU-100: đã từng ban hành thì không thêm/xóa nhánh ⇒ bỏ cả bản ban hành cũ do bộ test khác để lại
   if (homeroomClass)
     sql(
-      `delete from edu_class_doc_releases where semester_package_id in (select id from edu_semester_packages where classroom_id=${homeroomClass.id});` +
-        `update edu_semester_packages set status='DRAFT', history='[]'::jsonb, approvals='[]'::jsonb where classroom_id=${homeroomClass.id};` +
+      `delete from edu_plan_documents where doc_type='RELEASE' and source_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${homeroomClass.id});` +
+        `delete from edu_plan_events where document_id in (select id from edu_plan_documents where doc_type='SEMESTER' and classroom_id=${homeroomClass.id});` +
+        `update edu_plan_documents set status='DRAFT', approvals='[]'::jsonb where doc_type='SEMESTER' and classroom_id=${homeroomClass.id};` +
         // Kế hoạch chủ đề, kế hoạch tuần là thành phần của gói: đưa về Nháp cùng gói
-        `update edu_theme_plans set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id};` +
-        `update edu_week_plans set status='DRAFT' where status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
+        `update edu_plan_documents set status='DRAFT' where doc_type in ('THEME', 'WEEK') and status <> 'DRAFT' and classroom_id=${homeroomClass.id}`,
     );
 });
 
@@ -236,7 +236,7 @@ test('ST-002-06 GV phụ trách chính xóa được chủ đề nhánh do lớp
       name: 'Nhánh lớp tự thêm (E2E)',
       startDate: iso(start),
       endDate: iso(end),
-      weekNotes: {},
+      note: '',
     },
   ];
   const put = await api(U.tl, 'PUT', `/education-plans/class-docs/branch/${doc.id}`, {

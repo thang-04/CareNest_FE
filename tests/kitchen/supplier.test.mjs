@@ -59,18 +59,19 @@ test('BA 01: HT và PHT xem danh mục NCC; Bếp, GV không xem; tìm theo tên
   assert.ok(all.find((s) => s.id === 'sup_01').receiptCount > 0, 'phiếu nhập seed gắn NCC');
 });
 
-test('BA 01: chỉ HT tạo/sửa/xóa; thiếu tên hoặc SĐT sai ⇒ 422; mã tự sinh tăng dần, không nhận mã gửi lên', async () => {
+test('BA 01: chỉ HT tạo/sửa/xóa; thiếu tên, thiếu SĐT hoặc SĐT sai ⇒ 422; mã tự sinh tăng dần, không nhận mã gửi lên', async () => {
   const payload = { name: 'NCC thử', address: '', contactName: 'Người thử', phone: '0900 000 099', taxCode: '' };
   await rejects(repo.saveSupplier(payload, VP), 403);
   await rejects(repo.saveSupplier(payload, COOK), 403);
   await rejects(repo.saveSupplier({ ...payload, name: '  ' }, PRINCIPAL), 422);
   await rejects(repo.saveSupplier({ ...payload, phone: '12345' }, PRINCIPAL), 422);
+  await rejects(repo.saveSupplier({ ...payload, phone: ' ' }, PRINCIPAL), 422);
   await rejects(repo.saveSupplier({ ...payload, taxCode: '12' }, PRINCIPAL), 422);
 
   const created = await repo.saveSupplier({ ...payload, code: 'TU-DAT' }, PRINCIPAL);
   assert.equal(created.code, 'NCC005');
   assert.equal(created.status, 'ACTIVE');
-  const again = await repo.saveSupplier({ name: 'NCC thử 2' }, PRINCIPAL);
+  const again = await repo.saveSupplier({ name: 'NCC thử 2', phone: '0900000002' }, PRINCIPAL);
   assert.equal(again.code, 'NCC006');
 
   const edited = await repo.saveSupplier({ id: created.id, ...payload, name: 'NCC đã đổi tên', code: 'X' }, PRINCIPAL);
@@ -110,7 +111,7 @@ test('BA 01: chi tiết NCC liệt kê phiếu nhập liên kết; xóa NCC có 
 
   await rejects(repo.deleteSupplier({ id: 'sup_01' }, PRINCIPAL), 409);
   // Phiếu nháp cũng tính là đã có giao dịch
-  const fresh = await repo.saveSupplier({ name: 'NCC chỉ có nháp' }, PRINCIPAL);
+  const fresh = await repo.saveSupplier({ name: 'NCC chỉ có nháp', phone: '0900000003' }, PRINCIPAL);
   await repo.saveStockReceipt({ campusId: 'c1', date: todayInput(), supplierId: fresh.id, items: [await dryLine()] }, VP);
   await rejects(repo.deleteSupplier({ id: fresh.id }, PRINCIPAL), 409);
   await repo.deleteSupplier({ id: 'sup_04' }, PRINCIPAL);
@@ -133,10 +134,11 @@ test('dữ liệu cũ: phiếu chỉ có tên NCC được gắn theo tên trùn
   assert.equal(byId[second.id].supplierName, 'NCC ngoài danh mục');
 });
 
-test('kiểm tra ở form: xác nhận phiếu cần chọn NCC; NCC chỉ bắt buộc tên', () => {
+test('kiểm tra ở form: xác nhận phiếu cần chọn NCC; NCC bắt buộc tên và SĐT', () => {
   assert.equal(validateStockReceipt({ date: todayInput(), items: [] }, todayInput(), { confirm: true }).supplierId, 'Chọn nhà cung cấp.');
   assert.equal(validateStockReceipt({ date: todayInput(), items: [] }, todayInput(), { confirm: false }).supplierId, undefined);
-  assert.deepEqual(validateSupplier({ name: 'NCC' }), {});
+  assert.deepEqual(validateSupplier({ name: 'NCC' }), { phone: 'Nhập số điện thoại.' });
   assert.deepEqual(validateSupplier({ name: 'NCC', phone: '+84 900 000 001', taxCode: '0100000003-001' }), {});
   assert.ok(validateSupplier({}).name);
+  assert.deepEqual(validateSupplier({ name: 'NCC', phone: '0900000001' }), {});
 });

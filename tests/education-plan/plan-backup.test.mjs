@@ -47,3 +47,11 @@ test('a corrupted backup reads as none', () => {
   localStorage.setItem('carenest:plan-backup:u1:k', '{broken');
   assert.equal(readPlanBackup('u1', 'k'), null);
 });
+
+test('EDU-22: bỏ mốc khi phiên bản hồ sơ lớp hoặc hồ sơ ngày thay đổi', () => {
+  const doc = { id: '1', version: 2, dossierVersion: 3 };
+  const entry = { base: planBaseOf(doc), doc: { ...doc, note: 'đang soạn' } };
+  assert.equal(usablePlanBackup(entry, doc), entry);
+  assert.equal(usablePlanBackup(entry, { ...doc, version: 3 }), null);
+  assert.equal(usablePlanBackup(entry, { ...doc, dossierVersion: 4 }), null);
+});

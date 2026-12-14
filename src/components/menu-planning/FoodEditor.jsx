@@ -15,7 +15,7 @@ import {
   RECORD_STATUS_LABELS,
   defaultStorageOf,
 } from '@/models/menu-planning/menuPlanningConstants';
-import { Checkbox, TextAreaField, TextField } from '@/components';
+import { Checkbox, DecimalField, TextAreaField, TextField } from '@/components';
 
 const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 const num = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
@@ -49,14 +49,18 @@ function MicronutrientFields({ group, hasError, children }) {
 // BE khóa ba ô đơn vị khi thực phẩm đã nhập kho (NUT-32)
 const LOCK_HINT = 'Đã nhập kho nên không đổi được; quy cách khác thì thêm thực phẩm mới';
 
-/** Ô số có đơn vị dính bên phải (g, %, đ), tùy chọn chữ dẫn bên trái ("1 kg ="). */
-function Affix({ unit, prefix, className = '', disabled, ...props }) {
+/** Ô số có đơn vị dính bên phải (g, %, đ), tùy chọn chữ dẫn bên trái ("1 kg ="). `money`: số tiền, bước 500 đồng. */
+function Affix({ unit, prefix, money = false, className = '', disabled, onChange, ...props }) {
   // FormField gắn id, aria và class lỗi vào phần tử con: chuyển xuống ô nhập, viền lỗi lên khung
   const cls = ['td-affix', className.includes('is-invalid') && 'is-invalid', disabled && 'is-disabled'].filter(Boolean).join(' ');
   return (
     <span className={cls}>
       {prefix && <span className="td-affix__prefix">{prefix}</span>}
-      <input type="number" min="0" className="input" disabled={disabled} {...props} />
+      {money ? (
+        <TextField type="number" min="0" step="500" disabled={disabled} {...props} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <DecimalField disabled={disabled} {...props} onChange={onChange} />
+      )}
       <span>{unit}</span>
     </span>
   );
@@ -143,7 +147,7 @@ export function FoodEditor({ f }) {
         <div className="td-food-box__head">
           <h3>Đơn vị, giá và thải bỏ</h3>
           <span className="text-sm muted">
-            {payload.purchaseUnitSize ? `1 ${purchaseUnit} = ${num(payload.purchaseUnitSize)} ${form.unit}` : 'Chưa nhập quy đổi'}
+            {Number(payload.purchaseUnitSize) ? `1 ${purchaseUnit} = ${num(payload.purchaseUnitSize)} ${form.unit}` : 'Chưa nhập quy đổi'}
           </span>
         </div>
         <div className="td-food-grid td-food-grid--wide">
@@ -187,9 +191,8 @@ export function FoodEditor({ f }) {
                 disabled={locked}
                 unit={form.unit}
                 prefix={`1 ${purchaseUnit} =`}
-                step="any"
                 value={form.purchaseUnitSize}
-                onChange={(e) => setUnitConversion(e.target.value)}
+                onChange={setUnitConversion}
                 onBlur={blur('purchaseUnitSize')}
               />
             </FormField>
@@ -206,14 +209,7 @@ export function FoodEditor({ f }) {
             </FormField>
           )}
           <FormField label="Tỷ lệ thải bỏ" error={show('wastePct')}>
-            <Affix
-              unit="%"
-              max="90"
-              step="1"
-              value={form.wastePct}
-              onChange={(e) => set('wastePct', e.target.value)}
-              onBlur={blur('wastePct')}
-            />
+            <Affix unit="%" value={form.wastePct} onChange={(v) => set('wastePct', v)} onBlur={blur('wastePct')} />
           </FormField>
           <FormField
             label="Đơn giá"
@@ -222,9 +218,9 @@ export function FoodEditor({ f }) {
           >
             <Affix
               unit={`đ / ${form.purchaseUnit || 'đơn vị mua'}`}
-              step="500"
+              money
               value={form.unitPrice}
-              onChange={(e) => set('unitPrice', e.target.value)}
+              onChange={(v) => set('unitPrice', v)}
               onBlur={blur('unitPrice')}
             />
           </FormField>
@@ -273,7 +269,7 @@ export function FoodEditor({ f }) {
           </FormField>
           {MACROS.map(([k, label, unit, tone]) => (
             <FormField key={k} label={<span className={`chip chip--${tone}`}>{label}</span>} error={show(k)}>
-              <Affix unit={unit} step="0.1" value={form.nutrition[k]} onChange={(e) => setNut(k, e.target.value)} onBlur={blur(k)} />
+              <Affix unit={unit} value={form.nutrition[k]} onChange={(v) => setNut(k, v)} onBlur={blur(k)} />
             </FormField>
           ))}
         </div>
@@ -290,13 +286,7 @@ export function FoodEditor({ f }) {
                     error={show(k)}
                     hint={k === 'vitaminA' ? 'Nhập theo µg RAE; dữ liệu cũ ghi µg hoặc RE cần xác minh trước khi cộng chung.' : undefined}
                   >
-                    <Affix
-                      unit={MICRONUTRIENT_UNITS[k]}
-                      step="0.01"
-                      value={form.nutrition[k] ?? ''}
-                      onChange={(e) => setNut(k, e.target.value)}
-                      onBlur={blur(k)}
-                    />
+                    <Affix unit={MICRONUTRIENT_UNITS[k]} value={form.nutrition[k] ?? ''} onChange={(v) => setNut(k, v)} onBlur={blur(k)} />
                   </FormField>
                 ))}
               </div>

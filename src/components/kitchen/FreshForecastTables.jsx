@@ -116,13 +116,12 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
         if (!editable) return <span className="fw-600">{fmtQty(line.purchaseQuantity)}</span>;
         return (
           <>
+            {/* Không dùng type="number": dấu thập phân của ô đó theo ngôn ngữ trình duyệt, Chrome tiếng Anh nhận "3,5" thành 35 */}
             <TextField
-              type="number"
-              min="0"
-              step="any"
+              inputMode="decimal"
               className={`input kb-num ${errors[`dryOrder.${i}`] ? 'input--error' : ''}`}
-              value={line.purchaseQuantity}
-              onChange={(e) => onChange(i, e.target.value)}
+              value={String(line.purchaseQuantity ?? '').replace('.', ',')}
+              onChange={(e) => onChange(i, e.target.value.replace(',', '.'))}
               aria-label={`Lượng đặt ${line.food.name}`}
             />
             {errors[`dryOrder.${i}`] && <div className="field__error">{errors[`dryOrder.${i}`]}</div>}
@@ -135,28 +134,9 @@ export function ForecastDryOrderTable({ lines, editable, errors = {}, onChange }
   return <DataTable columns={columns} rows={lines} rowKey={(line) => line.food.id} />;
 }
 
-const signedQty = (qty) => `${qty > 0 ? '+' : qty < 0 ? '−' : ''}${fmtQty(Math.abs(qty))}`;
-
-/** Chênh lệch giữa lượng đã đặt NCC (bản đã chốt) và lượng cần theo cân đối hiện tại; BE tính, theo đơn vị mua. */
-export function ForecastSupplierDiffTable({ diffs }) {
-  const columns = [
-    { key: 'date', header: 'Ngày', className: 'nowrap center', render: (d) => formatDate(d.date) },
-    { key: 'food', header: 'Thực phẩm', render: (d) => d.food.name },
-    { key: 'ordered', header: 'Đã đặt', className: 'num', render: (d) => `${fmtQty(d.purchaseOrdered)} ${d.food.purchaseUnit}` },
-    { key: 'needed', header: 'Cần', className: 'num', render: (d) => `${fmtQty(d.purchaseNeeded)} ${d.food.purchaseUnit}` },
-    {
-      key: 'diff',
-      header: 'Chênh lệch',
-      className: 'num fw-600',
-      render: (d) => `${signedQty(d.purchaseDiff)} ${d.food.purchaseUnit}`,
-    },
-  ];
-  return <DataTable columns={columns} rows={diffs} rowKey={(d) => `${d.date}-${d.food.id}`} />;
-}
-
-/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Đầu cột ngày kèm tình trạng thực đơn của ngày đó. */
-export function ForecastLinesTable({ forecast }) {
-  const { days, lines } = forecast;
+/** Thực phẩm cần đặt: tổng cả kỳ và từng ngày, theo đơn vị mua. Bản đã chốt có chênh lệch thì ô lệch thêm dòng ▲/▼ → số mới. */
+export function ForecastLinesTable({ forecast, lines = forecast.lines, diffs = new Map() }) {
+  const { days } = forecast;
   return (
     <div className="table-wrap">
       <table className="table table--grid">
@@ -180,18 +160,34 @@ export function ForecastLinesTable({ forecast }) {
         <tbody>
           {lines.map((line, i) => {
             const byDate = Object.fromEntries(line.byDate.map((cell) => [cell.date, cell]));
+            const changed = days.some((day) => diffs.has(`${line.food.id}|${day.date}`));
             return (
-              <tr key={line.food.id}>
+              <tr key={line.food.id} className={changed ? 'kb-delta-row' : undefined}>
                 <td className="num">{i + 1}</td>
                 <td>{line.food.name}</td>
                 <td>{line.supplierName || <span className="muted">Chưa gán</span>}</td>
                 <td className="num fw-600">{fmtQty(line.purchaseTotal)}</td>
                 <td className="center">{line.food.purchaseUnit}</td>
-                {days.map((day) => (
-                  <td key={day.date} className="num">
-                    {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
-                  </td>
-                ))}
+                {days.map((day) => {
+                  const d = diffs.get(`${line.food.id}|${day.date}`);
+                  return (
+                    <td key={day.date} className="num">
+                      <div className="kb-qty">
+                        <span className="kb-qty__value">
+                          {byDate[day.date] ? fmtQty(byDate[day.date].purchaseQuantity) : <span className="muted">—</span>}
+                        </span>
+                        {d && d.purchaseDiff !== 0 && (
+                          <span
+                            className={`kb-delta ${d.purchaseDiff > 0 ? 'kb-delta--up' : 'kb-delta--down'}`}
+                            title={`Cần ${fmtQty(d.purchaseNeeded)} ${line.food.purchaseUnit} · đã đặt ${fmtQty(d.purchaseOrdered)} ${line.food.purchaseUnit}`}
+                          >
+                            {d.purchaseDiff > 0 ? '▲' : '▼'} {fmtQty(Math.abs(d.purchaseDiff))}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}

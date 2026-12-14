@@ -14,6 +14,7 @@ const CLASS_STAFF = [R.TEACHER, R.TEAM_LEADER];
 const QUICK_ACTIONS = [
   {
     label: 'Soạn kế hoạch giáo dục ngày',
+    keywords: ['giáo án', 'soạn bài'],
     to: '/education/day-plans',
     group: 'Kế hoạch giáo dục',
     icon: BookOpen,
@@ -21,6 +22,7 @@ const QUICK_ACTIONS = [
   },
   {
     label: 'Đề xuất khen thưởng',
+    keywords: ['bé ngoan'],
     to: '/assessment/rewards',
     group: 'Đánh giá trẻ',
     icon: Award,
@@ -28,6 +30,7 @@ const QUICK_ACTIONS = [
   },
   {
     label: 'Kế hoạch giáo dục chủ đề',
+    keywords: ['giáo án', 'soạn bài'],
     to: '/education/theme-plans',
     group: 'Kế hoạch giáo dục',
     icon: PenLine,
@@ -35,6 +38,7 @@ const QUICK_ACTIONS = [
   },
   {
     label: 'Tiếp nhận trẻ',
+    keywords: ['nhập học', 'thêm trẻ'],
     to: '/children/new',
     group: 'Quản lý trẻ',
     icon: Baby,
@@ -43,6 +47,7 @@ const QUICK_ACTIONS = [
   },
   {
     label: 'Thực đơn tuần',
+    keywords: ['menu', 'khẩu phần', 'lên thực đơn'],
     to: '/menu/weekly',
     group: 'Dinh dưỡng',
     icon: CookingPot,
@@ -51,6 +56,7 @@ const QUICK_ACTIONS = [
   },
   {
     label: 'Phiếu nhập kho',
+    keywords: ['nhập hàng', 'nhận hàng', 'mua hàng', 'hóa đơn'],
     to: '/kitchen/stock-receipts/new',
     group: 'Kho khô',
     icon: Truck,

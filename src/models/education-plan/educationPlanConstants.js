@@ -133,7 +133,18 @@ let domainLabelOverrides = { 'Phát triển thẩm mỹ': 'Phát triển thẩm 
 export const setDomainLabelOverrides = (map) => {
   domainLabelOverrides = map || {};
 };
-export const domainLabel = (domain) => domainLabelOverrides[domain] || domain;
+// labels: tên đã chốt theo hồ sơ ban hành (publishedDomainLabels); không có thì dùng cấu hình hiện hành
+export const domainLabel = (domain, labels) => (labels || domainLabelOverrides)[domain] || domain;
+/** BE:EDU-11 — hồ sơ đã ban hành giữ tên lĩnh vực cũ sau khi trường đổi tên; bản đang soạn dùng tên hiện hành. */
+export const publishedDomainLabels = (doc) => {
+  if (doc?.status !== 'APPROVED') return undefined;
+  const raw = doc.review?.printSnapshot || doc.printSnapshot;
+  try {
+    return doc.domainLabels || (typeof raw === 'string' ? JSON.parse(raw) : raw)?.domainLabels;
+  } catch {
+    return undefined;
+  }
+};
 /** Lĩnh vực đang dùng (chuẩn hoặc trường đã thêm); lĩnh vực khác chỉ còn ở dữ liệu cũ. */
 export const isStandardDomain = (domain) => DOMAINS.includes(domain);
 export const prefixOf = (domain) =>

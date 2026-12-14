@@ -38,6 +38,7 @@ const KIND_LABELS = { sub: 'Lĩnh vực con', group: 'Kết quả mong đợi' }
 const Kind = ({ label, tone }) => <span className={`ga-cur-kind ga-cur-kind--${tone}`}>{label}</span>;
 
 /** readOnly: chỉ xem (trang Nguồn chương trình của Bộ) — cùng giao diện, không ô tích / chọn tất cả. */
+/** domain: chuỗi (kể cả rỗng = tất cả) thì lĩnh vực do trang cha điều khiển và ô chọn lĩnh vực trong danh sách được ẩn. */
 /** contentPicked + onToggleContent: tích từng nội dung đi kèm (khóa `${goalId}:${index}`); không truyền thì chỉ xem nội dung. */
 /**
  * droppedSubs + onToggleSub (Tiền 05/11): ô tích ở lĩnh vực con. Chọn mục tiêu thì lĩnh vực con tự tích; bỏ tích lĩnh vực con
@@ -50,6 +51,7 @@ export function GoalPicker({
   disabled = false,
   kindLabels = KIND_LABELS,
   readOnly = false,
+  domain,
   showSearch = true,
   contentPicked,
   onToggleContent,
@@ -60,7 +62,8 @@ export function GoalPicker({
   const scopeId = useId();
   const pickContents = !readOnly && contentPicked instanceof Set && typeof onToggleContent === 'function';
   const [query, setQuery] = useState('');
-  const [domainPick, setDomainPick] = useState('');
+  const [ownDomain, setDomainPick] = useState('');
+  const domainPick = domain ?? ownDomain;
   const q = showSearch ? fold(query.trim()) : '';
   const shown = useMemo(
     () =>
@@ -104,7 +107,7 @@ export function GoalPicker({
             />
           </label>
         )}
-        {readOnly && tree.length > 0 && (
+        {readOnly && domain === undefined && tree.length > 0 && (
           <div className="field ga-cur-domain-filter">
             <label className="field__label" htmlFor={`${scopeId}-domain`}>
               Lĩnh vực

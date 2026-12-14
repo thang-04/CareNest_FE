@@ -585,7 +585,7 @@ export const SEED_CHILD_PROFILES = {
       beneficiary: 'Trẻ em dưới 6 tuổi',
       paymentSource: 'BHYT',
       bloodType: 'A',
-      address: address('Số 12 ngõ 5', 'Phường Thượng Hồng'),
+      address: address('Số 12 ngõ 5', 'Xã Thượng Hồng'),
     },
     medicalHistory: {
       self: { state: 'REPORTED', text: 'Hen phế quản' },
@@ -638,7 +638,7 @@ export const SEED_CHILD_PROFILES = {
   },
 };
 
-const WARDS = ['Phường Thượng Hồng', 'Xã Hồng Phong', 'Phường Bạch Đằng'];
+const WARDS = ['Xã Thượng Hồng', 'Xã Hồng Phong', 'Phường Bạch Đằng'];
 const BLOOD_TYPES = ['O', 'A', 'B', 'AB'];
 const seedNo = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 

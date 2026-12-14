@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { loginTarget } from '@/routes/loginTarget';
 import { useAuth } from '@/contexts/AuthContext';
 import { ErrorState } from '@/components/ui/States';
 import { AppSplash } from '@/components/ui/AppSplash';
@@ -10,6 +12,9 @@ import { SessionTakeoverModal } from '@/components/auth/SessionTakeoverModal';
 export function ProtectedRoute() {
   const { status, user, sessionError, retrySession, logout, pendingTakeover } = useAuth();
   const location = useLocation();
+  // Nhớ ai vừa đứng ở trang này: hết phiên/đăng xuất thì user đã null, trang đăng nhập cần biết để so tài khoản mới
+  const lastUserId = useRef(null);
+  if (user?.id != null) lastUserId.current = user.id;
   if (status === 'loading') return <AppSplash />;
   if (status === 'unavailable')
     return (
@@ -20,7 +25,8 @@ export function ProtectedRoute() {
         </div>
       </StandaloneStatus>
     );
-  if (status !== 'authenticated' && status !== 'reauth') return <Navigate to="/login" replace state={{ from: location }} />;
+  if (status !== 'authenticated' && status !== 'reauth')
+    return <Navigate to="/login" replace state={{ from: location, fromUserId: lastUserId.current }} />;
   // Chỉ vai trò có màn Web (ROLE_LABELS, gồm cả ADMIN) mới vào được; vai trò khác thấy màn chặn
   if (!ROLE_LABELS[user.role])
     return (
@@ -46,13 +52,13 @@ export function ProtectedRoute() {
   );
 }
 
-/** Link người khác gửi: sau đăng nhập quay về đúng trang, giữ cả bộ lọc trên URL. */
-export const returnPath = (from) => (from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : '/');
-
 export function GuestRoute({ children }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <AppSplash />;
-  if (status === 'authenticated') return <Navigate to={returnPath(location.state?.from)} replace />;
+  if (status === 'authenticated') {
+    const { to, state } = loginTarget(location.state, user);
+    return <Navigate to={to} state={state} replace />;
+  }
   return children;
 }

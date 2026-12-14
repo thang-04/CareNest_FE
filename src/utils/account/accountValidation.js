@@ -31,7 +31,7 @@ export const validateEmailForm = ({ email }) => {
   const e = {};
   const value = String(email || '').trim();
   if (!value) e.email = 'Vui lòng nhập email đã đăng ký';
-  else if (!EMAIL_RE.test(value)) e.email = 'Email chưa đúng định dạng (ví dụ: ten@carenest.edu.vn)';
+  else if (!EMAIL_RE.test(value)) e.email = 'Email chưa đúng định dạng (ví dụ: ten@thuonghong.carenest.edu.vn)';
   return e;
 };
 

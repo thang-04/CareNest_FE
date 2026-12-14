@@ -57,8 +57,8 @@ export const useStockReceipts = (campusId) => useKitchenQuery((user) => getStock
 
 export const useStockReceipt = (id) => useKitchenQuery((user) => getStockReceipt({ id }, user), [id], { enabled: !!id, live: false });
 
-export const useSuppliers = ({ keyword = '', status = '' } = {}) =>
-  useKitchenQuery((user) => getSuppliers({ keyword, status }, user), [keyword, status]);
+export const useSuppliers = ({ keyword = '', status = '', enabled = true } = {}) =>
+  useKitchenQuery((user) => getSuppliers({ keyword, status }, user), [keyword, status], { enabled });
 
 /** NCC để chọn trên phiếu nhập kho (cùng nguồn dữ liệu với phiếu). */
 export const useReceiptSuppliers = () => useKitchenQuery((user) => getReceiptSuppliers({}, user), []);

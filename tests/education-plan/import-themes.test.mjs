@@ -110,3 +110,18 @@ test('gợi ý dời ngày: khác năm học ⇒ dời theo tuần về năm h�
   assert.deepEqual(suggestBreakDates({ start: '2026-02-16', end: '2026-02-20' }, range), { start: '2027-02-16', end: '2027-02-20' });
   assert.equal(suggestBreakDates({ start: '2027-02-08', end: '2027-02-19' }, range), null);
 });
+
+test('EDU-46: chủ đề nhập từ file khác năm chỉ dời năm, không căn thứ', () => {
+  const range = { start: '2027-09-05', end: '2028-05-31' };
+  assert.deepEqual(suggestThemeDates({ start: '2026-09-07', end: '2026-09-18', fromFile: true }, range), {
+    start: '2027-09-07',
+    end: '2027-09-18',
+  });
+});
+
+test('EDU-11: chỉ hồ sơ đã ban hành dùng tên lĩnh vực đã chốt', async () => {
+  const { domainLabel, publishedDomainLabels } = await import('@/models/education-plan/educationPlanConstants');
+  const review = { printSnapshot: { domainLabels: { 'Phát triển thể chất': 'Thể chất cũ' } } };
+  assert.equal(domainLabel('Phát triển thể chất', publishedDomainLabels({ status: 'APPROVED', review })), 'Thể chất cũ');
+  assert.equal(publishedDomainLabels({ status: 'DRAFT', review }), undefined);
+});

@@ -13,7 +13,7 @@ const dayShort = (i) => WEEKDAY_LABELS[i].replace('Thứ ', 'T');
  * các thứ đã dạy, cột đếm lượt. weeks = [{ start, no, offDays, doc, edited }] là bản tuần người xem được thấy (trang tính sẵn
  * theo quyền và bản hiệu lực). onOpen(weekStart, day) mở đúng tuần, cuộn tới cột ngày.
  */
-export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen }) {
+export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLabels }) {
   // Lọc và thu gọn nằm trong thẻ như các thẻ khác của trang; "Thu gọn tất cả" bấm được (Tiền 13/11/2026)
   const [filter, setFilter] = useState('all');
   const [folded, setFolded] = useState(false);
@@ -90,7 +90,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen }) {
                         <td colSpan={cols} className="ga-goal-table__domain">
                           <div className="ga-goal-table__pad">
                             <h3>
-                              {domainRoman(b.domain)}. {domainLabel(b.domain).toUpperCase()}
+                              {domainRoman(b.domain)}. {domainLabel(b.domain, domainLabels).toUpperCase()}
                             </h3>
                           </div>
                         </td>
