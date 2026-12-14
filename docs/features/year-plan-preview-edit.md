@@ -4,6 +4,7 @@
 
 - EDU-11 — **Tiền chốt 14/12/2026.** Màn xem và bản in của hồ sơ đã ban hành phải dùng tên lĩnh vực tại thời điểm ban hành của từng phiên bản. Đổi tên trong cấu hình sau đó không được đổi tên trên các bản đã ban hành.
 - EDU-43 — **Tiền chốt 14/12/2026.** Khi lấy chủ đề hoặc đợt nghỉ khác năm từ kế hoạch có sẵn, giữ ngày gốc. Đánh dấu ngày lệch và gợi ý dời lịch để người dùng chọn áp dụng hoặc tự sửa. Với chủ đề, gợi ý theo tuần từ thứ Hai đến thứ Sáu. Không tự đổi ngày khi lấy dữ liệu.
+- EDU-46 — **Tiền chốt 14/12/2026.** Khi nhập file Word khác năm, giữ ngày gốc của chủ đề và đợt nghỉ. Chỉ dời theo chênh lệch năm khi người dùng áp dụng gợi ý, không tự căn thứ.
 
 > Nghiệp vụ mới 09/11/2026: đối chiếu [điều kiện gửi và nội dung tổ](education-plan-submit-validation.md) và BE EDU-65–71 khi nội dung dưới đây mô tả luồng cũ. Delta là yêu cầu user, chưa chứng minh đã triển khai; nội dung cũ được giữ làm lịch sử.
 
