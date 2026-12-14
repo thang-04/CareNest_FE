@@ -260,7 +260,15 @@ export function EducationPlanProvider({
           if (!['extend', 'reopen_review_deadline'].includes(body?.action)) {
             setData((prev) => (prev ? { ...prev, [CLASS_KEY[kind]]: upsert(prev[CLASS_KEY[kind]] || [], saved) } : prev));
           }
-          await reload({ silent: true });
+          // Cả gói có thể đổi trạng thái. Không tải lại kế hoạch năm/tổ khi chỉ sửa hồ sơ lớp.
+          if (isActive()) {
+            try {
+              await refreshClassDocs();
+            } catch {
+              // Ghi đã thành công. Để useAsync xử lý lỗi tải (kể cả mất quyền), không gửi lại lệnh ghi.
+              await reload({ silent: true });
+            }
+          }
           return saved;
         } catch (err) {
           if (isActive()) toastApi.error(err.message, 'Không thực hiện được');
@@ -368,7 +376,6 @@ export function EducationPlanProvider({
       // Gửi / duyệt kế hoạch giáo dục ngày đổi trạng thái cả giáo án các tuần: nạp lại để các tuần không giữ trạng thái cũ
       actOnClassDoc: async (kind, ...args) => {
         const saved = await classCall(service.actOnClassDoc)(kind, ...args);
-        if (saved && ['theme', 'semester', 'dossier'].includes(kind)) reload({ silent: true });
         // Báo kết quả sau khi gửi / duyệt / trả lại (Tiền 05/11)
         if (saved && isActive()) toast(actDoneText(kind, args[1]?.action, saved.status));
         return saved;
@@ -395,7 +402,8 @@ export function EducationPlanProvider({
         try {
           const res = await service.saveGoal(item, { ...options, actor: user });
           const saved = res?.id ? res : item;
-          if (reviewAction) {
+          // Chỉ ban hành mới có thể sinh bản tổ, lịch nhánh và gói học kỳ liên quan.
+          if (reviewAction && (options.action === 'publish' || saved.status === EDU_STATUS.APPROVED)) {
             await reload({ silent: true });
             return saved;
           }
