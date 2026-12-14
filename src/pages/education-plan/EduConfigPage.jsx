@@ -122,7 +122,8 @@ export default function EduConfigPage() {
                     message:
                       'Toàn bộ cấu hình (thời lượng, lĩnh vực, người tạo/duyệt, dòng kế hoạch tuần) sẽ về mặc định. Bấm Lưu để áp dụng.',
                     confirmLabel: 'Khôi phục',
-                    run: () => setDraft((d) => resetEduConfig(d)),
+                    // BE:EDU-11 — ngoài thời gian chuẩn bị năm học giữ nguyên tên lĩnh vực đang dùng
+                    run: () => setDraft((d) => ({ ...resetEduConfig(d), ...(d.canRenameDomains ? {} : { domainLabels: d.domainLabels }) })),
                   })
                 }
               >
@@ -182,6 +183,9 @@ export default function EduConfigPage() {
 
       <Card title="1. Lĩnh vực giáo dục" bodyClass={null}>
         <div className="card__body stack">
+          {editing && !draft.canRenameDomains && (
+            <span className="muted text-xs">Chỉ đổi tên lĩnh vực được trong thời gian chuẩn bị năm học.</span>
+          )}
           <div className="table-wrap">
             <table className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
               <colgroup>
@@ -207,7 +211,7 @@ export default function EduConfigPage() {
                       <td className={editing ? 'ga-cell-editable' : ''}>
                         {/* Tên hiển thị gõ thẳng; để trống thì dùng lại tên gốc */}
                         <Cell
-                          editable={editing}
+                          editable={editing && draft.canRenameDomains}
                           value={draft.domainLabels[d] || d}
                           label={`Tên lĩnh vực ${DOMAIN_ROMAN[i] || i + 1}`}
                           placeholder={d}
@@ -229,7 +233,7 @@ export default function EduConfigPage() {
                                       confirmLabel: 'Xóa lĩnh vực',
                                       run: () => set((x) => ((x.extraDomains = x.extraDomains.filter((y) => y !== d)), x)),
                                     })
-                                  : toast('Lĩnh vực theo Chương trình Giáo dục mầm non, không xóa được (đổi tên thì được).', 'warn')
+                                  : toast('Lĩnh vực theo Chương trình Giáo dục mầm non, không xóa được.', 'warn')
                               }
                             >
                               <Trash2 size={16} aria-hidden />

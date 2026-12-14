@@ -5,7 +5,7 @@ import { branchDisplayRows, calendarPlan } from '@/models/education-plan/branchC
  * Dùng chung khung tài liệu với kế hoạch năm (yearPlanDoc).
  */
 import { commune, docShell, downloadDoc, esc, fileTitle, fmt, printDoc } from '@/utils/education-plan/yearPlanDoc';
-import { AGE_GROUPS, domainLabel } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, domainLabel, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import { SIGN_ROLES, getEduConfig, soleSignerName } from '@/models/education-plan/eduConfig';
 import {
   DAY_SECTIONS,
@@ -279,7 +279,9 @@ export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, week
           (b) =>
             `${b.sub ? `<b><i>* ${esc(b.sub)}:</i></b><br/>` : ''}${b.goals.map((g) => `${esc(g.label ?? `MT${g.no}`)}. ${esc(g.text)}`).join('<br/>')}`,
         );
-      return parts.length ? `<tr><td><b>${esc(domainLabel(domain))}</b></td><td>${parts.join('<br/>')}</td></tr>` : '';
+      return parts.length
+        ? `<tr><td><b>${esc(domainLabel(domain, publishedDomainLabels(themeDoc)))}</b></td><td>${parts.join('<br/>')}</td></tr>`
+        : '';
     })
     .join('');
   // Bản cũ chỉ có ô chữ hoạt động (FR-006): in nguyên ô chữ; bản có thẻ in "Loại giờ: tên"
@@ -291,7 +293,7 @@ export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, week
     acts ? acts.filter((a) => a.goalIds.includes(String(g.id))).map((a) => a.text) : (rowOf(g).activities || '').split('\n');
   const activityCells = domains.map((domain) => {
     const list = uniq(blocks.filter((b) => b.domain === domain).flatMap((b) => b.goals.flatMap(activitiesOf)));
-    return `<b>${esc(domainLabel(domain))}</b><br/>${list.length ? lines(list.map((a) => (/^[-+]/.test(a) ? a : `- ${a}`))) : ''}`;
+    return `<b>${esc(domainLabel(domain, publishedDomainLabels(themeDoc)))}</b><br/>${list.length ? lines(list.map((a) => (/^[-+]/.test(a) ? a : `- ${a}`))) : ''}`;
   });
   // MẠNG NỘI DUNG: nhánh gộp các tuần liền nhau cùng tên; nội dung = nội dung của MT đã xếp dạy trong các tuần đó
   const cards = normalizeTheme(

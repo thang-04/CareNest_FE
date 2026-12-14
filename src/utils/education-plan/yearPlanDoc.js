@@ -4,7 +4,7 @@
  * Một nguồn HTML dùng cho cả file .doc (Word mở được) và trang in / lưu PDF.
  */
 import { DEFAULT_PRINT_TEMPLATE } from '@/config/printTemplate';
-import { AGE_GROUPS, DOMAINS, domainLabel } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, DOMAINS, domainLabel, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import { domainRoman, themeAbbr, themeGoalIds, weekCount } from '@/models/education-plan/goalTable';
 import { SIGN_ROLES, getEduConfig, soleSignerName } from '@/models/education-plan/eduConfig';
 
@@ -93,14 +93,14 @@ export const yearSigners = (plan, staff = []) => {
   });
 };
 
-const domainTitle = (name) => `${domainRoman(name)}. Giáo dục ${domainLabel(name).replace(/^P/, 'p')}`;
+const domainTitle = (name, labels) => `${domainRoman(name)}. Giáo dục ${domainLabel(name, labels).replace(/^P/, 'p')}`;
 
 /**
  * Bảng A: STT | Mục tiêu giáo dục năm | Nội dung giáo dục năm | Chủ đề thực hiện (mỗi chủ đề một cột) | dòng Tổng.
  * Không gộp ô ngang (Tiền 03/11): đường kẻ dọc mọi cột liền từ tiêu đề tới cuối bảng; dòng lĩnh vực ghi ở cột mục tiêu.
  * blankRows: số dòng trống dưới mỗi lĩnh vực (file mẫu).
  */
-const partA = (domains, themes, numbers, { blankRows = 0 } = {}) => {
+const partA = (domains, themes, numbers, { blankRows = 0, labels } = {}) => {
   const n = themes.length;
   const ticks = (c) => themes.map((t) => `<td class="tick">${c && c.themes.includes(t.id) ? esc(themeAbbr(t)) : ''}</td>`).join('');
   const band = (html) => `<tr><td></td><td>${html}</td><td></td>${ticks(null)}</tr>`;
@@ -108,7 +108,7 @@ const partA = (domains, themes, numbers, { blankRows = 0 } = {}) => {
   const body = DOMAINS.map((name) => domains.find((d) => d.name === name))
     .filter(Boolean)
     .map((d) => {
-      const rows = [band(`<b>${esc(domainTitle(d.name))}</b>`)];
+      const rows = [band(`<b>${esc(domainTitle(d.name, labels))}</b>`)];
       d.rows.forEach((r) => {
         if (!r.text.trim() && !(r.kind === 'goal' && r.contents.some((c) => c.text.trim()))) return;
         if (r.kind === 'sub') rows.push(band(`<b><i>*${esc(r.text)}</i></b>`));
@@ -207,10 +207,10 @@ const signBlock = (plan, staff, list = yearSigners(plan, staff)) => {
  * HTML đầy đủ của kế hoạch năm học. plan: { schoolYear, ageGroupId, domains (dạng hàng), themes, breaks, owner, sentBy, issued };
  * numbers: số MT theo id mục tiêu.
  */
-const annualGoals = (domains, numbers) => {
+const annualGoals = (domains, numbers, labels) => {
   const rows = [];
   for (const d of domains) {
-    rows.push(`<tr><td colspan="4"><b>${esc(domainTitle(d.name))}</b></td></tr>`);
+    rows.push(`<tr><td colspan="4"><b>${esc(domainTitle(d.name, labels))}</b></td></tr>`);
     let group = '';
     for (const row of d.rows || []) {
       if (row.kind === 'sub') {
@@ -240,7 +240,7 @@ export const yearPlanHtml = (plan, numbers, staff = []) => {
 <h1>KẾ HOẠCH GIÁO DỤC NĂM HỌC ${esc(year)}</h1>
 <h1>KHỐI ${esc(ageName.toUpperCase())}</h1>
 <h2>A. MỤC TIÊU GIÁO DỤC, NỘI DUNG GIÁO DỤC</h2>
-${plan.planLevel === 'SCHOOL_YEAR' ? annualGoals(plan.domains, numbers) : partA(plan.domains, plan.themes, numbers)}
+${plan.planLevel === 'SCHOOL_YEAR' ? annualGoals(plan.domains, numbers, publishedDomainLabels(plan)) : partA(plan.domains, plan.themes, numbers, { labels: publishedDomainLabels(plan) })}
 <h2>B. DỰ KIẾN KẾ HOẠCH CHỦ ĐỀ, SỰ KIỆN NĂM HỌC</h2>
 ${partB(plan.domains, plan.themes, plan.breaks || [], numbers, plan.planLevel === 'SCHOOL_YEAR' ? plan.branchTemplates || [] : null)}
 ${signBlock(plan, staff)}`,
