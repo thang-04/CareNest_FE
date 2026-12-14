@@ -216,6 +216,7 @@ export function WeekPlanInner({
     themeId: week?.theme.id,
     weekStart,
     saver,
+    editMode,
     onRevised: () => {
       setDirty(false);
       setEditMode(false);

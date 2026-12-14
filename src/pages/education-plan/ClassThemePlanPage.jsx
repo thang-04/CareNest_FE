@@ -127,6 +127,7 @@ function ThemePlanInner() {
     classId,
     themeId,
     saver,
+    editMode,
     onRevised: () => {
       setDirty(false);
       setEditMode(false);

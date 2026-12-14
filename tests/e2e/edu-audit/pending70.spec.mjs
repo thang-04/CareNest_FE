@@ -396,13 +396,24 @@ test('N21 PH-04 PH-12 NG-08 xóa điều chỉnh bị trả lại',async()=>{
  const draft=await findDoc(ds);proof([draft.status,draft.returned])
  denied(await act(h,draft,'discard_revision'));ok(await act(t,draft,'discard_revision'));expect((await findDoc(ds)).status).toBe('APPROVED')
 })
+function releaseIds(code){
+ expect(code).toMatch(/^(sp|ds)_6_\d+(_\d+)?$/)
+ const ids=sql(`select r.id from edu_plan_documents r join edu_plan_documents p on p.id=r.source_id
+   where r.doc_type='RELEASE' and p.classroom_id=6 and p.code='${code}' order by r.id`)
+ expect(ids,'Missing release for '+code).not.toBe('')
+ return ids.split(/\s+/).map(Number)
+}
+
 test('N22 CT-15 DK-03 XF-02 từng tuần và bản phát hành',async()=>{
  const a=await read(t),b=await read(t2)
  const weeks=a.weekPlans.filter(x=>x.classId==6&&x.status==='APPROVED')
  const found=[]
  for(const w of weeks){const x=b.weekPlans.find(x=>x.id===w.id);expect(x).toBeTruthy();expect(x.picks).toEqual(w.picks);expect(x.aims).toEqual(w.aims);found.push(w.id)}
  proof(found);expect(found.length).toBeGreaterThan(3)
- for(const id of [69,101,32]){
+ const semesterIds=releaseIds(sp)
+ const ids=[semesterIds[0],semesterIds.length>1?semesterIds.at(-1):releaseIds(ds)[0],releaseIds('ds_6_11')[0]]
+ expect(new Set(ids).size).toBe(3)
+ for(const id of ids){
  const z=await get(d+'/releases/'+id);proof([id,z.members.length,z.members.filter(m=>m.kind==='week').length,!!z.members.find(m=>m.kind==='branch')?.content?.themeSchedules]);expect(z.members.length).toBeGreaterThan(0)
  }
 })
@@ -671,15 +682,7 @@ import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 test('N42 UI-01 UI-02 UI-03 zoom Chromium thật 125%',async({baseURL})=>{
- const ext=mkdtempSync(join(tmpdir(),'qa70zoom-'))
- writeFileSync(join(ext,'manifest.json'),JSON.stringify({name:'Local zoom test',version:'1.0',manifest_version:3,background:{service_worker:'zoom.js'}}))
- writeFileSync(join(ext,'zoom.js'),'chrome.runtime.onInstalled.addListener(()=>{})')
- const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,baseURL,viewport:null,args:['--window-size=1440,900','--disable-extensions-except='+ext,'--load-extension='+ext]})
- try{
- const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:5000})
- const page=ctx.pages()[0];page.setDefaultTimeout(5000);await login(page,t)
- const factor=await sw.evaluate(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});await chrome.tabs.setZoom(tab.id,1.25);return chrome.tabs.getZoom(tab.id)})
- expect(factor).toBeCloseTo(1.25)
+ await withZoom(baseURL,async page=>{
  for(const path of ['branches/6','theme-plans/6?hk=1','day-plans/6?week=2027-01-18']){
  await at(page,path)
  await expect(page.locator('main .ga-year-toolbar').first()).toBeVisible();await page.waitForTimeout(850)
@@ -698,23 +701,62 @@ test('N42 UI-01 UI-02 UI-03 zoom Chromium thật 125%',async({baseURL})=>{
  }
  expect.soft(info[3]).toEqual(info[4])
  }
- }finally{await ctx.close();unlinkSync(join(ext,'manifest.json'));unlinkSync(join(ext,'zoom.js'));rmdirSync(ext)}
+ })
 })
+import {execFileSync} from 'node:child_process'
+
+// Read real pre-V267 snapshots without writing to the archive. Send large JSON via stdin.
+function legacyReleases(){
+ const archive=process.env.E2E_LEGACY_PG_DB || 'eduqa_all132_before267'
+ expect(archive).toMatch(/^eduqa_[a-z0-9_]+$/)
+ expect(archive).not.toBe(process.env.E2E_PG_DB)
+ const query=`select jsonb_build_object('kind',case when p.id is null then 'dossier' else 'semester' end,
+   'version',r.dossier_version,'snapshot',r.print_snapshot::jsonb)
+   from edu_class_doc_releases r
+   left join edu_semester_packages p on p.id=r.semester_package_id
+   left join edu_day_dossiers d on d.id=r.day_dossier_id
+   where (p.classroom_id=6 and p.semester_no=1 and r.dossier_version=1)
+      or (d.classroom_id=6 and r.dossier_version in (1,3))
+   order by r.id`
+ const rows=qaPsql(archive,'BEGIN READ ONLY;'+query+';COMMIT;').trim().split('\n').map(line=>JSON.parse(line))
+ expect(rows.map(r=>r.kind+r.version).sort()).toEqual(['dossier1','dossier3','semester1'])
+ return rows
+}
+
+function qaPsql(database,input){
+ const {E2E_PG_CONTAINER='carenest_be-postgres-1',E2E_PG_USER='postgres'}=process.env
+ return execFileSync('docker',['exec','-i',E2E_PG_CONTAINER,'psql','-XqAt','-U',E2E_PG_USER,'-d',database,'-v','ON_ERROR_STOP=1'],{
+   input,encoding:'utf8',maxBuffer:16*1024*1024
+ })
+}
+
+function replaceRelease(id,snapshot){
+ const data=Buffer.from(JSON.stringify(snapshot)).toString('base64')
+ const updated=qaPsql(process.env.E2E_PG_DB,`update edu_plan_documents
+   set print_snapshot=convert_from(decode('${data}','base64'),'UTF8')::jsonb
+   where id=${id} and doc_type='RELEASE' returning id;`)
+ expect(updated.trim()).toBe(String(id))
+}
+
 test('N43 DK-03 CT-15 XF-03 dữ liệu phát hành thực trước V267',async({page})=>{
- sql("create table if not exists qa70_original as select id,print_snapshot from edu_plan_documents where id in (69,32)")
+ const targets={semester:releaseIds(sp)[0],dossier:releaseIds('ds_6_11')[0]}
+ const originals=new Map()
  try{
- for(const [id,old] of [[32,2367],[32,2371],[69,2366]]){
- sql("update edu_plan_documents set print_snapshot=(select print_snapshot from qa70_snap where id="+old+") where id="+id+" and doc_type='RELEASE'")
- const x=await get(d+'/releases/'+id)
- proof([old,id,x.members.map(a=>a.kind),sql("select md5(print_snapshot::text) from edu_plan_documents where id="+id)])
- expect(x.members.length).toBe(Number(sql("select jsonb_array_length(print_snapshot->'members') from qa70_snap where id="+old)))
+ for(const {kind,version,snapshot} of legacyReleases()){
+   const id=targets[kind]
+   if(!originals.has(id)) originals.set(id,JSON.parse(sql("select print_snapshot from edu_plan_documents where doc_type='RELEASE' and id="+id)))
+   replaceRelease(id,snapshot)
+   const x=await get(d+'/releases/'+id)
+   proof([kind,version,id,x.members.map(a=>a.kind)])
+   expect(snapshot.members.length).toBeGreaterThan(0)
+   expect(x.members.length).toBe(snapshot.members.length)
  }
  await login(page,t);await go(page,'/education/theme-plans/6?hk=2');await by(page,/Bản ban hành 1\b/).click()
  const modal=page.getByRole('dialog');const frame=modal.frameLocator('iframe').locator('body');await expect(frame).toContainText('MỤC TIÊU')
  proof((await frame.innerText()).slice(0,220))
  const dl=page.waitForEvent('download');await modal.getByRole('button',{name:/Xuất Word/}).click()
  const file=await dl;proof(file.suggestedFilename());expect(await file.failure()).toBeNull()
- }finally{sql('update edu_plan_documents d set print_snapshot=b.print_snapshot from qa70_original b where b.id=d.id')}
+ }finally{for(const [id,snapshot] of originals)replaceRelease(id,snapshot)}
 })
 test('N44 NH-09 NH-11 NH-16 QT-13 chép lịch khác năm, sửa lỗi tại ô',async({page})=>{
  const src=await currentSource()
@@ -1008,28 +1050,48 @@ test('N63 HL-02 NH-02 TO-15 CT-15 vị trí công cụ theo loại hồ sơ',asy
  }
 })
 
-test('N64 UI-02 zoom Chromium thật 125%',async({baseURL})=>{
+// Use a dedicated tab after login. Chromium can keep keyboard input on the sign-in tab.
+async function withZoom(baseURL, run) {
  const ext=mkdtempSync(join(tmpdir(),'qa70zoom-'))
  writeFileSync(join(ext,'manifest.json'),JSON.stringify({name:'Local zoom test',version:'1.0',manifest_version:3,background:{service_worker:'zoom.js'}}))
  writeFileSync(join(ext,'zoom.js'),'chrome.runtime.onInstalled.addListener(()=>{})')
  const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,baseURL,viewport:null,args:['--window-size=1440,900','--disable-extensions-except='+ext,'--load-extension='+ext]})
- try{
- const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:5000})
- const page=ctx.pages()[0];page.setDefaultTimeout(5000);await login(page,t)
- const factor=await sw.evaluate(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});await chrome.tabs.setZoom(tab.id,1.25);return chrome.tabs.getZoom(tab.id)})
- expect(factor).toBeCloseTo(1.25)
- for(const path of ['theme-plans/6?hk=1']){
- await at(page,path)
- await expect(page.locator('main .ga-year-toolbar').first()).toBeVisible();await page.waitForTimeout(850)
- const info=await page.evaluate(()=>[devicePixelRatio,innerWidth,document.documentElement.scrollWidth-innerWidth,document.querySelector('.header').getBoundingClientRect().bottom,document.querySelector('main .ga-year-toolbar')?.getBoundingClientRect().top])
- proof([path,info]);expect.soft(info[0]).toBeCloseTo(1.25);expect.soft(info[2]).toBeLessThanOrEqual(1)
- const btn=page.locator('main .ga-year-toolbar button:visible').filter({hasText:'Thu gọn tất cả'}).first()
- await expect(btn).toBeVisible()
- const cards=page.locator('main .ga-card-toggle[aria-expanded=true]')
- expect(await cards.count()).toBeGreaterThan(0)
- await btn.press('Enter')
- await expect(cards).toHaveCount(0)
- } }finally{await ctx.close();unlinkSync(join(ext,'manifest.json'));unlinkSync(join(ext,'zoom.js'));rmdirSync(ext)}
+ try {
+   const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:5000})
+   await login(ctx.pages()[0],t)
+   const page=await ctx.newPage()
+   page.setDefaultTimeout(7000)
+   await page.goto('/education/theme-plans/6?hk=1')
+   await page.bringToFront()
+   await expect(page.locator('main .ga-year-toolbar').first()).toBeVisible()
+   const zoom=async factor=>{
+     const actual=await sw.evaluate(async z=>{
+       const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
+       await chrome.tabs.setZoom(tab.id,z)
+       return chrome.tabs.getZoom(tab.id)
+     },factor)
+     expect(actual).toBeCloseTo(factor)
+     await expect.poll(()=>page.evaluate(()=>devicePixelRatio)).toBeCloseTo(factor)
+   }
+   await zoom(1.25)
+   await run(page,zoom)
+ } finally {
+   await ctx.close()
+   unlinkSync(join(ext,'manifest.json'))
+   unlinkSync(join(ext,'zoom.js'))
+   rmdirSync(ext)
+ }
+}
+test('N64 UI-02 zoom Chromium thật 125%',async({baseURL})=>{
+ await withZoom(baseURL,async page=>{
+   const btn=page.getByRole('button',{name:'Thu gọn tất cả',exact:true})
+   const cards=page.locator('main .ga-card-toggle[aria-expanded=true]')
+   await expect(btn).toBeVisible()
+   expect(await cards.count()).toBeGreaterThan(0)
+   await btn.press('Enter')
+   await expect(cards).toHaveCount(0)
+   await expect(page.getByRole('button',{name:'Mở rộng tất cả',exact:true})).toBeFocused()
+ })
 })
 test('N65 CT-03 quay lại khi đang sửa chủ đề',async({page})=>{
  await login(page,t);await at(page,'theme-plans');await at(page,'theme-plans/6?hk=1');await clickAction(page,'Chỉnh sửa')
@@ -1040,34 +1102,24 @@ test('N65 CT-03 quay lại khi đang sửa chủ đề',async({page})=>{
 })
 
 test('N66 UI-02 đối chứng zoom Chromium thật 125%',async({baseURL})=>{
- const ext=mkdtempSync(join(tmpdir(),'qa70zoom-'))
- writeFileSync(join(ext,'manifest.json'),JSON.stringify({name:'Local zoom test',version:'1.0',manifest_version:3,background:{service_worker:'zoom.js'}}))
- writeFileSync(join(ext,'zoom.js'),'chrome.runtime.onInstalled.addListener(()=>{})')
- const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,baseURL,viewport:null,args:['--window-size=1440,900','--disable-extensions-except='+ext,'--load-extension='+ext]})
- try{
- const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:5000})
- const page=ctx.pages()[0];page.setDefaultTimeout(5000);await login(page,t)
- const factor=await sw.evaluate(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});await chrome.tabs.setZoom(tab.id,1.25);return chrome.tabs.getZoom(tab.id)})
- expect(factor).toBeCloseTo(1.25)
- for(const path of ['theme-plans/6?hk=1']){
- await at(page,path)
- await expect(page.locator('main .ga-year-toolbar').first()).toBeVisible();await page.waitForTimeout(850)
- const info=await page.evaluate(()=>[devicePixelRatio,innerWidth,document.documentElement.scrollWidth-innerWidth,document.querySelector('.header').getBoundingClientRect().bottom,document.querySelector('main .ga-year-toolbar')?.getBoundingClientRect().top])
- proof([path,info]);expect.soft(info[0]).toBeCloseTo(1.25);expect.soft(info[2]).toBeLessThanOrEqual(1)
- const btn=page.locator('main .ga-year-toolbar button:visible').filter({hasText:'Thu gọn tất cả'}).first()
- await expect(btn).toBeVisible()
- const cards=page.locator('main .ga-card-toggle[aria-expanded=true]')
- expect(await cards.count()).toBeGreaterThan(0)
-  for(const z of [1,1.25]){
- await sw.evaluate(async z=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});await chrome.tabs.setZoom(tab.id,z)},z)
- await page.reload();await expect(btn).toBeVisible();await page.waitForTimeout(900)
- await btn.evaluate(el=>{el.dataset.n='0';el.addEventListener('click',()=>el.dataset.n++)})
- await btn.press('Enter');await page.waitForTimeout(750)
- proof([z,await cards.count(),await page.evaluate(()=>[devicePixelRatio,document.activeElement.innerText.slice(0,50),document.querySelector('[data-n]')?.dataset.n,document.querySelectorAll('[inert]').length])])
- if(await cards.count()){await btn.click();await page.waitForTimeout(600);proof(['click',z,await cards.count()])}
- }
- await expect(cards).toHaveCount(0)
- } }finally{await ctx.close();unlinkSync(join(ext,'manifest.json'));unlinkSync(join(ext,'zoom.js'));rmdirSync(ext)}
+ await withZoom(baseURL,async(page,zoom)=>{
+   for(const factor of [1,1.25]){
+     await zoom(factor)
+     await page.reload()
+     const fold=page.getByRole('button',{name:'Thu gọn tất cả',exact:true})
+     const expand=page.getByRole('button',{name:'Mở rộng tất cả',exact:true})
+     await expect(fold).toBeVisible()
+     const cards=page.locator('main .ga-card-toggle[aria-expanded=true]')
+     const initial=await cards.count()
+     expect(initial).toBeGreaterThan(0)
+     await fold.press('Enter')
+     await expect(cards).toHaveCount(0)
+     await expand.click()
+     await expect(cards).toHaveCount(initial)
+     await fold.click()
+     await expect(cards).toHaveCount(0)
+   }
+ })
 })
 test('N67 UI-02 Enter và focus trong trình duyệt thường',async({page})=>{
  await login(page,t);await at(page,'theme-plans/6?hk=1')
@@ -1207,14 +1259,21 @@ test('N74 CT-14 gán lại thẻ ở học kỳ cuối',async({page})=>{
  }finally{const cur=await findDoc(sp);if(cur.status==='DRAFT')ok(await act(t,cur,'discard_revision'))}
 })
 test('N75 PH-01 QT-01 điều chỉnh từ tổ đã thay thế',async({page})=>{
- const team=await findTeam(),old=(await list('TEAM',t)).find(x=>x.ageGroupId===3&&x.status==='APPROVED')
- expect([team.id,old.id]).toEqual([118,110])
- // Fixture for a superseded team version. The approval workflow is tested separately.
- sql("update edu_plan_documents set status='APPROVED',completed_at=now() where id=118 and source_id=110 and status='DRAFT'")
+ const teams=(await list('TEAM',t)).filter(x=>x.ageGroupId===3)
+ const old=teams.find(x=>x.status==='APPROVED'&&x.current)
+ expect(old).toBeDefined()
+ expect(old.id).toBeGreaterThan(0)
+ const nextId=Number(sql(`select id from edu_plan_documents where doc_type='TEAM' and source_id=${old.id}
+   and status='DRAFT' order by id desc limit 1`))
+ const team=teams.find(x=>x.id===nextId&&x.status==='DRAFT')
+ expect(team).toBeDefined()
+ // Supersede only the current version paired with its own draft on this disposable clone.
+ sql(`update edu_plan_documents set status='APPROVED',completed_at=now()
+   where id=${nextId} and source_id=${old.id} and doc_type='TEAM' and status='DRAFT'`)
  const versions=await list('TEAM',t)
  proof(versions.map(x=>[x.id,x.status,x.current]))
- expect(versions.find(x=>x.id===118).current).toBe(true)
- expect(versions.find(x=>x.id===110)?.current).not.toBe(true)
+ expect(versions.find(x=>x.id===team.id).current).toBe(true)
+ expect(versions.find(x=>x.id===old.id).current).toBe(false)
  const current=await fetchPlan(team.id,t);expect(current.status).toBe('APPROVED')
  const res=await action(t,await fetchPlan(old.id,t),'versions');proof([old.id,current.id,res.status,res.desc]);denied(res)
  await login(page,t);await pickYear(page,'2027-2028');await at(page,'goals/'+old.id)

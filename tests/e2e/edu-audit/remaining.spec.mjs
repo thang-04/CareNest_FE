@@ -376,6 +376,17 @@ test('S17 NG-01 NG-02 UI-05 tuần, tab và đường dẫn cũ',async({page})=>
  await expect(page.locator('main')).toContainText('Gia đình')
 })
 test('S18 CT-01 CT-02 CT-03 CT-11 CT-15 PH-03 mở chủ đề, tuần, phủ và các lần ban hành',async({page})=>{
+ // Prepare independent releases through the normal approval flow (EDU-77).
+ const semester=await findDoc(sp)
+ expect(semester.status).toBe('APPROVED')
+ for(let n=semester.releases.length;n<3;n++){
+   ok(await act(t,await findDoc(sp),'revise'))
+   const week=await findDoc(wp)
+   ok(await saveDoc(week,{aims:{...week.aims,knowledge:'QA S18 mục đích phiên bản '+(n+1)}}))
+   ok(await act(t,await findDoc(sp),'submit'))
+   ok(await act(v,await queue(sp,v),'approve'))
+   expect((await findDoc(sp)).releases).toHaveLength(n+1)
+ }
  await login(page,t);await go(page,'/education/theme-plans/6?hk=2')
  const main=page.locator('main');await expect(main).toContainText('Thế giới động vật')
  await by(page,/Thế giới thực vật/).click();await expect(main.locator('h1').first()).toContainText('Thế giới thực vật')
@@ -1382,10 +1393,17 @@ test('S82 UI-04 QT-06 mất quyền khi đang sửa, không ghi đè máy chủ'
  await settle(page);proof([(await page.locator('main').innerText()).slice(0,160),await note.count()])
  }finally{ok(await setRoles(base))}
  expect((await findDoc(old.id)).branches).toEqual(old.branches)
- await page.reload();await settle(page);await clickAction(page,'Chỉnh sửa')
+ await page.reload()
+ const recovery=page.getByRole('dialog',{name:'Khôi phục thay đổi chưa lưu?'})
+ await expect(recovery).toBeVisible()
+ // Dismiss without discarding, then recover from local history (EDU-22).
+ await page.keyboard.press('Escape')
+ await expect(recovery).toBeHidden()
+ await clickAction(page,'Chỉnh sửa')
  await by(page,/Lịch sử phiên bản/).click()
  const dlg=page.getByRole('dialog')
  const item=dlg.locator('.ga-history-item').filter({hasText:'Chưa lưu'}).first()
  proof(['local',await item.count()]);await item.click();await dlg.getByRole('button',{name:'Dùng bản này'}).click()
  await expect(note).toHaveValue('QA132 đổi quyền')
+ expect((await findDoc(old.id)).branches).toEqual(old.branches)
 })
