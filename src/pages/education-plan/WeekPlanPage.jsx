@@ -893,7 +893,7 @@ export function WeekPlanInner({
             update={update}
             goals={goals}
             cards={cards}
-            reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day)}
+            reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
             emptySections={emptyNow.filter((e) => e.date === draft.days[day].date).map((e) => e.section)}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
             offLabel={week?.offDays?.[day] || null}

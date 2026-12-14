@@ -33,6 +33,7 @@ import {
 } from '@/components/education-plan/planUi';
 import { RejectedNotice } from '@/components/education-plan/reviewUi';
 import { EmptyState, LoadingState } from '@/components/ui/States';
+import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
@@ -250,6 +251,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   // AI viết lại tên đã có: tuần đang chờ kết quả và số lần đã viết lại (mỗi lần một cách khác)
   // Hộp xác nhận trước mỗi lần dùng AI: { title, message, confirmLabel, run }
   const [confirm, setConfirm] = useState(null);
+  const [dismissed, setDismissed] = useState(null);
   const [copying, setCopying] = useState(false);
   const [view, setView] = useState('list');
   const [semesterNo, setSemesterNo] = useState('');
@@ -281,6 +283,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     },
   });
   const setFocusId = useCellFocus();
+  const recoveryKey = JSON.stringify([user?.id, classId, yearPlan?.id]);
+  const recovery = !editing && autoOk && dismissed !== recoveryKey && saver.drafts[0];
   const guard = useLeaveGuard({ when: editing && autoOk && saver.unsaved, onSave: saver.save });
   useEffect(() => {
     onEditingChange(editing);
@@ -852,6 +856,39 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
           onImport={importFile}
           onClose={() => setImportContext(null)}
         />
+      )}
+      {recovery && (
+        <Modal
+          open
+          label="Khôi phục thay đổi chưa lưu?"
+          size="sm"
+          onClose={() => setDismissed(recoveryKey)}
+          footer={
+            <>
+              <button
+                className="btn"
+                onClick={() => {
+                  setDismissed(recoveryKey);
+                  saver.removeDraft(recovery);
+                }}
+              >
+                Bỏ
+              </button>
+              <button
+                className="btn btn--primary"
+                onClick={() => {
+                  setDismissed(recoveryKey);
+                  saver.restoreDraft(recovery);
+                }}
+              >
+                Khôi phục
+              </button>
+            </>
+          }
+        >
+          <div className="confirm__title">Khôi phục thay đổi chưa lưu?</div>
+          <p>Máy này có bản chủ đề nhánh chưa lưu. Sau khi khôi phục, bạn cần bấm Lưu để cập nhật lên hệ thống.</p>
+        </Modal>
       )}
       <ConfirmationModal
         open={!!confirm}

@@ -8,5 +8,6 @@ export const planBaseOf = (doc) => JSON.stringify([doc?.id ?? null, doc?.status 
 export function usablePlanBackup(entry, serverDoc) {
   if (!entry?.doc || !serverDoc) return null;
   if (entry.base !== planBaseOf(serverDoc)) return null;
+  if (entry.doc.version !== serverDoc.version || entry.doc.dossierVersion !== serverDoc.dossierVersion) return null;
   return JSON.stringify(entry.doc) === JSON.stringify(serverDoc) ? null : entry;
 }

@@ -1038,14 +1038,19 @@ const hocRowsOf = (day) => normalizeDay(day)?.sections?.hoc?.rows || [];
  * Bài dạy đã soạn có cùng môn + nội dung chính với giờ học của ngày (ở giáo án khác: lớp khác, năm trước) để dùng lại
  * dòng tiến hành của mục học: [{ doc, index, date, rows }], mới nhất trước.
  */
-export function lessonReuseFor(docs, doc, index) {
+export function lessonReuseFor(docs, doc, index, weekPlans = []) {
+  const sameWeek = (a, b) => a.weekStart && a.weekStart === b.weekStart && a.yearPlanId === b.yearPlanId && a.classId === b.classId;
   const key = normText(
     hocTitle({ ...doc.grid.hoc?.days?.[index], topic: String(doc.grid.hoc?.days?.[index]?.topic || '').split('\n')[0] }),
   );
   if (!key) return [];
   return docs
-    .filter((x) => x && x.id !== doc.id)
-    .flatMap((x) => (x.days || []).map((d, i) => ({ doc: x, index: i, date: d.date, rows: hocRowsOf(d), hoc: x.grid?.hoc?.days?.[i] })))
+    .filter((x) => x && x.id !== doc.id && !sameWeek(x, doc))
+    .flatMap((x) => {
+      // EDU-79: lịch sửa riêng của hồ sơ ngày ưu tiên hơn lịch tuần theo kỳ.
+      const grid = x.week?.grid ?? x.grid ?? weekPlans.find((w) => sameWeek(w, x))?.grid;
+      return (x.days || []).map((d, i) => ({ doc: x, index: i, date: d.date, rows: hocRowsOf(d), hoc: grid?.hoc?.days?.[i] }));
+    })
     .filter((x) => x.hoc && normText(hocTitle({ ...x.hoc, topic: String(x.hoc.topic || '').split('\n')[0] })) === key)
     .filter((x) => x.rows.some((r) => r.teacher?.trim()))
     .sort((a, b) => b.date.localeCompare(a.date));

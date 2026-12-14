@@ -280,3 +280,17 @@ test('EDU-98: tiến độ bỏ phần tuần, khung ngày trống và ngày ngh
   assert.equal(cp.draftedDayCount(doc), 3);
   assert.equal(cp.draftedDayCount(doc, ['', 'Nghỉ lễ', '']), 2);
 });
+
+test('EDU-79: tìm bài theo lịch ngày, lịch cũ hoặc lịch tuần đúng lớp và năm', () => {
+  const grid = { hoc: { days: [{ subject: 'Hát', topic: 'Hoa' }] } };
+  const target = week({ id: 'w', grid });
+  const source = week({ id: 'd', grid: undefined, weekStart: '2026-11-09' });
+  source.days[0].sections.hoc.rows[0].teacher = 'Hát mẫu';
+  const find = (data, plans = []) => cp.lessonReuseFor([{ ...source, ...data }], target, 0, plans).length;
+  assert.equal(find({ week: { grid } }), 1);
+  assert.equal(find({ grid }), 1);
+  assert.equal(find({}, [{ ...source, grid }]), 1);
+  assert.equal(find({ week: { grid: {} } }, [{ ...source, grid }]), 0);
+  assert.equal(find({}, [{ ...source, grid, classId: 'c2' }, { ...source, grid, yearPlanId: 'y2' }]), 0);
+  assert.equal(find({ grid, weekStart: target.weekStart }), 0);
+});
