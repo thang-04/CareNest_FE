@@ -148,9 +148,12 @@ export const state = {
 };
 export let loadCurrent;
 const actor = { id:'principal', role:'PRINCIPAL', fullName:'Hiệu trưởng thử' };
-const useAuth = () => ({user: actor}), useToast = () => ({});
+const useAuth = () => ({user: actor}), useToast = () => ({success:()=>{}});
 const useSchoolYear = () => ({schoolYear:state.year, schoolYears:state.years, setSchoolYear:() => {}});
 const service = {
+  saveClassDoc: async (_, doc) => doc,
+  actOnClassDoc: async (_, id) => ({id, status:'REVIEW'}),
+  saveGoal: async (item) => item,
   getClassPlans: (...args) => state.getClassPlans(...args),
   getEducationPlans: (...args) => state.getEducationPlans(...args),
   getEduConfig: (...args) => state.getEduConfig(...args),
@@ -161,10 +164,10 @@ const useAsync = (load) => {
   return {
     data: state.data, loading: false, error: null,
     setData: (apply) => { state.data = typeof apply === 'function' ? apply(state.data) : apply; },
-    reload: () => {},
+    reload: () => { state.reloads = (state.reloads || 0) + 1; },
   };
 };
-const ROLES={}, ROLE_LABELS={}, AGE_GROUPS=[], EDU_STATUS={};
+const ROLES={}, ROLE_LABELS={}, AGE_GROUPS=[], EDU_STATUS={APPROVED:'APPROVED'};
 const mergeGoals=(prev,next)=>next, withDefaults=(value)=>value, applyEduConfig=()=>{};
 const toEduYear=(value)=>value, fromEduYear=(value)=>value;
 const LoadingState=()=>null, ErrorState=()=>null;
@@ -246,6 +249,39 @@ test('liên kết trong gói giữ phiên bản tổ cũ, truy vấn học kỳ 
   assert.equal(classPlanVersionPath('/education/theme-plans/c1?hk=2', 'old'), '/education/theme-plans/c1?hk=2&plan=old');
   assert.equal(classPlanVersionPath('/education/class/c1/weeks/2098-10-12#cov-day-0', 'old'), '/education/class/c1/weeks/2098-10-12?plan=old#cov-day-0');
   assert.equal(classPlanVersionPath('/education/class/c1/themes/t1?plan=other', 'old'), '/education/class/c1/themes/t1?plan=old');
+});
+
+test('lưu và gửi chỉ nạp hồ sơ lớp một lần mỗi thao tác, lỗi đọc không làm mất kết quả ghi', async () => {
+  const app = await compileProvider();
+  Object.assign(app.state, { year: '2098-2099', reloads: 0, data: { goals: [] } });
+  const instance = app.componentState();
+  const provider = () => app.render(app.EducationPlanProvider, instance).props.value;
+  let reads = 0;
+  app.state.getClassPlans = async () => ({ dayPlans: [{ id: 'day', version: ++reads }] });
+  await provider().saveClassDoc('day', { id: 'day' });
+  await provider().actOnClassDoc('semester', 'sem', { action: 'submit' });
+  assert.equal(reads, 2);
+  assert.equal(app.state.data.dayPlans[0].version, 2);
+  assert.equal(app.state.reloads ?? 0, 0);
+  app.state.getClassPlans = async () => { throw new Error('offline'); };
+  assert.equal((await provider().saveClassDoc('day', { id: 'day' })).id, 'day');
+  assert.equal(app.state.reloads, 1);
+});
+
+test('duyệt trung gian và trả lại cập nhật tại chỗ, ban hành nạp cả dữ liệu liên quan', async () => {
+  const app = await compileProvider();
+  Object.assign(app.state, { year: '2098-2099', reloads: 0, data: { goals: [] } });
+  const instance = app.componentState();
+  const provider = () => app.render(app.EducationPlanProvider, instance).props.value;
+  for (const [action, status] of [['approve', 'REVIEW'], ['reject', 'DRAFT']]) {
+    await provider().saveGoal({ id: 'p', status }, { action });
+    assert.equal(app.state.data.goals[0].status, status);
+  }
+  assert.equal(app.state.reloads ?? 0, 0);
+  for (const action of ['approve', 'publish']) {
+    await provider().saveGoal({ id: 'p', status: 'APPROVED' }, { action });
+  }
+  assert.equal(app.state.reloads, 2);
 });
 
 test('phản hồi hồ sơ lớp đang tải của lần chọn A cũ không ghi đè khi chọn A → B → A', async () => {
