@@ -146,6 +146,27 @@ test('EDU-109 (9): màn quá hạn chỉ gọi extend / unlock, không còn mở
   assert.match(src, /action: 'extend'/);
 });
 
+test('EDU-112(3): mở hạn đúng bản điều chỉnh của cả bốn loại, bỏ qua bản đã ban hành', () => {
+  const semester = { id: 'sp', classId: '7', yearPlanId: '32', semesterNo: 1, status: 'DRAFT', everReleased: true, canExtend: true };
+  const dossier = { ...semester, id: 'ds', themeId: 14, returned: true };
+  const released = { ...semester, releasedView: true, canExtend: false };
+  const issued = { ...dossier, status: 'APPROVED', canExtend: false };
+  const yearPlans = ['SCHOOL_YEAR', 'TEAM'].map((planLevel, id) => ({
+    id: id + 1, planLevel, status: 'DRAFT', versionNo: 2, timeLock: { canUnlock: true },
+  }));
+  const records = overdueRows({
+    yearPlans,
+    semesterPackages: [released, semester],
+    themeDossiers: [issued, dossier, { ...dossier, id: 'old-source', canExtend: false }],
+    today: '2026-12-14',
+  });
+  assert.deepEqual(filterOverdue(records).map((row) => row.doc), [...yearPlans, semester, dossier]);
+  const scope = { classId: '7', planId: '32' };
+  assert.equal(overdueClassTarget([released, semester], { ...scope, docKey: 'sp', semesterNo: '1' }), semester);
+  assert.equal(overdueClassTarget([issued, dossier], { ...scope, docKey: 'ds', themeId: '14' }), dossier);
+  assert.equal(overdueClassTarget([issued], { ...scope, docKey: 'ds', themeId: '14' }), null);
+});
+
 test('EDU-109: chi tiết dùng đúng mã gói và hồ sơ theo lớp, phiên bản nguồn, học kỳ hoặc chủ đề', () => {
   const semester = { id: 'sp-1', classId: 7, yearPlanId: 32, semesterNo: 1, version: 6 };
   const dossier = { id: 'ds-1', classId: 7, yearPlanId: 32, themeId: 14, version: 9 };
