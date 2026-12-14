@@ -3208,7 +3208,7 @@ html:has(.ga-page) {
 .ga-day-activity-tables .ga-day-actions {
   width: 108px;
 }
-.ga-day-activity-tables .table.ga-plan-table th[scope='col'] {
+.ga-day-activity-tables .ga-plan-table.ga-goal-table th[scope='col'] {
   white-space: normal;
 }
 /* Bảng nội dung chủ đề, lịch tuần và từng hoạt động ngày dính tiêu đề theo cuộn trang khi hết cuộn ngang. */

@@ -865,24 +865,23 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
           onClose={() => setDismissed(recoveryKey)}
           footer={
             <>
-              <button
-                className="btn"
+              <Button
                 onClick={() => {
                   setDismissed(recoveryKey);
                   saver.removeDraft(recovery);
                 }}
               >
                 Bỏ
-              </button>
-              <button
-                className="btn btn--primary"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => {
                   setDismissed(recoveryKey);
                   saver.restoreDraft(recovery);
                 }}
               >
                 Khôi phục
-              </button>
+              </Button>
             </>
           }
         >
