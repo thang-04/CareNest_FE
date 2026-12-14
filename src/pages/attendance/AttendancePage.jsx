@@ -843,8 +843,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                     })),
                                     {
                                       value: 'ABSENT',
-                                      label:
-                                        leavePart(row) === LEAVE_PART.FULL_DAY && !row.leaveRequest?.noticeOnly ? 'Nghỉ có phép' : 'Vắng',
+                                      label: 'Vắng',
                                     },
                                   ]}
                                   onChange={(event) => {
@@ -863,8 +862,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                     { value: 'PRESENT', label: 'Có mặt', className: 'dd-seg__item dd-seg__item--present' },
                                     {
                                       value: 'ABSENT',
-                                      label:
-                                        leavePart(row) === LEAVE_PART.FULL_DAY && !row.leaveRequest?.noticeOnly ? 'Nghỉ có phép' : 'Vắng',
+                                      label: 'Vắng',
                                       className: 'dd-seg__item dd-seg__item--absent',
                                     },
                                   ]}
