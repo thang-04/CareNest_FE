@@ -858,7 +858,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                               ) : (
                                 <RadioGroup
                                   name={`attendance-${row.child.id}`}
-                                  value={entry.status === 'PRESENT' ? 'PRESENT' : 'ABSENT'}
+                                  value={entry.status ? (entry.status === 'PRESENT' ? 'PRESENT' : 'ABSENT') : ''}
                                   options={[
                                     { value: 'PRESENT', label: 'Có mặt', className: 'dd-seg__item dd-seg__item--present' },
                                     {
