@@ -1,5 +1,10 @@
 # Kế hoạch năm học — chỉnh sửa trên một trang
 
+## Tên lĩnh vực và lịch lấy từ kế hoạch có sẵn (14/12/2026)
+
+- EDU-11 — **Tiền chốt 14/12/2026.** Màn xem và bản in của hồ sơ đã ban hành phải dùng tên lĩnh vực tại thời điểm ban hành của từng phiên bản. Đổi tên trong cấu hình sau đó không được đổi tên trên các bản đã ban hành.
+- EDU-43 — **Tiền chốt 14/12/2026.** Khi lấy chủ đề hoặc đợt nghỉ khác năm từ kế hoạch có sẵn, giữ ngày gốc. Đánh dấu ngày lệch và gợi ý dời lịch để người dùng chọn áp dụng hoặc tự sửa. Với chủ đề, gợi ý theo tuần từ thứ Hai đến thứ Sáu. Không tự đổi ngày khi lấy dữ liệu.
+
 > Nghiệp vụ mới 09/11/2026: đối chiếu [điều kiện gửi và nội dung tổ](education-plan-submit-validation.md) và BE EDU-65–71 khi nội dung dưới đây mô tả luồng cũ. Delta là yêu cầu user, chưa chứng minh đã triển khai; nội dung cũ được giữ làm lịch sử.
 
 - Sửa ngày tràn cột theo ảnh user08/11/2026: khoảng ngày chủ đề và chủ đề nhánh tự xuống dòng khi cột hẹp ở cả năm/tổ; giữ đủ dd/mm/yyyy và dữ liệu lưu. Browser kiểm text geometry1440/698/390; live Keycloak/tick-save-server/reload E2E2/2 đạt trên DB riêng. Xem evidence mới nhất trong docs/quality/VERIFICATION.md và incident BE BUG-261108-theme-date-column-overflow.
