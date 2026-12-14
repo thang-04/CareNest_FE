@@ -554,16 +554,45 @@ test('N32 CT-06 CT-09 CT-10 CT-11 NG-05 tên hiện trên tuần và số lượ
  proof((await main.innerText()).slice(-270))
  }finally{await week({picks:w.picks,grid:w.grid});await put(x.activities)}
 })
+// EDU-109: exercise missing-week validation only after the principal opens an expired draft.
+async function withMissingWeek(page, check) {
+ const pack=()=>findDoc('sp_6_2_1')
+ const semester=await pack()
+ expect(semester.status).toBe('DRAFT')
+ const today=sql("select (now() at time zone 'Asia/Ho_Chi_Minh')::date")
+ if((semester.extendedTo || semester.deadline)<=today){
+   const deadline=sql("select (now() at time zone 'Asia/Ho_Chi_Minh')::date + 7")
+   ok(await act(h,semester,'extend','QA kiểm tra bổ sung tuần thiếu',{deadline}))
+   expect((await pack()).extendedTo).toBe(deadline)
+ }
+ // Park only the draft on this disposable clone. N72 creates its replacement via the UI.
+ const start='2027-01-04', spare='2027-07-05'
+ const move=(from,to)=>sql(`with moved as (
+   update edu_plan_documents set code='wp_6_${to}' where code='wp_6_${from}' and status='DRAFT' returning id
+ ) update edu_week_plans set week_start='${to}' where id in (select id from moved)`)
+ const park=!semester.missing.length
+ if(park) move(start,spare)
+ try{
+   expect((await pack()).missing.map(m=>m.weekStart)).toEqual([start])
+   await login(page,t);await at(page,'theme-plans/6?hk=1')
+   const rows=page.locator('main tr').filter({hasText:/Thiếu kế hoạch tuần/})
+   await expect(rows).toHaveCount(0)
+   await by(page,/Gửi duyệt học kỳ/).click();await settle(page)
+   const send=page.getByRole('dialog').getByRole('button',{name:/Gửi duyệt/})
+   if(await send.count())await send.last().click()
+   await expect(rows).toHaveCount(1)
+   const link=rows.locator('a')
+   await expect(link).toHaveAttribute('href',/class\/6\/weeks\/2027-01-04/)
+   await check(link)
+ }finally{
+   if(park && !sql("select id from edu_plan_documents where code='wp_6_2027-01-04'"))move(spare,start)
+ }
+}
 test('N33 CT-08 CT-12 CT-13 QT-13 thiếu tuần qua giao diện',async({page})=>{
- const set=value=>sql("update edu_week_plans set week_start='"+value+"' where id=(select id from edu_plan_documents where code='wp_6_2027-01-04')")
- try{set('2027-02-01')
- await login(page,t);await at(page,'theme-plans/6?hk=1');await banner(page,'trước')
- await by(page,/Gửi duyệt học kỳ/).click();await settle(page)
- const dlg=page.getByRole('dialog')
- if(await dlg.count()){proof((await dlg.innerText()).slice(-380));const send=dlg.getByRole('button',{name:/Gửi duyệt/});if(await send.count())await send.last().click()}
- await settle(page);proof((await page.locator('body').innerText()).slice(-490));proof(await labels(page))
- expect((await findDoc('sp_6_2_1')).status).toBe('DRAFT')
- }finally{set('2027-01-04')}
+ await withMissingWeek(page, async () => {
+   expect((await findDoc('sp_6_2_1')).status).toBe('DRAFT')
+   proof(await labels(page))
+ })
 })
 test('N34 CT-14 PH-04 QT-12 trả lại điều chỉnh kỳ và khôi phục',async({page})=>{
  const x=await findDoc(sp);ok(await act(t,x,'revise'))
@@ -941,20 +970,13 @@ test('N56 NH-09 EDU-43 chọn áp dụng gợi ý, giữ ngày khi chưa bấm',
  expect((await fetchPlan(src.id)).themes).toEqual(src.themes)
 })
 test('N57 CT-12 CT-13 CT-08 QT-13 tiến độ và liên kết thật trên học kỳ',async({page})=>{
- const set=value=>sql("update edu_week_plans set week_start='"+value+"' where id=(select id from edu_plan_documents where code='wp_6_2027-01-04')")
- try{set('2027-02-01')
- await login(page,t);await at(page,'theme-plans/6?hk=1');await expect(page.locator('main')).not.toContainText('Tiến độ học kỳ')
- await by(page,/Gửi duyệt học kỳ/).click();await settle(page)
- const dlg=page.getByRole('dialog')
- if(await dlg.count()){const send=dlg.getByRole('button',{name:/Gửi duyệt/});if(await send.count())await send.last().click()}
- await settle(page)
- const rows=page.locator('main tr').filter({hasText:/Thiếu/})
- proof([await rows.allInnerTexts(),await rows.locator('a').evaluateAll(es=>es.map(e=>e.getAttribute('href')))])
- const info=await page.locator('main').innerText();proof(info.slice(0,810))
- const status=page.locator('.ga-plan-error-summary:visible,.field__error:visible,.text-success:visible')
- proof(await status.evaluateAll(es=>es.map(e=>[e.innerText.slice(0,60),getComputedStyle(e).color]).slice(0,14)))
- if(await rows.locator('a').count()){await rows.locator('a').first().click();await settle(page);await banner(page,'đích')}
- }finally{set('2027-01-04')}
+ await withMissingWeek(page, async link => {
+   proof(await link.getAttribute('href'))
+   await link.click()
+   await expect(page).toHaveURL(/class\/6\/weeks\/2027-01-04/)
+   await expect(by(page,'Soạn')).toBeVisible()
+   await banner(page,'đích')
+ })
 })
 test('N58 CT-14 NG-12 phục hồi liên kết cuối năm sau khi chặn',async()=>{
  const id='ds_6_20',docs=(await read()).dayPlans.filter(y=>y.classId==6&&y.themeId==20)
@@ -1207,22 +1229,18 @@ test('N71 NH-16 áp dụng metadata và lịch từ file Word',async({page})=>{
  expect((await fetchPlan(src.id)).domains).toEqual(src.domains)
 })
 test('N72 CT-12 lưu trực tiếp từ liên kết tuần còn thiếu',async({page})=>{
- const id='wp_6_2027-01-04'
- if(!(await findDoc('sp_6_2_1')).missing.length){
- sql("update edu_week_plans set week_start='2027-02-01' where id=(select id from edu_plan_documents where code='wp_6_2027-01-04');update edu_plan_documents set code='wp_6_2027-02-01' where code='wp_6_2027-01-04'")
- }
- await login(page,t);await at(page,'theme-plans/6?hk=1')
- await by(page,/Gửi duyệt học kỳ/).click();await settle(page)
- const dlg=page.getByRole('dialog');if(await dlg.count()){const send=dlg.getByRole('button',{name:/Gửi duyệt/});if(await send.count())await send.last().click()}
- await page.locator('main tr').filter({hasText:/Thiếu kế hoạch tuần/}).locator('a').first().click()
- await by(page,'Soạn').click();await settle(page)
- const inputs=page.locator('main textarea:visible:not([readonly]):enabled')
- proof([await labels(page),await inputs.evaluateAll(es=>es.slice(0,6).map(e=>[e.placeholder,e.getAttribute('aria-label')]))])
- await inputs.first().fill('QA70 bổ sung nội dung tuần')
- await page.keyboard.press('Control+s');await page.waitForTimeout(1800)
- const pack=await findDoc('sp_6_2_1');proof([pack.missing,(await page.locator('body').innerText()).slice(-180)])
- expect(pack.missing).toEqual([]);await expect(page.locator('main')).not.toContainText('Tiến độ học kỳ')
- expect((await findDoc(id)).id).toBe(id)
+ await withMissingWeek(page, async link => {
+   await link.click()
+   await by(page,'Soạn').click()
+   const text='QA72 bổ sung nội dung tuần'
+   await page.getByRole('textbox',{name:'Đề tài Thứ 2, dòng 1',exact:true}).fill(text)
+   const saved=page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/class-docs/week/wp_6_2027-01-04'))
+   await page.keyboard.press('Control+s')
+   expect((await saved).status()).toBe(200)
+   await expect.poll(async()=> (await findDoc('sp_6_2_1')).missing).toEqual([])
+   expect((await findDoc('wp_6_2027-01-04')).grid.hoc.days[0].topic.trim()).toBe(text)
+   await expect(page.locator('main')).not.toContainText('Tiến độ học kỳ')
+ })
 })
 test('N73 CT-06 đổi tên thẻ trên web rồi mở lại tuần',async({page})=>{
  const x=await findDoc('tp_6_11'),id='wp_6_2026-12-14'

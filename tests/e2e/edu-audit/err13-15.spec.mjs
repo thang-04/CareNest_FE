@@ -203,7 +203,11 @@ test('ERR15 ô tuần có chữ: xếp thẻ vào ô, đổi tên thẻ, chữ t
   const theme = await findDoc('tp_6_11');
   const card = theme.activities.find((a) => a.slot === 'hoc' && !a.legacy);
   const weekId = 'wp_6_2026-12-14';
-  const typed = 'Cô tự gõ thêm';
+  const week = await findDoc(weekId);
+  const day = week.grid.hoc.days.findIndex((cell, i) => !cell.topic && !week.picks[`hoc.${i}`]?.length);
+  expect(day, 'cần ô học trống trong tuần 1').toBeGreaterThanOrEqual(0);
+  expect(card, 'cần thẻ học của chủ đề 11').toBeTruthy();
+  const typed = `Cô tự gõ thêm ${Date.now()}`;
   const renamed = `QA ô tuần ${Date.now() % 100000}`;
   const save = async (kind) => {
     const saved = page.waitForResponse((r) => r.url().includes(`/class-docs/${kind}/`) && r.request().method() === 'PUT');
@@ -217,20 +221,17 @@ test('ERR15 ô tuần có chữ: xếp thẻ vào ô, đổi tên thẻ, chữ t
   await clickAction(page, 'Chỉnh sửa');
   await page.getByRole('tab', { name: /^Tuần 1/ }).click();
   await settle(page);
-  // Ô "Hoạt động chiều" Thứ 3: gõ một dòng tay rồi chọn thẻ từ danh sách gợi ý của ô Hoạt động học Thứ 3
-  const row = page
-    .locator('main tr')
-    .filter({ has: page.getByText('Hoạt động học', { exact: true }) })
-    .first();
-  const select = row.locator('select').nth(1);
-  const value = await select.locator('option').evaluateAll((os, name) => os.find((o) => o.textContent.includes(name))?.value, card.name);
-  expect(value, 'thẻ có trong danh sách gợi ý').toBeTruthy();
-  await select.selectOption(value);
-  const topic = row.getByPlaceholder('Đề tài').nth(1);
+  const row = page.locator('main tr').filter({ has: page.getByText('Hoạt động học', { exact: true }) }).first();
+  const line = (n) => page.getByLabel(`Đề tài Thứ ${day + 2}, dòng ${n}`, { exact: true });
+  const cell = row.locator('td').filter({ has: line(1) });
+  await cell.locator('select').selectOption(String(card.id));
+  const topic = line(1);
+  await expect(topic).toHaveValue(card.name);
   await topic.click();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type(typed);
+  await expect(line(2)).toHaveValue(typed);
   await save('week');
   expect(JSON.stringify((await findDoc(weekId)).grid)).toContain(card.name.split(':').pop().trim().slice(0, 30));
 
@@ -246,13 +247,11 @@ test('ERR15 ô tuần có chữ: xếp thẻ vào ô, đổi tên thẻ, chữ t
   await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await save('theme');
 
-  const grid = JSON.stringify((await findDoc(weekId)).grid);
-  expect(grid).toContain(renamed);
-  expect(grid).toContain(typed);
+  const savedWeek = await findDoc(weekId);
+  expect(savedWeek.grid.hoc.days[day].topic.split('\n').slice(0, 2)).toEqual([renamed, typed]);
+  expect(savedWeek.picks[`hoc.${day}`].some((p) => p.cardId === card.id)).toBe(true);
   await page.getByRole('tab', { name: /^Tuần 1/ }).click();
-  await settle(page);
-  const cells = await row.locator('textarea, input[type=text], input:not([type])').evaluateAll((es) => es.map((e) => e.value).join('\n'));
-  expect(cells).toContain(renamed);
-  expect(cells).toContain(typed);
+  await expect(topic).toHaveValue(renamed);
+  await expect(line(2)).toHaveValue(typed);
   await row.screenshot({ path: test.info().outputPath('week-row.png') });
 });
