@@ -1,4 +1,4 @@
-# VPS: /data/thangnd/CAPSTONE/caddy/carenest-web.caddy, được import từ /etc/caddy/Caddyfile.
+# VPS: /root/CAPSTONE/caddy/carenest-web.caddy, được import từ /etc/caddy/Caddyfile.
 # Caddy (đang giữ cổng 80/443 của server) tự cấp và gia hạn HTTPS cho domain này.
 thuonghong.carenest.edu.vn {
 	encode gzip
