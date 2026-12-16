@@ -70,7 +70,7 @@ export const actOnClassDoc = (kind, id, body, user, options) => repo.actOnClassD
 // Cấu hình kế hoạch giáo dục của trường (lĩnh vực, người ký, dòng hoạt động tuần)
 export const getEduConfig = () => repo.getEduConfig();
 export const getPlanYearAgeGroups = (schoolYearId) => repo.getPlanYearAgeGroups(schoolYearId);
-export const getEduConfigCached = () => repo.getEduConfigCached();
+export const getEduConfigCached = (actor) => repo.getEduConfigCached(actor);
 export const saveEduConfig = (cfg) => repo.saveEduConfig(cfg);
 
 // AI gợi ý tiến trình giờ học (nháp; giáo viên Giữ / Bỏ, sửa lại trước khi gửi duyệt)
