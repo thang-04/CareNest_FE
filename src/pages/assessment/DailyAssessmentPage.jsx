@@ -51,6 +51,8 @@ export default function DailyAssessmentPage() {
   const [campusId, setCampusId] = useState('');
   const campusClasses = classes.filter((c) => !campusId || String(c.campusId) === String(campusId));
   const currentClassId = campusClasses.some((c) => c.id === classId) ? classId : campusClasses[0]?.id || '';
+  // Lớp xem lại (đã hết phân công): lịch sử lớp cũ của trẻ chuyển đến chỉ dành cho cô đang phụ trách (OBS-35)
+  const historicalClass = !!campusClasses.find((c) => c.id === currentClassId)?.historicalReadOnly;
   const requestDate = readableClassDate(
     campusClasses.find((c) => c.id === currentClassId),
     date,
@@ -429,7 +431,7 @@ export default function DailyAssessmentPage() {
         </div>
       )}
       {/* Trẻ chuyển đến: lịch sử ở lớp cũ trong ngày này, chỉ xem, không thuộc phần lưu */}
-      <TransferredHistoryPanel classId={currentClassId} range={dayRange(shownDate)} date={shownDate} />
+      {!historicalClass && <TransferredHistoryPanel classId={currentClassId} range={dayRange(shownDate)} date={shownDate} />}
 
       {writable && (
         <div className="page-actions">

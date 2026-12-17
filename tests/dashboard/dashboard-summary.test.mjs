@@ -84,7 +84,7 @@ test('AC-1: thẻ có mặt có so sánh với cùng thứ tuần trước; khô
 
 test('AC-3 (ATT-06): sau cut-off báo lớp chưa điểm danh "đã quá"; trước cut-off không báo; chưa cấu hình thì không ghi quá giờ', () => {
   const after = build().attention.find((a) => a.key === 'not-taken');
-  assert.equal(after.title, '2 lớp chưa điểm danh, đã quá 08:30');
+  assert.equal(after.title, '2 lớp chưa điểm danh đủ, đã quá 08:30');
   assert.equal(after.meta, 'Campus 1: Lá 2 · Campus 2: Mầm 3');
   assert.equal(after.badge, 'Quá giờ');
 
@@ -92,7 +92,7 @@ test('AC-3 (ATT-06): sau cut-off báo lớp chưa điểm danh "đã quá"; trư
   assert.equal(before, undefined);
 
   const noCutoff = build({ cutoff: null }).attention.find((a) => a.key === 'not-taken');
-  assert.equal(noCutoff.title, '2 lớp chưa điểm danh');
+  assert.equal(noCutoff.title, '2 lớp chưa điểm danh đủ');
   assert.equal(noCutoff.badge, null);
 });
 
@@ -151,5 +151,11 @@ test('tuần trước chưa có bản ghi điểm danh thì không so sánh (kh�
 test('tên lớp đã có chữ "Lớp" không bị lặp trong câu', () => {
   const one = { classes: [cls('a', 'Lớp Chồi 1', 'c1', 20, 0)] };
   const item = build({ today: one }).attention.find((a) => a.key === 'not-taken');
-  assert.equal(item.title, 'Lớp Chồi 1 chưa điểm danh, đã quá 08:30');
+  assert.equal(item.title, 'Lớp Chồi 1 chưa điểm danh đủ, đã quá 08:30');
+});
+
+test('lớp mới ghi một phần vẫn tính là chưa điểm danh đủ, khớp Sổ suất ăn "chưa hoàn thành"', () => {
+  const partial = { classes: [cls('a', 'Lá 1', 'c1', 30, 0, 0, 2), cls('b', 'Lá 2', 'c1', 20, 20)] };
+  const item = build({ today: partial }).attention.find((a) => a.key === 'not-taken');
+  assert.equal(item.title, 'Lớp Lá 1 chưa điểm danh đủ, đã quá 08:30');
 });

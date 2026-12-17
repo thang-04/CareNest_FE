@@ -49,5 +49,11 @@ export const normalizeAccountProfile = (profile) => {
     dateOfBirth: profile.dateOfBirth ?? null,
     gender: profile.gender ?? null,
     address: profile.address ?? null,
+    // Điểm trường hiện ở hồ sơ: theo phân công có gắn điểm trường; GV chưa phân công (hoặc phân công chỉ theo lớp)
+    // dùng cơ sở công tác BE trả (AUTH-15)
+    workCampusId: profile.workCampusId ?? null,
+    scope: {
+      campusName: assignments.find((a) => a.campusName)?.campusName ?? profile.workCampusName ?? null,
+    },
   };
 };
