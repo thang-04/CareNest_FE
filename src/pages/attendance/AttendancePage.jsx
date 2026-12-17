@@ -1011,7 +1011,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef, h
         {selected ? (
           <DailyHealthPanel
             key={selectedId}
-            child={selected.child}
+            child={historical ? { ...selected.child, photoUrl: null } : selected.child}
             classId={classId}
             className={sheet.className}
             date={date}
