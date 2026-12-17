@@ -33,6 +33,7 @@ import { RowActions } from '@/components/ui/RowActions';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
 import { WithdrawChildModal } from '@/components/children/WithdrawChildModal';
+import { CancelAdmissionModal } from '@/components/children/CancelAdmissionModal';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
 import { ImportChildrenModal } from '@/components/children/ImportChildrenModal';
 import { Button } from '@/components/ui/Button';
@@ -40,6 +41,7 @@ import { CHILD_STATUS, CHILD_STATUS_LABELS, GENDER_LABELS, ageLabel } from '@/mo
 import { PARENT_ACCOUNT_STATUS } from '@/models/children/childrenConstants';
 import { formatDate, normalizeText } from '@/utils/format';
 import {
+  canCancelAdmission,
   canEditChild,
   canEnrollChild,
   canWithdrawChild,
@@ -71,6 +73,7 @@ export default function ChildrenListPage() {
   const [page, setPage] = useState(1);
   const [withdrawing, setWithdrawing] = useState(null);
   const [cancelingLeave, setCancelingLeave] = useState(null);
+  const [cancelingAdmission, setCancelingAdmission] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   // Năm đã kết thúc hoặc năm sắp diễn ra chưa tới ngày mở chuẩn bị (CFG-YR-01, CHD-12): chỉ xem
@@ -161,8 +164,9 @@ export default function ChildrenListPage() {
   // G94-180/CHD-11 (Cần chốt 19/11, BUG-43): trẻ đã tiếp nhận cho năm sau phải có lớp trước khi kích hoạt năm học
   const plannedWithoutClass = all.filter((c) => c.plannedAdmission && !c.plannedAdmission.classId).length;
   const showCampus = seesAllCampusChildren(user);
-  // Giáo viên, năm bị khóa (CFG-YR-01, CHD-12) không có thao tác dòng (Sửa, Cho nghỉ học) nên bỏ cả cột; bấm dòng mở hồ sơ (DESIGN §6.3)
-  const showActions = !isTeacherRole(user) && !yearLocked;
+  // Giáo viên, năm bị khóa (CFG-YR-01, CHD-12) không có thao tác dòng (Sửa, Cho nghỉ học) nên bỏ cả cột; bấm dòng mở hồ sơ (DESIGN §6.3).
+  // Năm sắp diễn ra chưa mở chuẩn bị vẫn giữ cột cho "Hủy nhập học" (user chốt 2026-12-18)
+  const showActions = !isTeacherRole(user) && (!yearLocked || !!prepLocked);
   // BE:CHD-11 — yêu cầu sửa hồ sơ GV gửi mà người xem duyệt được (BE trả canDecide)
   const { requests: profileChanges } = useProfileChanges('PENDING', { enabled: showActions });
   const changesToDecide = profileChanges.filter((r) => r.canDecide).length;
@@ -408,9 +412,17 @@ export default function ChildrenListPage() {
                             {/* Mọi thao tác dòng gom vào menu "…" (user chọn 2026-11-11) */}
                             <RowActions
                               menu={[
-                                canEditChild(c, user) && { label: 'Sửa hồ sơ', icon: Pencil, to: `/children/${c.id}/edit` },
+                                !yearLocked && canEditChild(c, user) && { label: 'Sửa hồ sơ', icon: Pencil, to: `/children/${c.id}/edit` },
+                                canCancelAdmission(c, user) && {
+                                  label: 'Hủy nhập học',
+                                  icon: UserMinus,
+                                  danger: true,
+                                  onClick: () => setCancelingAdmission(c),
+                                },
                                 // G94-180/CHD-03: đã có lịch nghỉ thì chỉ hủy lịch, cùng quyền với "Cho nghỉ học"
-                                canWithdrawChild(c, user) &&
+                                !yearLocked &&
+                                  !canCancelAdmission(c, user) &&
+                                  canWithdrawChild(c, user) &&
                                   (c.scheduledLeaveOn
                                     ? {
                                         label: 'Hủy lịch nghỉ',
@@ -451,6 +463,14 @@ export default function ChildrenListPage() {
           key={cancelingLeave.id}
           child={cancelingLeave}
           onClose={() => setCancelingLeave(null)}
+          onDone={() => reload({ silent: true })}
+        />
+      )}
+      {cancelingAdmission && (
+        <CancelAdmissionModal
+          key={cancelingAdmission.id}
+          child={cancelingAdmission}
+          onClose={() => setCancelingAdmission(null)}
           onDone={() => reload({ silent: true })}
         />
       )}

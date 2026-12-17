@@ -27,7 +27,7 @@ import { ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/C
 import { ChildAccessState } from '@/components/children/ChildAccessState';
 import { CHILD_STATUS, GENDER_LABELS, ageGroupById, ageLabel } from '@/models/School';
 import { formatDate, formatDateTime } from '@/utils/format';
-import { canEditChild, canOpenChildEdit, canPlaceChild, canWithdrawChild } from '@/utils/children/childrenPermissions';
+import { canCancelAdmission, canEditChild, canOpenChildEdit, canPlaceChild, canWithdrawChild } from '@/utils/children/childrenPermissions';
 import { ChildProfileSummary } from '@/components/children/ChildProfileSummary';
 import { ChildInfoTable } from '@/components/children/ChildInfoTable';
 import { ChildProfileHistory } from '@/components/children/ChildProfileHistory';
@@ -38,6 +38,7 @@ import { childrenCrumbs } from '@/utils/children/breadcrumbs';
 import { plannedAdmissionNotice } from '@/utils/children/childrenHelpers';
 import { hasScheduledTransfer, isNotStarted, notStartedLabel, scheduledTransferLabel } from '@/utils/children/startDate';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
+import { CancelAdmissionModal } from '@/components/children/CancelAdmissionModal';
 import '@/styles/modules/children.css';
 
 const missing = <span className="muted">Chưa có thông tin</span>;
@@ -60,6 +61,7 @@ export default function ChildProfilePage() {
   const crumbs = childrenCrumbs(child?.fullName || 'Hồ sơ trẻ');
   const [tab, setTab] = useState('overview');
   const [cancelingLeave, setCancelingLeave] = useState(false);
+  const [cancelingAdmission, setCancelingAdmission] = useState(false);
 
   if (loading)
     return (
@@ -119,7 +121,15 @@ export default function ChildProfilePage() {
       {child.plannedAdmission && (
         <div className="alert alert--info mb-16" role="status">
           <CalendarClock size={18} />
-          <div>{plannedAdmissionNotice(child.plannedAdmission)}</div>
+          <div className="row row--wrap gap-3">
+            <span>{plannedAdmissionNotice(child.plannedAdmission)}</span>
+            {/* Hủy nhập học được cả khi năm sắp diễn ra còn chỉ xem (user chốt 2026-12-18) */}
+            {canCancelAdmission(child, user) && (
+              <Button size="sm" variant="danger" onClick={() => setCancelingAdmission(true)}>
+                Hủy nhập học
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {/* G94-180/CHD-03: có lịch nghỉ thì trẻ vẫn đang học; hủy lịch cùng quyền với "Cho nghỉ học" */}
@@ -403,6 +413,9 @@ export default function ChildProfilePage() {
 
       {cancelingLeave && (
         <CancelScheduledLeaveModal child={child} onClose={() => setCancelingLeave(false)} onDone={() => reload({ silent: true })} />
+      )}
+      {cancelingAdmission && (
+        <CancelAdmissionModal child={child} onClose={() => setCancelingAdmission(false)} onDone={() => reload({ silent: true })} />
       )}
 
       <div className="page-actions">
