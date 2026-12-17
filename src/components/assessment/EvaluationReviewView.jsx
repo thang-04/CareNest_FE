@@ -15,6 +15,8 @@ import {
   Sparkles,
 } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { canOpenClassWorkPage } from '@/utils/bePermissions';
+import { PERMISSIONS } from '@/models/bePermissions';
 import { useToast } from '@/contexts/ToastContext';
 import { useMasterData } from '@/hooks/useMasterData';
 import { useEvaluation, useEvaluations } from '@/hooks/assessment/useAssessment';
@@ -555,7 +557,8 @@ export function EvaluationReviewView({ kind, id }) {
               days={paginate(detail.days, Math.min(dayPage, Math.max(1, Math.ceil(detail.days.length / 10))), 10)}
               mealSessions={detail.mealSessions}
               classId={ev.classId}
-              linkDays={canReview}
+              // Màn Đánh giá hằng ngày chỉ GV, tổ trưởng mở được: HT/PHT xem ngày dạng chữ
+              linkDays={canReview && canOpenClassWorkPage(user, PERMISSIONS.ASSESSMENT_VIEW)}
             />
             {detail.days.length > 10 && (
               <Pagination

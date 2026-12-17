@@ -13,7 +13,7 @@ import {
   addTeamLeader,
   suspendOtherTeamLeads,
 } from '../support/realBe.mjs';
-import { login, spaGo, saveStatus } from '../support/ui.mjs';
+import { login, pickYear, spaGo, saveStatus } from '../support/ui.mjs';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(180_000);
@@ -35,7 +35,24 @@ test.beforeAll(async () => {
   const body = await yearPlanBody(`${E2E.titlePrefix} 014 curriculum cascade`);
   body.planLevel = 'SCHOOL_YEAR';
   body.themes[0].endDate = '2027-09-17';
+  // Gửi duyệt kế hoạch năm cần ít nhất 9 chủ đề 2–4 tuần (EDU-69), mục tiêu trong nhóm kết quả, nhánh đủ ngày
+  for (let i = 1; i <= 8; i++) {
+    const monday = new Date(Date.UTC(2027, 8, 6 + 14 * i));
+    const friday = new Date(monday);
+    friday.setUTCDate(friday.getUTCDate() + 11);
+    const day = (d) => d.toISOString().slice(0, 10);
+    body.themes.push({
+      ...body.themes[0],
+      key: `t${i + 1}`,
+      name: `Chủ đề E2E ${i + 1}`,
+      abbr: `CD${i + 1}`,
+      startDate: day(monday),
+      endDate: day(friday),
+    });
+  }
   body.domains[0].rows[0].contents[0].themeKeys = [];
+  body.domains[0].rows.unshift({ kind: 'group', text: 'Nhóm kết quả E2E', contents: [] });
+  body.branchTemplates = [{ key: 'b1', themeKey: 't1', name: 'Nhánh E2E 014', startDate: E2E.weekStart, endDate: '2027-09-10' }];
   const catalog = await api(USERS.vp, 'GET', `/education-plans/curriculum/goals?ageGroupId=${ids().ageGroup}`);
   selected = catalog.data.find((g) => g.domainId !== body.domains[0].domainId && g.subDomainId && g.expectedResultId);
   const contents = await api(USERS.vp, 'GET', `/education-plans/curriculum/contents?ageGroupId=${ids().ageGroup}`);
@@ -60,6 +77,9 @@ test.afterAll(() => {
 
 test('EDU-61: lấy nguyên văn nguồn, lọc đích, lưu API và mở lại', async ({ page }) => {
   await login(page, USERS.vp);
+  // Trang kế hoạch theo năm học chọn ở header (EDU-107): chọn năm của bộ test
+  await spaGo(page, '/education/school-year-plans');
+  await pickYear(page, E2E.schoolYear);
   await spaGo(page, `/education/school-year-plans/${annual.id}/edit`);
   await page.getByRole('button', { name: 'Lấy và nhập nội dung kế hoạch năm học' }).click();
   await page.getByRole('menuitem', { name: 'Lấy từ Chương trình của Bộ' }).click();
@@ -134,21 +154,16 @@ test('EDU-61: bản mới giữ nguyên nguồn và không đổi bản đã ban
 });
 
 test('EDU-61: kế hoạch tổ không sửa cây nguồn và vẫn phân bổ nội dung', async ({ page }) => {
-  const body = await yearPlanBody(`${E2E.titlePrefix} 014 team readonly`);
-  body.planLevel = 'TEAM';
-  body.curriculumSourcePlanId = annual.id;
-  delete body.domains;
-  delete body.themes;
-  delete body.breaks;
-  const session = newSession();
-  const created = await api(USERS.teacher1, 'POST', goalsPath, { body, headers: editHeaders(session, 0) });
-  expect(created.status, created.desc).toBe(201);
-  const finish = await api(USERS.teacher1, 'POST', `${goalsPath}/${created.data.id}/finish-editing`, {
-    headers: editHeaders(session, created.data.revision),
-  });
-  expect(finish.status, finish.desc).toBe(200);
+  // EDU-72: không lập kế hoạch tổ bằng tay; ban hành kế hoạch năm học (test trước) tự tạo bản tổ Nháp gắn nguồn năm đó
+  const teamId = sql(
+    `select p.id from edu_team_plans p join edu_plan_documents d on d.id = p.id where p.year_plan_id = ${Number(annual.id)} and d.status = 'DRAFT' and not p.disabled`,
+  );
+  expect(teamId, 'bản tổ Nháp tự tạo khi ban hành kế hoạch năm học').toMatch(/^\d+$/);
   await login(page, USERS.teacher1);
-  await spaGo(page, `/education/goals/${created.data.id}/edit`);
+  // Trang kế hoạch theo năm học chọn ở header (EDU-107): chọn năm của bộ test
+  await spaGo(page, '/education/school-year-plans');
+  await pickYear(page, E2E.schoolYear);
+  await spaGo(page, `/education/goals/${teamId}/edit`);
   const tree = page.locator('.ga-curriculum-fixed');
   await expect(tree.locator('textarea, input, [role="combobox"]')).toHaveCount(0);
   await expect(tree.locator('.ga-theme-tick').first()).toBeEnabled();

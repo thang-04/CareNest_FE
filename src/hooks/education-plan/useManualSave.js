@@ -114,7 +114,18 @@ export function useManualSave({ doc, enabled, save, onSaved, backup, onRestore }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const removeDraft = (entry) => {
+    setDrafts((list) => list.filter((x) => x !== entry));
+    if (!slot.current) return;
+    try {
+      editDrafts((list) => list.filter((x) => x.session !== entry.session));
+    } catch {
+      /* Mốc gốc còn lại thì lần mở sau vẫn thấy; không chặn thao tác */
+    }
+  };
+
   return {
+    removeDraft,
     unsaved,
     saving: state.phase === 'saving',
     error: state.phase === 'error',
@@ -145,13 +156,7 @@ export function useManualSave({ doc, enabled, save, onSaved, backup, onRestore }
     // Dùng mốc: thay toàn bộ nội dung đang soạn; mốc đó thành lần soạn hiện tại (xóa mốc gốc khỏi máy)
     restoreDraft: (entry) => {
       latest.current.onRestore?.(entry.doc);
-      setDrafts((list) => list.filter((x) => x !== entry));
-      if (!slot.current) return;
-      try {
-        editDrafts((list) => list.filter((x) => x.session !== entry.session));
-      } catch {
-        /* Mốc gốc còn lại thì lần mở sau vẫn thấy; không chặn thao tác */
-      }
+      removeDraft(entry);
     },
     // "Không lưu" khi rời màn: xóa bản giữ và thôi giữ cho tới lần nạp sau
     discardBackup: () => {

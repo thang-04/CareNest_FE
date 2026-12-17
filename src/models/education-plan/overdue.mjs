@@ -11,12 +11,16 @@ export const OVERDUE_KIND_LABEL = {
 
 export const OVERDUE_DEADLINE_LABEL = { send: 'Quá hạn gửi', review: 'Quá hạn duyệt' };
 
+// EDU-112(3): bản điều chỉnh có thể cùng mã với bản chụp đã ban hành.
+const isWorkingCopy = (doc) => !doc.releasedView && doc.status !== 'APPROVED';
+
 /** Chỉ lấy hồ sơ lớp đúng dòng đã mở và đúng nguồn tổ đang xem. */
 export function overdueClassTarget(docs, { docKey, classId, planId, semesterNo, themeId }) {
   if (!docKey || !classId || !planId) return null;
   return (
     docs.find(
       (doc) =>
+        isWorkingCopy(doc) &&
         String(doc.id) === docKey &&
         String(doc.classId) === classId &&
         String(doc.yearPlanId) === planId &&
@@ -93,7 +97,7 @@ export function overdueRows({ semesterPackages = [], themeDossiers = [], yearPla
         doc: p,
       };
     });
-  return [...planRows, ...classRows].filter((row) => row.status !== 'APPROVED');
+  return [...planRows, ...classRows].filter((row) => isWorkingCopy(row.doc));
 }
 
 export function earliestExtensionBefore(rows) {

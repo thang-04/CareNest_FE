@@ -30,7 +30,7 @@ import { ageGroupById } from '@/models/School';
 import { ALLERGENS, ALLERGY_GROUP_LABELS, RECORD_STATUS, RECORD_STATUS_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import { mealLabel, normScopeMeals } from '@/utils/menu-planning/nutritionSetup';
 import '@/styles/modules/menu-planning.css';
-import { Button, Checkbox, SelectField, TextField } from '@/components';
+import { Button, Checkbox, DecimalField, SelectField, TextField } from '@/components';
 
 const REMOVE = '__REMOVE__';
 const EMPTY = { name: '', baseMenuId: '', groupType: 'ALLERGY', restrictions: [], note: '', status: 'ACTIVE', replacements: [] };
@@ -285,16 +285,12 @@ export default function AllergyMenuFormPage() {
                               />
                             </td>
                             <td>
-                              <TextField
-                                type="number"
+                              <DecimalField
                                 className="input"
-                                min="0.1"
-                                max="3"
-                                step="0.1"
                                 disabled={!rep?.replacementDishId}
                                 value={rep?.portion ?? it.portion}
                                 aria-label={`Hệ số khẩu phần món thay ${dish?.name || ''}`}
-                                onChange={(e) => setRep(meal.session, it.dishId, value, e.target.value)}
+                                onChange={(v) => setRep(meal.session, it.dishId, value, v)}
                               />
                             </td>
                           </tr>

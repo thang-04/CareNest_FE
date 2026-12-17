@@ -8,6 +8,7 @@ import {
   Button,
   ConfirmationModal,
   DataTable,
+  DecimalField,
   EmptyState,
   ErrorState,
   FormField,
@@ -15,7 +16,6 @@ import {
   SearchSelect,
   SelectField,
   TextAreaField,
-  TextField,
 } from '@/components';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { dryStockApi } from '@/services/dryStockApi';
@@ -209,13 +209,10 @@ export default function StockDisposalFormPage({ kind = DISPOSAL_KIND.SUPPLIER_RE
         return (
           <div className="kb-qty-cell">
             <div className="kb-qty-row">
-              <TextField
-                type="number"
-                min="0"
-                step="any"
+              <DecimalField
                 className={`input kb-num ${errors[`lines.${i}.qty`] ? 'input--error' : ''}`}
                 value={line.qty}
-                onChange={(e) => setLine(i, { qty: e.target.value })}
+                onChange={(v) => setLine(i, { qty: v })}
                 aria-label={`Số lượng xuất dòng ${i + 1}`}
               />
               <span className="muted text-xs">{lotById[line.lotId]?.unit || ''}</span>

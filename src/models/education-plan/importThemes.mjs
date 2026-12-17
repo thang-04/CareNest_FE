@@ -117,7 +117,9 @@ const yearsOff = (iso, yearRange) => {
  */
 export function suggestThemeDates(theme, yearRange) {
   if (!theme.start && !theme.end) return null;
-  const next = themeDates(theme, yearsOff(theme.start || theme.end, yearRange));
+  const n = yearsOff(theme.start || theme.end, yearRange);
+  // BE:EDU-46 — chủ đề nhập từ file khác năm: chỉ dời năm, không tự căn thứ
+  const next = theme.fromFile && n ? { start: shiftYears(theme.start, n), end: shiftYears(theme.end, n) } : themeDates(theme, n);
   return next.start === (theme.start || '') && next.end === (theme.end || '') ? null : next;
 }
 

@@ -151,6 +151,7 @@ test('không mất màn nào: mỗi vai trò giữ đúng tập đường dẫn 
       '/children',
       '/children/health-checks',
       '/children/health-trends',
+      '/children/new-year-class',
       '/education/branches',
       '/education/curriculum-sources',
       '/education/day-plans',

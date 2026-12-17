@@ -48,7 +48,7 @@ User yêu cầu lấy mục tiêu năm học làm chuẩn, chỉ sửa local, kh
 
 13 ca Playwright trên mock riêng: 3 loại màn × 3 bề rộng, bàn phím, phân cấp nút và đổi tab–Ctrl+S–tải lại. Ca đại diện thất bại trước sửa; lượt cuối sau sửa selector đạt `13 passed (47.1s)`.
 
-- Chạy lại: `node node_modules/@playwright/test/cli.js test --config tests/e2e/ui/playwright.config.mjs`. Config tự chạy Vite mock ở 5191; test kiểm nhãn Tài khoản demo trước khi đăng nhập.
+- Từ 14/12/2026, module cần máy chủ thật. Chạy lại bằng `node node_modules/@playwright/test/cli.js test --config tests/e2e/playwright.editors.config.mjs` trên bản sao QA theo `tests/e2e/README.md`. Kết quả mock ở trên chỉ phản ánh lần kiểm tra cũ.
 - Cổng bắt buộc: `node scripts/verify.mjs` và `node scripts/check-ai-layer.mjs`; bằng chứng đầy đủ tại `verify.log` và output bàn giao.
 - Đã chụp đối chiếu ở 1440, 1024, 375px; không có page error trong 15 trạng thái năm/nhánh/chủ đề/tuần/ngày. Reviewer độc lập không phát hiện hồi quy quan trọng.
 

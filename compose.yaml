@@ -1,4 +1,4 @@
-# VPS: CI rsync source vào /data/thangnd/CAPSTONE/CareNest_FE rồi chạy deploy/remote-deploy.sh (build, up, tự rollback khi không trả 200).
+# VPS: CI rsync source vào /root/CAPSTONE/CareNest_FE rồi chạy deploy/remote-deploy.sh (build, up, tự rollback khi không trả 200).
 # Local (không dùng mạng host): `docker build -t carenest-web . && docker run --rm -p 3000:80 carenest-web` rồi mở http://localhost:3000.
 # Môi trường dev (nhánh dev): CI chạy với -p carenest-fe-dev và WEB_CONTAINER/WEB_IMAGE/WEB_LISTEN của dev (.github/workflows/deploy.yml).
 name: carenest-fe
@@ -19,7 +19,7 @@ services:
     container_name: ${WEB_CONTAINER:-carenest-web}
     restart: unless-stopped
     # VPS mất chain iptables của Docker (không tạo được network bridge) ⇒ chạy mạng host,
-    # nginx trong container chỉ nghe localhost; ra ngoài qua Caddy host (/data/thangnd/CAPSTONE/caddy/carenest-web.caddy)
+    # nginx trong container chỉ nghe localhost; ra ngoài qua Caddy host (/root/CAPSTONE/caddy/carenest-web.caddy)
     network_mode: host
     environment:
       NGINX_LISTEN: ${WEB_LISTEN:-127.0.0.1:18300}

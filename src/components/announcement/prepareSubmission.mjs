@@ -19,7 +19,8 @@ export async function prepareAnnouncementSubmission({ title, body, bodyHtml, tar
     preview,
     data: {
       title,
-      body: bodyHtml ? '' : body,
+      // BE chỉ đọc body (chữ thường) nên luôn gửi kèm; bodyHtml là phần định dạng gửi thêm.
+      body,
       ...(bodyHtml ? { bodyHtml } : {}),
       target,
       sendAt: instant?.toISOString() || null,

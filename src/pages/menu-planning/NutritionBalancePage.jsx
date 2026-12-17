@@ -35,7 +35,7 @@ import { validateMenu } from '@/utils/menu-planning/menuPlanningValidation';
 import { canEditWeeklyMenu, canReplaceWeeklyMenu } from '@/utils/menu-planning/menuPlanningPermissions';
 import { menuCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, ageGroupById } from '@/models/School';
 import { FOOD_ORIGIN_LABELS, WEEKDAY_LABELS, WEEKLY_STATUS, mondayOf, weekLabel } from '@/models/menu-planning/menuPlanningConstants';
 import { mealCodesOf, mealLabel, mealsOf, normScopeMeals } from '@/utils/menu-planning/nutritionSetup';
 import { isDemoModule } from '@/services/demoSource';
@@ -458,7 +458,7 @@ function LegacyNutritionBalance() {
                     </tfoot>
                   </table>
                 </div>
-                {reviewInvalid && <span className="field__error">Định lượng từ 0 đến 1000 g; ô sai không được tính.</span>}
+                {reviewInvalid && <span className="field__error">Định lượng lớn hơn 0 g, tối đa 1000 g; ô sai không được tính.</span>}
                 {!canSaveDish && reviewDirty && (
                   <p className="text-sm muted mt-8">
                     {catalogAccess.canManage

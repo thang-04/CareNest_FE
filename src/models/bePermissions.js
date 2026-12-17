@@ -35,3 +35,18 @@ export const PERMISSIONS = {
   // PHT mặc định có; HT thu hồi khi giao PHT phụ trách dinh dưỡng (EDU-108)
   EDU_ACADEMIC_DUTY: 'EDU_ACADEMIC_DUTY',
 };
+
+// Vai trò BE cấp mặc định cho các mã dùng ở route (BE:src/main/java/com/carenest/utils/enums/Permission.java).
+// Chỉ dùng cho đăng nhập demo (không có quyền BE) để route theo mã quyền không mở cho mọi vai trò.
+const LEADERS = ['PRINCIPAL', 'VICE_PRINCIPAL'];
+const CLASS_STAFF = ['TEACHER', 'TEAM_LEADER'];
+export const DEMO_DEFAULT_ROLES = {
+  [PERMISSIONS.ATTENDANCE_VIEW]: [...LEADERS, ...CLASS_STAFF],
+  [PERMISSIONS.ATTENDANCE_RECORD]: CLASS_STAFF,
+  [PERMISSIONS.DAILY_HEALTH_RECORD]: CLASS_STAFF,
+  [PERMISSIONS.PICKUP_RECORD]: CLASS_STAFF,
+  [PERMISSIONS.ATTENDANCE_UNLOCK]: LEADERS,
+  [PERMISSIONS.ASSESSMENT_VIEW]: [...LEADERS, ...CLASS_STAFF],
+  [PERMISSIONS.ASSESSMENT_RECORD]: CLASS_STAFF,
+  [PERMISSIONS.ASSESSMENT_UNLOCK]: LEADERS,
+};

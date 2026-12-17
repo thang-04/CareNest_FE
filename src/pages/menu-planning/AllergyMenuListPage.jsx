@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
 import { AllergenChips, RecordStatusBadge } from '@/components/menu-planning/MenuBadges';
 import { allergyMenuCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { sameAllergen } from '@/utils/menu-planning/menuCalculations';
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, ageGroupById } from '@/models/School';
 import { ALLERGENS, ALLERGY_GROUP_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';
 import { Button, SelectField } from '@/components';

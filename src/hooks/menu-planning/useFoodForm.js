@@ -4,7 +4,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useFood, useFoods } from '@/hooks/menu-planning/useMenuPlanning';
 import { saveFood } from '@/services/menu-planning/menuPlanningService';
 import { validateFood, hasErrors } from '@/utils/menu-planning/menuPlanningValidation';
-import { foodUnits, selectNewFoodBaseUnit, selectNewFoodPurchaseUnit } from '@/utils/menu-planning/foodUnits';
+import { foodUnits, selectEditFoodPurchaseUnit, selectNewFoodBaseUnit, selectNewFoodPurchaseUnit } from '@/utils/menu-planning/foodUnits';
 import { MICRONUTRIENTS } from '@/models/menu-planning/menuPlanningConstants';
 
 const EMPTY = {
@@ -86,7 +86,11 @@ export function useFoodForm(id, { onSaved } = {}) {
     // Xóa hẳn khóa: để `undefined` thì spread vào errors sẽ đè mất lỗi kiểm tra của ô
     setServerErrors(({ [k]: _drop, ...rest }) => rest);
   };
-  const setNut = (k, v) => setForm((f) => ({ ...f, nutrition: { ...f.nutrition, [k]: v } }));
+  const setNut = (k, v) => {
+    setForm((f) => ({ ...f, nutrition: { ...f.nutrition, [k]: v } }));
+    // Lỗi BE trả theo ô dinh dưỡng phải mất khi sửa ô, nếu không nút Lưu bị chặn mãi
+    setServerErrors(({ [k]: _drop, [`nutrition.${k}`]: _nested, ...rest }) => rest);
+  };
   const clearUnitErrors = () =>
     setServerErrors(
       ({
@@ -99,7 +103,9 @@ export function useFoodForm(id, { onSaved } = {}) {
       }) => rest,
     );
   const setPurchaseUnit = (value) => {
-    if (id) set('purchaseUnit', value);
+    // Đã có lô/phiếu nhập: giữ tỷ lệ đã lưu, chỉ đổi tên
+    if (id && locked) set('purchaseUnit', value);
+    else if (id) setForm((f) => selectEditFoodPurchaseUnit(f, value));
     else setForm((f) => selectNewFoodPurchaseUnit(f, value));
     clearUnitErrors();
   };

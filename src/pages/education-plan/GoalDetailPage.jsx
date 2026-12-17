@@ -8,7 +8,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, FileDown, Pencil, Trash2 } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
 import { useEducationPlan, useGoalDetails } from '@/hooks/education-plan/useEducationPlan';
-import { AGE_GROUPS, DOMAINS, EDU_ERROR_CODE, EDU_STATUS, SCHOOL_SCOPE } from '@/models/education-plan/educationPlanConstants';
+import {
+  AGE_GROUPS,
+  DOMAINS,
+  EDU_ERROR_CODE,
+  EDU_STATUS,
+  SCHOOL_SCOPE,
+  publishedDomainLabels,
+} from '@/models/education-plan/educationPlanConstants';
 import { durationRangeIssue, goalIdsToTicks, numberGoals, themeWithoutDates, toRows } from '@/models/education-plan/goalTable';
 import { branchScheduleIssue } from '@/models/education-plan/branchTemplateSchedule.mjs';
 import { GoalTable, ThemeEventTable } from '@/components/education-plan/GoalTables';
@@ -426,6 +433,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
         actions={<span className="muted text-xs nowrap">{Object.keys(numbers).length} mục tiêu</span>}
       >
         <GoalTable
+          domainLabels={publishedDomainLabels(g)}
           reviewItems={g.reviewItems}
           newItems={g.newItems}
           domains={domains}

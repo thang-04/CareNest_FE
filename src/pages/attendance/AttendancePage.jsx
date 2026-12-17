@@ -192,6 +192,14 @@ export default function AttendancePage() {
               Tiếp: Đánh giá hằng ngày <ArrowRight size={16} />
             </Link>
           </ClassDateBar>
+          {selectedClass?.historicalReadOnly && (
+            // Lớp từng dạy (dạy thay, năm trước): chỉ xem lại, nói rõ vì sao bị khóa và cần làm gì
+            <div className="alert alert--info" role="status">
+              Chỉ xem: đây là lớp bạn từng phụ trách
+              {selectedClass.lastReadableDate ? ` (đến ${formatDate(selectedClass.lastReadableDate)})` : ''}, không ghi điểm danh được.
+              {classes.every((c) => c.historicalReadOnly) ? ' Bạn chưa được phân công lớp hiện tại, nhờ Phó hiệu trưởng phân công.' : ''}
+            </div>
+          )}
           <ReceptionWorkbench
             key={`${user.id}:${classId}:${date}`}
             classId={classId}
@@ -843,8 +851,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                                     })),
                                     {
                                       value: 'ABSENT',
-                                      label:
-                                        leavePart(row) === LEAVE_PART.FULL_DAY && !row.leaveRequest?.noticeOnly ? 'Nghỉ có phép' : 'Vắng',
+                                      label: 'Vắng',
                                     },
                                   ]}
                                   onChange={(event) => {
@@ -858,13 +865,12 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                               ) : (
                                 <RadioGroup
                                   name={`attendance-${row.child.id}`}
-                                  value={entry.status === 'PRESENT' ? 'PRESENT' : 'ABSENT'}
+                                  value={entry.status ? (entry.status === 'PRESENT' ? 'PRESENT' : 'ABSENT') : ''}
                                   options={[
                                     { value: 'PRESENT', label: 'Có mặt', className: 'dd-seg__item dd-seg__item--present' },
                                     {
                                       value: 'ABSENT',
-                                      label:
-                                        leavePart(row) === LEAVE_PART.FULL_DAY && !row.leaveRequest?.noticeOnly ? 'Nghỉ có phép' : 'Vắng',
+                                      label: 'Vắng',
                                       className: 'dd-seg__item dd-seg__item--absent',
                                     },
                                   ]}

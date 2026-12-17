@@ -1,3 +1,4 @@
+import { DecimalField } from '@/components/form/DecimalField';
 import { DateInput, TimeInput } from '@/components/kitchen/inspection/InspectionInputs';
 import { AlertTriangle } from '@/components/ui/icons';
 import { INSPECTION_ACTIONS, MAX_CELL_TEXT } from '@/models/kitchen/inspectionConstants';
@@ -98,13 +99,13 @@ export function BodyCell({ tab, leaf, row, value, error, editable, failed, defau
   let field;
   if (col.type === 'time') field = <TimeInput {...common} onChange={set} />;
   else if (col.type === 'date') field = <DateInput {...common} defaultYear={defaultYear} onChange={set} />;
+  else if (col.type === 'number') field = <DecimalField {...common} onChange={set} />;
   else {
     field = (
       <input
         {...common}
-        type={col.type === 'number' ? 'number' : 'text'}
-        {...(col.type === 'number' ? {} : { maxLength: MAX_CELL_TEXT })}
-        {...(col.type === 'number' ? { min: 0, step: 'any' } : {})}
+        type="text"
+        maxLength={MAX_CELL_TEXT}
         {...(listId ? { list: listId } : {})}
         {...(needsAction ? { placeholder: 'Bắt buộc: ghi biện pháp xử lý' } : {})}
         onChange={(e) => set(e.target.value)}

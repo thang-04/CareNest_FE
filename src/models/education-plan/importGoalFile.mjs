@@ -115,6 +115,8 @@ export function prepareFileImport(form, preview, { allowedAgeGroupIds, yearRange
         ...t,
         id: `file-theme-${i}`,
         // Giữ ngày như file (Tiền 04/11); bảng chủ đề gợi ý dời ngày sau khi áp dụng
+        // ponytail: cờ chỉ sống trong phiên soạn; muốn giữ sau khi Lưu phải thêm trường ở API chủ đề
+        fromFile: true,
       }))
     : form.themes || [];
   const breaks = replace.breaks

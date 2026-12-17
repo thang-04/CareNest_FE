@@ -1,7 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PackagePlus, Plus, Trash2, X } from '@/components/ui/icons';
-import { Button, ConfirmationModal, DataTable, DateInput, FormField, SearchSelect, SelectField, TextField } from '@/components';
+import {
+  Button,
+  ConfirmationModal,
+  DataTable,
+  DateInput,
+  DecimalField,
+  FormField,
+  SearchSelect,
+  SelectField,
+  TextField,
+} from '@/components';
 import { ReceiptStatusBadge } from '@/components/kitchen/KitchenBadges';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { useToast } from '@/contexts/ToastContext';
@@ -141,13 +151,10 @@ export function DryIntakeCard({ dry, campusId, date, canWrite, onSaved }) {
         const i = form.lines.indexOf(line);
         return (
           <>
-            <TextField
-              type="number"
-              min="0"
-              step="any"
+            <DecimalField
               className={`input kb-num ${err(i, 'purchaseQty') ? 'input--error' : ''}`}
               value={line.purchaseQty}
-              onChange={(e) => setLine(i, 'purchaseQty', e.target.value)}
+              onChange={(v) => setLine(i, 'purchaseQty', v)}
               aria-label={`Số lượng dòng ${i + 1}`}
             />
             <span className="muted text-xs"> {foodById[String(line.foodId)]?.purchaseUnit || ''}</span>
@@ -200,13 +207,10 @@ export function DryIntakeCard({ dry, campusId, date, canWrite, onSaved }) {
         const i = form.lines.indexOf(line);
         return (
           <>
-            <TextField
-              type="number"
-              min="0"
-              step="any"
+            <DecimalField
               className={`input kb-num ${err(i, 'unitPrice') ? 'input--error' : ''}`}
               value={line.unitPrice}
-              onChange={(e) => setLine(i, 'unitPrice', e.target.value)}
+              onChange={(v) => setLine(i, 'unitPrice', v)}
               aria-label={`Đơn giá dòng ${i + 1}`}
             />
             {err(i, 'unitPrice') && <div className="field__error">{err(i, 'unitPrice')}</div>}

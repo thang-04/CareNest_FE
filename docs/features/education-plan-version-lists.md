@@ -25,3 +25,7 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 - `GET /education-plans/class-docs/summary?kind=semester|dossier&classIds=&currentOnly=&page=&size=` — mỗi dòng có
   `releases` (id, version, releasedAt, approvedBy), `superseded`, `everReleased`.
 - `GET /education-plans/class-docs/releases/{id}` — bản chụp lúc ban hành.
+
+## Mở hạn bản điều chỉnh quá hạn (EDU-112 mục 3, Tiền chốt 14/12/2026)
+
+Hiệu trưởng được mở hạn cho phiên bản điều chỉnh chưa ban hành đã quá hạn của cả bốn loại (năm học, tổ, kế hoạch giáo dục chủ đề theo học kỳ, kế hoạch giáo dục ngày theo chủ đề), kể cả Nháp/Trả lại hoặc Chờ duyệt có bản cũ đã ban hành. Bản cũ giữ nguyên hiệu lực. Không mở lại chính bản đã ban hành. Giữ điều kiện về nguồn tổ hiện hành, năm học, lý do và hạn mới theo EDU-109. Ở Kế hoạch quá hạn, dùng quyền canExtend của phiên bản đang soạn cho cả danh sách và trang chi tiết. Không suy ra quyền từ việc chuỗi đã từng ban hành.

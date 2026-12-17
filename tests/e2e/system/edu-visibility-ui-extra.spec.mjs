@@ -95,6 +95,7 @@ test('ST-003-11 bấm thông báo kế hoạch giáo dục ở trang Thông báo
   await page.getByText(edu.title).first().click();
   // Trang chi tiết thông báo có nút mở bản ghi liên quan
   await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).click(); // G94-288: nút mở nội dung liên quan đổi tên
-  await page.waitForURL((u) => u.pathname === edu.link, { timeout: 15_000 });
+  // Liên kết có thể kèm tham số (vd. ?review=1) ⇒ so cả đường dẫn và tham số
+  await page.waitForURL((u) => u.pathname + u.search === edu.link, { timeout: 15_000 });
   await expect(page.getByText(/Không tìm thấy|Đã có lỗi/)).toHaveCount(0);
 });

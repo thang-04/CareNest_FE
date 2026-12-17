@@ -34,7 +34,15 @@ export const AGE_GROUPS = [
   { id: 'ag-5', name: 'Mẫu giáo lớn (5–6 tuổi)', shortName: 'Mẫu giáo lớn', level: 'KINDERGARTEN', ageFromMonths: 60, ageToMonths: 72 },
 ];
 
-export const ageGroupById = (id) => AGE_GROUPS.find((g) => g.id === id) || null;
+// Nhóm nhà trẻ dưới 24 tháng (BE ag-0, ag-1): chỉ bán trú dùng khi HT bật nhóm ở Thiết lập dinh dưỡng;
+// hồ sơ trẻ, xếp lớp giữ 4 nhóm trên
+export const INFANT_AGE_GROUPS = [
+  { id: 'ag-0', name: 'Nhà trẻ (3–12 tháng)', shortName: 'Nhà trẻ 3–12 th', level: 'NURSERY', ageFromMonths: 3, ageToMonths: 13 },
+  { id: 'ag-1', name: 'Nhà trẻ (13–24 tháng)', shortName: 'Nhà trẻ 13–24 th', level: 'NURSERY', ageFromMonths: 13, ageToMonths: 25 },
+];
+export const ALL_AGE_GROUPS = [...INFANT_AGE_GROUPS, ...AGE_GROUPS];
+
+export const ageGroupById = (id) => ALL_AGE_GROUPS.find((g) => g.id === id) || null;
 export const isNurseryAgeGroup = (id) => ageGroupById(id)?.level === 'NURSERY';
 
 export const CHILD_STATUS = {

@@ -25,6 +25,9 @@ export const expiryStatus = (expiryDate, today) => {
   return { state: days <= EXPIRY_WARN_DAYS ? 'SOON' : 'OK', days };
 };
 
+/** Có lô bị lấy quá số tồn không; `taken` = { [lotId]: lượng đang nhập }. Chỉ nhắc khi nhập, BE kiểm lại lúc ghi xuất. */
+export const overLotStock = (lots, taken) => lots.some((lot) => Number(taken[lot.id]) > lot.qty);
+
 /** Lô nhập mới nhất lên đầu; trùng ngày nhập thì lô tạo sau (id lớn hơn) đứng trước. Chỉ là thứ tự hiển thị, không đổi quy tắc xuất kho. */
 const byNewestReceipt = (a, b) =>
   String(b.receivedDate || '').localeCompare(String(a.receivedDate || '')) || Number(b.id) - Number(a.id) || 0;

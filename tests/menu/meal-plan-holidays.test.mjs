@@ -57,3 +57,14 @@ test('applyHolidays không có gì đổi thì trả lại đúng bản nháp (k
   assert.equal(applyHolidays(base, {}), base);
   assert.equal(applyHolidays(null, { '2026-11-19': 'x' }), null);
 });
+
+test('hasUnsavedChanges: tuần nháp vừa nạp lại, ngày lễ tự nghỉ ⇒ không tính là chưa lưu', async () => {
+  const { hasUnsavedChanges } = await import('@/utils/menu-planning/mealPlanGrid');
+  const holidays = { '2026-11-20': 'Ngày Nhà giáo' };
+  // Bản đã lưu từ BE: ngày lễ không món nhưng off=false vì tuần chưa công bố
+  const saved = draft({ '2026-11-20': { off: false, items: [] } });
+  const shown = applyHolidays(saved, holidays);
+  assert.equal(hasUnsavedChanges(shown, saved, holidays), false);
+  const edited = { days: shown.days.map((d) => (d.date === '2026-11-16' ? { ...d, items: [] } : d)) };
+  assert.equal(hasUnsavedChanges(edited, saved, holidays), true);
+});

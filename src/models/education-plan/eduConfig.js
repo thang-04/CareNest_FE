@@ -148,6 +148,7 @@ export const withDefaults = (cfg) => {
     durationPolicy: cfg?.durationPolicy || { revision: 1, ...DEFAULT_DURATION },
     ...(cfg?.schoolYearCreationScopes ? { schoolYearCreationScopes: cfg.schoolYearCreationScopes } : {}),
     canConfigure: cfg?.canConfigure ?? false,
+    canRenameDomains: cfg?.canRenameDomains ?? true,
     ...(cfg?.yearCreationScopes ? { yearCreationScopes: cfg.yearCreationScopes } : {}),
     signers: { ...DEFAULT_EDU_CONFIG.signers, ...(cfg?.signers || {}) },
     // Cấu hình đã lưu trước khi có phần chung cả tuần: lấy extraLabel mặc định theo khóa dòng

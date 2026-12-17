@@ -31,6 +31,7 @@ export { PrintSignerFields } from './print/PrintSignerFields';
 export { PrintPaperFit } from './print/PrintPaperFit';
 export { FormField } from './form/FormField';
 export { TextField, TextAreaField, SelectField } from './form/Field';
+export { DecimalField } from './form/DecimalField';
 export { Checkbox } from './form/Checkbox';
 export { RadioGroup } from './ui/RadioGroup';
 export { Button } from './ui/Button';
