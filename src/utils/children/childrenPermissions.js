@@ -71,6 +71,11 @@ const managesChild = (child, user, task = 'update') => !!child && childCan(user,
 export const canEditChild = (child, user) => managesChild(child, user) && child.status !== CHILD_STATUS.LEFT;
 export const canWithdrawChild = (child, user) => managesChild(child, user, 'place') && child.status !== CHILD_STATUS.LEFT;
 export const canPlaceChild = canWithdrawChild;
+/**
+ * Hủy nhập học (user chốt 2026-12-18): trẻ "Sắp nhập học" (đăng ký năm sau) không vào học nữa ⇒ cùng quyền cho nghỉ học,
+ * được làm cả khi năm sắp diễn ra còn chỉ xem; BE cho nghỉ hôm nay, hủy đăng ký năm sau, giữ hồ sơ (CHD-04, CHD-11).
+ */
+export const canCancelAdmission = (child, user) => !!child?.plannedAdmission && !child.scheduledLeaveOn && canWithdrawChild(child, user);
 /** Màn Xếp lớp; từng trẻ theo canPlaceChild. */
 export const canOpenPlacement = (user) => isPrincipal(user) || isVicePrincipal(user);
 // Mở lại hồ sơ trẻ đã nghỉ học: quyền tiếp nhận (Thêm) ở điểm trường của trẻ — Hiệu trưởng hoặc PHT điểm trường đó
