@@ -27,8 +27,9 @@ const dash = (value) => value || <span className="muted">—</span>;
 export default function SupplierListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canManage = canEditSuppliers(user);
-  const { reason: viewOnlyReason } = usePageReadOnly();
+  const { readOnly: pageReadOnly, reason: viewOnlyReason } = usePageReadOnly();
+  // Màn chỉ xem (PHT chưa được giao mảng) thì không thêm/sửa dù có mã quyền
+  const canManage = canEditSuppliers(user) && !pageReadOnly;
   const [filters, setFilters, resetFilters, activeKeys] = useFilterParams(FILTER_DEFAULTS);
   const { keyword, status } = filters;
   const [page, setPage] = useState(1);

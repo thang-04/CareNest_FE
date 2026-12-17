@@ -30,7 +30,7 @@ import { validateMenu, hasErrors } from '@/utils/menu-planning/menuPlanningValid
 import { activeAgeGroups, mealCodesOf, mealsOf } from '@/utils/menu-planning/nutritionSetup';
 import { sampleMenuCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { todayInput } from '@/utils/format';
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, ageGroupById } from '@/models/School';
 import { AI_LABEL, DISH_TYPE_LABELS, RECORD_STATUS_LABELS, formatMoney } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';
 import { Button, SelectField, TextAreaField, TextField } from '@/components';

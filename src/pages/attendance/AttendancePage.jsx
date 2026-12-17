@@ -192,6 +192,14 @@ export default function AttendancePage() {
               Tiếp: Đánh giá hằng ngày <ArrowRight size={16} />
             </Link>
           </ClassDateBar>
+          {selectedClass?.historicalReadOnly && (
+            // Lớp từng dạy (dạy thay, năm trước): chỉ xem lại, nói rõ vì sao bị khóa và cần làm gì
+            <div className="alert alert--info" role="status">
+              Chỉ xem: đây là lớp bạn từng phụ trách
+              {selectedClass.lastReadableDate ? ` (đến ${formatDate(selectedClass.lastReadableDate)})` : ''}, không ghi điểm danh được.
+              {classes.every((c) => c.historicalReadOnly) ? ' Bạn chưa được phân công lớp hiện tại, nhờ Phó hiệu trưởng phân công.' : ''}
+            </div>
+          )}
           <ReceptionWorkbench
             key={`${user.id}:${classId}:${date}`}
             classId={classId}

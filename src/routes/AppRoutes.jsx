@@ -8,7 +8,7 @@ import { ProtectedRoute, GuestRoute } from './ProtectedRoute';
 import { AppSplash } from '@/components/ui/AppSplash';
 import { ROLES } from '@/models/User';
 import { PERMISSIONS } from '@/models/bePermissions';
-import { canOpenPermissionRoute } from '@/utils/bePermissions';
+import { canOpenClassWorkPage, canOpenPermissionRoute } from '@/utils/bePermissions';
 import HomePage from '@/pages/HomePage';
 import { legacyStatisticsTarget } from '@/utils/menu-planning/menuStatistics';
 import ComingSoonPage from '@/pages/ComingSoonPage';
@@ -241,6 +241,11 @@ const permit = (codes, page) => (
     {page}
   </RoleGuard>
 );
+const classPermit = (codes, page) => (
+  <RoleGuard allow={(user) => canOpenClassWorkPage(user, ...codes)} description={DENIED}>
+    {page}
+  </RoleGuard>
+);
 const EDU_VP_TL = [ROLES.VICE_PRINCIPAL, ROLES.TEAM_LEADER];
 const EDU_ALL = [ROLES.VICE_PRINCIPAL, ROLES.TEAM_LEADER, ROLES.TEACHER];
 // Hiệu trưởng: xem toàn bộ (SRS 4.4 – Lesson plan View: Full), không sửa/duyệt.
@@ -278,7 +283,8 @@ export function AppRoutes() {
         <Route element={<MainLayout />}>
           <Route index element={<HomePage />} />
           {false}
-          <Route path="education" element={<EducationPlanLayout />}>
+          {/* Chặn ngay ở khung: khung tải dữ liệu kế hoạch, vai trò ngoài EDU_VIEW (Admin, bếp) sẽ thấy lỗi 403 thay vì trang từ chối */}
+          <Route path="education" element={edu(EDU_VIEW, <EducationPlanLayout />)}>
             <Route index element={edu(EDU_VIEW, <EducationHomeRedirect />)} />
             <Route path="school" element={edu([ROLES.PRINCIPAL], <SchoolPlansPage />)} />
             <Route path="school-year-plans" element={edu([ROLES.PRINCIPAL, ...EDU_ALL], <GoalsEntry planLevel="SCHOOL_YEAR" />)} />
@@ -564,8 +570,8 @@ export function AppRoutes() {
             />
           </Route>
           <Route path="assessment">
-            <Route path="daily" element={permit([PERMISSIONS.ASSESSMENT_VIEW], <DailyAssessmentPage />)} />
-            <Route path="daily/skills" element={permit([PERMISSIONS.ASSESSMENT_RECORD], <DailyGoalAssessmentPage />)} />
+            <Route path="daily" element={classPermit([PERMISSIONS.ASSESSMENT_VIEW], <DailyAssessmentPage />)} />
+            <Route path="daily/skills" element={classPermit([PERMISSIONS.ASSESSMENT_RECORD], <DailyGoalAssessmentPage />)} />
             <Route path="day-unlocks" element={permit([PERMISSIONS.ASSESSMENT_UNLOCK], <AssessmentDayUnlockPage />)} />
             {/* Nhận xét tháng/học kỳ cá nhân đã bỏ; giữ link cũ về hồ sơ hoặc bảng học kỳ. */}
             <Route path="periodic/*" element={<Navigate to="/assessment/children" replace />} />
@@ -590,7 +596,7 @@ export function AppRoutes() {
           </Route>
           <Route path="attendance">
             <Route path="day-unlocks" element={permit([PERMISSIONS.ATTENDANCE_UNLOCK], <AttendanceDayUnlockPage />)} />
-            <Route index element={permit([PERMISSIONS.ATTENDANCE_RECORD, PERMISSIONS.DAILY_HEALTH_RECORD], <AttendancePage />)} />
+            <Route index element={classPermit([PERMISSIONS.ATTENDANCE_RECORD, PERMISSIONS.DAILY_HEALTH_RECORD], <AttendancePage />)} />
             <Route path="summary" element={permit([PERMISSIONS.ATTENDANCE_VIEW], <AttendanceSummaryPage />)} />
             {/* AUTH-20: BGH xem số suất mọi điểm trường; nút xác nhận theo MEAL_COUNT_CONFIRM và cờ BE từng bữa */}
             <Route path="meal-count" element={only(LEADERS, <MealCountPage />)} />

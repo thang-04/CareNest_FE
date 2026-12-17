@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, FileText, IdCard, MapPin, Pencil, Phone, RefreshCw, Trash2, Truck, UserRound } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,6 +10,7 @@ import { ContractStatusBadge, SupplierStatusBadge } from '@/components/kitchen/K
 import { SupplierReceiptsCard } from '@/components/kitchen/SupplierReceiptsCard';
 import { SupplierContractModal } from '@/components/kitchen/SupplierContractModal';
 import { SupplierEditModal } from '@/components/kitchen/SupplierEditModal';
+import { PageReadOnlyContext } from '@/contexts/PageReadOnlyContext';
 import { canEditSuppliers, deleteSupplier, saveSupplier, suppliersUseApi } from '@/services/kitchen/kitchenService';
 import { canManageStock } from '@/utils/kitchen/kitchenPermissions';
 import { supplierCrumbs } from '@/utils/kitchen/breadcrumbs';
@@ -31,7 +32,9 @@ export default function SupplierDetailPage() {
   const [editing, setEditing] = useState(false);
   const [contracting, setContracting] = useState(false);
   const [actionError, setActionError] = useState('');
-  const canManage = canEditSuppliers(user);
+  // Màn chỉ xem (PHT chưa được giao mảng): giữ dải thông báo của AreaGate, chỉ ẩn thao tác sửa
+  const pageReadOnly = !!useContext(PageReadOnlyContext)?.readOnly;
+  const canManage = canEditSuppliers(user) && !pageReadOnly;
   // Phiếu nhập chỉ PHT mở được (route nhập kho dành cho PHT)
   const canOpenReceipt = canManageStock(user);
 

@@ -1,4 +1,5 @@
 import { DEMO_DEFAULT_ROLES } from '@/models/bePermissions';
+import { ROLES } from '@/models/User';
 
 /**
  * Mã quyền BE (`/accounts/me` → user.bePermissions, ADR-0017) để ẩn/hiện menu, route; BE vẫn kiểm tra mọi thao tác.
@@ -13,6 +14,10 @@ export const canOpenPermissionRoute = (user, ...codes) =>
   (Array.isArray(user.bePermissions)
     ? hasBePermission(user, ...codes)
     : codes.some((code) => DEMO_DEFAULT_ROLES[code]?.includes(user.role)));
+
+/** Màn làm việc theo lớp (điểm danh, đánh giá hằng ngày): chỉ GV, tổ trưởng như menu; HT/PHT xem qua màn tổng hợp. */
+export const canOpenClassWorkPage = (user, ...codes) =>
+  [ROLES.TEACHER, ROLES.TEAM_LEADER].includes(user?.role) && canOpenPermissionRoute(user, ...codes);
 
 /** Quyền có phạm vi SCHOOL do HT cấp; thiếu trường này được hiểu là phạm vi campus để không mở rộng quyền ngoài ý muốn. */
 export const hasSchoolWideBePermission = (user, code) =>

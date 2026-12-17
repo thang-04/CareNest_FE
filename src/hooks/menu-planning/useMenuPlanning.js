@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
+import { PageReadOnlyContext } from '@/contexts/PageReadOnlyContext';
 import { byId } from '@/utils/menu-planning/menuCalculations';
 import { canManageMenuData } from '@/utils/menu-planning/menuPlanningPermissions';
 import { hasBePermission } from '@/utils/bePermissions';
@@ -76,21 +77,26 @@ export function useMenuAccess({ enabled = true } = {}) {
 /**
  * Quyền sửa danh mục thực phẩm, món. Danh mục dùng BE ⇒ theo mã quyền NUTRITION_MANAGE của /accounts/me;
  * `softDelete`: BE không xóa cứng, nút xóa thành chuyển Ngừng sử dụng.
+ * Màn đang ở chế độ chỉ xem (PHT chưa được giao mảng, AreaGate) thì không sửa dù có mã quyền.
  */
 export function useCatalogAccess() {
   const { user } = useAuth();
+  const pageReadOnly = !!useContext(PageReadOnlyContext)?.readOnly;
   const usesApi = catalogUsesApi();
   // Danh mục dùng BE thì quyền lấy từ /accounts/me ⇒ không gọi quyền thực đơn của bản demo
   const menu = useMenuAccess({ enabled: !usesApi });
-  if (!usesApi) return { ...menu, softDelete: false, canConfigureMeals: menu.canManage };
+  if (!usesApi) {
+    const canManage = menu.canManage && !pageReadOnly;
+    return { ...menu, canManage, softDelete: false, canConfigureMeals: canManage };
+  }
   // BE chưa có "hay dùng": dấu tim chỉ lưu ở trình duyệt, nên ai xem danh mục cũng đánh dấu riêng cho mình được
   return {
     loading: false,
     softDelete: true,
     personalFavorite: true,
-    canManage: hasBePermission(user, PERMISSIONS.NUTRITION_MANAGE),
+    canManage: !pageReadOnly && hasBePermission(user, PERMISSIONS.NUTRITION_MANAGE),
     // Bữa, chuẩn, giá theo nhóm tuổi: mã riêng của HT (NUT-17); PHT có NUTRITION_MANAGE vẫn chỉ xem
-    canConfigureMeals: hasBePermission(user, PERMISSIONS.MEAL_CONFIG_MANAGE),
+    canConfigureMeals: !pageReadOnly && hasBePermission(user, PERMISSIONS.MEAL_CONFIG_MANAGE),
   };
 }
 

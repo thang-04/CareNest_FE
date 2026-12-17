@@ -1267,7 +1267,7 @@ tr.sortable-item--moved > td {
   line-height: 1.45;
   color: var(--color-text);
 }
-/* Dòng trạng thái: Thành công / Thất bại · Mã 403 / Cảnh báo / Thông báo — màu theo loại */
+/* Dòng trạng thái: Thành công / Thất bại · Không có quyền / Cảnh báo / Thông báo — màu theo loại */
 .toast__status {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);

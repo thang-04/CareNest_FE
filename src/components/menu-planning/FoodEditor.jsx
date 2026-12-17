@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FormField } from '@/components/form/FormField';
 import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useActiveSuppliers } from '@/hooks/menu-planning/useMenuPlanning';
@@ -12,6 +13,7 @@ import {
   MICRONUTRIENT_GROUPS,
   MICRONUTRIENT_LABELS,
   MICRONUTRIENT_UNITS,
+  RECORD_STATUS,
   RECORD_STATUS_LABELS,
   defaultStorageOf,
 } from '@/models/menu-planning/menuPlanningConstants';
@@ -86,7 +88,11 @@ export function FoodEditor({ f }) {
     isNew,
     priceChanged,
     locked,
+    item,
   } = f;
+  const usedIn = item?.usedInDishes || [];
+  // Ngừng dùng thực phẩm đang có trong món: món cũ giữ nguyên nhưng không chọn lại được, phải báo trước khi lưu
+  const stopWhileUsed = !isNew && form.status === RECORD_STATUS.INACTIVE && item?.status !== RECORD_STATUS.INACTIVE && usedIn.length > 0;
   const [customUnit, setCustomUnit] = useState(false);
   const { items: suppliers } = useActiveSuppliers();
   const purchaseUnit = form.purchaseUnit || 'đơn vị tính';
@@ -137,6 +143,23 @@ export function FoodEditor({ f }) {
             />
           </FormField>
         </div>
+        {stopWhileUsed && (
+          <div className="alert alert--warning" role="alert">
+            Thực phẩm đang dùng trong {usedIn.length} món (
+            {usedIn
+              .slice(0, 3)
+              .map((d) => d.name)
+              .join(', ')}
+            {usedIn.length > 3 ? '…' : ''}). Ngừng sử dụng thì các món này giữ nguyên định lượng nhưng món mới không chọn được thực phẩm
+            này.
+          </div>
+        )}
+        {!isNew && item?.id && (
+          <p className="text-sm muted">
+            Dùng trong {usedIn.length} món · <Link to={`/menu/foods/${item.id}?tab=dishes`}>xem món dùng</Link> ·{' '}
+            <Link to={`/menu/foods/${item.id}?tab=history`}>xem lịch sử giá</Link>
+          </p>
+        )}
         <label className="checkbox">
           <Checkbox checked={!!form.favorite} onChange={(e) => set('favorite', e.target.checked)} />
           Hay dùng (lọc nhanh khi lập món)

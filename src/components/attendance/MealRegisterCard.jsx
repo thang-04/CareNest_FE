@@ -68,17 +68,20 @@ const partOf = (session) => (session === 'AFTERNOON' ? 'chiều' : 'sáng');
  * NUT-39: suất của bữa khác số trẻ có mặt đúng buổi đó (BE `sessionPresent`) ⇒ chip cam "Lệch n" kèm lý do thường gặp.
  * Chỉ để soát, không đổi số suất.
  */
-function PresenceGap({ servings, sessionPresent, session }) {
+function PresenceGap({ servings, sessionPresent, session, confirmed }) {
   if (sessionPresent == null || servings === sessionPresent) return null;
   const gap = servings - sessionPresent;
-  const reason =
-    gap > 0
+  // Sổ đã xác nhận giữ số suất đã chốt; điểm danh sửa sau đó chỉ hiện để soát, không tự đổi suất
+  const reason = confirmed
+    ? `Đã xác nhận ${servings} suất, điểm danh hiện có ${sessionPresent} trẻ có mặt buổi ${partOf(session)} (sửa sau khi xác nhận). Số suất đã chốt không đổi; cần thì báo bếp điều chỉnh.`
+    : gap > 0
       ? `Suất nhiều hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: trẻ nghỉ nửa buổi vẫn giữ bữa theo công tắc ăn hoặc chưa đến lớp.`
       : `Suất ít hơn ${sessionPresent} trẻ có mặt buổi ${partOf(session)}: có trẻ tắt bữa này hoặc nghỉ nửa buổi.`;
   return (
     <Tooltip content={reason}>
       <span className="dd-gap" tabIndex={0}>
-        <AlertTriangle size={12} aria-hidden="true" /> Lệch {gap > 0 ? `+${gap}` : gap}
+        <AlertTriangle size={12} aria-hidden="true" />{' '}
+        {confirmed ? `Điểm danh nay ${sessionPresent}` : `Lệch ${gap > 0 ? `+${gap}` : gap} so với có mặt`}
       </span>
     </Tooltip>
   );
@@ -132,7 +135,12 @@ function MealPanel({ count, md, onReturn, pastUnconfirmed }) {
                 <td className={`num ${l.missing ? 'text-danger' : 'muted'}`}>{l.missing || '—'}</td>
                 <td className="num fw-600">
                   {l.normal + l.substitute}{' '}
-                  <PresenceGap servings={l.normal + l.substitute} sessionPresent={l.sessionPresent} session={count.session} />
+                  <PresenceGap
+                    servings={l.normal + l.substitute}
+                    sessionPresent={l.sessionPresent}
+                    session={count.session}
+                    confirmed={count.status === MEAL_COUNT_STATUS.CONFIRMED}
+                  />
                 </td>
                 {actions && (
                   <td className="cell--actions">
@@ -294,6 +302,7 @@ export function MealRegisterCard({ counts, campusName, user, md, onConfirm, read
                               servings={l.meals[sKey].normal + l.meals[sKey].substitute}
                               sessionPresent={l.meals[sKey].sessionPresent}
                               session={sKey}
+                              confirmed={counts.find((c) => c.session === sKey)?.status === MEAL_COUNT_STATUS.CONFIRMED}
                             />
                           </>
                         ) : (

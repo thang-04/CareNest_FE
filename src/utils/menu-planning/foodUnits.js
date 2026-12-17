@@ -48,6 +48,16 @@ export const fixedPurchaseUnit = (purchaseUnit) => {
   return known ? { unit: known[0], size: known[1] } : null;
 };
 
+const PACKAGE_SIZE = /(\d+(?:[.,]\d+)?)\s*(kg|g|lít|lit|l|ml)(?![\p{L}])/iu;
+/** Bao gói ghi sẵn dung lượng trong tên ("hộp 100 g", "gói 0,5 kg", "chai 1 lít") ⇒ { unit: g|ml, size } quy về g/ml. */
+export const packageSizeOf = (purchaseUnit) => {
+  const m = PACKAGE_SIZE.exec(String(purchaseUnit || ''));
+  if (!m) return null;
+  const known = KNOWN_STOCK_UNITS.get(m[2].toLowerCase());
+  const size = r3(Number(m[1].replace(',', '.')) * known[1]);
+  return size > 0 ? { unit: known[0], size } : null;
+};
+
 /** Form tạo mới: đổi đơn vị chuẩn thì đồng bộ toàn bộ tỷ lệ; đổi sang bao gói thì yêu cầu nhập lại dung lượng. */
 export const selectNewFoodPurchaseUnit = (food, purchaseUnit) => {
   if (purchaseUnit === food.purchaseUnit) return food;
@@ -62,7 +72,27 @@ export const selectNewFoodPurchaseUnit = (food, purchaseUnit) => {
       stockUnitSize: fixed.size,
       purchaseToStock: 1,
     };
+  const pack = packageSizeOf(purchaseUnit);
+  if (pack) return { ...food, purchaseUnit, ...packageRatios(food, pack) };
   return { ...food, purchaseUnit, purchaseUnitSize: '', purchaseToStock: '' };
+};
+
+/** Tỷ lệ suy ra từ dung lượng ghi trong tên bao gói: đơn vị kho giữ kg/lít (1000 g/ml) như khi chọn bao gói. */
+const packageRatios = (food, pack) => {
+  const stockUnitSize = 1000;
+  return {
+    unit: pack.unit,
+    stockUnit: pack.unit === 'ml' ? 'lít' : 'kg',
+    stockUnitSize,
+    purchaseUnitSize: pack.size,
+    purchaseToStock: r3(pack.size / stockUnitSize),
+  };
+};
+
+/** Sửa thực phẩm chưa có lô: đổi sang bao gói ghi sẵn dung lượng thì cập nhật quy đổi theo tên mới. */
+export const selectEditFoodPurchaseUnit = (food, purchaseUnit) => {
+  const pack = packageSizeOf(purchaseUnit);
+  return pack ? { ...food, purchaseUnit, ...packageRatios(food, pack) } : { ...food, purchaseUnit };
 };
 
 /** Bao gói đổi từ khối lượng sang thể tích (hoặc ngược lại) phải nhập lại dung lượng, không tự đổi g ↔ ml. */

@@ -163,12 +163,31 @@ const FIELD_INVALID = 'Giá trị không hợp lệ';
 // Tên field của DTO BE khác tên field form FE
 const FIELD_ALIAS = { schoolYearId: 'schoolYear', roomId: 'locationId' };
 
+// Câu mặc định của Bean Validation (BE) ⇒ nói rõ ô thiếu hay sai gì thay vì "Giá trị không hợp lệ"
+const VALIDATION_MESSAGES = [
+  [/must not be (null|blank|empty)/i, () => 'Bắt buộc nhập.'],
+  [/must be greater than or equal to (\S+)/i, (m) => `Nhập số từ ${m[1]} trở lên.`],
+  [/must be greater than (\S+)/i, (m) => `Nhập số lớn hơn ${m[1]}.`],
+  [/must be less than or equal to (\S+)/i, (m) => `Nhập số không quá ${m[1]}.`],
+  [/must be less than (\S+)/i, (m) => `Nhập số nhỏ hơn ${m[1]}.`],
+  [/size must be between \d+ and (\d+)/i, (m) => `Tối đa ${m[1]} ký tự.`],
+];
+export const fieldMessage = (raw) => {
+  // BE đã viết câu tiếng Việt cho ràng buộc (message=...) thì dùng nguyên câu đó
+  if (/[\u00C0-\u1EF9]/.test(raw || '')) return raw;
+  for (const [re, text] of VALIDATION_MESSAGES) {
+    const m = re.exec(raw || '');
+    if (m) return text(m);
+  }
+  return FIELD_INVALID;
+};
+
 /** { message, details } tiếng Việt cho lỗi BE; null nếu không nhận ra. */
 export const translateBeError = (desc, data) => {
   if (Array.isArray(data) && data.length) {
     return {
       message: 'Dữ liệu chưa hợp lệ, xem các ô báo đỏ',
-      details: Object.fromEntries(data.map((e) => [FIELD_ALIAS[e.field] || e.field, FIELD_INVALID])),
+      details: Object.fromEntries(data.map((e) => [FIELD_ALIAS[e.field] || e.field, fieldMessage(e.message)])),
     };
   }
   for (const [re, field, text] of RULES) {

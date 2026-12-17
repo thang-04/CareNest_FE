@@ -86,9 +86,9 @@ export const validateDish = (form, others = [], { requireGroups = null } = {}) =
     if (r.portions) {
       // Ô trống = nhóm tuổi chưa có định lượng (cảnh báo, không chặn lưu); ô đã nhập phải hợp lệ
       const filled = Object.entries(r.portions).filter(([ag, v]) => (!selectedGroups || selectedGroups.has(ag)) && v !== '' && v != null);
-      filled.forEach(([ag, v]) => badQty(v) && (e[`ing_${i}_${ag}`] = 'Từ 0 đến 1000.'));
+      filled.forEach(([ag, v]) => badQty(v) && (e[`ing_${i}_${ag}`] = 'Lớn hơn 0, tối đa 1000.'));
       if (!filled.length && !e[`ing_${i}`]) e[`ing_${i}`] = 'Nhập định lượng cho ít nhất một nhóm tuổi.';
-    } else if (r.foodId && badQty(r.quantity)) e[`ing_${i}`] = 'Định lượng từ 0 đến 1000.';
+    } else if (r.foodId && badQty(r.quantity)) e[`ing_${i}`] = 'Định lượng phải lớn hơn 0 g, tối đa 1000 g.';
   });
   if (requireGroups && rows.length) {
     const missing = missingPortionGroups(

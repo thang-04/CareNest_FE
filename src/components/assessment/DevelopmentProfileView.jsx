@@ -28,7 +28,7 @@ const SCOPES = [
  * Shared body of #53 Child Development Profile (teacher) and #54 Child Development Progress (Principal / VP).
  * Read-only: built from source records (GBR-DEV-01); only confirmed evaluations and approved rewards are shown.
  */
-export function DevelopmentProfileView({ childId, mode, evaluationLink }) {
+export function DevelopmentProfileView({ childId, mode, evaluationLink, linkDays = false }) {
   const { schoolYear, schoolYears } = useSchoolYear();
   const year = schoolYears.find((y) => String(y.id) === String(schoolYear));
   const [scope, setScope] = useState('YEAR');
@@ -271,7 +271,7 @@ export function DevelopmentProfileView({ childId, mode, evaluationLink }) {
                     days={paginate([...days].reverse(), page, PAGE)}
                     mealSessions={d.mealSessions}
                     classId={d.cls?.id}
-                    linkDays={mode === 'profile'}
+                    linkDays={mode === 'profile' && linkDays}
                   />
                 </div>
                 {days.length > PAGE && <Pagination page={page} total={days.length} pageSize={PAGE} onChange={setPage} unit="ngày" />}
