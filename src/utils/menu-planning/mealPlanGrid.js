@@ -69,6 +69,9 @@ export const dayItemChanges = (beforeItems = [], afterItems = []) => {
 /** Có thay đổi chưa lưu so với bản đã lưu (so nội dung sẽ gửi, bỏ qua món của ngày nghỉ). */
 export const isDirty = (draft, saved) => JSON.stringify(toPlanRequest(draft)) !== JSON.stringify(toPlanRequest(saved));
 
+/** Như isDirty nhưng bản đã lưu cũng áp ngày lễ: bản nháp tự nghỉ ngày lễ thì không tính là thay đổi chưa lưu. */
+export const hasUnsavedChanges = (draft, saved, holidays) => isDirty(draft, applyHolidays(saved, holidays));
+
 /**
  * Bố cục bảng tuần như sổ thực đơn: mỗi bữa một dải tiêu đề; bữa trưa tách hàng theo loại món (Cơm, Món mặn, Canh, Món rau,
  * Tráng miệng; món loại khác vào hàng "Món khác"), bữa khác một hàng "Món". keepEmpty=false (chỉ xem): ẩn loại món cả tuần

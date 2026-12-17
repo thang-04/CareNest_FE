@@ -42,6 +42,7 @@ import {
   dayBlockItems,
   draftFromPlan,
   holidayNames,
+  hasUnsavedChanges,
   isDirty,
   planBlocks,
   resolveWeekStart,
@@ -108,7 +109,8 @@ export default function WeeklyPlanPage() {
   const block = blocks.includes(blockKey) ? blockKey : blocks[0];
   const editable = !!plan?.canEdit && plan.status !== MEAL_PLAN_STATUS.PUBLISHED;
   const { reason: viewOnlyReason } = usePageReadOnly();
-  const dirty = !!draft && !!saved && isDirty(draft, saved);
+  // Bản nháp tự nghỉ ngày lễ (effect dưới) ⇒ so với bản đã lưu cũng áp ngày lễ, nếu không tuần có lễ luôn bị coi là chưa lưu
+  const dirty = !!draft && !!saved && (editable ? hasUnsavedChanges(draft, saved, holidayMap) : isDirty(draft, saved));
   // Bản nháp sửa được ⇒ ngày lễ tự thành ngày nghỉ (chạy sau effect nạp lại bản nháp ở trên, kể cả khi ngày nghỉ về muộn)
   useEffect(() => {
     if (editable) setDraft((d) => applyHolidays(d, holidayMap));
