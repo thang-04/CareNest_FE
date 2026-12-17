@@ -26,7 +26,7 @@ import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilter
 import { AllergyMenuChanges } from '@/components/kitchen/AllergyMenuChanges';
 import { useKitchenCampus, useKitchenDay, usePublishedMenu } from '@/hooks/kitchen/useKitchen';
 import { ISSUE_STATUS, KITCHEN_DAY_TIMES, MEAL_SESSION_LABELS, MENU_TYPE, isIssuePosted } from '@/models/kitchen/kitchenConstants';
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, ageGroupById } from '@/models/School';
 import { KITCHEN_ROUTE_ROLES, isKitchenStaff, isVicePrincipal } from '@/utils/kitchen/kitchenPermissions';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';

@@ -267,7 +267,10 @@ export const educationPlanApi = {
     }
     if (q?.trim()) params.q = q.trim();
     const result = await axiosClient.get(GOALS, { params, timeout: LIST_TIMEOUT });
-    return { ...result, items: result.items.map((p) => ({ ...toUiGoal(p, refs), summary: true, goalCount: p.goalCount ?? 0 })) };
+    return {
+      ...result,
+      items: result.items.map((p) => ({ ...toUiGoal(p, refs), summary: true, goalCount: p.goalCount ?? 0, themeCount: p.themeCount ?? 0 })),
+    };
   },
   getGoalStats: async (_actor, { planLevel, schoolYearId } = {}) => {
     const refs = buildRefs(await loadConfig());

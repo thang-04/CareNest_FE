@@ -3,7 +3,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { AllergenChips } from '@/components/menu-planning/MenuBadges';
 import { useDish } from '@/hooks/menu-planning/useMenuPlanning';
-import { AGE_GROUPS } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS } from '@/models/School';
 import { DISH_TYPE_LABELS } from '@/models/menu-planning/menuPlanningConstants';
 import { Button } from '@/components';
 
