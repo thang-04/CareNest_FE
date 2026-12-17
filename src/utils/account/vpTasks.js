@@ -158,6 +158,18 @@ export const vpPresetsOf = (items = [], draft = vpDraftOf(items)) => {
 };
 
 /**
+ * Mảng phụ trách suy từ mã quyền hiệu lực của PHT (tài khoản PHT, `/accounts/me`). Dựng lại bộ việc như màn Phân công PHT
+ * rồi dùng chính {@link vpPresetsOf}, để hai màn luôn cùng một quy tắc đủ bộ: có lẻ vài mã chưa phải là được giao.
+ */
+export const vpPresetKeysOfCodes = (codes = []) => {
+  const granted = new Set(codes);
+  const items = VP_TASK_AREAS.flatMap((area) => area.tasks.map((task) => ({ code: task.code, on: granted.has(task.code) })));
+  return vpPresetsOf(items)
+    .filter((preset) => preset.applied)
+    .map((preset) => preset.key);
+};
+
+/**
  * Dựng danh sách ngoại lệ gửi PUT (thay toàn bộ nên phải đủ mọi mã). Trùng mặc định thì không lưu, trừ khi chọn cả trường:
  * ô ma trận chỉ có nghĩa điểm trường, muốn cả trường phải có GRANT phạm vi SCHOOL (ADR-0023).
  */

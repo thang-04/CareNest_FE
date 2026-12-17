@@ -49,3 +49,40 @@ test('PHT chuyên môn (mặc định) ⇒ không có ngoại lệ cho EDU_ACADE
   const back = applyVpPreset(vpDraftOf(nutrition), 'academic', nutrition);
   assert.deepEqual(vpOverridesFromDraft(nutrition, back), []);
 });
+
+const { accountDutyTags } = await import('@/utils/account/accountPermissions');
+const { ROLES } = await import('@/models/User');
+
+// Mã quyền hiệu lực BE trả ở /accounts/me: PHT mặc định có suất, kho, kiểm thực, hồ sơ trẻ ở cơ sở mình và EDU_ACADEMIC_DUTY
+const VP_DEFAULT = [
+  'MEAL_COUNT_CONFIRM',
+  'STOCK_MANAGE',
+  'FOOD_SAFETY_APPROVE',
+  'CHILD_ENROLL',
+  'CHILD_PROFILE_EDIT',
+  'CHILD_PLACEMENT',
+  'PARENT_ACCOUNT_MANAGE',
+  'EDU_ACADEMIC_DUTY',
+];
+const dutyKeys = (codes) => accountDutyTags({ role: ROLES.VICE_PRINCIPAL, bePermissions: codes }).map((tag) => tag.key);
+
+test('Tài khoản PHT hiện mảng phụ trách theo cùng quy tắc đủ bộ của màn Phân công PHT', () => {
+  // Chưa giao: có lẻ NUTRITION_MANAGE, MENU_MANAGE và EDU_ACADEMIC_DUTY mặc định vẫn là chưa giao, như màn Hiệu trưởng
+  assert.deepEqual(dutyKeys(VP_DEFAULT), []);
+  assert.deepEqual(dutyKeys([...VP_DEFAULT, 'NUTRITION_MANAGE', 'MENU_MANAGE']), []);
+  // Dinh dưỡng: đủ 5 việc bán trú và đã thu hồi chuyên môn
+  const nutrition = [...VP_DEFAULT.filter((code) => code !== 'EDU_ACADEMIC_DUTY'), 'NUTRITION_MANAGE', 'MENU_MANAGE'];
+  assert.deepEqual(dutyKeys(nutrition), ['nutrition']);
+  // Chuyên môn: đủ hồ sơ trẻ, phụ trách chuyên môn và cấu hình kế hoạch giáo dục
+  assert.deepEqual(dutyKeys([...VP_DEFAULT, 'EDU_PLAN_CONFIG']), ['academic']);
+});
+
+test('Nhãn ở tài khoản PHT khớp nhãn màn Hiệu trưởng suy từ cùng bộ việc', () => {
+  const codes = [...VP_DEFAULT, 'EDU_PLAN_CONFIG'];
+  const sameItems = VP_TASK_AREAS.flatMap((area) => area.tasks.map((task) => ({ code: task.code, on: codes.includes(task.code) })));
+  const principalView = vpPresetsOf(sameItems)
+    .filter((preset) => preset.applied)
+    .map((preset) => preset.key);
+  assert.deepEqual(dutyKeys(codes), principalView);
+  assert.deepEqual(accountDutyTags({ role: ROLES.TEACHER, bePermissions: codes }), []);
+});

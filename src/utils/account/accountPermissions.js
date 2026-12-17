@@ -1,7 +1,9 @@
 import { ROLES } from '@/models/User';
 import { EDITABLE_PROFILE_FIELDS } from '@/models/account/accountConstants';
 import { PERMISSIONS } from '@/models/account/permissionConstants';
+import { VP_TASK_PRESETS } from '@/models/account/vpTaskAreas';
 import { hasBePermission } from '@/utils/bePermissions';
+import { vpPresetKeysOfCodes } from '@/utils/account/vpTasks';
 
 /* SRS 4.4 Permission Matrix: "Own profile & password – View / Change" is Full for every web role; nobody sees another user's. */
 const ACCOUNT_ROLES = Object.values(ROLES);
@@ -21,22 +23,16 @@ export { hasBePermission };
 export const canManageParentAccounts = (user) =>
   [ROLES.PRINCIPAL, ROLES.VICE_PRINCIPAL].includes(user?.role) && hasBePermission(user, PERMISSIONS.PARENT_ACCOUNT_MANAGE);
 
-const DUTY_RULES = [
-  // AUTH-20: PHT dinh dưỡng là người được HT cấp sửa danh mục bán trú
-  { key: 'nutrition', label: 'Phụ trách dinh dưỡng', short: 'Dinh dưỡng', codes: [PERMISSIONS.NUTRITION_MANAGE] },
-  // EDU-108: BE trả EDU_ACADEMIC_DUTY cho PHT trừ khi HT thu hồi (giao dinh dưỡng)
-  { key: 'academic', label: 'Phụ trách chuyên môn', short: 'Chuyên môn', codes: [PERMISSIONS.EDU_ACADEMIC_DUTY] },
-];
+// Tên ngắn cho chỗ hẹp (sidebar); tên đủ lấy từ nhãn giao nhanh của màn Phân công PHT
+const DUTY_SHORT = { nutrition: 'Dinh dưỡng', academic: 'Chuyên môn' };
 
 /**
- * Mảng phụ trách của PHT, suy từ `bePermissions` BE trả; mock không có dữ liệu này ⇒ không hiện.
- * Dùng chung cho hồ sơ tài khoản và hộp tài khoản ở sidebar.
+ * Mảng phụ trách của PHT, suy từ `bePermissions` BE trả theo cùng quy tắc đủ bộ của màn Phân công PHT (vpPresetsOf):
+ * BE tự bật EDU_ACADEMIC_DUTY cho mọi PHT (EDU-108), nên xét từng mã lẻ sẽ hiện mảng Hiệu trưởng chưa giao.
+ * Mock không có dữ liệu này ⇒ không hiện. Dùng chung cho hồ sơ tài khoản, hộp tài khoản ở sidebar và thứ tự menu.
  */
-export const accountDutyTags = (user) =>
-  user?.role === ROLES.VICE_PRINCIPAL && Array.isArray(user.bePermissions)
-    ? DUTY_RULES.filter((rule) => rule.codes.some((code) => user.bePermissions.includes(code))).map(({ key, label, short }) => ({
-        key,
-        label,
-        short,
-      }))
-    : [];
+export const accountDutyTags = (user) => {
+  if (user?.role !== ROLES.VICE_PRINCIPAL || !Array.isArray(user.bePermissions)) return [];
+  const keys = vpPresetKeysOfCodes(user.bePermissions);
+  return VP_TASK_PRESETS.filter((preset) => keys.includes(preset.key)).map(({ key, label }) => ({ key, label, short: DUTY_SHORT[key] }));
+};

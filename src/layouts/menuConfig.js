@@ -515,7 +515,7 @@ const boardingSection = () =>
     group('catalog', ['nutritionSetup', 'foods', 'dishes', 'suppliers']),
   ]);
 
-// PHT phụ trách bán trú (AUTH-20: có NUTRITION_MANAGE, không có EDU_ACADEMIC_DUTY — EDU-108) thấy khu Bán trú trước Chuyên môn.
+// PHT phụ trách dinh dưỡng (được giao đủ bộ ở màn Phân công PHT, AUTH-20 + EDU-108) thấy khu Bán trú trước Chuyên môn.
 // Bản mock chưa có bePermissions: PHT giữ dịch vụ bán trú chung (mảng Thực đơn được sửa) là PHT bán trú.
 const isBoardingVp = (user) => {
   if (!user) return false;
