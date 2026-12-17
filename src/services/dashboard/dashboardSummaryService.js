@@ -69,6 +69,8 @@ export function buildDashboardToday({ date, now, today, lastWeek, health, cutoff
         size: c.size,
         present: c.present,
         taken: recorded > 0,
+        // Còn trẻ chưa ghi (kể cả lớp mới ghi một phần) ⇒ chưa xong, cùng cách Sổ suất ăn báo "chưa hoàn thành"
+        complete: recorded >= c.size,
         rate: rateOf(c.present, c.size),
       };
     })
@@ -76,12 +78,12 @@ export function buildDashboardToday({ date, now, today, lastWeek, health, cutoff
     .sort((a, b) => Number(a.taken) - Number(b.taken) || (a.rate ?? 0) - (b.rate ?? 0) || a.className.localeCompare(b.className, 'vi'));
 
   const attention = [];
-  const notTaken = classes.filter((c) => !c.taken && c.size > 0);
+  const notTaken = classes.filter((c) => !c.complete && c.size > 0);
   const pastCutoff = cutoff && date === now.date && now.time >= cutoff;
   // Có cut-off: chỉ báo sau giờ chốt. Chưa cấu hình cut-off: báo "chưa điểm danh", không ghi "quá giờ".
   if (notTaken.length && (!cutoff || pastCutoff)) {
     const head =
-      notTaken.length === 1 ? `Lớp ${shortClassName(notTaken[0].className)} chưa điểm danh` : `${notTaken.length} lớp chưa điểm danh`;
+      notTaken.length === 1 ? `Lớp ${shortClassName(notTaken[0].className)} chưa điểm danh đủ` : `${notTaken.length} lớp chưa điểm danh đủ`;
     attention.push({
       key: 'not-taken',
       tone: 'orange',
