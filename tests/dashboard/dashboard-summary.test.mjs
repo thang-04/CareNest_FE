@@ -159,3 +159,10 @@ test('lớp mới ghi một phần vẫn tính là chưa điểm danh đủ, kh�
   const item = build({ today: partial }).attention.find((a) => a.key === 'not-taken');
   assert.equal(item.title, 'Lớp Lá 1 chưa điểm danh đủ, đã quá 08:30');
 });
+
+test('thẻ điểm trường chỉ tính lớp đã điểm danh đủ (khớp mục "chưa điểm danh đủ")', () => {
+  const partial = { classes: [cls('a', 'Lá 1', 'c1', 30, 0, 0, 2), cls('b', 'Lá 2', 'c1', 20, 20)] };
+  const campus = build({ today: partial }).campuses.find((c) => c.campusId === 'c1');
+  assert.equal(campus.classes, 2);
+  assert.equal(campus.taken, 1);
+});

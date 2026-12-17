@@ -150,7 +150,8 @@ export function buildDashboardToday({ date, now, today, lastWeek, health, cutoff
       present: rows.reduce((t, c) => t + c.present, 0),
       total: rows.reduce((t, c) => t + c.size, 0),
       classes: rows.length,
-      taken: rows.filter((c) => c.taken).length,
+      // Lớp điểm danh đủ (không còn trẻ chưa ghi), cùng cách mục "chưa điểm danh đủ" và Sổ suất ăn
+      taken: rows.filter((c) => c.complete).length,
     };
   });
   return {
