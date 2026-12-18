@@ -21,7 +21,7 @@ import { branchScheduleIssue } from '@/models/education-plan/branchTemplateSched
 import { GoalTable, ThemeEventTable } from '@/components/education-plan/GoalTables';
 import { yearPlanFile } from '@/utils/education-plan/yearPlanDoc';
 import { Card, fmtDate, FoldAllButton, Modal, Notice, PageHead } from '@/components/education-plan/eduUi';
-import { DeadlineBadge, ExtendDeadlineAction } from '@/components/education-plan/DeadlineWidgets';
+import { DeadlineBadge, ExtendDeadlineAction, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LoadingState, Spinner } from '@/components/ui/States';
@@ -72,6 +72,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     staff,
     refreshGoal,
     unlockGoal,
+    requestExtension,
     eduConfig,
     yearOption,
   } = useEducationPlan();
@@ -291,6 +292,12 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
             )}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+            {g.timeLock?.canRequestExtension && (
+              <RequestExtensionAction
+                title={`Đề nghị mở hạn: ${g.title}`}
+                onRequest={(note, onError) => requestExtension({ id: g.id }, note, { onError })}
+              />
+            )}
             {overdueView && (
               <ExtendDeadlineAction
                 key={JSON.stringify([user.id, schoolYearId, g.id])}

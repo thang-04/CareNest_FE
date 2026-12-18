@@ -37,7 +37,7 @@ import { useDocVersion } from '@/hooks/education-plan/useDocVersion';
 import { addedGoalIds, checkFlag, danglingRows, dropReference, versionOf } from '@/models/education-plan/planVersions.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
-import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { Button } from '@/components';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
@@ -56,7 +56,8 @@ function ThemePlanInner() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
   const coverageTab = query.get('tab') === 'coverage';
-  const { user, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } = useEducationPlan();
+  const { user, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, requestExtension, toast, staff } =
+    useEducationPlan();
   const [preview, setPreview] = useState(null);
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -292,6 +293,14 @@ function ThemePlanInner() {
               <>
                 <EduStatusBadge status={semester.status} doc={semester} />
                 <DeadlineBadge doc={semester} />
+                {semester.canRequestExtension && (
+                  <RequestExtensionAction
+                    title={`Đề nghị mở hạn: Học kỳ ${semester.semesterNo}`}
+                    onRequest={(note, onError) =>
+                      requestExtension({ kind: 'semester', docKey: semester.id, version: semester.version }, note, { onError })
+                    }
+                  />
+                )}
               </>
             )}
             <FoldAllButton />

@@ -9,6 +9,7 @@ import { useDevClockMarks } from '@/hooks/useDevClockMarks';
 import { dayEndAt } from '@/utils/devClock';
 import { addDays, formatDate, isIsoDate } from '@/utils/format';
 import { DateInput } from '@/components/form/DateInput';
+import { TextAreaField } from '@/components/form/Field';
 
 /** Nhãn hạn (spec 005 FR-020): luôn kèm "Hạn:", đặt ở chỗ riêng, không gộp với trạng thái duyệt. */
 export function DeadlineBadge({ doc }) {
@@ -137,6 +138,76 @@ export function ExtendDeadlineAction({ title, canExtend, extensionBefore, onExte
             }
           }}
         />
+      )}
+    </>
+  );
+}
+
+const NOTE_MAX = 300;
+
+/** EDU-109 (10): người soạn / người duyệt đang tới lượt nhắn Hiệu trưởng mở hạn; chỉ là lời nhắn, không mở hạn, không đổi trạng thái. */
+export function RequestExtensionAction({ title, onRequest }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const send = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await onRequest(note.trim(), (err) => setError(err.message || 'Không gửi được đề nghị'));
+      if (result) {
+        setOpen(false);
+        setNote('');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button
+        variant="outline-primary"
+        size="sm"
+        onClick={() => {
+          setError('');
+          setOpen(true);
+        }}
+      >
+        Đề nghị mở hạn
+      </Button>
+      {open && (
+        <Modal
+          title={title}
+          onClose={() => !busy && setOpen(false)}
+          footer={
+            <>
+              <Button disabled={busy} onClick={() => setOpen(false)}>
+                Hủy
+              </Button>
+              <Button variant="primary" loading={busy} onClick={send}>
+                Gửi đề nghị
+              </Button>
+            </>
+          }
+        >
+          {error && (
+            <p role="alert" className="field__error">
+              {error}
+            </p>
+          )}
+          <Notice>Hiệu trưởng sẽ nhận thông báo và quyết định mở hạn. Đề nghị không tự mở hạn và không đổi trạng thái kế hoạch.</Notice>
+          <TextAreaField
+            id="request-extension-note"
+            label="Lý do (không bắt buộc)"
+            hint={`${note.length}/${NOTE_MAX}`}
+            rows={3}
+            maxLength={NOTE_MAX}
+            value={note}
+            disabled={busy}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Modal>
       )}
     </>
   );

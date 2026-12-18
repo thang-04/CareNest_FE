@@ -361,6 +361,8 @@ export const educationPlanApi = {
     const refs = buildRefs(await loadConfig());
     return toUiGoal(await axiosClient.post(`${GOALS}/${serverId(id) ?? id}/unlock`, body), refs);
   },
+  // BE:EDU-109 (10) — nhắn Hiệu trưởng mở hạn; trả { result: 'SENT' | 'ALREADY_SENT' }
+  requestGoalExtension: (id, body) => axiosClient.post(`${GOALS}/${serverId(id) ?? id}/extension-request`, body),
   getGoalChanges: (id, fromId) =>
     axiosClient.get(`${GOALS}/${serverId(id) ?? id}/changes`, { params: fromId ? { fromPlanId: serverId(fromId) ?? fromId } : {} }),
   deleteGoal: async (id, revision) => {
