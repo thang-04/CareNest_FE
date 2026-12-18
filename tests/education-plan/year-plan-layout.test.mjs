@@ -440,3 +440,13 @@ test('TEAM validation also exposes an error summary without enabling annual impo
     annualControlled.disposeAnnual();
   }
 });
+
+test('link lỗi nêu tên mục tiêu nhảy tới ô tích chủ đề cùng hàng', () => {
+  const events = [];
+  const tick = { scrollIntoView: () => events.push('scroll'), focus: () => events.push('focus') };
+  const row = { querySelector: () => tick };
+  const cell = { title: '', textContent: 'Mục tiêu A', querySelector: () => null, closest: () => row };
+  const section = { querySelector: () => null, querySelectorAll: () => [cell] };
+  focusYearPlanIssue({ querySelector: () => section }, { section: 'goals', message: 'Mục tiêu "Mục tiêu A" cần chọn nội dung' });
+  assert.deepEqual(events, ['scroll', 'focus']);
+});

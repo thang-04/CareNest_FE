@@ -29,10 +29,18 @@ import {
   weekRows,
   yearWeeks,
 } from '@/models/education-plan/classPlan';
+import { devNow } from '@/utils/devClock';
 
 const text = (s) => (s?.trim() ? esc(s).replace(/\n/g, '<br/>') : '');
 
 const BLANK_DATE = 'Ngày……tháng……năm……';
+const vnDate = (d) =>
+  `ngày ${String(d.getDate()).padStart(2, '0')} tháng ${String(d.getMonth() + 1).padStart(2, '0')} năm ${d.getFullYear()}`;
+// Kế hoạch chủ đề, kế hoạch ngày ghi ngày ban hành (lượt duyệt cuối); chưa ban hành thì null (Tiền 16/12/2026)
+const issuedOn = (doc) => {
+  const times = doc?.status === 'APPROVED' ? (doc.approvals || []).map((a) => Date.parse(a.at)).filter(Number.isFinite) : [];
+  return times.length ? vnDate(new Date(Math.max(...times))) : null;
+};
 
 const parseSnapshot = (raw) => {
   if (!raw) return null;
@@ -80,7 +88,7 @@ const signCell = (x, top = '') => `<td class="c">${top}<b>${esc(x.title)}</b><br
  * Khung duyệt cuối mỗi tuần theo mẫu Thái Dương: "Duyệt kế hoạch giáo dục ngày từ ngày … đến ngày …", ngày ký, người duyệt theo chuỗi
  * đã cấu hình (chức danh, chỗ ký tay, họ tên).
  */
-const approvalBox = (doc, week, leaderName) => {
+const approvalBox = (doc, week, leaderName, issued) => {
   const snapshot = doc?.review?.printSnapshot || doc?.printSnapshot;
   const people = signersOf(getEduConfig().signers.week, doc?.approvals, leaderName, snapshot);
   const creators = (parseSnapshot(snapshot)?.slots || [])
@@ -88,7 +96,7 @@ const approvalBox = (doc, week, leaderName) => {
     .map((slot) => signCell({ title: slot.label || 'Người soạn', name: (slot.names || []).join(', ') }))
     .join('');
   const cells = (people.length ? people : [{ title: 'Người duyệt', name: '' }])
-    .map((x) => signCell(x, `<i>${BLANK_DATE}</i><br/>`))
+    .map((x) => signCell(x, `<i>${issued ? `N${issued.slice(1)}` : BLANK_DATE}</i><br/>`))
     .join('');
   return `<p>&nbsp;</p><p><b>Duyệt kế hoạch giáo dục ngày từ ngày ${fmt(week.start)} đến ngày ${fmt(week.end)}</b></p>
 <table class="plain sign-block"><tr>${creators || '<td style="width:50%"></td>'}${cells}</tr></table>`;
@@ -204,16 +212,16 @@ const webTable = (center, cells) => {
 };
 
 /** Người ký cuối mỗi kế hoạch tuần của mẫu 1: P. Hiệu trưởng · Tổ trưởng CM · Người lập kế hoạch (để trống chỗ ký tay). */
-const weekSigners = (doc, leaderName) => {
+const weekSigners = (doc, leaderName, dateLine) => {
   const snapshot = doc?.review?.printSnapshot || doc?.printSnapshot;
   const people = signersOf(getEduConfig().signers.week, doc?.approvals, leaderName, snapshot);
   const nameOf = (role) => people.find((p) => p.role === role)?.name || soleSignerName(role) || '';
   const creator = (parseSnapshot(snapshot)?.slots || []).filter((s) => s.roleKey === 'CREATOR').flatMap((s) => s.names || []);
-  const cell = (title, name) => `<td class="c"><b>${title}</b><br/><div class="sign"></div>${esc(name)}</td>`;
+  const cell = (title, name, top = dateLine ? '&nbsp;<br/>' : '') => `<td class="c">${top}<b>${title}</b><br/><div class="sign"></div>${esc(name)}</td>`;
   return `<table class="plain sign-block"><tr>${cell('P. Hiệu trưởng', nameOf('VICE_PRINCIPAL'))}${cell(
     'Tổ trưởng CM',
     nameOf('TEAM_LEADER') || leaderName || '',
-  )}${cell('Người lập kế hoạch', creator.join(', '))}</tr></table>`;
+  )}${cell('Người lập kế hoạch', creator.join(', '), dateLine ? `<i>${esc(commune)}, ${dateLine}</i><br/>` : undefined)}</tr></table>`;
 };
 
 // Một số tuần cũ chỉ lưu thẻ đã chọn. Ưu tiên bảng đã soạn, kể cả ô giáo viên chủ động để trống.
@@ -236,7 +244,7 @@ const printableWeekRow = (doc, row) => {
 };
 
 /** Bảng "KẾ HOẠCH TUẦN n" của mẫu 1: Thời điểm × Thứ 2–6, dòng cả tuần gộp ô. */
-const themeWeekTable = ({ doc, week, branchNo, branchName, theme, leaderName }) => {
+const themeWeekTable = ({ doc, week, branchNo, branchName, theme, leaderName, dateLine }) => {
   const rows = weekRows()
     .map((r) => {
       const g = printableWeekRow(doc, r);
@@ -258,7 +266,7 @@ const themeWeekTable = ({ doc, week, branchNo, branchName, theme, leaderName }) 
 <p class="c">TGTH: 01 tuần từ ngày ${ddmm(week.start)} đến ngày ${fmt(week.end)}</p>
 <table class="grid"><colgroup><col style="width:15%"/>${WEEKDAY_LABELS.map(() => '<col style="width:17%"/>').join('')}</colgroup>
 <thead><tr><th>Thời điểm</th>${WEEKDAY_LABELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-${weekSigners(doc, leaderName)}`;
+${weekSigners(doc, leaderName, dateLine)}`;
 };
 
 /**
@@ -266,7 +274,8 @@ ${weekSigners(doc, leaderName)}`;
  * (mỗi chủ đề nhánh: nội dung của các MT đã xếp dạy trong tuần của nhánh) → MẠNG HOẠT ĐỘNG (mỗi lĩnh vực: hoạt động của MT thuộc lĩnh
  * vực) → KẾ HOẠCH TUẦN từng tuần đã soạn. Không kèm giáo án ngày (file riêng ở trang Kế hoạch giáo dục ngày).
  */
-export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, weekDocs, leaderName }) => {
+export const themeFileHtml = ({ themeDoc, theme, cls, weeks, blocks, rowOf, weekDocs, leaderName, issuedDoc = themeDoc }) => {
+  const dateLine = issuedOn(issuedDoc) || 'ngày …… tháng …… năm ……';
   const doc = themeDoc || { rows: {}, activities: [] };
   const goals = blocks.flatMap((b) => b.goals);
   const domains = [...new Set(blocks.map((b) => b.domain))];
@@ -327,7 +336,7 @@ ${contentCells.length ? webTable(theme.name, contentCells) : `<p class="c"><i>Ch
 <div style="page-break-before:always"></div>
 ${themeHead('MẠNG HOẠT ĐỘNG', { theme, cls, weeks })}
 ${webTable(theme.name, activityCells)}
-${weekDocs.map((w) => themeWeekTable({ ...w, theme, leaderName })).join('')}`,
+${weekDocs.map((w) => themeWeekTable({ ...w, theme, leaderName, dateLine })).join('')}`,
   );
 };
 
@@ -358,7 +367,7 @@ const weekRowText = (doc, key) => {
     .join('<br/>');
 };
 
-export const dayPlansFileHtml = ({ doc, week, branchNo, branchName, cls, leaderName, theme }) => {
+export const dayPlansFileHtml = ({ doc, week, branchNo, branchName, cls, leaderName, theme, issuedDoc = doc }) => {
   const prep = normalizeWeek(doc).prep;
   const morning = [weekRowText(doc, 'don'), weekRowText(doc, 'tro_chuyen')].filter(Boolean).join('<br/>');
   const days = doc.days
@@ -397,7 +406,7 @@ ${off.includes('rows') ? '' : `<p><b>${stepsLabel}</b></p>${stepTable(sec.rows, 
 <p><b>2. Thể dục sáng:</b><br/>${weekRowText(doc, 'the_duc') || DOTS}</p>
 <p><b>3. Hoạt động góc:</b><br/>${weekRowText(doc, 'goc') || DOTS}</p>
 ${days}
-${approvalBox(doc, week, leaderName)}`,
+${approvalBox(doc, week, leaderName, issuedOn(issuedDoc))}`,
   );
 };
 
@@ -479,7 +488,7 @@ export const branchFileHtml = ({ doc, cls, yearPlan, teachers, leaderName, blank
 <table class="plain sign-block"><tr>
 <td class="c" style="width:50%"><br/><b>Người duyệt kế hoạch</b>
 <table class="plain"><tr>${approvers.map((x) => signCell(x)).join('')}</tr></table></td>
-<td class="c" style="width:50%"><i>${esc(commune)}, ngày …… tháng …… năm ……</i><br/><b>Người xây dựng kế hoạch</b>
+<td class="c" style="width:50%"><i>${esc(commune)}, ${blank ? 'ngày …… tháng …… năm ……' : vnDate(devNow())}</i><br/><b>Người xây dựng kế hoạch</b>
 <table class="plain"><tr>${people.map((t) => signCell({ title: t.title || 'Giáo viên', name: t.fullName || '' })).join('')}</tr></table></td>
 </tr></table>`,
   );

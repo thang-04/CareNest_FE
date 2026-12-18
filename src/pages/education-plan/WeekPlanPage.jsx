@@ -566,7 +566,7 @@ export function WeekPlanInner({
   // Tab Kế hoạch tuần: bản cũ chưa tách giáo án ngày, hoặc trang Kế hoạch giáo dục ngày (chỉ xem, làm căn cứ soạn ngày)
   const showWeekTab = !split || dayPage;
   const branchNo = branchNumber(yearPlan, weekStart, branch);
-  const exportArgs = { doc: draft, week, cls, branchNo, branchName, leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan?.schoolYear) };
+  const exportArgs = { doc: draft, issuedDoc: saved, week, cls, branchNo, branchName, leaderName: leaderNameOf(staff, cls.ageGroupId, yearPlan?.schoolYear) };
 
   // Mục của nút "Thao tác" ở trang ngày; Xuất file là nút riêng ở góc phải ngoài cùng (Tiền 18/11/2026)
   const pageTools = dayPage

@@ -141,3 +141,11 @@ test('approved branch separates frozen creator and reviewer slots from live staf
   const divider = html.indexOf('<b>Người xây dựng kế hoạch</b>');
   assert.ok(html.indexOf('Người Soạn Lúc Hoàn Tất') > divider);
 });
+
+test('class theme and day files carry the issue date only once issued', async () => {
+  const { dayPlansFileHtml } = await import('@/utils/education-plan/classPlanDoc');
+  const args = { doc: { days: [], grid: {} }, week: { no: 1, start: '2026-09-07', end: '2026-09-11' }, cls: { name: 'Lớp A' } };
+  assert.match(dayPlansFileHtml({ ...args, issuedDoc: { status: 'DRAFT' } }), /Ngày……tháng……năm……/);
+  const issuedDoc = { status: 'APPROVED', approvals: [{ at: '2026-09-01T03:00:00Z' }, { at: '2026-09-03T03:00:00Z' }] };
+  assert.match(dayPlansFileHtml({ ...args, issuedDoc }), /Ngày 03 tháng 09 năm 2026/);
+});

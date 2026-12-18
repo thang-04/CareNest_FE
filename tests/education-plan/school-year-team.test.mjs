@@ -91,7 +91,7 @@ test('annual export has four curriculum columns, branch/project names and no the
   const { yearPlanHtml } = await import('../../src/utils/education-plan/yearPlanDoc.js');
   const { DOMAINS } = await import('../../src/models/education-plan/educationPlanConstants.js');
   const html = yearPlanHtml({ ...annual, schoolYear: '2026 – 2027', domains: [{ ...annual.domains[0], name: DOMAINS[0] }] }, { g: 1 });
-  assert.match(html, /Nhóm kết quả mong đợi/);
+  assert.doesNotMatch(html, /Nhóm kết quả mong đợi/);
   assert.match(html, /Chủ đề nhánh \/ dự án/);
   assert.match(html, /Mẫu/);
   assert.doesNotMatch(html, /Chủ đề thực hiện/);
