@@ -13,7 +13,7 @@ Nguồn: Tiền yêu cầu ngày 13/11/2026. Tham chiếu nghiệp vụ: bản c
 - Lịch nhánh: kiểu Danh sách/Bảng; khi sửa vẫn dùng bảng nhập liệu hiện có. Học kỳ tiếp tục có lựa chọn Cả năm.
 - Kế hoạch giáo dục chủ đề và kế hoạch giáo dục ngày: chọn học kỳ bằng select, giữ số chủ đề trong nhãn lựa chọn và tham số URL `hk`.
 - Chi tiết kế hoạch chủ đề: select Kiểu hiển thị chọn Bảng/Dạng cây. Trang cha giữ lựa chọn và truyền xuống `ThemePlanBody`.
-- Bảng phủ MT: select “Lọc mục tiêu:” gồm Tất cả/MT chưa dạy/Nội dung chưa có hoạt động trên cùng card đầu trang; truyền lựa chọn xuống `CoverageTab`.
+- Bảng phủ MT: select “Lọc mục tiêu:” gồm Tất cả/MT chưa được xếp/Nội dung chưa có hoạt động trên cùng card đầu trang; truyền lựa chọn xuống `CoverageTab`.
 - Các tab chuyển tài liệu (kế hoạch chủ đề, bảng phủ MT, tuần/ngày) vẫn điều hướng theo route. Không đổi điều kiện duyệt, quyền, API hoặc dữ liệu lưu.
 
 Known pitfall: không lấy bản nháp đã lọc làm payload lưu; nối Enter vào mọi cột bảng góc. Xem [incident](../knowledge/incidents/FE-BUG-261113-corner-enter.md).

@@ -51,7 +51,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLa
             <div>
               <SelectField className="input" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="all">Tất cả</option>
-                <option value="missing">MT chưa dạy</option>
+                <option value="missing">MT chưa được xếp</option>
                 <option value="contents">Nội dung chưa có hoạt động</option>
               </SelectField>
             </div>
@@ -119,8 +119,8 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLa
                           <td>
                             <div className="ga-goal-table__pad">
                               {g.text}
-                              {/* MT chưa dạy ngày nào: chữ đỏ nhỏ, chỉ cảnh báo (kế hoạch giáo dục chủ đề không chặn — EDU-80) */}
-                              {!r.count && <div className="text-danger text-sm">Chưa dạy</div>}
+                              {/* MT chưa được xếp vào ngày nào: chữ đỏ nhỏ, chỉ cảnh báo (kế hoạch giáo dục chủ đề không chặn — EDU-80) */}
+                              {!r.count && <div className="text-danger text-sm">Chưa được xếp</div>}
                               {empty > 0 && <div className="text-danger text-sm">{empty} nội dung chưa có hoạt động</div>}
                             </div>
                           </td>

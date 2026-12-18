@@ -26,7 +26,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 ## Tab "Bảng phủ MT" (`CoverageTab`, `?tab=coverage` của trang kế hoạch chủ đề)
 
 - Tab cuối hàng tab chung (sau tuần cuối). Hàng MT theo lĩnh vực, cột tuần, ô = các thứ đã dạy (bấm mở tuần, cuộn tới cột ngày),
-  cột "Lần". MT chưa dạy chữ đỏ + chip "chưa dạy"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa
+  cột "Lần". MT chưa được xếp chữ đỏ + chip "chưa được xếp"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa được xếp
   dạy / Nội dung chưa có hoạt động. Hàng cuối "Hoạt động chưa gắn MT".
 - Người soạn thấy bản lưu mới nhất (cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (`effectiveWeek`). Tuần
   dùng bản sửa theo hồ sơ có nhãn "đã sửa theo chủ đề".
