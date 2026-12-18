@@ -22,7 +22,7 @@ export default function TeamLeaderDashboard() {
       label: <>Chờ duyệt {approvals.total > 0 && <span className="tab__count">{approvals.total}</span>}</>,
       icon: ListChecks,
     },
-    { to: '/education/class', label: 'Kế hoạch chủ đề', icon: Layers },
+    { to: '/education/theme-plans', label: 'Kế hoạch giáo dục chủ đề', icon: Layers },
     { to: '/attendance', label: 'Điểm danh & báo ăn', icon: ClipboardCheck },
     { to: '/assessment/daily', label: 'Đánh giá hằng ngày', icon: Star },
   ];
@@ -30,7 +30,7 @@ export default function TeamLeaderDashboard() {
     <div className="page">
       <DashboardHeader subtitle={group ? `Tổ trưởng nhóm tuổi ${group.shortName}` : undefined} />
       <Shortcuts links={shortcuts} />
-      <ClassTodayPanel aside={<ApprovalsWidget approvals={approvals} />} ageGroupId={user.ageGroupId} />
+      <ClassTodayPanel aside={<ApprovalsWidget approvals={approvals} />} />
     </div>
   );
 }

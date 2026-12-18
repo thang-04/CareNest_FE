@@ -21,7 +21,7 @@
 
 export const APPROVAL_TYPE = {
   YEAR_PLAN: 'YEAR_PLAN',
-  LESSON_REVIEW: 'LESSON_REVIEW',
+  TEAM_PLAN: 'TEAM_PLAN',
   THEME_PLAN: 'THEME_PLAN',
   LESSON_PLAN: 'LESSON_PLAN',
   REWARD_REVIEW: 'REWARD_REVIEW',
@@ -32,25 +32,25 @@ export const APPROVAL_TYPE = {
 /** label: group title · tone: stat-card tone · listTo: the owning module's own list (link "Xem tất cả"). */
 export const APPROVAL_TYPE_META = {
   YEAR_PLAN: {
-    label: 'Kế hoạch năm / tổ chờ duyệt',
-    short: 'Kế hoạch năm / tổ',
+    label: 'Kế hoạch năm học chờ duyệt',
+    short: 'Kế hoạch năm học',
     tone: 'blue',
     listTo: '/education/plan-reviews',
   },
-  LESSON_REVIEW: {
-    label: 'Kế hoạch giáo dục ngày chờ tổ trưởng duyệt',
-    short: 'Kế hoạch giáo dục ngày',
+  TEAM_PLAN: {
+    label: 'Kế hoạch tổ chờ duyệt',
+    short: 'Kế hoạch tổ',
     tone: 'orange',
     listTo: '/education/plan-reviews',
   },
   THEME_PLAN: {
-    label: 'Kế hoạch chủ đề chờ duyệt',
-    short: 'Kế hoạch chủ đề',
+    label: 'Gói học kỳ chờ duyệt',
+    short: 'Gói học kỳ',
     tone: 'blue',
     listTo: '/education/plan-reviews',
   },
   LESSON_PLAN: {
-    label: 'Kế hoạch giáo dục ngày chờ Phó hiệu trưởng duyệt',
+    label: 'Kế hoạch giáo dục ngày chờ duyệt',
     short: 'Kế hoạch giáo dục ngày',
     tone: 'orange',
     listTo: '/education/plan-reviews',
@@ -75,16 +75,16 @@ export const APPROVAL_TYPE_META = {
   },
 };
 
+const EDUCATION = [APPROVAL_TYPE.YEAR_PLAN, APPROVAL_TYPE.TEAM_PLAN, APPROVAL_TYPE.THEME_PLAN, APPROVAL_TYPE.LESSON_PLAN];
+
 /** Display order of the groups per role (SRS #126 lists plans and rewards first). */
 export const APPROVAL_TYPES_BY_ROLE = {
   // NUT-02: HT xác nhận được số suất thay PHT (BE trả canConfirm) ⇒ có mục sổ báo ăn chờ xác nhận
-  PRINCIPAL: [APPROVAL_TYPE.YEAR_PLAN, APPROVAL_TYPE.REWARD_DECISION, APPROVAL_TYPE.MEAL_COUNT],
+  PRINCIPAL: [...EDUCATION, APPROVAL_TYPE.REWARD_DECISION, APPROVAL_TYPE.MEAL_COUNT],
   VICE_PRINCIPAL: [
-    APPROVAL_TYPE.YEAR_PLAN,
-    APPROVAL_TYPE.THEME_PLAN,
-    APPROVAL_TYPE.LESSON_PLAN,
+    ...EDUCATION,
     APPROVAL_TYPE.REWARD_REVIEW,
     APPROVAL_TYPE.MEAL_COUNT,
   ],
-  TEAM_LEADER: [APPROVAL_TYPE.YEAR_PLAN, APPROVAL_TYPE.LESSON_REVIEW],
+  TEAM_LEADER: EDUCATION,
 };

@@ -13,10 +13,12 @@ import { buildClassDay } from '@/services/dashboard/dashboardSummaryService';
 import { getAttendanceClasses, getClassAttendance } from '@/services/attendance/attendanceService';
 import { isClassTeacher } from '@/utils/attendance/attendancePermissions';
 import { getPickupBoard } from '@/services/pickup/pickupService';
-import { getAllClassDocSummaries, getClassDocContext } from '@/services/education-plan/educationPlanService';
+import { getAllClassDocSummaries } from '@/services/education-plan/educationPlanService';
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { EduStatusBadge } from '@/components/education-plan/eduUi';
-import { ALERT_KIND_LABEL, eduAlertRows } from '@/models/education-plan/dashboardAlerts.mjs';
+import { educationSchoolYears, sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
+import { educationAlerts, principalTotals } from '@/services/dashboard/educationDashboard';
+import { ALERT_KIND_LABEL, classPlanTarget } from '@/models/education-plan/dashboardAlerts.mjs';
 import { getDailyAssessment, getEvaluations } from '@/services/assessment/assessmentService';
 import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import { EVAL_KIND, EVAL_STATUS, PERIOD_TYPE } from '@/models/assessment/assessmentConstants';
@@ -80,69 +82,55 @@ function ClassTodayCard({ day, loading, error, onRetry }) {
 }
 
 const ALERT_LIMIT = 5;
-const ALERT_ROUTE = { semester: '/education/theme-plans', dossier: '/education/day-plans' };
+function useDashboardYear() {
+  const { schoolYear, schoolYears } = useSchoolYear();
+  return educationSchoolYears(schoolYears).find((y) => sameSchoolYearId(y.headerId, schoolYear) || sameSchoolYearId(y.id, schoolYear))?.id;
+}
 
-/**
- * Kế hoạch giáo dục chủ đề / ngày còn Nháp (kể cả bị trả lại), gần đến hạn hoặc quá hạn (EDU-05, EDU-109).
- * Phạm vi tài liệu do BE lọc theo người xem; `ageGroupId` thu hẹp thêm cho Tổ trưởng.
- */
-export function EduPlanAlertsWidget({
-  ageGroupId = null,
-  deadlineOnly = false,
-  title = 'Kế hoạch giáo dục cần hoàn thiện',
-  to = '/education/class',
-}) {
-  const { schoolYear } = useSchoolYear();
-  const q = useWidget(
-    async (u) => {
-      const [docs, context] = await Promise.all([
-        getAllClassDocSummaries(schoolYear, u, ['semester', 'dossier'], {
-          statuses: [EDU_STATUS.DRAFT, EDU_STATUS.REVIEW],
-          currentOnly: true,
-        }),
-        getClassDocContext(schoolYear, u),
-      ]);
-      const names = new Map(
-        (context.classes || [])
-          .filter((c) => !ageGroupId || String(c.ageGroupId) === String(ageGroupId))
-          .map((c) => [String(c.id), c.name]),
-      );
-      return eduAlertRows(
-        docs.filter((d) => names.has(String(d.classId))),
-        (id) => names.get(String(id)),
-        { deadlineOnly },
-      );
-    },
-    [schoolYear, ageGroupId, deadlineOnly],
+export function PrincipalPlanTotals() {
+  const year = useDashboardYear();
+  const q = useWidget((u) => principalTotals(u, year), [year], { enabled: !!year });
+  return (
+    <Widget title="Kế hoạch quá hạn" icon={BookOpenCheck} to="/education/overdue" loading={q.loading} error={q.error} onRetry={q.reload}>
+      {q.data && (
+        <Link to="/education/overdue">
+          {q.data.overdue} hồ sơ quá hạn · {q.data.extended} hồ sơ đã mở hạn
+          {q.data.requests > 0 && <p>{q.data.requests} đề nghị mở hạn chưa đọc trong 100 thông báo gần nhất (mọi năm học)</p>}
+        </Link>
+      )}
+    </Widget>
   );
+}
+
+export function EduPlanAlertsWidget({ classId, to = '/education/theme-plans' }) {
+  const year = useDashboardYear();
+  const q = useWidget((u) => educationAlerts(u, year, classId), [year, classId], { enabled: !!year });
   const rows = q.data || [];
+  if (classId && !rows.length && !q.loading && !q.error) return null;
   return (
     <Widget
-      title={title}
+      title="Kế hoạch giáo dục cần chú ý"
       icon={BookOpenCheck}
       to={to}
       loading={q.loading && !q.data}
       error={q.error}
       onRetry={q.reload}
       empty={!rows.length}
-      emptyTitle={deadlineOnly ? 'Không có kế hoạch gần đến hạn hoặc quá hạn' : 'Không có kế hoạch cần hoàn thiện'}
-      emptyText={
-        deadlineOnly
-          ? 'Kế hoạch chưa ban hành sắp tới hạn hoặc đã quá hạn sẽ hiện ở đây.'
-          : 'Kế hoạch nháp, bị trả lại, gần đến hạn hoặc quá hạn sẽ hiện ở đây.'
-      }
+      emptyTitle="Không có hồ sơ cần xử lý"
+      emptyText="Các kế hoạch trong phạm vi bạn phụ trách sẽ hiện ở đây."
     >
       <ShortList
         rows={rows.slice(0, ALERT_LIMIT).map((r) => ({
           key: r.key,
-          to: ALERT_ROUTE[r.kind],
+          to: r.to,
           icon: BookOpenCheck,
           code: r.className,
           title: `${ALERT_KIND_LABEL[r.kind]} · ${r.title}`,
           // Badge ở dòng phụ: cột phải hẹp, badge cuối dòng làm vỡ tiêu đề
           meta: (
             <>
-              <EduStatusBadge status={r.doc.status} doc={r.doc} /> <DeadlineBadge doc={r.doc} />
+              <EduStatusBadge status={r.doc.status} doc={r.doc} /> {r.doc.deadlineState !== 'OVERDUE' && <DeadlineBadge doc={r.doc} />}
+              {r.progress && <span> {r.progress}</span>}
             </>
           ),
         }))}
@@ -157,7 +145,7 @@ export function EduPlanAlertsWidget({
  * → cần chú ý + việc khác của lớp · cột phải (`aside` của trang gọi) + bữa trưa + kế hoạch tuần.
  * Chỉ lớp được phân công (SRS 4.4 chú thích ²); số tính ở service buildClassDay, mỗi nguồn một lần gọi.
  */
-export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
+export function ClassTodayPanel({ aside = null }) {
   const date = todayInput();
   const { schoolYear } = useSchoolYear();
   // Lớp được phân công lấy từ module điểm danh (BE: GET /attendance/classes, cờ teaches) — cùng nguồn màn Điểm danh
@@ -173,7 +161,7 @@ export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
   const pickupQ = useWidget((u) => getPickupBoard({ classId, date }, u).catch(() => null), [classId, date], enabled);
   // Đánh giá hằng ngày chỉ gọi khi phiếu điểm danh báo hôm nay là ngày học, tránh lỗi 7302 ngày nghỉ
   const schoolDay = !!attendanceQ.data?.schoolDay;
-  const dailyQ = useWidget((u) => getDailyAssessment({ classId, date, schoolYear }, u).catch(() => null), [classId, date, schoolYear], {
+  const dailyQ = useWidget((u) => getDailyAssessment({ classId, date, schoolYear }, u), [classId, date, schoolYear], {
     enabled: !!classId && schoolDay,
   });
   // BE chỉ có Nháp / Chờ duyệt / Đã ban hành; hồ sơ bị trả lại về Nháp (EDU-05)
@@ -211,7 +199,7 @@ export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
         />
         <div className="db-board mt-16">
           {aside}
-          <EduPlanAlertsWidget ageGroupId={ageGroupId} />
+          <EduPlanAlertsWidget classId={classId} />
         </div>
       </>
     );
@@ -230,7 +218,7 @@ export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
     error: attendanceQ.error,
     reload,
   };
-  const lessons = lessonsQ.data || [];
+  const lessons = (lessonsQ.data || []).filter((d) => !d.unreleased && !d.releasedView && String(d.classId) === String(classId));
   const lessonsToFix = lessons.filter((l) => l.status === EDU_STATUS.DRAFT).length;
   const lessonsWaiting = lessons.filter((l) => l.status === EDU_STATUS.REVIEW).length;
   const pendingEvaluations = (evaluationsQ.data || []).filter((e) => e.status !== EVAL_STATUS.CONFIRMED);
@@ -261,11 +249,11 @@ export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
               rows={[
                 {
                   key: 'lessons',
-                  to: '/education/theme-plans',
+                  to: lessons.length === 1 ? classPlanTarget(lessons[0]) : '/education/day-plans',
                   icon: BookOpenCheck,
                   title: 'Kế hoạch giáo dục ngày của lớp',
-                  meta: metaOf(lessonsQ, `Nháp hoặc bị từ chối cần hoàn thiện · ${lessonsWaiting} kế hoạch giáo dục ngày đang chờ duyệt`),
-                  end: endOf(lessonsQ, lessonsToFix),
+                  meta: metaOf(lessonsQ, lessons.length ? `Nháp hoặc trả lại · ${lessonsWaiting} đang chờ duyệt` : 'Xem kế hoạch đã ban hành'),
+                  end: lessons.length || lessonsQ.loading ? endOf(lessonsQ, lessonsToFix) : null,
                 },
                 {
                   key: 'evaluations',
@@ -288,23 +276,25 @@ export function ClassTodayPanel({ aside = null, ageGroupId = null }) {
         </div>
         <div className="db-board__aside">
           {aside}
-          <EduPlanAlertsWidget ageGroupId={ageGroupId} />
+          <EduPlanAlertsWidget classId={classId} />
           {/* Thực đơn đã công bố chỉ mở cho BGH (route /kitchen/published-menu): vai trò khác không đọc được thì ẩn khối */}
           {lunchQ.lunch?.menuLoaded && <LunchWidget q={lunchQ} />}
           <Widget
-            title="Kế hoạch tuần này"
+            title="Hoạt động hôm nay"
+            error={dailyQ.error}
+            onRetry={dailyQ.reload}
             icon={BookOpenCheck}
             loading={dailyQ.loading && dailyQ.data === undefined}
             empty={!lesson}
-            emptyTitle="Chưa có kế hoạch tuần cho hôm nay"
-            emptyText="Kế hoạch tuần đã duyệt của lớp sẽ hiện ở đây."
+            emptyTitle={schoolDay ? 'Chưa có hoạt động đã ban hành cho hôm nay' : 'Hôm nay không có lịch học'}
+            emptyText="Hoạt động theo kế hoạch đã ban hành của lớp sẽ hiện ở đây."
           >
             {lesson && (
               <ShortList
                 rows={[
                   {
                     key: lesson.classDocId,
-                    to: '/education/theme-plans',
+                    to: lesson.weekStart ? `/education/class/${classId}/weeks/${lesson.weekStart}` : '/education/day-plans',
                     icon: BookOpenCheck,
                     title: lesson.weekLabel,
                     meta: `${(lesson.activities || []).length} hoạt động hôm nay`,

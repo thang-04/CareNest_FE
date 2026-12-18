@@ -1,8 +1,8 @@
 import { ROLES } from '@/models/User';
 import { formatDate } from '@/utils/format';
-import { getUsers } from '@/services/masterDataService';
+import { classPlanTarget } from '@/models/education-plan/dashboardAlerts.mjs';
 import { getAllClassDocSummaries, getClassDocContext, getReviewQueue } from '@/services/education-plan/educationPlanService';
-import { planRoute } from '@/models/education-plan/planLevel.mjs';
+import { planLevel, planRoute } from '@/models/education-plan/planLevel.mjs';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { getClassAssessmentOverview, getRewardLists } from '@/services/assessment/assessmentService';
 import { getMealCounts } from '@/services/attendance/attendanceService';
@@ -22,24 +22,12 @@ import { sortKey } from '@/utils/dashboard/dashboardFormat';
  * PROPOSED backend: GET /approvals/pending → PendingApprovalGroup[] (one call instead of many).
  */
 
-/** Each source: (user, ctx) → Promise<PendingApprovalItem[]>. ctx = { users, schoolYear, date } */
+// Chung một lần đọc cho mỗi hàng chờ, BE quyết định hồ sơ nào đến lượt người xem.
 const SOURCES = {
-  // Kế hoạch năm/tổ của năm đang chọn: BE trả đúng bản chờ người gọi duyệt (EDU-05, EDU-54)
-  [APPROVAL_TYPE.YEAR_PLAN]: async (user, { schoolYear }) =>
-    (await getReviewQueue(user, schoolYear)).map((g) => ({
-      id: g.id,
-      code: g.code,
-      title: g.title,
-      by: g.sentBy?.name || submitEntryOf(g)?.by || '—',
-      at: g.sentAt ?? g.sentBy?.at ?? null,
-      campusId: null,
-      statusLabel: 'Chờ duyệt',
-      to: `${planRoute(g)}/${g.id}`,
-    })),
-  // Hồ sơ lớp chờ đúng lượt người xem (EDU-05, EDU-18): BE lọc theo chuỗi duyệt và phạm vi, FE chỉ hiển thị
-  [APPROVAL_TYPE.LESSON_REVIEW]: (user, { schoolYear }) => classDocRows(user, schoolYear, ['semester', 'dossier']),
-  [APPROVAL_TYPE.THEME_PLAN]: (user, { schoolYear }) => classDocRows(user, schoolYear, ['semester']),
-  [APPROVAL_TYPE.LESSON_PLAN]: (user, { schoolYear }) => classDocRows(user, schoolYear, ['dossier']),
+  [APPROVAL_TYPE.YEAR_PLAN]: (_, ctx) => ctx.plans.then((rows) => rows.filter((r) => r.level === 'SCHOOL_YEAR')),
+  [APPROVAL_TYPE.TEAM_PLAN]: (_, ctx) => ctx.plans.then((rows) => rows.filter((r) => r.level === 'TEAM')),
+  [APPROVAL_TYPE.THEME_PLAN]: (_, ctx) => ctx.docs.then((rows) => rows.filter((r) => r.kind === 'semester')),
+  [APPROVAL_TYPE.LESSON_PLAN]: (_, ctx) => ctx.docs.then((rows) => rows.filter((r) => r.kind === 'dossier')),
   // Danh sách khen thưởng của lớp: PHT xem xét bản chờ PHT; HT phê duyệt bản chờ HT (BE cho HT xử lý cả bản chờ PHT)
   [APPROVAL_TYPE.REWARD_REVIEW]: async (user, { schoolYear }) =>
     user?.role === ROLES.VICE_PRINCIPAL
@@ -75,21 +63,23 @@ async function classDocRows(user, schoolYear, kinds) {
     getAllClassDocSummaries(schoolYear, user, kinds, { review: true, myTurn: true }),
     getClassDocContext(schoolYear, user),
   ]);
-  const className = (id) => (context.classes || []).find((c) => String(c.id) === String(id))?.name || '';
+  const classes = new Map(context.classes.map((c) => [String(c.id), c]));
   return docs.map((d) => {
-    const sent = [...(d.history || [])].reverse().find((h) => !h.tone);
+    const sent = submitEntryOf(d);
+    const cls = classes.get(String(d.classId));
     return {
       id: d.id,
-      code: className(d.classId),
+      kind: d.kind,
+      code: cls?.name || '',
       title:
         d.kind === 'semester'
           ? `Học kỳ ${d.semesterNo}: kế hoạch chủ đề · ${(d.themeIds || []).length} chủ đề`
           : `Chủ đề ${d.themeNo || ''}: ${d.themeName || '—'} · kế hoạch giáo dục ngày`,
       by: sent?.by || '—',
       at: sent?.at || null,
-      campusId: null,
+      campusId: cls?.campusId == null ? null : String(cls.campusId),
       statusLabel: 'Chờ duyệt',
-      to: '/education/plan-reviews',
+      to: classPlanTarget(d, true),
     };
   });
 }
@@ -115,12 +105,19 @@ function rewardRow(r) {
 export async function getPendingApprovals(user, { schoolYear, date }) {
   if (!canViewPendingApprovals(user)) return [];
   const types = APPROVAL_TYPES_BY_ROLE[user.role] || [];
-  // Names only decorate the rows: the list still works when the user directory is unavailable.
-  const users = await getUsers(user)
-    .then((list) => Object.fromEntries(list.map((u) => [u.id, u.fullName])))
-    .catch(() => ({}));
   const ctx = {
-    users,
+    plans: getReviewQueue(user, schoolYear).then((plans) => plans.map((g) => ({
+      id: g.id,
+      level: planLevel(g),
+      code: g.code,
+      title: g.title,
+      by: g.sentBy?.name || submitEntryOf(g)?.by || '—',
+      at: g.sentAt ?? g.sentBy?.at ?? null,
+      campusId: null,
+      statusLabel: 'Chờ duyệt',
+      to: planRoute(g) + '/' + g.id,
+    }))),
+    docs: classDocRows(user, schoolYear, ['semester', 'dossier']),
     schoolYear,
     date,
   };

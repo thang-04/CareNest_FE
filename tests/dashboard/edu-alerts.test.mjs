@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eduAlertRows } from '@/models/education-plan/dashboardAlerts.mjs';
+import { classPlanTarget, eduAlertRows, planAlerts, progressText } from '@/models/education-plan/dashboardAlerts.mjs';
 
 const name = (id) => ({ c1: 'Lớp A', c2: 'Lớp B' })[id];
 
@@ -36,4 +36,32 @@ test('deadlineOnly (ban giám hiệu): bỏ bản chỉ còn Nháp, giữ bản 
     rows.map((r) => r.doc.id),
     [3],
   );
+});
+
+test('mở đúng lớp, kỳ, chủ đề và phiên bản khi duyệt', () => {
+  const doc = { classId: '6', yearPlanId: '66', semesterNo: 2, themeId: '40' };
+  assert.equal(classPlanTarget({ ...doc, kind: 'semester' }, true), '/education/theme-plans/6?hk=2&plan=66&review=1');
+  assert.equal(classPlanTarget({ ...doc, kind: 'dossier' }), '/education/day-plans/6?theme=40&plan=66');
+});
+
+test('không nhắc soạn khung chưa ban hành hoặc bản chỉ xem', () => {
+  const doc = { kind: 'semester', status: 'DRAFT', deadlineState: 'NEAR' };
+  assert.deepEqual(eduAlertRows([{ ...doc, unreleased: true }, { ...doc, releasedView: true }]), []);
+  assert.equal(progressText({ unplacedCount: 1, missing: [{}] }), 'Thiếu 1 mục · 1 MT chưa được xếp');
+  assert.equal(progressText({}), '');
+});
+
+test('phân biệt kế hoạch năm và tổ, bỏ bản bị thay thế', () => {
+  const p = { status: 'DRAFT', timeLock: { deadlineState: 'OVERDUE' } };
+  const rows = planAlerts([{ ...p, id: 1, planLevel: 'SCHOOL_YEAR' }, { ...p, id: 2, planLevel: 'TEAM' }, { ...p, superseded: true }]);
+  assert.deepEqual(rows.map((r) => r.to), ['/education/school-year-plans/1', '/education/goals/2']);
+  assert.equal(rows[0].rank, 0);
+});
+
+test('HT, PHT, tổ trưởng đều tách bốn nhóm duyệt, giáo viên không có nhóm duyệt', async () => {
+  const { APPROVAL_TYPES_BY_ROLE: roles } = await import('@/models/dashboard/dashboardConstants');
+  for (const role of ['PRINCIPAL', 'VICE_PRINCIPAL', 'TEAM_LEADER']) {
+    assert.deepEqual(roles[role].slice(0, 4), ['YEAR_PLAN', 'TEAM_PLAN', 'THEME_PLAN', 'LESSON_PLAN']);
+  }
+  assert.equal(roles.TEACHER, undefined);
 });
