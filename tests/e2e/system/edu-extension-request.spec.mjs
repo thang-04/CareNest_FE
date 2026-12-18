@@ -63,7 +63,7 @@ test('ST-EXT-01 người soạn bấm "Đề nghị mở hạn", ghi lý do ⇒ 
   await expect(open).toBeVisible({ timeout: 30_000 });
   await open.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Hiệu trưởng sẽ nhận thông báo')).toBeVisible();
+  await expect(dialog.getByLabel(/Lý do/)).toBeVisible();
   await dialog.getByLabel(/Lý do/).fill(NOTE);
   await expect(dialog.getByText(`${NOTE.length}/300`)).toBeVisible();
   await dialog.getByRole('button', { name: 'Gửi đề nghị' }).click();

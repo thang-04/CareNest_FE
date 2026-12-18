@@ -196,7 +196,6 @@ export function RequestExtensionAction({ title, onRequest }) {
               {error}
             </p>
           )}
-          <Notice>Hiệu trưởng sẽ nhận thông báo và quyết định mở hạn. Đề nghị không tự mở hạn và không đổi trạng thái kế hoạch.</Notice>
           <TextAreaField
             id="request-extension-note"
             label="Lý do (không bắt buộc)"
