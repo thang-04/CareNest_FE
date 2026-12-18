@@ -850,6 +850,15 @@ export function cellLinesOf(text, editable) {
   return [...lines, ''];
 }
 
+export const EMPTY_LINE_HINT = '+ Nhập hoạt động';
+
+/**
+ * Chữ gợi ý của dòng k trong ô kế hoạch tuần: chỉ dòng cuối (dòng trống để gõ) có. Dòng đầu dùng gợi ý riêng của ô; ô không có
+ * gợi ý riêng vẫn hiện "+ Nhập hoạt động" để dòng trống nhìn thấy và bấm được (không thu còn vài ký tự).
+ */
+export const cellLineHint = (lineCount, k, placeholder) =>
+  k !== lineCount - 1 ? undefined : k === 0 ? placeholder || EMPTY_LINE_HINT : '+ Thêm dòng';
+
 /** Ghi lại dòng thứ k (theo cellLinesOf đang soạn); value có xuống dòng (dán nhiều dòng) thì thành nhiều dòng. */
 export function setCellLine(lines, k, value) {
   const next = lines

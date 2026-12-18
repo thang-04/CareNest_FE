@@ -20,6 +20,7 @@ import {
   WEEKDAY_LABELS,
   activitiesForRow,
   activityBody,
+  cellLineHint,
   cellLinesOf,
   copyMergedRows,
   insertCellLine,
@@ -113,8 +114,14 @@ function ActivityCell({
     onChange(insertCellLine(lines, k));
     setNextLine(k + 1);
   };
+  // Bấm vào khoảng trống của ô (không phải chữ, nút, ô chọn) thì đặt con trỏ vào dòng cuối để gõ
+  const focusLast = (e) => {
+    if (!editable || e.target.closest('input, textarea, select, button, a')) return;
+    e.preventDefault();
+    ref.current?.querySelector(`[data-line="${lines.length - 1}"]`)?.focus();
+  };
   return (
-    <div ref={ref} className="ga-act-cell">
+    <div ref={ref} className="ga-act-cell" onMouseDown={focusLast}>
       {head}
       {!editable && !lines.length && <Cell editable={false} value="" />}
       {lines.map((line, k) => {
@@ -128,9 +135,9 @@ function ActivityCell({
                 editable={editable}
                 value={line}
                 label={`${label}, dòng ${k + 1}`}
-                placeholder={k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : undefined}
+                placeholder={cellLineHint(lines.length, k, placeholder)}
                 data-line={k}
-                style={editable ? lineWidth(line, k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : '') : undefined}
+                style={editable ? lineWidth(line, cellLineHint(lines.length, k, placeholder)) : undefined}
                 onChange={(v) => onChange(setCellLine(lines, k, v))}
                 onKeyDown={(e) => enter(e, k)}
               />
