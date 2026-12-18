@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const { classDocSummary, mixedPage } = await import('@/models/education-plan/classDocSummary.mjs');
 
+test('EDU-112: bản gọn kế hoạch ngày giữ phiên bản nguồn theo từng lần ban hành', () => {
+  const releases = [{ id: 9, version: 1, semesterVersion: 2 }];
+  const doc = { kind: 'dossier', semesterVersion: 3, releases };
+  assert.deepEqual(classDocSummary(doc), doc);
+});
+
 test('edu-list-paging: bản gọn bỏ nội dung soạn, giữ quyền/trạng thái, lịch sử 5 mục cuối', () => {
   const doc = {
     id: 'sp_1_1',

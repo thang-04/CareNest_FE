@@ -42,6 +42,23 @@ const KINDS = {
   },
 };
 
+function VersionLine({ kind, doc }) {
+  const semester = kind === 'semester';
+  const release = doc.release ?? (doc.status === 'APPROVED' ? doc.releases?.at(-1) : null);
+  const sourceVersion = semester ? doc.yearPlanVersion : (release ?? doc).semesterVersion;
+  return (
+    <div className="text-xs text-primary">
+      <span className="nowrap">
+        {semester ? 'Kế hoạch tổ' : 'Kế hoạch chủ đề'} phiên bản {sourceVersion ?? '—'}
+      </span>{' '}
+      ·{' '}
+      <span className="nowrap">
+        {semester ? 'Chủ đề' : 'Kế hoạch ngày'} phiên bản {doc.release?.version ?? doc.versionNo}
+      </span>
+    </div>
+  );
+}
+
 export default function ClassDocListPage({ kind }) {
   const meta = KINDS[kind];
   const { user, schoolYearId, classes } = useEducationPlan();
@@ -154,17 +171,7 @@ export default function ClassDocListPage({ kind }) {
                     <div className="ga-cell-title">
                       {classOf(d.classId)?.name || '—'} · {meta.what(d)}
                     </div>
-                    {kind === 'semester' ? (
-                      <div className="text-xs text-primary">
-                        <span className="nowrap">Kế hoạch tổ phiên bản {d.yearPlanVersion ?? '—'}</span> ·{' '}
-                        <span className="nowrap">Chủ đề phiên bản {d.release?.version ?? d.versionNo}</span>
-                      </div>
-                    ) : (
-                      <>
-                        {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
-                        <div className="text-xs text-primary">Phiên bản {d.release?.version ?? d.versionNo}</div>
-                      </>
-                    )}
+                    <VersionLine kind={kind} doc={d} />
                   </>
                 ),
               },

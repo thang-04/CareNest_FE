@@ -492,5 +492,16 @@ test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ 
   assert.match(all[3], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 1$/);
   filter.props.onChange('old');
   assert.deepEqual(labels(render()), [all[0], all[3]]);
-  assert.match(labels(render('dossier'))[0], /Bản cũPhiên bản 1/);
+  app.state.docs = [{
+    ...base, id:'ds', superseded:true, yearPlanVersion:7, semesterVersion:3,
+    releases:[{ id:11, version:1, semesterVersion:1 }, { id:12, version:2, semesterVersion:2 }],
+  }];
+  const daily = labels(render('dossier'));
+  assert.match(daily[0], /Kế hoạch chủ đề phiên bản 2 · Kế hoạch ngày phiên bản 2$/);
+  assert.match(daily[1], /Kế hoạch chủ đề phiên bản 1 · Kế hoạch ngày phiên bản 1$/);
+  assert.doesNotMatch(daily.join(' '), /Bản cũ|Hiện hành/);
+  app.state.docs[0].status = 'DRAFT';
+  assert.match(labels(render('dossier'))[0], /Kế hoạch chủ đề phiên bản 3 · Kế hoạch ngày phiên bản 3$/);
+  delete app.state.docs[0].semesterVersion;
+  assert.match(labels(render('dossier'))[0], /Kế hoạch chủ đề phiên bản — · Kế hoạch ngày phiên bản 3$/);
 });

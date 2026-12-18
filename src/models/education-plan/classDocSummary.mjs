@@ -17,6 +17,8 @@ const SUMMARY_FIELDS = [
   'version',
   'dossierVersion',
   'yearPlanVersion',
+  'semesterVersion',
+  'releases',
   'superseded',
   'returned',
   'unreleased',
