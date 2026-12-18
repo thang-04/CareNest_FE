@@ -263,6 +263,8 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     return saved;
   };
 
+  // Như kế hoạch ngày, giữ nút Mở hạn trực tiếp cả khi thanh thao tác hẹp.
+  const DetailToolbar = overdueView ? 'div' : ResponsiveToolbar;
   return (
     <div className={`page ga-page ga-goal-detail ga-year-page ga-class-editor${annual ? ' ga-annual-plan' : ' ga-team-plan'}`}>
       <div className="ga-sticky-head">
@@ -275,7 +277,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           ]}
           title={g.title}
         />
-        <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label={`Thao tác ${pageLabel.toLowerCase()}`}>
+        <DetailToolbar className="ga-year-toolbar" role="group" aria-label={`Thao tác ${pageLabel.toLowerCase()}`}>
           <div className="ga-year-toolbar__group">
             <VersionBadge plan={g} goals={goals} />
             <DeadlineBadge doc={g.timeLock} />
@@ -354,7 +356,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
               </button>
             )}
           </div>
-        </ResponsiveToolbar>
+        </DetailToolbar>
       </div>
 
       {['DRAFT', 'REJECTED'].includes(g.status) && (

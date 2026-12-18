@@ -122,9 +122,9 @@ function OverdueClassDeadline({ kind, classId, params }) {
             title={kind === 'semester' ? `Mở hạn: Kế hoạch giáo dục chủ đề học kỳ ${doc.semesterNo}` : 'Mở hạn: Kế hoạch giáo dục ngày'}
             canExtend={doc.canExtend}
             extensionBefore={doc.extensionBefore}
-            onExtend={async ({ note, deadline }) => {
+            onExtend={async (input) => {
               let failure;
-              const saved = await actOnClassDoc(kind, doc.id, { action: 'extend', note, deadline }, user, {
+              const saved = await actOnClassDoc(kind, doc.id, { action: 'extend', ...input }, user, {
                 version: doc.version,
                 onError: (err) => (failure = err),
               });

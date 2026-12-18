@@ -12,6 +12,6 @@ Tiền chốt 17/11/2026 qua ảnh header kế hoạch năm học. Nguồn: `../
 
 Thanh thao tác nằm sát dưới header chung và trước mọi thẻ lọc/tab; bỏ khoảng trống của h1 ẩn. Nút Quay lại ở nhóm trái, chi tiết/lưu/gửi/duyệt/xuất ở phải; chip và nút phụ vẫn ở trái. Giữ một cây control, các điều kiện hiển thị/disabled, menu ba gạch và hộp xác nhận. Không dùng CSS order để đổi vị trí: thứ tự DOM và Tab phải đi qua thao tác trước bộ lọc. Thay bố cục bộ lọc/tab trước hàng nút của quyết định 12/11; căn cứ EDU-92 đã cập nhật trong bản chuẩn.
 
-Ngoại lệ Tiền chốt tiếp 17/11/2026: trang Mở hạn/Kế hoạch quá hạn bỏ thanh header thao tác riêng; Mở hạn hàng loạt đặt sát bảng danh sách, giữ chọn nhiều dòng, mở từng dòng, quyền và hộp xác nhận.
+Ngoại lệ Tiền chốt tiếp 17/11/2026: trang Mở hạn/Kế hoạch quá hạn bỏ thanh header thao tác riêng; Mở hạn hàng loạt đặt sát bảng danh sách, giữ chọn nhiều dòng, mở từng dòng, quyền và hộp xác nhận. Tiền chốt 19/12/2026 (EDU-76, EDU-109): Khi mở chi tiết từ Kế hoạch quá hạn, cả kế hoạch năm học, tổ, chủ đề và ngày đều chỉ có nút Mở hạn theo quyền Hiệu trưởng, nội dung chỉ đọc. Hạn mới bắt buộc, lý do tùy chọn. Tại danh sách, mở từng dòng và hàng loạt vẫn bắt buộc lý do. Giữ nguyên điều kiện về ngày, lịch sử và thông báo.
 
 Tiền điều chỉnh tiếp 17/11/2026 (ảnh tên Kế hoạch năm học khi cuộn): bỏ mọi tên ngắn của tài liệu/lớp/chủ đề/tuần tự hiện trong thanh thao tác khi cuộn. Tên trang vẫn ở breadcrumb/header chung; giữ nguyên trạng thái, nút, quyền và ghim thanh thao tác. Thay hành vi hiện tên ngắn lúc dính của quyết định 12/11.

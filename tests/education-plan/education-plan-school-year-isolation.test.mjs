@@ -354,6 +354,44 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
   assert.ok(!multi.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
 });
 
+test('EDU-109: chỉ mở hạn từ chi tiết được bỏ lý do, luôn cần hạn mới', async () => {
+  const app = await compileComponent('../../src/components/education-plan/DeadlineWidgets.jsx', hookStubs + `
+    const Button='button', Modal='dialog', Field='field', DateInput='date-input';
+    const todayIso=()=> '2026-12-19', addDays=(date,n)=>n>0?'2026-12-20':'2026-12-30';
+    const isIsoDate=(date)=>!!date, formatDate=(date)=>date;
+  `);
+  const sent = [];
+  const action = app.componentState();
+  const renderAction = () => app.render(app.ExtendDeadlineAction, action, {
+    canExtend: true, extensionBefore: '2026-12-31', onExtend: (input) => sent.push(input),
+  });
+  descendants(renderAction()).find((node) => node.type === 'button').props.onClick();
+  const detail = descendants(renderAction()).find((node) => node.type === app.ExtendDeadlineModal);
+  for (const props of [{ extensionBefore: '2026-12-31', onConfirm: (input) => sent.push(input) }, detail.props]) {
+    const state = app.componentState();
+    const render = () => app.render(app.ExtendDeadlineModal, state, props);
+    const field = () => descendants(render()).find((node) => node.props.htmlFor === 'extend-note').props;
+    const submit = () => descendants(render().props.footer).find((node) => node.props.className === 'btn btn--primary').props.onClick();
+    const before = sent.length;
+    await submit();
+    assert.equal(sent.length, before);
+    descendants(render()).find((node) => node.type === 'date-input').props.onChange('2026-12-22');
+    await submit();
+    if (props === detail.props) {
+      assert.equal(field().required, false);
+      assert.equal(field().error, undefined);
+      assert.deepEqual(sent.at(-1), { note: '', deadline: '2026-12-22', fromDetail: true });
+    } else {
+      assert.equal(sent.length, before);
+      assert.equal(field().required, true);
+      assert.equal(field().error, 'Vui lòng ghi lý do');
+      field().children.props.onChange({ target: { value: '  Bổ sung  ' } });
+      await submit();
+      assert.deepEqual(sent.at(-1), { note: 'Bổ sung', deadline: '2026-12-22' });
+    }
+  }
+});
+
 test('R-01 mở hạn hàng loạt giữ đúng đích khi đổi năm và không ghi kết quả vào năm mới', async () => {
   const app = await compileComponent('../../src/pages/education-plan/OverduePlansPage.jsx', hookStubs + `
 import { clickableRowProps } from ${JSON.stringify(import.meta.resolve('../../src/utils/clickableRow.js'))};
