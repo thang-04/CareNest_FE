@@ -213,6 +213,18 @@ test('FR-025, FR-027: ô a) điền sẵn câu MT một lần khi trống; thẻ
   assert.deepEqual(cp.droppedFromWeek(day, cp.dayDraftFromWeek(doc, 0, goals, cards)), ['hoc']);
 });
 
+test('ô tuần đánh dấu thẻ còn MT chưa xếp trong cả chủ đề, bỏ màu khi đã xếp đủ', () => {
+  const acts = [
+    { id: 'a', slots: ['hoc'], goalIds: ['3', '23'] },
+    { id: 'b', slots: ['goc'], goalIds: [23] },
+    { id: 'c', slots: ['hoc'], goalIds: ['3'] },
+    { id: 'd', slots: [], goalIds: [] },
+  ];
+  const list = cp.activitiesForRow(acts, 'hoc');
+  assert.deepEqual([...cp.activityIdsWithMissingGoals(list, [{ id: 23 }])], ['a', 'b']);
+  assert.equal(cp.activityIdsWithMissingGoals(list, []).size, 0);
+});
+
 test('FR-010, FR-019: gợi ý ô tuần — thẻ đúng loại giờ trước, thẻ khác và "chưa rõ" ở nhóm Khác', () => {
   const acts = cp.themeActivities(blocks, {
     activities: [

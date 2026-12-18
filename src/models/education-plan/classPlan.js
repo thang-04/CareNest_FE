@@ -662,6 +662,12 @@ export function remapContentRefs(cards, goalId, before, after) {
   return changed ? next : cards;
 }
 
+/** Đánh dấu thẻ giúp xếp thêm ít nhất một MT còn thiếu của cả chủ đề. */
+export function activityIdsWithMissingGoals(activities, missing = []) {
+  const ids = new Set(missing.map((g) => String(g.id)));
+  return new Set(activities.filter((a) => a.goalIds?.some((id) => ids.has(String(id)))).map((a) => a.id));
+}
+
 /** Gợi ý cho một dòng của kế hoạch tuần (FR-019): thẻ đúng loại giờ trước, các thẻ khác (cả "chưa rõ") ở nhóm "Khác". */
 export const activitiesForRow = (activities, rowKey) => [
   ...activities.filter((a) => a.slots.includes(rowKey)),

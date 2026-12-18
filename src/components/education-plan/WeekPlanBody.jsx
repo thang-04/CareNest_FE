@@ -19,6 +19,7 @@ import {
   TEXT_MAX,
   WEEKDAY_LABELS,
   activitiesForRow,
+  activityIdsWithMissingGoals,
   activityBody,
   cellLineHint,
   cellLinesOf,
@@ -61,6 +62,7 @@ import { AiClassContentModal } from '@/components/education-plan/AiClassContentM
 function ActivityCell({
   editable,
   suggestions,
+  highlightedIds,
   picks,
   value,
   onChange,
@@ -183,7 +185,13 @@ function ActivityCell({
                 .map(([group, list]) => (
                   <optgroup key={group} label={group}>
                     {list.map((a) => (
-                      <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)} title={a.text}>
+                      <option
+                        key={a.id}
+                        value={String(a.id)}
+                        disabled={pickedIds.has(a.id)}
+                        className={highlightedIds.has(a.id) ? 'ga-act-pick__missing' : undefined}
+                        title={a.text}
+                      >
                         {pickedIds.has(a.id) ? '✓ ' : ''}
                         {a.goalLabels?.length ? a.goalLabels.join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
                       </option>
@@ -316,7 +324,9 @@ export function WeekTab({
       return d;
     });
   // FR-009: một thẻ xếp được nhiều ô, nhiều tuần nên luôn gợi ý đủ thẻ
+  const highlightedIds = activityIdsWithMissingGoals(activities, summary?.theme?.missing);
   const cellProps = (r, day) => ({
+    highlightedIds,
     editable: typeof day === 'number' ? dayEditable(day) : editable,
     suggestions: activitiesForRow(activities, r.key),
     picks: draft.picks?.[cellKey(r.key, day)] || [],

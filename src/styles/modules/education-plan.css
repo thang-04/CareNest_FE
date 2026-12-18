@@ -899,6 +899,9 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 .ga-act-pick .select optgroup {
   color: var(--color-text);
 }
+.ga-act-pick .select option.ga-act-pick__missing:not(:disabled) {
+  color: var(--color-primary);
+}
 .ga-act-pick__label {
   position: absolute;
   inset: 0 var(--space-8) 0 calc(var(--space-3) + 1px);
