@@ -55,3 +55,10 @@ test('isOverdueDoc: chưa ban hành và quá hạn, kể cả Chờ duyệt', ()
   assert.equal(isOverdueDoc({ status: 'REVIEW', deadlineState: 'NEAR' }), false);
   assert.equal(isOverdueDoc(undefined), false);
 });
+
+test('trang chủ dùng hạn mở gần nhất và nhãn ngắn, không thay nhãn ở màn khác', () => {
+  const doc = { deadline: '2026-09-01', extendedTo: '2026-12-21', deadlineState: 'NEAR', daysLeft: 2 };
+  assert.deepEqual(deadlineLabel(doc, '2026-12-19', { compact: true }), { tone: 'orange', label: 'Hạn: 21/12 · Còn 2 ngày' });
+  assert.equal(deadlineLabel(doc, '2026-12-19').label, 'Hạn: Gần đến hạn · còn 2 ngày (21/12)');
+  assert.equal(deadlineLabel(doc, '2026-12-21', { compact: true }).tone, 'red');
+});

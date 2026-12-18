@@ -49,10 +49,10 @@ test('không nhắc soạn khung chưa ban hành hoặc bản chỉ xem', () => 
   assert.deepEqual(eduAlertRows([{ ...doc, unreleased: true }, { ...doc, releasedView: true }]), []);
 });
 
-test('trang chủ ẩn cảnh báo MT chưa xếp, giữ mục thiếu khác và trạng thái hoàn tất', () => {
+test('trang chủ ẩn cả hai thông báo xếp MT, giữ số mục thiếu khác', () => {
   assert.equal(progressText({ unplacedCount: 1, missing: [{}] }), 'Thiếu 1 mục');
   assert.equal(progressText({ unplacedCount: 5 }), '');
-  assert.equal(progressText({ unplacedCount: 0 }), 'Đã xếp đủ MT chủ đề');
+  assert.equal(progressText({ unplacedCount: 0 }), '');
   assert.equal(progressText({}), '');
 });
 

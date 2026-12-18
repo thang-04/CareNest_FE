@@ -12,10 +12,10 @@ import { DateInput } from '@/components/form/DateInput';
 import { TextAreaField } from '@/components/form/Field';
 
 /** Nhãn hạn (spec 005 FR-020): luôn kèm "Hạn:", đặt ở chỗ riêng, không gộp với trạng thái duyệt. */
-export function DeadlineBadge({ doc }) {
+export function DeadlineBadge({ doc, compact = false }) {
   const [today, setToday] = useState(deadlineToday);
   usePolling(() => setToday(deadlineToday()), { interval: 15000, enabled: doc?.deadlineState === 'NEAR' });
-  const d = deadlineLabel(doc, today);
+  const d = deadlineLabel(doc, today, { compact });
   const due = doc?.extendedTo || doc?.deadline;
   useDevClockMarks(due ? [{ label: `Hạn kế hoạch ${due.split('-').reverse().join('/')}`, at: dayEndAt(due) }] : []);
   return d ? <StatusBadge tone={d.tone} label={d.label} /> : null;

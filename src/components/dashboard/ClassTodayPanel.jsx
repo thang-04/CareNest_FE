@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpenCheck, CalendarCheck, CheckCircle2, HeartPulse, School, Star } from '@/components/ui/icons';
+import { ArrowRight, BookOpenCheck, ChevronRight, CalendarCheck, CheckCircle2, HeartPulse, School, Star } from '@/components/ui/icons';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useWidget, useLunchToday } from '@/hooks/dashboard/useDashboard';
 import { SelectField } from '@/components/form/Field';
@@ -109,9 +109,8 @@ export function EduPlanAlertsWidget({ classId, to = '/education/theme-plans' }) 
   if (classId && !rows.length && !q.loading && !q.error) return null;
   return (
     <Widget
-      title="Kế hoạch giáo dục cần chú ý"
+      title="Kế hoạch giáo dục"
       icon={BookOpenCheck}
-      to={to}
       loading={q.loading && !q.data}
       error={q.error}
       onRetry={q.reload}
@@ -119,23 +118,27 @@ export function EduPlanAlertsWidget({ classId, to = '/education/theme-plans' }) 
       emptyTitle="Không có hồ sơ cần xử lý"
       emptyText="Các kế hoạch trong phạm vi bạn phụ trách sẽ hiện ở đây."
     >
-      <ShortList
-        rows={rows.slice(0, ALERT_LIMIT).map((r) => ({
-          key: r.key,
-          to: r.to,
-          icon: BookOpenCheck,
-          code: r.className,
-          title: `${ALERT_KIND_LABEL[r.kind]} · ${r.title}`,
-          // Badge ở dòng phụ: cột phải hẹp, badge cuối dòng làm vỡ tiêu đề
-          meta: (
-            <>
-              <EduStatusBadge status={r.doc.status} doc={r.doc} /> {r.doc.deadlineState !== 'OVERDUE' && <DeadlineBadge doc={r.doc} />}
-              {r.progress && <span> {r.progress}</span>}
-            </>
-          ),
-        }))}
-      />
-      {rows.length > ALERT_LIMIT && <p className="muted">Còn {rows.length - ALERT_LIMIT} kế hoạch khác.</p>}
+      <ul className="db-edu-plans">
+        {rows.slice(0, ALERT_LIMIT).map((r) => (
+          <li key={r.key}>
+            <Link className="db-edu-plan" to={r.to}>
+              <span className="db-edu-plan__heading">
+                <strong>{r.className && <>{r.className} · </>}{r.title}</strong>
+                <ChevronRight size={16} aria-hidden="true" />
+              </span>
+              <span className="db-edu-plan__kind">{ALERT_KIND_LABEL[r.kind]}</span>
+              <span className="db-edu-plan__status">
+                <EduStatusBadge status={r.doc.status} doc={r.doc} />
+                {r.doc.deadlineState !== 'OVERDUE' && <DeadlineBadge doc={r.doc} compact />}
+              </span>
+              {r.progress && <span className="db-edu-plan__kind">{r.progress}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link to={to} className="db-widget__link db-edu-plans__all">
+        Xem tất cả{rows.length > ALERT_LIMIT && ' (' + rows.length + ')'} <ArrowRight size={14} aria-hidden="true" />
+      </Link>
     </Widget>
   );
 }

@@ -34,7 +34,7 @@ export function planFormDeadline({ plan, yearStart, today }) {
 const schoolDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const deadlineToday = () => schoolDate.format(devNow());
 
-export function deadlineLabel(doc, today) {
+export function deadlineLabel(doc, today, { compact = false } = {}) {
   if (!doc?.deadline) return null;
   // EDU-109: hạn hiệu lực = hạn mở thêm hoặc hạn gốc, không còn ngày ân hạn
   const effective = doc.extendedTo || doc.deadline;
@@ -44,6 +44,10 @@ export function deadlineLabel(doc, today) {
   }
   switch (doc.deadlineState) {
     case 'NEAR':
+      if (compact) {
+        const left = doc.daysLeft == null ? 'Gần đến hạn' : 'Còn ' + doc.daysLeft + ' ngày';
+        return { tone: 'orange', label: 'Hạn: ' + due + ' · ' + left };
+      }
       return {
         tone: 'orange',
         label: doc.daysLeft == null ? `Hạn: Gần đến hạn (${due})` : `Hạn: Gần đến hạn · còn ${doc.daysLeft} ngày (${due})`,
