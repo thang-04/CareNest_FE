@@ -16,7 +16,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 ## Kế hoạch tuần (`WeekTab`)
 
-- Trong danh sách chọn hoạt động, thẻ còn ít nhất một MT chưa xếp trong cả chủ đề có chữ xanh dương như liên kết MT. Khi xếp đủ, chữ trở lại màu thường. Bảng phủ MT giữ cảnh báo đỏ (Tiền 19/12/2026).
+- Trong danh sách chọn hoạt động, thẻ còn ít nhất một MT chưa xếp trong cả chủ đề có chữ in đậm (700), màu xanh dương như liên kết MT. Khi xếp đủ, chữ trở lại màu và độ đậm bình thường. Bảng phủ MT giữ cảnh báo đỏ (Tiền 19/12/2026).
 - Ô hiện chip MT của từng lượt xếp ("MT3, MT23", theo thẻ). Gợi ý: thẻ đúng loại giờ trước, nhóm "Khác" sau; một thẻ xếp được
   nhiều ô, nhiều tuần. Thẻ dòng học tên "Môn: đề tài" điền Môn và Đề tài.
 - Ô gõ tay: chip đỏ "Chưa gắn MT" + nút "Gán mục tiêu" (đổi tên từ "Tạo thẻ từ hoạt động này", Tiền 14/11/2026). Trang Kế hoạch tuần: thẻ thêm vào kế hoạch chủ đề (lưu chủ đề

@@ -901,6 +901,7 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 }
 .ga-act-pick .select option.ga-act-pick__missing:not(:disabled) {
   color: var(--color-primary);
+  font-weight: var(--fw-bold);
 }
 .ga-act-pick__label {
   position: absolute;
