@@ -155,7 +155,7 @@ export default function ClassDocListPage({ kind }) {
                       {classOf(d.classId)?.name || '—'} · {meta.what(d)}
                     </div>
                     {kind === 'semester' ? (
-                      <div className="text-xs text-muted">
+                      <div className="text-xs text-primary">
                         <span className="nowrap">Kế hoạch tổ phiên bản {d.yearPlanVersion ?? '—'}</span> ·{' '}
                         <span className="nowrap">Chủ đề phiên bản {d.release?.version ?? d.versionNo}</span>
                       </div>
