@@ -64,16 +64,22 @@ test('gọi phụ huynh: thiếu nội dung cuộc gọi ⇒ 422 note; có nội
     pickups.recordPickupResult({ childId: c, verification: 'PHOTO_MATCH', pickupPersonName: '', handoverTime: '16:35' }, minhAnh),
     (err) => err.status === 422 && !!err.details?.pickupPersonName,
   );
-  const photo = await pickups.recordPickupResult(
-    {
-      childId: c,
-      verification: 'PHOTO_MATCH',
-      pickupPersonName: child.guardians[0].fullName,
-      pickupPersonRelation: child.guardians[0].relation,
-      handoverTime: '16:35',
-      note: '',
-    },
-    minhAnh,
-  );
+  // PCK-03: chỉ khớp ảnh với phụ huynh có ảnh trên hồ sơ trẻ; chưa có ảnh thì phải gọi điện
+  const matched = {
+    childId: c,
+    verification: 'PHOTO_MATCH',
+    pickupPersonName: child.guardians[0].fullName,
+    pickupPersonRelation: child.guardians[0].relation,
+    handoverTime: '16:35',
+    note: '',
+  };
+  const setGuardianPhoto = (photoUrl) =>
+    writeDb((db) => {
+      db.children.find((x) => x.id === c).guardians[0].photoUrl = photoUrl;
+    });
+  setGuardianPhoto('');
+  await assert.rejects(pickups.recordPickupResult(matched, minhAnh), (err) => err.status === 422 && /chưa có ảnh/.test(err.message));
+  setGuardianPhoto('/test/guardian.jpg');
+  const photo = await pickups.recordPickupResult(matched, minhAnh);
   assert.equal(photo.outcome, 'HANDED_OVER');
 });

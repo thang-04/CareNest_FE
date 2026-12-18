@@ -4,6 +4,7 @@ import { PERMISSION_ACCESS } from '@/models/school-config/schoolConfigConstants'
 import { areaAccess, areaAllows } from '@/utils/school-config/schoolConfigPermissions';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { inBePermissionScope } from '@/utils/bePermissions';
+import { sameId } from '@/services/http/idStrings';
 
 /*
  * Who may do what with child records (SRS 4.4 Permission Matrix, rows "Child enrollment & health declaration",
@@ -71,6 +72,11 @@ const managesChild = (child, user, task = 'update') => !!child && childCan(user,
 export const canEditChild = (child, user) => managesChild(child, user) && child.status !== CHILD_STATUS.LEFT;
 export const canWithdrawChild = (child, user) => managesChild(child, user, 'place') && child.status !== CHILD_STATUS.LEFT;
 export const canPlaceChild = canWithdrawChild;
+/**
+ * Hủy nhập học (user chốt 2026-12-18): trẻ "Sắp nhập học" (đăng ký năm sau) không vào học nữa ⇒ cùng quyền cho nghỉ học,
+ * được làm cả khi năm sắp diễn ra còn chỉ xem; BE cho nghỉ hôm nay, hủy đăng ký năm sau, giữ hồ sơ (CHD-04, CHD-11).
+ */
+export const canCancelAdmission = (child, user) => !!child?.plannedAdmission && !child.scheduledLeaveOn && canWithdrawChild(child, user);
 /** Màn Xếp lớp; từng trẻ theo canPlaceChild. */
 export const canOpenPlacement = (user) => isPrincipal(user) || isVicePrincipal(user);
 // Mở lại hồ sơ trẻ đã nghỉ học: quyền tiếp nhận (Thêm) ở điểm trường của trẻ — Hiệu trưởng hoặc PHT điểm trường đó
@@ -111,14 +117,12 @@ export const canRecordMeasurement = (child, user, cls) =>
   !!child && child.status === CHILD_STATUS.ACTIVE && child.classId === cls?.id && teachesClass(cls, user);
 
 export const canEditMeasurement = canRecordMeasurement;
-/* Sửa, duyệt nhận định xu hướng: chỉ GV đang phân công lớp hiện tại của trẻ, cùng điều kiện nhập số đo (BE HLT-21, 403 5041). */
-export const canReviewHealthTrend = canRecordMeasurement;
-
-export const canAnalyzeHealthTrend = (child, user, cls) =>
-  !!child &&
-  (isPrincipal(user) ||
-    (isVicePrincipal(user) && (isBeUser(user) ? ownsCampus(user, child.campusId) : String(user.campusId) === String(child.campusId))) ||
-    teachesClass(cls, user));
+/* Sửa, lưu nháp nhận định xu hướng: mọi GV của lớp hiện tại (user chốt 11/12/2026; BE HLT-21, 403 5046). */
+export const canEditHealthTrend = canRecordMeasurement;
+/* Duyệt nhận định xu hướng: chỉ GV chủ nhiệm lớp hiện tại của trẻ (user chốt 10/12/2026; BE HLT-21, 403 5041). */
+export const canReviewHealthTrend = (child, user, cls) => canRecordMeasurement(child, user, cls) && sameId(cls.homeroomTeacherId, user.id);
+/* Bấm phân tích: mọi GV của lớp; HT, PHT chỉ xem (user chốt 10/12/2026; BE HLT-21, 403 5046). */
+export const canAnalyzeHealthTrend = (child, user, cls) => !!child && teachesClass(cls, user);
 
 /*
  * Đợt khám, kỳ cân đo (user chốt 2026-10-31, PROPOSED): Hiệu trưởng mọi điểm trường, PHT điểm trường của mình; giáo viên xem.

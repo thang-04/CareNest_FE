@@ -43,14 +43,17 @@ import {
 } from '@/utils/children/childrenValidation';
 import {
   canActivateParentsAt,
+  canAnalyzeHealthTrend,
   canDeclareHealth,
   canEditChild,
+  canEditHealthTrend,
   canEnrollChild,
   canLookupParentAccounts,
   canPlaceChild,
   canReadmitChild,
   canWithdrawChild,
   canRecordMeasurement,
+  canReviewHealthTrend,
   canViewChild,
   canViewChildren,
   canViewHealth,
@@ -1426,15 +1429,14 @@ export const childrenMockRepository = {
       return {
         supported: false,
         fileName: name,
-        message:
-          'Bản chạy thử chỉ đọc được file .csv. File Excel (.xlsx) sẽ do máy chủ đọc khi nối backend. Hãy lưu file Excel dưới dạng "CSV UTF-8" rồi tải lên lại.',
+        message: 'Bản chạy thử đọc được .xlsx hoặc .csv. Hãy lưu file .xls thành .xlsx rồi tải lên lại.',
         rows: [],
       };
     }
     if (!/\.(csv|xlsx)$/i.test(name))
       invalid({ file: 'Chỉ nhận file .xlsx hoặc .csv theo mẫu của trường' }, 'Định dạng file không được hỗ trợ.');
     const parsed = /\.xlsx$/i.test(name)
-      ? readEnrollmentTable(await (await import('read-excel-file/browser')).default(file))
+      ? readEnrollmentTable(await (await import('read-excel-file/browser')).readSheet(file))
       : readEnrollmentCsv(await file.text());
     const { missingColumns, rows } = parsed;
     if (missingColumns.length) invalid({ file: `Thiếu cột: ${missingColumns.join(', ')}` }, 'File không đúng mẫu tiếp nhận trẻ.');
@@ -1958,6 +1960,8 @@ export const childrenMockRepository = {
     await delay(900);
     const db = ensureSeeded();
     const child = assertView(db, childId, user, canViewHealth);
+    if (!canAnalyzeHealthTrend(child, user, classOf(db, child)))
+      throw new ApiError(403, 'Chỉ giáo viên của lớp được phân tích, sửa nháp xu hướng sức khỏe của trẻ');
     // HLT-21: chỉ lần đo trong khoảng đang chọn trên biểu đồ, tính lùi từ hôm nay
     const history = withinTrendPeriod(trendHistory(db, childId), period);
     if (history.length < 2)
@@ -1999,25 +2003,37 @@ export const childrenMockRepository = {
     return latest ? toTrendView(db, latest, trendStaleOf(db, latest)) : null;
   },
 
+  async saveHealthTrendDraft(childId, interpretationId, content, user) {
+    await delay(300);
+    const db = ensureSeeded();
+    const child = assertView(db, childId, user, canViewHealth);
+    // HLT-21: mọi GV của lớp sửa, lưu nháp được
+    if (!canEditHealthTrend(child, user, classOf(db, child)))
+      throw new ApiError(403, 'Chỉ giáo viên của lớp được phân tích, sửa nháp xu hướng sức khỏe của trẻ');
+    const draft = (db.healthTrendDrafts || []).find((t) => t.id === interpretationId && t.childId === childId);
+    if (!draft) throw new ApiError(404, 'Không tìm thấy bản giải thích xu hướng sức khỏe');
+    if (draft.status === 'APPROVED') return toTrendView(db, draft, trendStaleOf(db, draft));
+    const patch = trendEditPatch(draft, content);
+    writeDb((d) => {
+      Object.assign(
+        d.healthTrendDrafts.find((t) => t.id === interpretationId),
+        patch,
+      );
+    });
+    return toTrendView(db, { ...draft, ...patch }, trendStaleOf(db, draft));
+  },
+
   async approveHealthTrend(childId, interpretationId, content, user) {
     await delay(300);
     const db = ensureSeeded();
     const child = assertView(db, childId, user, canViewHealth);
-    // HLT-21: chỉ GV đang phân công lớp hiện tại của trẻ được sửa, duyệt (cùng điều kiện nhập số đo HLT-09)
-    if (!canRecordMeasurement(child, user, classOf(db, child)))
-      throw new ApiError(403, 'Chỉ giáo viên phụ trách lớp của trẻ được sửa và duyệt giải thích xu hướng');
+    // HLT-21: chỉ GV chủ nhiệm lớp hiện tại của trẻ được duyệt
+    if (!canReviewHealthTrend(child, user, classOf(db, child)))
+      throw new ApiError(403, 'Chỉ giáo viên chủ nhiệm lớp của trẻ được duyệt giải thích xu hướng');
     const draft = (db.healthTrendDrafts || []).find((t) => t.id === interpretationId && t.childId === childId);
     if (!draft) throw new ApiError(404, 'Không tìm thấy bản giải thích xu hướng sức khỏe');
     if (draft.status === 'APPROVED') return toTrendView(db, draft, trendStaleOf(db, draft));
-    let patch = {};
-    if (content) {
-      const errors = validateTrendContent(content, draft.warnings);
-      if (Object.keys(errors).length) throw new ApiError(400, 'Dữ liệu không hợp lệ', errors);
-      const edited = normalizeTrendContent(content);
-      // AI-02: nhân sự sửa nội dung ⇒ chịu trách nhiệm nội dung (source HUMAN)
-      if (JSON.stringify(edited) !== JSON.stringify(draft.content))
-        patch = { content: edited, summary: renderTrendSummary(edited), source: 'HUMAN' };
-    }
+    const patch = content ? trendEditPatch(draft, content) : {};
     let approved;
     writeDb((d) => {
       const target = d.healthTrendDrafts.find((t) => t.id === interpretationId);
@@ -2027,6 +2043,16 @@ export const childrenMockRepository = {
     return toTrendView(db, approved, trendStaleOf(db, approved));
   },
 };
+
+/** Kiểm nội dung nhân sự sửa; khác bản đang lưu ⇒ source HUMAN (AI-02). */
+function trendEditPatch(draft, content) {
+  const errors = validateTrendContent(content, draft.warnings);
+  if (Object.keys(errors).length) throw new ApiError(400, 'Dữ liệu không hợp lệ', errors);
+  const edited = normalizeTrendContent(content);
+  return JSON.stringify(edited) === JSON.stringify(draft.content)
+    ? {}
+    : { content: edited, summary: renderTrendSummary(edited), source: 'HUMAN' };
+}
 
 const trendHistory = (db, childId) =>
   db.healthMeasurements

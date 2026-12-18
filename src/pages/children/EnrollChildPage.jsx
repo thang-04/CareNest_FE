@@ -6,6 +6,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useMasterData } from '@/hooks/useMasterData';
 import { useCitizenIdAccounts, useClassOptions, usePlacementClasses, useYearHolidays } from '@/hooks/children/useChildRecords';
+import { NO_INTAKE_YEAR, resolveIntakeYear } from '@/utils/schoolYearPrep';
 import { sameId } from '@/services/http/idStrings';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Stepper } from '@/components/ui/Stepper';
@@ -89,15 +90,12 @@ export default function EnrollChildPage() {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const { schoolYear, schoolYears, activeYear } = useSchoolYear();
-  // G94-180/CHD-14 (user chốt 2026-11-22): năm học tiếp nhận bắt buộc, không chọn sẵn, không theo năm ở header
-  const [intakeYearId, setIntakeYearId] = useState('');
-  const chosenYear = schoolYears.find((y) => sameId(y.id, intakeYearId)) || null;
-  const intakeYear = chosenYear || activeYear || null;
-  const { holidays } = useYearHolidays(chosenYear?.id);
+  const { schoolYears } = useSchoolYear();
+  const intakeYear = resolveIntakeYear(schoolYears);
+  const { holidays } = useYearHolidays(intakeYear?.id);
   // Điểm trường của năm tiếp nhận (G94-180/CHD-02, user chốt 2026-11-22); BE chặn 2125 nếu gửi điểm trường ngoài năm
   const md = useMasterData(intakeYear?.id ?? null);
-  const { ageGroups, loading: ageGroupsLoading } = useClassOptions(intakeYear?.id || activeYear?.id || schoolYear);
+  const { ageGroups, loading: ageGroupsLoading } = useClassOptions(intakeYear?.id, { enabled: !!intakeYear });
 
   const [step, setStep] = useState(0);
   const [maxReached, setMaxReached] = useState(0);
@@ -106,17 +104,13 @@ export default function EnrollChildPage() {
   const [classId, setClassId] = useState('');
   // null = chưa chọn: dùng điểm trường mặc định; giữ lựa chọn khi tiếp nhận trẻ khác.
   const [campusPick, setCampusPick] = useState(null);
-  const [startDate, setStartDate] = useState('');
-  // Ngày bắt đầu còn là ngày mặc định ⇒ tính lại khi ngày nghỉ của năm tải xong
-  const [startTouched, setStartTouched] = useState(false);
-  const [readmitYearId, setReadmitYearId] = useState('');
-  const [readmitStart, setReadmitStart] = useState('');
+  const [editedStart, setEditedStart] = useState(null);
+  const [editedReadmitStart, setEditedReadmitStart] = useState(null);
+  const suggestedStart = defaultStartDate(intakeYear, todayInput(), holidays);
+  const startDate = editedStart && editedStart.yearId === intakeYear?.id ? editedStart.value : suggestedStart;
+  const readmitStart = editedReadmitStart && editedReadmitStart.yearId === intakeYear?.id ? editedReadmitStart.value : suggestedStart;
   const [readmitDateErrors, setReadmitDateErrors] = useState({});
-  const readmitYear = schoolYears.find((y) => sameId(y.id, readmitYearId)) || null;
-  const { holidays: readmitHolidays } = useYearHolidays(readmitYear?.id);
-  // Điểm trường của năm tiếp nhận lại (G94-180/CHD-04): thêm 1 lần tải danh mục, chấp nhận theo plan
-  const readmitMd = useMasterData(readmitYear?.id ?? null);
-  const readmitCampusOptions = childCampusesOf(user, readmitMd.campuses);
+  const readmitCampusOptions = childCampusesOf(user, md.campuses);
   const [declaration, setDeclaration] = useState(emptyDeclaration());
   const [errors, setErrors] = useState({ info: {}, placement: {}, declaration: {} });
   // Sĩ số tính theo ngày bắt đầu đi học (G94-180/CHD-14)
@@ -154,17 +148,18 @@ export default function EnrollChildPage() {
 
   // Mở hộp, đổi năm tiếp nhận lại hoặc danh sách điểm trường của năm tải xong ⇒ đặt lại điểm trường mặc định của trẻ
   useEffect(() => {
-    if (readmitOpen && !readmitMd.loading) setReadmitCampusId(defaultReadmitCampus(duplicate, readmitCampusOptions));
+    if (readmitOpen && !md.loading) setReadmitCampusId(defaultReadmitCampus(duplicate, readmitCampusOptions));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- danh sách tính lại mỗi lần render, chỉ chạy khi các mốc này đổi
-  }, [readmitOpen, readmitYearId, readmitMd.loading, duplicate]);
+  }, [readmitOpen, intakeYear?.id, md.loading, duplicate]);
 
   useEffect(() => {
-    if (chosenYear && !startTouched) setStartDate(defaultStartDate(chosenYear, todayInput(), holidays));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tính lại khi đổi năm hoặc ngày nghỉ của năm tải xong
-  }, [intakeYearId, holidays]);
+    setClassId('');
+    setStep((current) => Math.min(current, 1));
+    setMaxReached((reached) => Math.min(reached, 1));
+  }, [intakeYear?.id]);
 
   // Có ngày sinh: nhóm tuổi theo năm tiếp nhận đang chọn; đổi năm ⇒ tính lại khi nhóm tuổi của năm đó tải xong (lỗi A8)
-  const dobAgeGroupId = suggestAgeGroupId(info.dateOfBirth, intakeYear?.startDate || intakeYear?.id || activeYear?.startDate, ageGroups);
+  const dobAgeGroupId = suggestAgeGroupId(info.dateOfBirth, intakeYear?.startDate || intakeYear?.id, ageGroups);
   useEffect(() => {
     if (info.dateOfBirth && !ageGroupsLoading) setAgeGroupId(dobAgeGroupId);
   }, [info.dateOfBirth, ageGroupsLoading, dobAgeGroupId]);
@@ -183,8 +178,8 @@ export default function EnrollChildPage() {
     );
   }
 
-  const yearId = intakeYear?.id || activeYear?.id || schoolYear;
-  const yearLabel = intakeYear?.label || activeYear?.label || schoolYear;
+  const yearId = intakeYear?.id;
+  const yearLabel = intakeYear?.label || '';
   const suggested = suggestAgeGroupId(info.dateOfBirth, intakeYear?.startDate || yearId, ageGroups);
   const selectedClass = classes.find((c) => c.id === classId);
   const selectedGroup = ageGroups.find((g) => sameId(g.id, selectedClass?.ageGroupId));
@@ -236,7 +231,7 @@ export default function EnrollChildPage() {
 
   const changeInfo = (value) => {
     if (value.dateOfBirth !== info.dateOfBirth) {
-      setAgeGroupId(suggestAgeGroupId(value.dateOfBirth, intakeYear?.startDate || intakeYear?.id || activeYear?.startDate, ageGroups));
+      setAgeGroupId(suggestAgeGroupId(value.dateOfBirth, intakeYear?.startDate || intakeYear?.id, ageGroups));
       setClassId('');
     }
     setInfo(value);
@@ -252,10 +247,9 @@ export default function EnrollChildPage() {
   };
 
   const readmit = async () => {
-    // G94-180/CHD-14: mở lại hồ sơ cũng chọn năm học và ngày bắt đầu đi học
     const dateErrors = {
-      schoolYearId: readmitYear ? '' : 'Chọn năm học tiếp nhận',
-      startDate: readmitYear ? startDateError(readmitStart, readmitYear, todayInput(), readmitHolidays) : '',
+      schoolYearId: intakeYear ? '' : NO_INTAKE_YEAR,
+      startDate: intakeYear ? startDateError(readmitStart, intakeYear, todayInput(), holidays) : '',
     };
     if (!readmitCampusId) setReadmitCampusError('Chọn điểm trường');
     if (dateErrors.schoolYearId || dateErrors.startDate || !readmitCampusId) {
@@ -267,7 +261,7 @@ export default function EnrollChildPage() {
         duplicate.id,
         {
           reason: readmitReason,
-          schoolYearId: readmitYear?.id,
+          schoolYearId: intakeYear?.id,
           ...(readmitStart ? { startDate: readmitStart } : {}),
           campusId: readmitCampusId,
         },
@@ -324,9 +318,8 @@ export default function EnrollChildPage() {
         setErrors((e) => ({ ...e, placement: { campusId: 'Chọn điểm trường tiếp nhận trẻ' } }));
         return;
       }
-      // G94-180/CHD-14: chọn năm và ngày bắt đầu đi học (ngày học); BE kiểm lại
-      const yearError = chosenYear ? '' : 'Chọn năm học tiếp nhận';
-      const startError = chosenYear ? startDateError(startDate, chosenYear, todayInput(), holidays) : '';
+      const yearError = intakeYear ? '' : NO_INTAKE_YEAR;
+      const startError = intakeYear ? startDateError(startDate, intakeYear, todayInput(), holidays) : '';
       if (yearError || startError) {
         setErrors((e) => ({ ...e, placement: { ...e.placement, schoolYearId: yearError, startDate: startError } }));
         return;
@@ -340,6 +333,7 @@ export default function EnrollChildPage() {
   };
 
   const save = async () => {
+    if (!intakeYear) return;
     setBusy(true);
     try {
       const child = await enrollChild(
@@ -468,6 +462,11 @@ export default function EnrollChildPage() {
           Nhập nhiều trẻ từ Excel
         </Link>
       </div>
+      {!intakeYear && (
+        <div className="alert alert--warning" role="status">
+          {NO_INTAKE_YEAR}
+        </div>
+      )}
       <div className="card stepper-card">
         <Stepper steps={STEPS} current={step} maxReached={maxReached} onStepClick={goTo} />
       </div>
@@ -525,6 +524,8 @@ export default function EnrollChildPage() {
                         setReadmitReason('');
                         setReadmitError('');
                         setReadmitCampusError('');
+                        setEditedReadmitStart(null);
+                        setReadmitDateErrors({});
                         setReadmitOpen(true);
                       }}
                     >
@@ -543,28 +544,18 @@ export default function EnrollChildPage() {
           <div className="tr-placement-filters mb-16">
             <IntakeStartFields
               className="tr-placement-filters__start"
-              schoolYears={schoolYears}
-              yearId={intakeYearId}
-              onYearChange={(nextYear) => {
-                setIntakeYearId(nextYear?.id || '');
-                setStartTouched(false);
-                setStartDate(defaultStartDate(nextYear, todayInput()));
-                setClassId('');
-                setAgeGroupId('');
-                setErrors((current) => ({ ...current, placement: {} }));
-              }}
+              year={intakeYear}
               startDate={startDate}
               onStartDateChange={(value) => {
-                setStartDate(value);
-                setStartTouched(true);
+                setEditedStart({ yearId: intakeYear.id, value });
                 setErrors((current) => ({ ...current, placement: { ...current.placement, startDate: undefined } }));
               }}
               errors={errors.placement}
             />
           </div>
-          {noCampusInYear && (
+          {intakeYear && noCampusInYear && (
             <div className="alert alert--warning mb-16" role="status">
-              <div>Điểm trường của bạn không có trong năm học {yearLabel}. Chọn năm học khác hoặc báo Hiệu trưởng.</div>
+              <div>Điểm trường của bạn không có trong năm học {yearLabel}. Vui lòng liên hệ Hiệu trưởng.</div>
             </div>
           )}
           {classesLoading && classes.length === 0 ? (
@@ -718,11 +709,11 @@ export default function EnrollChildPage() {
           </button>
         )}
         {step < 3 ? (
-          <button className="btn btn--primary" onClick={next} disabled={busy}>
+          <button className="btn btn--primary" onClick={next} disabled={busy || !intakeYear}>
             {busy && <Spinner small />} Tiếp tục <ArrowRight size={16} />
           </button>
         ) : (
-          <button className="btn btn--primary" onClick={save} disabled={busy}>
+          <button className="btn btn--primary" onClick={save} disabled={busy || !intakeYear}>
             {busy ? <Spinner small /> : <Save size={16} />} Lưu hồ sơ tiếp nhận
           </button>
         )}
@@ -738,6 +729,7 @@ export default function EnrollChildPage() {
         }
         confirmLabel="Mở lại hồ sơ"
         onConfirm={readmit}
+        confirmDisabled={!intakeYear}
         onClose={() => setReadmitOpen(false)}
       >
         <div className="confirm__form mt-12">
@@ -755,17 +747,10 @@ export default function EnrollChildPage() {
             />
           </FormField>
           <IntakeStartFields
-            schoolYears={schoolYears}
-            yearId={readmitYearId}
-            onYearChange={(year) => {
-              setReadmitYearId(year?.id || '');
-              setReadmitStart(defaultStartDate(year, todayInput()));
-              setReadmitDateErrors({});
-              setReadmitCampusError('');
-            }}
+            year={intakeYear}
             startDate={readmitStart}
             onStartDateChange={(value) => {
-              setReadmitStart(value);
+              setEditedReadmitStart({ yearId: intakeYear.id, value });
               setReadmitDateErrors((current) => ({ ...current, startDate: undefined }));
             }}
             errors={readmitDateErrors}

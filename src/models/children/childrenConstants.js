@@ -176,8 +176,8 @@ export const TREND_FOLLOW_UP_LABELS = {
 };
 
 /** Giới hạn nội dung nhận định xu hướng, giống BE `HealthTrendContentRules` (HLT-21). */
-/** Trạng thái bản nhận định xu hướng: nháp chờ GV phụ trách lớp duyệt, đã duyệt thì phụ huynh xem được (HLT-05, HLT-21). */
-export const TREND_REVIEW_STATUS_LABELS = { DRAFT: 'Bản nháp AI – chờ giáo viên duyệt', APPROVED: 'Đã duyệt' };
+/** Trạng thái bản nhận định xu hướng: nháp chờ GV chủ nhiệm duyệt, đã duyệt thì phụ huynh xem được (HLT-05, HLT-21). */
+export const TREND_REVIEW_STATUS_LABELS = { DRAFT: 'Bản nháp AI – chờ giáo viên chủ nhiệm duyệt', APPROVED: 'Đã duyệt' };
 
 export const TREND_CONTENT_LIMITS = { overview: 500, item: 300, positives: 3 };
 
@@ -227,6 +227,8 @@ export const IMPORT_COLUMNS = [
     { key: 'email' + n, label: 'Email phụ huynh ' + n, required: false },
   ]),
   { key: 'accountRecipientIdNumber', label: 'CCCD phụ huynh nhận tài khoản', required: false },
+  { key: 'childPhoto', label: 'Ảnh trẻ', required: false },
+  ...[1, 2, 3].map((n) => ({ key: 'photo' + n, label: 'Ảnh phụ huynh ' + n, required: false })),
 ];
 
 export const MEASUREMENT_FIELD_LABELS = {

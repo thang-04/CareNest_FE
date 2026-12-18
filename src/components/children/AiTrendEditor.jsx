@@ -5,10 +5,10 @@ import { TREND_CONTENT_LIMITS, TREND_FOLLOW_UP_LABELS } from '@/models/children/
 import { newPositive, toEditable, toPayload, validateTrendContent } from '@/utils/children/healthTrend';
 
 /**
- * Sửa từng mục nhận định xu hướng trước khi duyệt (AI-02, HLT-21): mã cảnh báo và loại gợi ý giữ nguyên, chỉ sửa câu chữ, xóa dòng,
+ * Sửa từng mục nhận định xu hướng (AI-02, HLT-21); không có `onSubmit` (GV không chủ nhiệm) thì chỉ lưu nháp: mã cảnh báo và loại gợi ý giữ nguyên, chỉ sửa câu chữ, xóa dòng,
  * thêm điểm tích cực (tối đa 3). Kiểm trước giống BE; lỗi 400 BE trả về (`serverErrors`) hiện đúng ô.
  */
-export function AiTrendEditor({ data, serverErrors, saving, onCancel, onSubmit }) {
+export function AiTrendEditor({ data, serverErrors, saving, onCancel, onSaveDraft, onSubmit }) {
   const [form, setForm] = useState(() => toEditable(data.content));
   const [errors, setErrors] = useState({});
   const shown = { ...serverErrors, ...errors };
@@ -22,11 +22,11 @@ export function AiTrendEditor({ data, serverErrors, saving, onCancel, onSubmit }
     setErrors({});
   };
 
-  const submit = () => {
+  const submit = (send) => {
     const payload = toPayload(form);
     const found = validateTrendContent(payload, data.warnings);
     setErrors(found);
-    if (!Object.keys(found).length) onSubmit(payload);
+    if (!Object.keys(found).length) send(payload);
   };
 
   return (
@@ -114,9 +114,16 @@ export function AiTrendEditor({ data, serverErrors, saving, onCancel, onSubmit }
         <Button onClick={onCancel} disabled={saving}>
           {LABELS.cancel}
         </Button>
-        <Button variant="primary" loading={saving} onClick={submit}>
-          Lưu và duyệt
-        </Button>
+        <div className="row gap-2">
+          <Button variant={onSubmit ? undefined : 'primary'} loading={saving} onClick={() => submit(onSaveDraft)}>
+            Lưu nháp
+          </Button>
+          {onSubmit && (
+            <Button variant="primary" disabled={saving} onClick={() => submit(onSubmit)}>
+              Lưu và duyệt
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

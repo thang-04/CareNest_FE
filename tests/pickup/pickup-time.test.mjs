@@ -29,3 +29,9 @@ test('both handover flows warn about the afternoon attendance cutoff from config
   assert.match(page, /setting\?\.fullDayPickupFrom \|\| '15:00'/);
   assert.equal(page.match(/fullDayPickupFrom=\{fullDayPickupFrom\}/g)?.length, 2);
 });
+
+test('PCK-03: photo match is offered only for a guardian with a photo', () => {
+  const source = readFileSync('src/components/pickup/PickupVerifyFlow.jsx', 'utf8');
+  assert.match(source, /\{g\.photoUrl \? \(\s*<button[^>]*onClick=\{\(\) => setGuardian\(g\)\}/);
+  assert.match(source, /Chưa có ảnh để đối chiếu/);
+});
