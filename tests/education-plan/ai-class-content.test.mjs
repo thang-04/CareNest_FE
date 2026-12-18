@@ -6,6 +6,7 @@ import {
   applyRewrite,
   cardsLostByRewrite,
   existingNames,
+  pendingAiCount,
   replacedDrafts,
   restoreCards,
   rewriteRequestGoals,
@@ -127,4 +128,11 @@ test('EDU-114 bấm lại: tên hoạt động đã có của MT, bỏ trống v
   ];
   assert.deepEqual(existingNames(cards, 1), ['Thể dục sáng']);
   assert.deepEqual(existingNames(cards, '2'), ['Thể dục sáng', 'Đọc thơ']);
+});
+
+test('nút "Giữ tất cả": đếm gợi ý AI chờ gồm thẻ hoạt động nháp và nội dung viết lại, không có thì 0', () => {
+  assert.equal(pendingAiCount({}, {}), 0);
+  assert.equal(pendingAiCount(undefined, undefined), 0);
+  assert.equal(pendingAiCount({ c1: null, c2: { id: 'r' } }, {}), 2);
+  assert.equal(pendingAiCount({ c1: null }, { 7: { before: 'x' }, 8: { before: 'y' } }), 3);
 });

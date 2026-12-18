@@ -81,6 +81,10 @@ export function activityTargets(goals, cards, goalId = null, lineIndex = null) {
 const ofGoal = (c, goalId) => (c.goalIds || []).map(String).includes(String(goalId));
 
 /** BE:EDU-114 (Tiền 06/12/2026): bấm ✨ một MT ⇒ thẻ AI chưa ✓/✗ của MT đó bị thay bằng lượt mới; nút chung không thay. */
+/** EDU-115, EDU-114: số gợi ý AI đang chờ ✓/✗ trong bảng (thẻ hoạt động nháp + nội dung viết lại), cho nút "Giữ tất cả". */
+export const pendingAiCount = (cardPending = {}, contentPending = {}) =>
+  Object.keys(cardPending || {}).length + Object.keys(contentPending || {}).length;
+
 export const replacedDrafts = (cards, pending, goalId, lineIndex = null) =>
   goalId == null
     ? []

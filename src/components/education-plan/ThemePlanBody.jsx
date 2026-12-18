@@ -16,7 +16,7 @@ import {
   themeGoalBlocks,
 } from '@/models/education-plan/classPlan';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Adjustments, Plus, RotateCcw, Sparkles } from '@/components/ui/icons';
+import { Adjustments, Check, Plus, RotateCcw, Sparkles } from '@/components/ui/icons';
 import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
@@ -29,6 +29,7 @@ import {
   activityTargets,
   applyRewrite,
   existingNames,
+  pendingAiCount,
   replacedDrafts,
   cardsLostByRewrite,
   restoreCards,
@@ -206,6 +207,11 @@ export function ThemePlanBody({
   // EDU-115: nội dung AI viết lại đang chờ ✓/✗, theo MT; scope = {} (tất cả) | { goalId } | { goalId, lineIndex }
   const [contentPending, setContentPending] = useState({});
   const [rewrite, setRewrite] = useState({ scope: null, busy: false });
+  // Một nút giữ hết gợi ý AI đang chờ (thẻ hoạt động đã nằm trong bảng, nội dung AI đã điền): chỉ bỏ trạng thái chờ ✓/✗
+  const keepAllAi = () => {
+    setAiPending({});
+    setContentPending({});
+  };
   // Đã lưu ⇒ giữ hết gợi ý đang chờ
   useEffect(() => {
     if (!unsaved) {
@@ -320,6 +326,11 @@ export function ThemePlanBody({
                     },
                   ]}
                 />
+              )}
+              {editable && pendingAiCount(aiPending, contentPending) > 0 && (
+                <Button variant="outline-primary" size="sm" icon={Check} disabled={ai.busy || rewrite.busy} onClick={keepAllAi}>
+                  Giữ tất cả gợi ý AI ({pendingAiCount(aiPending, contentPending)})
+                </Button>
               )}
               {/* Bỏ viết lại nội dung cho cả chủ đề (Tiền 08/12/2026): chỉ còn theo mục tiêu / từng dòng */}
               {editable && suggestActivities && (
