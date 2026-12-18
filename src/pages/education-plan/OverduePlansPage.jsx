@@ -1,10 +1,10 @@
 import { Button, SelectField } from '@/components';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { RowMenu } from '@/components/ui/RowMenu';
 import { Card, EduStatusBadge, EmptyState, PageHead, YearPlanStatusBadge, fmtDate, fmtDateTime } from '@/components/education-plan/eduUi';
 import { ExtendDeadlineModal } from '@/components/education-plan/DeadlineWidgets';
 import { FilterMore } from '@/components/ui/FilterMore';
-import { Eye } from '@/components/ui/icons';
+import { Eye, Unlock } from '@/components/ui/icons';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { usePolling } from '@/hooks/usePolling';
 import { useAsync } from '@/hooks/useAsync';
@@ -272,7 +272,7 @@ function OverduePlansForYear({ schoolYearId }) {
                 </thead>
                 <tbody>
                   {shown.map((r) => (
-                    <tr key={r.key}>
+                    <tr key={r.key} data-doc-key={r.docKey}>
                       {overdueTab && (
                         <td className="center">
                           <input
@@ -310,16 +310,13 @@ function OverduePlansForYear({ schoolYearId }) {
                         )}
                       </td>
                       <td className="cell--actions">
-                        <div className="row gap-2">
-                          <Link className="btn btn--sm btn--outline-primary" data-testid="overdue-plans-view" to={viewPathOf(r)}>
-                            <Eye size={16} aria-hidden /> Xem
-                          </Link>
-                          {overdueTab && (
-                            <button type="button" className="btn btn--sm btn--outline-primary" onClick={() => setTarget([r])}>
-                              Mở hạn
-                            </button>
-                          )}
-                        </div>
+                        <RowMenu
+                          label={`Thao tác với ${r.title}`}
+                          items={[
+                            { label: 'Xem', icon: Eye, to: viewPathOf(r) },
+                            ...(overdueTab ? [{ label: 'Mở hạn', icon: Unlock, onClick: () => setTarget([r]) }] : []),
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
