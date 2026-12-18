@@ -1148,8 +1148,8 @@ test('S67 NH-03 NH-06 NH-07 NH-08 NH-09 chọn toàn bộ nguồn Bộ, hủy x�
 })
 test('S68 PH-09 PH-10 PH-13 lọc lớp, kỳ, loại ở danh sách và đi tới chi tiết',async({page})=>{
  await login(page,h);await spaGo(page,'/education/overdue');await settle(page)
- const main=page.locator('main'),actions=main.getByRole('button',{name:/^Thao tác với /}).first()
- await expect(actions).toBeVisible()
+ const main=page.locator('main'),row=main.locator('tbody tr.row-click').first()
+ await expect(row).toBeVisible()
  for(const field of ['age','class','kind','hk']){
  if(field==='kind')await main.locator('summary').first().click()
  const box=main.locator('select[id$="-'+field+'"]')
@@ -1157,8 +1157,13 @@ test('S68 PH-09 PH-10 PH-13 lọc lớp, kỳ, loại ở danh sách và đi t�
  const vals=await box.locator('option').allTextContents();proof([field,vals.slice(0,8)])
  if(vals.length>1 && await box.isEnabled()){await box.selectOption({index:field==='age'?5:1});await settle(page);if(field!=='age')await box.selectOption({index:0});await settle(page)}
  }}
- await main.locator('summary').first().click();await main.locator('select').filter({has:page.locator('option',{hasText:'Mẫu giáo 4–5'})}).first().selectOption({index:0});await settle(page);await actions.click();const link=page.getByRole('menuitem',{name:'Xem',exact:true});const path=await link.getAttribute('href');proof(path);await link.click();await settle(page)
- const target=new URL(path,page.url()),actual=new URL(page.url());for(const [key,value] of target.searchParams)expect(actual.searchParams.get(key)).toBe(value);expect(actual.pathname).toContain('/class/'+target.pathname.split('/').at(-1)+'/themes/');await expect(page.locator('main')).not.toContainText(/không có quyền|không tìm thấy/i)
+ await main.locator('summary').first().click();await main.locator('select').filter({has:page.locator('option',{hasText:'Mẫu giáo 4–5'})}).first().selectOption({index:0});await settle(page);
+ const docKey=await row.getAttribute('data-doc-key')
+ await row.locator('.ga-cell-title').click();await settle(page)
+ const actual=new URL(page.url());proof(actual.pathname)
+ expect(actual.searchParams.get('overdue')).toBe('1')
+ if(docKey)expect(actual.searchParams.get('deadlineDoc')).toBe(docKey)
+ await expect(page.locator('main')).not.toContainText(/không có quyền|không tìm thấy/i)
 })
 test('S69 NH-08 NH-09 chọn nguồn từng phần, kiểm lịch và hủy',async({page})=>{
  const src=await annualPage(page)

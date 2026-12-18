@@ -353,6 +353,8 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
 
 test('R-01 mở hạn hàng loạt giữ đúng đích khi đổi năm và không ghi kết quả vào năm mới', async () => {
   const app = await compileComponent('../../src/pages/education-plan/OverduePlansPage.jsx', hookStubs + `
+import { clickableRowProps } from ${JSON.stringify(import.meta.resolve('../../src/utils/clickableRow.js'))};
+const useNavigate=()=>to=>state.destination=to;
 import { earliestExtensionBefore, overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
 export const state = {schoolYearId:5, user:{id:'principal'}, goals:[], classes:[], semesterPackages:[], themeDossiers:[], loading:false};
 const useEducationPlan=()=>state, useGoalDetails=()=>{}, usePolling=()=>{};
@@ -361,7 +363,7 @@ const useAsync=()=>{ const items=overdueRows({yearPlans:state.goals,today:'2098-
 const todayIso=()=> '2098-10-19';
 const ageRangeOptions=()=>[], sameAgeRange=(a,b)=>a===b, planRoute=()=>'/education/goals';
 const Button='button', SelectField='select', RowMenu='row-menu', Unlock='i', Card='section', PageHead='header', FilterMore='aside';
-const EduStatusBadge='span', YearPlanStatusBadge='span', EmptyState='p', Eye='i', ErrorState='p', LoadingState='p';
+const EduStatusBadge='span', YearPlanStatusBadge='span', EmptyState='p', ErrorState='p', LoadingState='p';
 const ExtendDeadlineModal='test-modal', fmtDate=(x)=>x, fmtDateTime=fmtDate;
 const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,page*size);
 `);
@@ -377,9 +379,17 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   const stateA = app.componentState();
   const renderA = () => app.render(scopedA.type, stateA, scopedA.props);
   const menu = descendants(renderA()).filter((node) => node.type === 'row-menu')[1];
-  assert.deepEqual(menu.props.items.map((item) => item.label), ['Xem', 'Mở hạn']);
-  assert.equal(menu.props.items[0].to, '/education/goals/A-2?overdue=1');
-  menu.props.items[1].onClick();
+  assert.deepEqual(menu.props.items.map((item) => item.label), ['Mở hạn']);
+  const row = descendants(renderA()).filter((n) => n.type === 'tr' && n.props.onClick)[1];
+  const currentTarget = { contains: (node) => !node.portal, closest: () => null };
+  for (const cell of ['.cell--actions', '[data-select-row]']) {
+    row.props.onClick({ currentTarget, target: { closest: (selector) => selector.includes(cell) } });
+  }
+  row.props.onClick({ currentTarget, target: { portal: true } });
+  assert.equal(app.state.destination, undefined);
+  row.props.onClick({ currentTarget, target: currentTarget });
+  assert.equal(app.state.destination, '/education/goals/A-2?overdue=1');
+  menu.props.items[0].onClick();
   const single = descendants(renderA()).find((node) => node.type === 'test-modal');
   assert.match(single.props.title, /A-2/);
   single.props.onClose();
@@ -404,6 +414,15 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   assert.deepEqual(attempted, ['A-1', 'A-2']);
   assert.equal(stateA.writes, writesWhenSwitched);
   const next = descendants(renderB());
+  next.find((n) => n.props.id?.endsWith('-deadline-status')).props.onChange({ target: { value: 'extended' } });
+  const extended = descendants(renderB());
+  assert.ok(!extended.some((n) => n.type === 'row-menu' || n.props.className === 'cell--actions'));
+  const extendedRow = extended.find((n) => n.type === 'tr' && n.props.onKeyDown);
+  for (const key of ['Enter', ' ']) {
+    app.state.destination = null;
+    extendedRow.props.onKeyDown({ key, currentTarget, target: currentTarget, preventDefault() {} });
+    assert.equal(app.state.destination, '/education/goals/B-1?overdue=1');
+  }
   assert.ok(next.every((node) => node.type !== 'test-modal'));
   assert.ok(next.filter((node) => node.type === 'input' && node.props.type === 'checkbox').every((node) => !node.props.checked));
   assert.ok(next.some((node) => React.Children.toArray(node.props.children).includes('B-1')));
