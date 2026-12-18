@@ -13,7 +13,7 @@ const dayShort = (i) => WEEKDAY_LABELS[i].replace('Thứ ', 'T');
  * các thứ đã dạy, cột đếm lượt. weeks = [{ start, no, offDays, doc, edited }] là bản tuần người xem được thấy (trang tính sẵn
  * theo quyền và bản hiệu lực). onOpen(weekStart, day) mở đúng tuần, cuộn tới cột ngày.
  */
-export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLabels }) {
+export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen = () => true, domainLabels }) {
   // Lọc và thu gọn nằm trong thẻ như các thẻ khác của trang; "Thu gọn tất cả" bấm được (Tiền 13/11/2026)
   const [filter, setFilter] = useState('all');
   const [folded, setFolded] = useState(false);
@@ -132,6 +132,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLa
                                     {n > 0 && ', '}
                                     <Button
                                       variant="link"
+                                      disabled={!canOpen(w.start)}
                                       aria-label={`Mở tuần ${w.no}, ${WEEKDAY_LABELS[i]}`}
                                       onClick={() => onOpen(w.start, i)}
                                     >
@@ -167,7 +168,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLa
                           return (
                             <li key={`${u.weekStart}-${u.rowKey}-${u.day}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
                               {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
-                              <Button variant="link" onClick={() => onOpen(u.weekStart, u.day)}>
+                              <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
                                 Tuần {w?.no} · {when}
                               </Button>
                               <span>{u.text}</span>

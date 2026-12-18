@@ -5,7 +5,8 @@ import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
-import { DayWeekPicker, SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
+import { CoverageTab } from '@/components/education-plan/CoverageTab';
+import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -25,7 +26,7 @@ import { useDocEditMode } from '@/hooks/education-plan/useDocEditMode';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
-import { EDU_ERROR_CODE, EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
+import { EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import {
   DAY_SECTIONS,
   WEEKDAY_LABELS,
@@ -45,6 +46,7 @@ import {
   markDayBasis,
   normalizeDay,
   normalizeTheme,
+  themeCoverage,
   normalizeWeek,
   prefillDayAims,
   rowCell,
@@ -108,6 +110,7 @@ export function WeekPlanInner({
   classId: classIdProp,
   weekStart: weekStartProp,
   dayPage = false,
+  dayParams,
   submissionIssue,
   onSubmissionIssue,
 }) {
@@ -152,7 +155,7 @@ export function WeekPlanInner({
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:${dayPage ? 'day' : 'theme'}:${classId}`);
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
-  const [tab, setTab] = useState(days ? '0' : 'week');
+  const [tab, setTab] = useState(days && dayParams?.get('tab') !== 'week' ? '0' : 'week');
 
   const weeks = yearPlan ? yearWeeks(yearPlan).filter((w) => w.type === 'week') : [];
   const idx = weeks.findIndex((w) => w.start === weekStart);
@@ -163,7 +166,9 @@ export function WeekPlanInner({
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('week', saved, ctx, weekPlans, { themeId: week?.theme.id, weekStart, weekNo: week?.no });
   // Nội dung sửa khi Nháp / Bị trả lại trên phiên bản hiện hành
+  const coverageTab = dayPage && dayParams?.get('tab') === 'coverage';
   const contentEditable =
+    !coverageTab &&
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
@@ -359,7 +364,7 @@ export function WeekPlanInner({
   const weekApproved = savedWeek?.status === EDU_STATUS.APPROVED;
   const headDoc = dayPage ? dossier : semester;
   const planPicker = dayPage ? (
-    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={split ? dayPlans : weekPlans} onGo={guard.leave} />
+    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={dayPlans} params={dayParams} onGo={guard.leave} />
   ) : (
     <SemesterThemePicker
       ctx={ctx}
@@ -370,6 +375,36 @@ export function WeekPlanInner({
       onGo={guard.leave}
     />
   );
+  const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks);
+  if (coverageTab) {
+    const themeWeeks = weeks
+      .filter((item) => String(item.theme.id) === String(week.theme.id))
+      .map((item, index) => ({ ...item, no: index + 1 }));
+    const canOpen = (start) =>
+      (canComposeClassDocs && !ctx.superseded) ||
+      dayPlans.some((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id && doc.weekStart === start);
+    return (
+      <div className="page ga-page ga-class-editor">
+        <div className="ga-sticky-head">
+          <PageHead crumbs={crumbs} title={pageTitle} />
+          {planPicker}
+          <ThemeTitle yearPlan={yearPlan} theme={week.theme} />
+        </div>
+        <CoverageTab
+          {...themeCoverage({
+            weeks: themeWeeks, weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc, blocks,
+          })}
+          blocks={blocks}
+          domainLabels={publishedDomainLabels(themeDoc)}
+          contentsOf={(g) => themeRowOf(themeDoc, g).contents}
+          canOpen={canOpen}
+          onOpen={(start, day) =>
+            guard.leave(dayPlanTabPath(classId, start, dayParams, ctx.superseded ? yearPlan.id : null, 'week', day))
+          }
+        />
+      </div>
+    );
+  }
   const dossierAct = async (action, note, savedDoc, extra) => {
     const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
       version: savedDoc?.dossierVersion ?? dossier.version,
@@ -484,7 +519,6 @@ export function WeekPlanInner({
     setDirty(true);
   };
   // Gợi ý hoạt động = thẻ của kế hoạch chủ đề (+ thẻ bổ sung theo kế hoạch giáo dục ngày); MT của từng ngày giải theo thẻ (EDU-78)
-  const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks);
   const goals = blocks.flatMap((b) => b.goals);
   const dossierWeek = { cards: draft.dossierCards || [] };
   const activities = themeActivities(blocks, themeDoc, dossierWeek);

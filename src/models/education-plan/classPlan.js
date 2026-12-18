@@ -933,6 +933,25 @@ export function linkTypedActivities(doc, activities, canEditCell = () => true) {
 /** Hoạt động đã xếp (cả ô ngày và ô gộp cả tuần) của một giáo án tuần (Set id). */
 export const pickedIdsOf = (doc) => new Set(activeCells(doc).flatMap(({ list }) => list.map((p) => p.id)));
 
+/** Dùng chung cho hai bảng phủ. Các tuần đầu vào thuộc một chủ đề. */
+export function themeCoverage({ weeks, weekPlans, dayPlans, classId, yearPlanId, canComposeClassDocs, themeDoc, blocks }) {
+  // FR-023: người soạn thấy bản lưu mới nhất (kể cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (BE effectiveWeek)
+  const coverageWeeks = weeks.map((w) => {
+    const wp = weekPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlanId && x.weekStart === w.start) || null;
+    const dp = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlanId && x.weekStart === w.start) || null;
+    const edited = !!dp?.week && (canComposeClassDocs || dp.effectiveWeek === 'dossier');
+    return { start: w.start, no: w.no, offDays: w.offDays, doc: edited ? { ...wp, ...dp.week } : wp, edited };
+  });
+  const coverageCards = [
+    ...normalizeTheme(
+      themeDoc,
+      blocks.flatMap((b) => b.goals.map((g) => g.id)),
+    ),
+    ...coverageWeeks.flatMap((w) => (w.edited ? w.doc.cards || [] : [])),
+  ];
+  return { weeks: coverageWeeks, cards: coverageCards };
+}
+
 /**
  * Bảng phủ MT × tuần (FR-013, FR-022, FR-023): weeks = [{ start, offDays, doc }] với doc là bản tuần đang xem (nháp của người
  * soạn hoặc bản hiệu lực). Ô gộp cả tuần, bảng góc tính cho mọi ngày học; bỏ ngày nghỉ; hoạt động gõ tay không có MT.

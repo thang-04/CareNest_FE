@@ -24,6 +24,7 @@ import {
   goalsWithoutTheme,
   isEditableStatus,
   normalizeTheme,
+  themeCoverage,
   themeNumber,
   themeGoalBlocks,
   yearWeeks,
@@ -245,20 +246,6 @@ function ThemePlanInner() {
     const day = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === start);
     return weekDoc && day ? { ...weekDoc, days: day.days, dayGoals: day.dayGoals } : weekDoc;
   };
-  // FR-023: người soạn thấy bản lưu mới nhất (kể cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (BE effectiveWeek)
-  const coverageWeeks = weeks.map((w) => {
-    const wp = weekPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === w.start) || null;
-    const dp = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === w.start) || null;
-    const edited = !!dp?.week && (canComposeClassDocs || dp.effectiveWeek === 'dossier');
-    return { start: w.start, no: w.no, offDays: w.offDays, doc: edited ? { ...wp, ...dp.week } : wp, edited };
-  });
-  const coverageCards = [
-    ...normalizeTheme(
-      draft,
-      blocks.flatMap((b) => b.goals.map((g) => g.id)),
-    ),
-    ...coverageWeeks.flatMap((w) => (w.edited ? w.doc.cards || [] : [])),
-  ];
   const exportArgs = {
     themeDoc: draft,
     issuedDoc: holder,
@@ -395,8 +382,9 @@ function ThemePlanInner() {
         <CoverageTab
           domainLabels={publishedDomainLabels(saved)}
           blocks={blocks}
-          cards={coverageCards}
-          weeks={coverageWeeks}
+          {...themeCoverage({
+            weeks, weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc: draft, blocks,
+          })}
           contentsOf={(g) => rowOf(g).contents}
           onOpen={(start, day) => guard.leave(planPath(`/education/class/${classId}/weeks/${start}#cov-day-${day}`))}
         />

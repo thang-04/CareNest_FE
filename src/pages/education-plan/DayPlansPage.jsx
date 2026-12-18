@@ -79,7 +79,8 @@ function DayPlansWeek({ classId, params }) {
   const dossierKey = `${classId}/${ctx.yearPlan.id}/${week.theme.id}`;
   return (
     <WeekPlanInner
-      key={`${classId}/${ctx.yearPlan.id}/${week.start}`}
+      key={`${classId}/${ctx.yearPlan.id}/${week.start}/${params.get('tab') || ''}`}
+      dayParams={params}
       mode="days"
       classId={classId}
       weekStart={week.start}

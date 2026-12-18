@@ -26,6 +26,8 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 ## Tab "Bảng phủ MT" (`CoverageTab`, `?tab=coverage` của trang kế hoạch chủ đề)
 
+Tiền chốt 19/12/2026 (EDU-78, EDU-79, EDU-112) — Trang Kế hoạch giáo dục ngày có tab Bảng phủ MT sau tuần cuối trong hàng Chuyển tuần, kể cả chủ đề một tuần. Màn hẹp chọn Bảng phủ MT trong ô Chọn tuần. Dùng chung bảng và bộ lọc của kế hoạch chủ đề cho tất cả tuần thuộc chủ đề đang mở. Người soạn xem bản tuần lưu mới nhất, người khác xem bản có hiệu lực. Bấm vào thứ trong bảng để mở tab Kế hoạch tuần ở trang ngày, đúng tuần và cột ngày trong phạm vi được xem. Giữ phiên bản và hỏi khi còn thay đổi chưa lưu.
+
 - Tab cuối hàng tab chung (sau tuần cuối). Hàng MT theo lĩnh vực, cột tuần, ô = các thứ đã dạy (bấm mở tuần, cuộn tới cột ngày),
   cột "Lần". MT chưa được xếp chữ đỏ + chip "chưa được xếp"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa được xếp
   dạy / Nội dung chưa có hoạt động. Hàng cuối "Hoạt động chưa gắn MT".

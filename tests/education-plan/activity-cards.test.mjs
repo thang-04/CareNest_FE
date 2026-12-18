@@ -186,6 +186,29 @@ test('FR-009, FR-013, FR-022: bảng phủ đếm lượt dạy theo tuần/th�
   );
 });
 
+test('EDU-79: bảng phủ MT dùng tuần đã lưu cho người soạn và tuần hiệu lực cho người xem', () => {
+  const start = '2026-11-16';
+  const scope = { classId: 'a', yearPlanId: 'p' };
+  const original = { ...week(start), ...scope, picks: { 'hoc.0': [{ cardId: 'original' }] } };
+  const day = {
+    ...scope, weekStart: start, effectiveWeek: 'semester',
+    week: { picks: { 'hoc.2': [{ cardId: 'edited' }] }, cards: [{ id: 'edited', goalIds: ['23'] }] },
+  };
+  const view = (canComposeClassDocs) => {
+    const data = cp.themeCoverage({
+      ...scope, canComposeClassDocs, blocks, weeks: [{ start, no: 1, offDays: [] }, { start: '2026-11-23', no: 2, offDays: [] }],
+      themeDoc: { activities: [{ id: 'original', goalIds: ['3'] }] },
+      weekPlans: [original], dayPlans: [{ ...day, classId: 'b', week: {} }, { ...day, yearPlanId: 'old', week: {} }, day],
+    });
+    assert.equal(data.weeks[1].doc, null);
+    return cp.coverageOf(blocks[0].goals, data.cards, data.weeks).rows.map((r) => r.weeks[start] || []);
+  };
+  assert.deepEqual(view(false), [[0], []]);
+  assert.deepEqual(view(true), [[], [2]]);
+  day.effectiveWeek = 'dossier';
+  assert.deepEqual(view(false), [[], [2]]);
+});
+
 test('FR-017: weekDiff đánh dấu đúng ô khác bản theo kỳ', () => {
   const a = week();
   const b = structuredClone(a);
