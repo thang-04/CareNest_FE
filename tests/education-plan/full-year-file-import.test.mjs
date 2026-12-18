@@ -156,6 +156,8 @@ test('khác/không nhận diện/không có quyền nhóm tuổi bị chặn tr�
     [{ ...base(), ageGroupId: 'ag-4' }, file(), {}],
     [base(), { ...file(), metadata: { ageFromMonths: 37, ageToMonths: 48 } }, {}],
     [{ ...base(), ageGroupId: '' }, file(), { allowedAgeGroupIds: ['ag-4'] }],
+    // BE:EDU-01 — file thuộc nhóm tuổi đã có kế hoạch trong năm thì không nhập vào bản mới
+    [{ ...base(), ageGroupId: '' }, file(), { takenAgeGroupIds: ['ag-3'] }],
   ]) {
     const result = apply(target, preview, options, () => {
       throw new Error('must not allocate');
@@ -223,4 +225,13 @@ test('nhập lại là thay, không nhân đôi mục tiêu hoặc tích nhầm 
   assert.equal(again.error, '');
   assert.equal(again.patch.domains[0].rows.filter((r) => r.kind === 'goal').length, 1);
   assert.deepEqual(again.patch.domains[0].rows[0].contents[0].themes, [again.patch.themes[0].id]);
+});
+
+test('nhận biết kế hoạch đã có nội dung để cảnh báo thay toàn bộ (EDU-46)', async () => {
+  const { hasPlanContent } = await import('@/models/education-plan/importGoalFile.mjs');
+  const blank = { themes: [], breaks: [], domains: [{ rows: [] }, { rows: [{ text: ' ', contents: [{ text: '' }] }] }] };
+  assert.equal(hasPlanContent(blank), false);
+  assert.equal(hasPlanContent({ ...blank, themes: [{}] }), true);
+  assert.equal(hasPlanContent({ ...blank, breaks: [{}] }), true);
+  assert.equal(hasPlanContent({ ...blank, domains: [{ rows: [{ text: 'MT' }] }] }), true);
 });

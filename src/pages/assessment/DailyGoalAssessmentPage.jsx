@@ -487,7 +487,10 @@ export default function DailyGoalAssessmentPage() {
         </div>
       )}
       {/* Trẻ chuyển đến: lịch sử ở lớp cũ trong ngày này, chỉ xem, không thuộc phần lưu */}
-      <TransferredHistoryPanel classId={currentClassId} range={dayRange(shownDate)} date={shownDate} />
+      {/* Lớp xem lại (đã hết phân công): lịch sử lớp cũ dành cho cô đang phụ trách (OBS-35) */}
+      {!selectedClass?.historicalReadOnly && (
+        <TransferredHistoryPanel classId={currentClassId} range={dayRange(shownDate)} date={shownDate} />
+      )}
 
       {writable && rows.length > 0 && (
         <div className="page-actions">

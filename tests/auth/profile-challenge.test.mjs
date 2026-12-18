@@ -149,3 +149,22 @@ test('challenge operations never access Web Storage or browser history', () => {
     });
   }
 });
+
+test('hồ sơ hiện điểm trường: theo phân công có điểm trường, GV chưa phân công dùng cơ sở công tác (AUTH-15)', () => {
+  const unassigned = normalizeAccountProfile({
+    userId: 5,
+    roles: ['TEACHER'],
+    assignments: [],
+    workCampusId: 1,
+    workCampusName: 'Cơ sở 1',
+  });
+  assert.equal(unassigned.scope.campusName, 'Cơ sở 1');
+  assert.equal(unassigned.workCampusId, 1);
+  const assigned = normalizeAccountProfile({
+    userId: 6,
+    roles: ['VICE_PRINCIPAL'],
+    assignments: [{ staffRole: 'VICE_PRINCIPAL', campusId: 2, campusName: 'Cơ sở 2' }],
+  });
+  assert.equal(assigned.scope.campusName, 'Cơ sở 2');
+  assert.equal(normalizeAccountProfile({ userId: 7, roles: ['TEACHER'] }).scope.campusName, null);
+});

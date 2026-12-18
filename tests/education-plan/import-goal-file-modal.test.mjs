@@ -10,7 +10,7 @@ const source = await readFile(new URL('../../src/components/education-plan/Impor
 const isolated = source.replace(/^import .*;\r?\n/gm, '');
 const stubs = `import React from 'react';
 import {PLAN_IMPORT_ACCEPT as ACCEPT,validatePlanImportFile} from '${new URL('../../src/utils/education-plan/planImportFile.js', import.meta.url).href}';
-import {prepareFileImport,previewSummary,FILE_IMPORT_MODES} from '${new URL('../../src/models/education-plan/importGoalFile.mjs', import.meta.url).href}';
+import {prepareFileImport,previewSummary,hasPlanContent} from '${new URL('../../src/models/education-plan/importGoalFile.mjs', import.meta.url).href}';
 import {AGE_GROUPS,domainLabel} from '${new URL('../../src/models/education-plan/educationPlanConstants.js', import.meta.url).href}';
 export const h={states:[],refs:[],si:0,ri:0,started:false,cleanup:null,reader:()=>Promise.resolve(null)};
 const useState=(initial)=>{const i=h.si++;if(!(i in h.states))h.states[i]=initial;return [h.states[i],v=>{h.states[i]=typeof v==='function'?v(h.states[i]):v;}];};
@@ -192,50 +192,50 @@ test('khác nhóm tuổi khóa xác nhận, không gọi onImport dù handler b�
   assert.match(renderToStaticMarkup(tree), /khác nhóm tuổi/);
 });
 
-test('radio mặc định full, đổi mode cập nhật preview title/description và confirm mode mới nhất', async () => {
+test('không còn chọn cách nhập: luôn thay toàn bộ, phần file không có để trống, confirm một lần', async () => {
   reset();
   h.reader = () => Promise.resolve({ domains: preview.domains });
   const calls = [];
   const props = {
-    onImport: (raw, mode) => {
-      calls.push([raw, mode]);
+    onImport: (raw) => {
+      calls.push(raw);
       return true;
     },
   };
   await input(render(props)).props.onChange({ target: { files: [{ name: 'legacy.docx', size: 1024 }] } });
-  let tree = render(props);
-  const radio = (tree, value) => find(tree, (n) => n.type === 'input' && n.props.type === 'radio' && n.props.value === value);
-  assert.equal(radio(tree, 'replace-all').props.checked, true);
-  assert.match(renderToStaticMarkup(tree), /Để trống/);
-  radio(tree, 'replace-present').props.onChange();
-  tree = render(props);
-  assert.equal(radio(tree, 'replace-present').props.checked, true);
-  assert.match(renderToStaticMarkup(tree), /Nhập tay/);
-  assert.match(renderToStaticMarkup(tree), /Mô tả tay/);
+  const tree = render(props);
+  assert.equal(
+    find(tree, (n) => n.type === 'input' && n.props.type === 'radio'),
+    null,
+  );
+  const html = renderToStaticMarkup(tree);
+  assert.match(html, /Để trống/);
+  assert.doesNotMatch(html, /Nhập tay|Mô tả tay/);
   confirm(tree).props.onClick();
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][1], 'replace-present');
 });
 
-test('đổi mode trong khi đọc vẫn áp dụng mode mới; không mutate form trước xác nhận', async () => {
+test('kế hoạch đang có nội dung: cảnh báo sẽ thay toàn bộ; form không đổi trước khi xác nhận', async () => {
   reset();
   const wait = deferred();
   h.reader = () => wait.promise;
   const before = structuredClone(form);
-  let modeApplied;
+  let applied = 0;
   const props = {
-    onImport: (_, mode) => {
-      modeApplied = mode;
+    form: { ...form, themes: [{ name: 'Có sẵn' }] },
+    onImport: () => {
+      applied++;
       return true;
     },
   };
   const task = input(render(props)).props.onChange({ target: { files: [{ name: 'a.docx', size: 1024 }] } });
-  find(render(props), (n) => n.type === 'input' && n.props.value === 'replace-present').props.onChange();
   wait.resolve(preview);
   await task;
   assert.deepEqual(form, before);
+  assert.match(renderToStaticMarkup(render(props)), /thay toàn bộ/);
+  assert.equal(applied, 0);
   confirm(render(props)).props.onClick();
-  assert.equal(modeApplied, 'replace-present');
+  assert.equal(applied, 1);
 });
 
 test('thiếu ngày hệ thống hoặc preview rỗng khóa confirm', async () => {

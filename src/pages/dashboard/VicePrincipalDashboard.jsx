@@ -9,6 +9,7 @@ import { ApprovalsWidget } from '@/components/dashboard/ApprovalsWidget';
 import { AttentionWidget, ClassRankWidget, LunchWidget } from '@/components/dashboard/TodayWidgets';
 import { TodayOverview } from '@/components/dashboard/TodayOverview';
 import { DayProgress } from '@/components/dashboard/DayProgress';
+import { EduPlanAlertsWidget } from '@/components/dashboard/ClassTodayPanel';
 import { Spinner } from '@/components/ui/States';
 import { getChildren, getParentAccounts } from '@/services/children/childrenService';
 import { getMissingFoodReports } from '@/services/kitchen/kitchenService';
@@ -79,6 +80,7 @@ export default function VicePrincipalDashboard() {
         </div>
         <div className="db-board__aside">
           <ApprovalsWidget approvals={approvals} />
+          <EduPlanAlertsWidget deadlineOnly title="Kế hoạch giáo dục gần đến hạn, quá hạn" to="/education/plan-reviews" />
           <Widget title="Việc của bạn" icon={ListChecks}>
             <ShortList
               rows={[

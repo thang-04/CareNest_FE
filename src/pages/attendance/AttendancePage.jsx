@@ -208,9 +208,11 @@ export default function AttendancePage() {
             onUnsaved={setUnsaved}
             onBusy={setBusy}
             saveRef={saveDraft}
+            historical={!!selectedClass?.historicalReadOnly}
           />
-          {/* Trẻ chuyển đến: điểm danh, sức khỏe ở lớp cũ trong ngày (chỉ xem), cần quyền xem đánh giá */}
-          {hasBePermission(user, PERMISSIONS.ASSESSMENT_VIEW) && (
+          {/* Trẻ chuyển đến: điểm danh, sức khỏe ở lớp cũ trong ngày (chỉ xem), cần quyền xem đánh giá.
+              Lịch sử này dành cho cô đang phụ trách lớp (OBS-35): lớp xem lại (đã hết phân công) không tải, tránh 403 */}
+          {hasBePermission(user, PERMISSIONS.ASSESSMENT_VIEW) && !selectedClass?.historicalReadOnly && (
             <TransferredHistoryPanel classId={classId} range={{ from: date, to: date }} date={date} sections={['attendance']} />
           )}
         </>
@@ -239,7 +241,7 @@ export default function AttendancePage() {
   );
 }
 
-function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef }) {
+function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef, historical = false }) {
   const { year, yearReadOnly } = useAttendanceYear();
   const [search] = useSearchParams();
   const toast = useToast();
@@ -741,7 +743,8 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
                         <td>
                           {/* Ảnh | tên trên, mã · trạng thái lưu và thẻ sức khỏe cùng một dòng dưới — hàng thấp, lớp đông vẫn thấy nhiều trẻ */}
                           <div className="dd-reception__who">
-                            <ChildAvatar child={row.child} size="sm" />
+                            {/* Lớp xem lại: BE không cấp ảnh trẻ cho cô đã hết phân công ⇒ chỉ hiện chữ cái đầu */}
+                            <ChildAvatar child={historical ? { ...row.child, photoUrl: null } : row.child} size="sm" />
                             {/* Tên và nhãn báo ăn / dị ứng cùng hàng; dòng dưới là mã, trạng thái lưu, sức khỏe */}
                             <span className="dd-reception__nameline">
                               <button
@@ -1008,7 +1011,7 @@ function ReceptionWorkbench({ classId, date, user, onUnsaved, onBusy, saveRef })
         {selected ? (
           <DailyHealthPanel
             key={selectedId}
-            child={selected.child}
+            child={historical ? { ...selected.child, photoUrl: null } : selected.child}
             classId={classId}
             className={sheet.className}
             date={date}

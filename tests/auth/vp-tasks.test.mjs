@@ -171,7 +171,41 @@ test('AUTH-20: ô chỉ cho chọn cả trường ở mã campusScoped; chọn �
   assert.equal(setVpCell(draft, 'STOCK_MANAGE', 'VIEW').STOCK_MANAGE.on, false);
 });
 
-test('AUTH-10: giao nhanh xong người đó mang nhãn, bỏ nhãn thì mảng về chỉ xem', () => {
+// PHT trên dev: suất ăn, kho, lưu mẫu là mặc định vai trò; thực đơn, danh mục phải giao thêm
+const vpDevItems = (saved = {}) =>
+  ['MENU_MANAGE', 'NUTRITION_MANAGE', 'MEAL_COUNT_CONFIRM', 'STOCK_MANAGE', 'FOOD_SAFETY_APPROVE'].map((code) => {
+    const roleOn = ['MEAL_COUNT_CONFIRM', 'STOCK_MANAGE', 'FOOD_SAFETY_APPROVE'].includes(code);
+    const effect = saved[code] || 'INHERIT';
+    const on = effect === 'GRANT' ? true : effect === 'REVOKE' ? false : roleOn;
+    return item(code, { roleOn, on, effect, campusScoped: code !== 'MENU_MANAGE' && code !== 'NUTRITION_MANAGE' });
+  });
+
+test('Bỏ nhãn đã lưu chỉ gỡ việc giao thêm, giữ việc mặc định của vai trò PHT', () => {
+  const list = vpDevItems({ MENU_MANAGE: 'GRANT', NUTRITION_MANAGE: 'GRANT' });
+  assert.equal(vpPresetsOf(list).find((p) => p.key === 'nutrition').applied, true);
+  const off = removeVpPreset(vpDraftOf(list), 'nutrition', list);
+  assert.deepEqual(vpOverridesFromDraft(list, off), []);
+  assert.equal(areaOf(list, off, 'meals').onCount, 3);
+  assert.equal(vpPresetsOf(list, off).find((p) => p.key === 'nutrition').applied, false);
+});
+
+test('Giao nhanh rồi bỏ khi chưa lưu thì trả về đúng như đã lưu, kể cả việc HT đã tắt riêng', () => {
+  const list = vpDevItems({ STOCK_MANAGE: 'REVOKE' });
+  const saved = vpDraftOf(list);
+  const back = removeVpPreset(applyVpPreset(saved, 'nutrition', list), 'nutrition', list);
+  assert.deepEqual(vpDraftChanges(list, back), []);
+  assert.deepEqual(vpOverridesFromDraft(list, back), [{ permission: 'STOCK_MANAGE', effect: 'REVOKE' }]);
+});
+
+test('Bỏ nhãn đã lưu đưa việc giao cả trường về điểm trường phụ trách', () => {
+  const list = vpDevItems({ MENU_MANAGE: 'GRANT', NUTRITION_MANAGE: 'GRANT', STOCK_MANAGE: 'GRANT' }).map((i) =>
+    i.code === 'STOCK_MANAGE' ? { ...i, scope: 'SCHOOL' } : i,
+  );
+  const off = removeVpPreset(vpDraftOf(list), 'nutrition', list);
+  assert.deepEqual(vpOverridesFromDraft(list, off), []);
+});
+
+test('AUTH-10: giao nhanh xong người đó mang nhãn, bỏ nhãn thì nhãn mất, việc mặc định vai trò còn', () => {
   const list = items();
   const before = vpPresetsOf(list);
   assert.deepEqual(
@@ -184,7 +218,9 @@ test('AUTH-10: giao nhanh xong người đó mang nhãn, bỏ nhãn thì mảng 
   const draft = applyVpPreset(vpDraftOf(list), 'nutrition', list);
   assert.equal(vpPresetsOf(list, draft).find((p) => p.key === 'nutrition').applied, true);
   const off = removeVpPreset(draft, 'nutrition', list);
-  assert.equal(areaOf(list, off, 'meals').state, VP_AREA_STATE.VIEW_ONLY);
+  assert.equal(areaOf(list, off, 'meals').state, VP_AREA_STATE.PARTIAL);
+  assert.equal(off.MEAL_COUNT_CONFIRM.on, true);
+  assert.equal(vpPresetsOf(list, off).find((p) => p.key === 'nutrition').applied, false);
   assert.equal(vpPresetsOf(list, setVpTask(draft, 'STOCK_MANAGE', false)).find((p) => p.key === 'nutrition').applied, false);
 });
 

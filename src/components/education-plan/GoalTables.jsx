@@ -16,7 +16,6 @@ import {
   numberGoals,
   domainRoman,
   durationRangeIssue,
-  hasNewPastThemeStart,
   initialsOf,
   isBlankBreak,
   nextThemeDates,
@@ -140,8 +139,6 @@ export function GoalTable({
   editLabels = false,
   reviewItems = [],
   newItems = [],
-  // Điều kiện gửi duyệt (mục tiêu thiếu nội dung) chỉ báo đỏ sau khi bấm Gửi duyệt (Tiền 11/11/2026, đợt 2)
-  showRequired = false,
   // BE:EDU-106 — nội dung AI vừa điền chờ ✓/✗ ({ [contentId]: { source, ref } }) và nút AI từng mục tiêu
   aiPending = {},
   onAiKeep,
@@ -562,7 +559,7 @@ export function GoalTable({
               {editContent && r.text.trim()
                 ? cellInput({
                     'aria-label': `Nội dung đầu tiên của mục tiêu ${no}`,
-                    'aria-invalid': (showRequired && !(r.contents || []).some((x) => x?.text?.trim())) || undefined,
+                    'aria-invalid': !r.contents.length || undefined,
                     placeholder: 'Nhập nội dung',
                     value: '',
                     onChange: (e) => addContentsAfter(di, r, null, [e.target.value], false, nextContentId),
@@ -575,7 +572,8 @@ export function GoalTable({
                     },
                   })
                 : dash}
-              {showRequired && r.text.trim() && !(r.contents || []).some((c) => c?.text?.trim()) && (
+              {/* Tiền 16/12/2026: báo ngay khi soạn; dòng nội dung để trống đã có "Chưa nhập nội dung" */}
+              {editContent && r.text.trim() && !r.contents.length && (
                 <div className="ga-goal-table__pad text-sm text-danger">Mục tiêu cần ít nhất một nội dung</div>
               )}
             </td>
@@ -755,12 +753,14 @@ export function GoalTable({
       out.push(
         <tr key="new-sub-top">
           <td colSpan={cols} className="ga-goal-table__subband">
-            <div className="ga-goal-table__subname">{newSubInput(di, d, true)}</div>
-            {mixed.has(d.name) && (
-              <div className="ga-goal-table__pad text-sm text-danger text-right" role="alert">
-                Lĩnh vực đã có lĩnh vực con: các dòng chưa thuộc lĩnh vực con nào cần một lĩnh vực con
-              </div>
-            )}
+            <div className="ga-goal-table__subname">
+              {newSubInput(di, d, true)}
+              {mixed.has(d.name) && (
+                <span className="text-sm text-danger" role="alert">
+                  Lĩnh vực đã có lĩnh vực con: các dòng chưa thuộc lĩnh vực con nào cần một lĩnh vực con
+                </span>
+              )}
+            </div>
           </td>
         </tr>,
       );
@@ -1193,7 +1193,12 @@ function BranchTemplateNames({
   return (
     <>
       {values.map((t, index) => {
-        const issues = readOnly ? [] : branchDateIssues(t, templates, breaks, durationLimits);
+        // Gửi duyệt bắt buộc đủ ngày nhánh (EDU-66): báo đỏ ngay khi soạn
+        const issues = readOnly
+          ? []
+          : !t.startDate || !t.endDate
+            ? ['Chọn ngày bắt đầu và kết thúc.']
+            : branchDateIssues(t, templates, breaks, durationLimits);
         return (
           <tr key={t.id}>
             {index === 0 && leadingCells}
@@ -1263,7 +1268,6 @@ export function ThemeEventTable({
   readOnly: viewOnly = false,
   yearRange,
   today = '',
-  savedThemes = [],
   requireDates = false,
   hideGoals = false,
   fixedFields = false,
@@ -1533,10 +1537,7 @@ export function ThemeEventTable({
                 : 1;
               const durationIssue = readOnly ? null : durationRangeIssue(t, breaks, durationPolicy?.theme, 'Chủ đề');
               const overlap = overlapOf(t);
-              const startIssue =
-                yearDateIssue(t.start) ||
-                (hasNewPastThemeStart(t, savedThemes, today) && 'Ngày bắt đầu không được trước hôm nay.') ||
-                (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
+              const startIssue = yearDateIssue(t.start) || (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
               const endIssue =
                 yearDateIssue(t.end) ||
                 (reversedDates(t) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') ||

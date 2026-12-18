@@ -87,3 +87,20 @@ test('saving legacy settings keeps the new duration section unavailable and send
   assert.deepEqual(writes, ['/education-plans/config']);
   assert.equal(saved.durationPolicyAvailable, false);
 });
+
+// BE:EDU-02/54 — cấu hình trả về kèm phạm vi soạn của riêng người xem
+test('cached config is not reused after another account signs in within the same page', async () => {
+  let scopes = [];
+  axiosClient.defaults.adapter = async (config) =>
+    response(
+      config,
+      config.url.endsWith('/workflow-policy')
+        ? { revision: 1, policies }
+        : { ageGroups: [{ id: 3, code: 'ag-3' }], schoolYearCreationScopes: scopes },
+    );
+  const teacher = { id: 1 };
+  assert.deepEqual((await educationPlanApi.getEduConfigCached(teacher)).schoolYearCreationScopes, []);
+  scopes = [3];
+  assert.deepEqual((await educationPlanApi.getEduConfigCached(teacher)).schoolYearCreationScopes, []);
+  assert.deepEqual((await educationPlanApi.getEduConfigCached({ id: 2 })).schoolYearCreationScopes, ['ag-3']);
+});

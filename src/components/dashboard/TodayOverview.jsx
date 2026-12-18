@@ -38,7 +38,7 @@ function CampusCard({ c }) {
             Đủ {c.taken}/{c.classes} lớp
           </span>
         )}{' '}
-        {missing ? 'chưa điểm danh' : 'đã điểm danh'}
+        {missing ? 'chưa điểm danh đủ' : 'đã điểm danh'}
       </p>
     </div>
   );

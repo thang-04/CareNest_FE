@@ -98,13 +98,11 @@ const domainTitle = (name, labels) => `${domainRoman(name)}. Giáo dục ${domai
 /**
  * Bảng A: STT | Mục tiêu giáo dục năm | Nội dung giáo dục năm | Chủ đề thực hiện (mỗi chủ đề một cột) | dòng Tổng.
  * Không gộp ô ngang (Tiền 03/11): đường kẻ dọc mọi cột liền từ tiêu đề tới cuối bảng; dòng lĩnh vực ghi ở cột mục tiêu.
- * blankRows: số dòng trống dưới mỗi lĩnh vực (file mẫu).
  */
-const partA = (domains, themes, numbers, { blankRows = 0, labels } = {}) => {
+const partA = (domains, themes, numbers, { labels } = {}) => {
   const n = themes.length;
   const ticks = (c) => themes.map((t) => `<td class="tick">${c && c.themes.includes(t.id) ? esc(themeAbbr(t)) : ''}</td>`).join('');
   const band = (html) => `<tr><td></td><td>${html}</td><td></td>${ticks(null)}</tr>`;
-  const blank = `<tr><td class="blank"></td><td></td><td></td>${ticks(null)}</tr>`;
   const body = DOMAINS.map((name) => domains.find((d) => d.name === name))
     .filter(Boolean)
     .map((d) => {
@@ -117,28 +115,25 @@ const partA = (domains, themes, numbers, { blankRows = 0, labels } = {}) => {
           const contents = r.contents.filter((c) => c.text.trim());
           const span = Math.max(contents.length, 1);
           const no = numbers[r.id] || '';
-          const head = `<td rowspan="${span}" class="c">${esc(r.displayLabel?.trim() || String(no))}</td><td rowspan="${span}">${no ? `${no}. ` : ''}${esc(r.text)}</td>`;
+          const head = `<td rowspan="${span}" class="c">${esc(r.displayLabel?.trim() || (no ? `MT${no}` : ''))}</td><td rowspan="${span}">${no ? `${no}. ` : ''}${esc(r.text)}</td>`;
           if (!contents.length) rows.push(`<tr>${head}<td></td>${ticks(null)}</tr>`);
-          contents.forEach((c, k) => rows.push(`<tr>${k === 0 ? head : ''}<td>- ${esc(c.text)}</td>${ticks(c)}</tr>`));
+          contents.forEach((c, k) =>
+            rows.push(`<tr>${k === 0 ? head : ''}<td>- ${esc(c.text.replace(/^\s*[-–•+]\s*/, ''))}</td>${ticks(c)}</tr>`),
+          );
         }
       });
-      for (let i = 0; i < blankRows; i++) rows.push(blank);
       return rows.join('');
     })
     .join('');
-  // Dòng Tổng như file của trường: chữ ở cột STT (BE bỏ qua khi nhập lại), số mục tiêu mỗi chủ đề (file mẫu để trống)
+  // Dòng Tổng như file của trường: chữ ở cột STT (BE bỏ qua khi nhập lại), số mục tiêu mỗi chủ đề
   const total = `<tr><td class="c"><b>Tổng</b></td><td></td><td></td>${themes
-    .map((t) => `<td class="tick">${blankRows ? '' : themeGoalIds(domains, t).length || ''}</td>`)
+    .map((t) => `<td class="tick">${themeGoalIds(domains, t).length || ''}</td>`)
     .join('')}</tr>`;
-  // Độ rộng ghi cả trên ô tiêu đề: Word bám theo ô hơn colgroup, cột không giãn theo chữ dòng lĩnh vực;
-  // ô viết tắt trống (file mẫu) đặt chiều cao trực tiếp vì Word không nhận nhiều class trên một ô
+  // Độ rộng ghi cả trên ô tiêu đề: Word bám theo ô hơn colgroup, cột không giãn theo chữ dòng lĩnh vực
   const w = { stt: 5, goal: n ? 27 : 40, content: n ? 38 : 55, theme: n ? +(30 / n).toFixed(2) : 0 };
   const themeHead = n
     ? `<th colspan="${n}">Chủ đề thực hiện</th></tr><tr>${themes
-        .map(
-          (t) =>
-            `<th class="abbr" style="width:${w.theme}%${themeAbbr(t) ? '' : ';height:20pt'}" title="${esc(t.name)}">${esc(themeAbbr(t))}</th>`,
-        )
+        .map((t) => `<th class="abbr" style="width:${w.theme}%" title="${esc(t.name)}">${esc(themeAbbr(t))}</th>`)
         .join('')}`
     : '';
   const rs = n ? ' rowspan="2"' : '';
@@ -183,11 +178,11 @@ const partB = (domains, themes, breaks, numbers, templates = null) => {
       `<tr><td></td><td><i>${esc(b.label || 'Đợt nghỉ')}</i></td><td></td><td></td><td>Từ ${fmt(b.start)}${b.end ? `<br/>đến ${fmt(b.end)}` : ''}</td><td>Đợt nghỉ</td></tr>`,
     ),
   );
-  return partBTable(rows, templates !== null);
+  return partBTable(rows, templates ? 'Chủ đề nhánh / dự án' : 'Mục tiêu giáo dục');
 };
-const partBTable = (rows, annual = false) => `<table class="grid">
+const partBTable = (rows, thirdColumn) => `<table class="grid">
 <colgroup><col style="width:5%"/><col style="width:20%"/><col style="width:14%"/><col style="width:25%"/><col style="width:16%"/><col style="width:20%"/></colgroup>
-<thead><tr><th>STT</th><th>Tên chủ đề</th><th>${annual ? 'Chủ đề nhánh / dự án' : 'Mục tiêu giáo dục'}</th><th>Ngày lễ hội</th><th>Thời gian</th><th>Ghi chú</th></tr></thead>
+<thead><tr><th>STT</th><th>Tên chủ đề</th><th>${thirdColumn}</th><th>Ngày lễ hội</th><th>Thời gian</th><th>Ghi chú</th></tr></thead>
 <tbody>${rows.join('')}</tbody></table>`;
 
 // Chỗ ký tay: ngày ban hành (chưa có thì để trống), chức danh, khoảng trống ký, họ tên
@@ -207,7 +202,8 @@ const signBlock = (plan, staff, list = yearSigners(plan, staff)) => {
  * HTML đầy đủ của kế hoạch năm học. plan: { schoolYear, ageGroupId, domains (dạng hàng), themes, breaks, owner, sentBy, issued };
  * numbers: số MT theo id mục tiêu.
  */
-const annualGoals = (domains, numbers, labels) => {
+// blankRows: số dòng trống dưới mỗi lĩnh vực (file mẫu); khi đó ghi độ rộng cột vì bảng trống không có chữ để Word tự chia
+const annualGoals = (domains, numbers, labels, blankRows = 0) => {
   const rows = [];
   for (const d of domains) {
     rows.push(`<tr><td colspan="4"><b>${esc(domainTitle(d.name, labels))}</b></td></tr>`);
@@ -227,8 +223,10 @@ const annualGoals = (domains, numbers, labels) => {
             .join('<br/>')}</td></tr>`,
         );
     }
+    for (let i = 0; i < blankRows; i++) rows.push('<tr><td class="blank"></td><td></td><td></td><td></td></tr>');
   }
-  return `<table class="grid"><thead><tr><th>Nhóm kết quả mong đợi</th><th>STT</th><th>Mục tiêu giáo dục</th><th>Nội dung giáo dục</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  const th = (text, width) => `<th${blankRows ? ` style="width:${width}%"` : ''}>${text}</th>`;
+  return `<table class="grid"><thead><tr>${th('Nhóm kết quả mong đợi', 20)}${th('STT', 5)}${th('Mục tiêu giáo dục', 32)}${th('Nội dung giáo dục', 43)}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 };
 export const yearPlanHtml = (plan, numbers, staff = []) => {
   const ageName = (AGE_GROUPS.find((a) => a.id === plan.ageGroupId)?.name || '').replace(/[–—]/g, ' - ');
@@ -240,7 +238,7 @@ export const yearPlanHtml = (plan, numbers, staff = []) => {
 <h1>KẾ HOẠCH GIÁO DỤC NĂM HỌC ${esc(year)}</h1>
 <h1>KHỐI ${esc(ageName.toUpperCase())}</h1>
 <h2>A. MỤC TIÊU GIÁO DỤC, NỘI DUNG GIÁO DỤC</h2>
-${plan.planLevel === 'SCHOOL_YEAR' ? annualGoals(plan.domains, numbers, publishedDomainLabels(plan)) : partA(plan.domains, plan.themes, numbers, { labels: publishedDomainLabels(plan) })}
+${partA(plan.domains, plan.planLevel === 'SCHOOL_YEAR' ? [] : plan.themes, numbers, { labels: publishedDomainLabels(plan) })}
 <h2>B. DỰ KIẾN KẾ HOẠCH CHỦ ĐỀ, SỰ KIỆN NĂM HỌC</h2>
 ${partB(plan.domains, plan.themes, plan.breaks || [], numbers, plan.planLevel === 'SCHOOL_YEAR' ? plan.branchTemplates || [] : null)}
 ${signBlock(plan, staff)}`,
@@ -296,22 +294,21 @@ export const printDoc = (html) => {
 
 /** Tài liệu kế hoạch năm để xem trước rồi xuất / in: { html, name } (xem trước dùng đúng HTML sẽ xuất). */
 export const yearPlanFile = (plan, numbers, staff) => ({ html: yearPlanHtml(plan, numbers, staff), name: yearPlanFileName(plan) });
-// Số cột chủ đề của file mẫu: như file của trường (10 chủ đề/năm); cột thừa để trống
-export const TEMPLATE_THEME_COLUMNS = 10;
+// Số dòng chủ đề của file mẫu: như file của trường (10 chủ đề/năm); dòng thừa để trống
+const TEMPLATE_THEME_ROWS = 10;
 const TEMPLATE_BLANK_ROWS = 3;
 const DOTS = '……………';
 
 /**
  * File mẫu nhập mục tiêu (BE:EDU-46, Tiền 03/11): chỉ phần cố định theo bố cục kế hoạch năm của trường — quốc hiệu, tiêu đề
- * năm học/khối để chấm, bảng A (dòng lĩnh vực theo cấu hình, dòng trống, cột chủ đề chưa đặt tên, dòng Tổng), bảng B trống,
- * nơi ký chưa ghi tên. Không lấy dữ liệu của bản đang soạn.
+ * năm học/khối để chấm, bảng A bốn cột không dấu tích (BE:EDU-55; dòng lĩnh vực theo cấu hình, dòng trống), bảng B trống,
+ * nơi ký chưa ghi tên. Không lấy dữ liệu của bản đang soạn. Bảng B phải có cột Viết tắt: BE bỏ chủ đề thiếu viết tắt khi nhập.
  */
 export const goalTemplateFile = () => {
-  const themes = Array.from({ length: TEMPLATE_THEME_COLUMNS }, (_, i) => ({ id: `tpl-${i}`, name: '', abbr: '' }));
   const domains = DOMAINS.map((name) => ({ name, rows: [] }));
-  const signers = getEduConfig().signers.year.map((role) => ({ role, title: SIGN_ROLES[role], name: '' }));
+  const signers = yearSigners({ planLevel: 'SCHOOL_YEAR' }).map((signer) => ({ ...signer, name: '' }));
   const emptyB = Array.from(
-    { length: TEMPLATE_THEME_COLUMNS },
+    { length: TEMPLATE_THEME_ROWS },
     () => '<tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td></tr>',
   );
   return {
@@ -322,9 +319,9 @@ export const goalTemplateFile = () => {
 <h1>KẾ HOẠCH GIÁO DỤC NĂM HỌC ${DOTS}</h1>
 <h1>KHỐI ${DOTS}</h1>
 <h2>A. MỤC TIÊU GIÁO DỤC, NỘI DUNG GIÁO DỤC</h2>
-${partA(domains, themes, {}, { blankRows: TEMPLATE_BLANK_ROWS })}
+${annualGoals(domains, {}, undefined, TEMPLATE_BLANK_ROWS)}
 <h2>B. DỰ KIẾN KẾ HOẠCH CHỦ ĐỀ, SỰ KIỆN NĂM HỌC</h2>
-${partBTable(emptyB)}
+${partBTable(emptyB, 'Viết tắt')}
 ${signBlock({}, [], signers)}`,
     ),
     name: 'Mẫu kế hoạch giáo dục năm học',

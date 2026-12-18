@@ -260,6 +260,7 @@ function ThemePlanInner() {
   ];
   const exportArgs = {
     themeDoc: draft,
+    issuedDoc: holder,
     theme,
     themeNo: themeNumber(yearPlan, themeId),
     cls,

@@ -85,29 +85,13 @@ function CardChips({ cards, editable, onEdit, pending = {}, onKeep, onDrop }) {
   );
 }
 
-/** BE:EDU-115: hàng cuối của mục tiêu — nháp AI chờ ✓/✗ (dòng đang chờ được tô ở hàng của nó) hoặc nút viết lại cả mục tiêu. */
-function ContentAi({ goal, pending, busy, onAsk, onKeep, onDrop }) {
-  if (pending)
-    return (
-      <div className="ga-goal-table__pad">
-        <div className="text-sm muted">
-          Gợi ý AI{pending.lineIndex != null && ` (dòng ${pending.lineIndex + 1})`} ·{' '}
-          {pending.sources.map((s) => AI_CONTENT_SOURCE_LABELS[s] || s).join(', ')}
-        </div>
-        <RagRefLine refs={[...new Map(pending.refs.map((r) => [r.id, r])).values()]} />
-        <AiPick label={`Nội dung ${goal.label}`} onKeep={onKeep} onDrop={onDrop} />
-      </div>
-    );
+/** BE:EDU-115: nháp nội dung AI chờ ✓/✗, nằm ngay trong ô được tô như thẻ hoạt động (Tiền 16/12/2026). */
+function ContentPick({ goal, pending, onKeep, onDrop }) {
   return (
-    <div className="ga-goal-table__pad text-right">
-      <Button
-        variant="icon"
-        icon={Sparkles}
-        title={`Viết lại nội dung ${goal.label} (AI)`}
-        aria-label={`Viết lại toàn bộ nội dung ${goal.label} bằng AI`}
-        disabled={busy}
-        onClick={() => onAsk(null)}
-      />
+    <div className="ga-goal-table__pad">
+      <div className="text-sm muted">Gợi ý AI · {pending.sources.map((s) => AI_CONTENT_SOURCE_LABELS[s] || s).join(', ')}</div>
+      <RagRefLine refs={[...new Map(pending.refs.map((r) => [r.id, r])).values()]} />
+      <AiPick label={`Nội dung ${goal.label}`} onKeep={onKeep} onDrop={onDrop} />
     </div>
   );
 }
@@ -155,7 +139,9 @@ export function ThemePlanBody({
     putCards(cards.some((c) => c.id === card.id) ? cards.map((c) => (c.id === card.id ? card : c)) : [...cards, card]);
     setEditing(null);
   };
-  const lineGoals = () => goals.map((g) => ({ id: g.id, no: g.no, text: g.text, lines: contentLinesOf(rowOf(g).contents) }));
+  // Giữ g.contents: rowOf/setRow cần nội dung nguồn khi mục tiêu chưa được sửa trong kế hoạch
+  const lineGoals = () =>
+    goals.map((g) => ({ id: g.id, no: g.no, text: g.text, contents: g.contents, lines: contentLinesOf(rowOf(g).contents) }));
   // BE:EDU-114: gợi ý theo dòng nội dung (nút chung: dòng chưa có hoạt động; nút từng MT: mọi dòng của MT)
   const [ai, setAi] = useState({ busy: false, goalId: null, lineIndex: null });
   // Tiền 08/12/2026: mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI"; { goalId, lineIndex } | null
@@ -473,6 +459,12 @@ export function ThemePlanBody({
                       const pending = contentPending[g.id];
                       const showCommon = editable || common.length > 0;
                       const lines = rows.length ? rows : [{ text: '', index: null }];
+                      const isAiLine = (r) => !!pending && (pending.lineIndex == null ? r.index != null : pending.lineIndex === r.index);
+                      // ✓/✗ ở ô AI đầu tiên; không còn dòng nào để tô thì để ở hàng "Chung"
+                      const pickAt = lines.findIndex(isAiLine);
+                      const contentPick = pending && (
+                        <ContentPick goal={g} pending={pending} onKeep={() => keepContent(g.id)} onDrop={() => dropContent(g)} />
+                      );
                       const span = lines.length + (showCommon ? 1 : 0);
                       const editRow = (k, value) => {
                         const next = setContentRow(rows, k, value);
@@ -513,76 +505,79 @@ export function ThemePlanBody({
                       return (
                         <Fragment key={g.id}>
                           {lines.map((r, k) => {
-                            const aiLine = pending && (pending.lineIndex == null ? r.index != null : pending.lineIndex === r.index);
+                            const aiLine = isAiLine(r);
                             const linked = r.index == null ? [] : lineCards(r.index);
                             return (
                               <tr key={`${g.id}-${k}`}>
                                 {k === 0 && head}
                                 <td className={`${editable ? 'ga-cell-editable' : ''}${aiLine ? ' ga-cell--ai' : ''}`}>
-                                  <div className="row row--middle gap-1">
-                                    <div className="spacer">
-                                      <Cell
-                                        editable={editable}
-                                        value={r.text}
-                                        label={`Nội dung ${g.label}, dòng ${k + 1}`}
-                                        placeholder={editable && k === rows.length - 1 ? '+ Thêm dòng nội dung' : undefined}
-                                        onChange={(v) => editRow(k, v)}
-                                        onKeyDown={(e) => enterRow(e, k)}
-                                      />
-                                    </div>
+                                  <div className="ga-act-cell">
+                                    <Cell
+                                      editable={editable}
+                                      value={r.text}
+                                      label={`Nội dung ${g.label}, dòng ${k + 1}`}
+                                      placeholder={editable && k === rows.length - 1 ? '+ Thêm dòng nội dung' : undefined}
+                                      onChange={(v) => editRow(k, v)}
+                                      onKeyDown={(e) => enterRow(e, k)}
+                                    />
+                                    {k === pickAt && contentPick}
                                     {editable && rewriteContents && r.index != null && (
-                                      <Button
-                                        variant="icon"
-                                        icon={Sparkles}
-                                        title={`Viết lại dòng ${r.index + 1} (AI)`}
-                                        aria-label={`Viết lại dòng ${r.index + 1} của ${g.label} bằng AI`}
-                                        disabled={rewrite.busy || activityRun.cooling || !!pending}
-                                        onClick={() => setRewrite({ scope: { goalId: g.id, lineIndex: r.index }, busy: false })}
-                                      />
+                                      <div className="ga-act-cell__foot">
+                                        <Button
+                                          variant="icon"
+                                          icon={Sparkles}
+                                          title={`Viết lại dòng ${r.index + 1} (AI)`}
+                                          aria-label={`Viết lại dòng ${r.index + 1} của ${g.label} bằng AI`}
+                                          disabled={rewrite.busy || activityRun.cooling || !!pending}
+                                          onClick={() => setRewrite({ scope: { goalId: g.id, lineIndex: r.index }, busy: false })}
+                                        />
+                                      </div>
                                     )}
                                   </div>
                                 </td>
-                                <td>
-                                  {linked.length > 0 ? (
-                                    <CardChips
-                                      cards={linked}
-                                      editable={editable}
-                                      onEdit={(card) => setEditing({ card })}
-                                      pending={aiPending}
-                                      onKeep={settleAi}
-                                      onDrop={dropAi}
-                                    />
-                                  ) : (
-                                    !editable && (
-                                      <div className="ga-goal-table__pad ga-cell-text">
-                                        <span className="muted">—</span>
-                                      </div>
-                                    )
-                                  )}
-                                  {editable && r.index != null && (
-                                    <div className="ga-goal-table__pad row row--middle gap-1">
-                                      <Button
-                                        variant="icon"
-                                        title="Thêm hoạt động cho dòng này"
-                                        aria-label={`Thêm hoạt động cho ${g.label}, dòng ${r.index + 1}`}
-                                        onClick={() => setEditing({ card: null, goalIds: [g.id], refs: [`${g.id}:${r.index}`] })}
-                                      >
-                                        <Plus size={16} aria-hidden />
-                                      </Button>
-                                      {suggestActivities && (
+                                <td className={linked.some((c) => c.id in aiPending) ? 'ga-cell--ai' : ''}>
+                                  <div className="ga-act-cell">
+                                    {linked.length > 0 ? (
+                                      <CardChips
+                                        cards={linked}
+                                        editable={editable}
+                                        onEdit={(card) => setEditing({ card })}
+                                        pending={aiPending}
+                                        onKeep={settleAi}
+                                        onDrop={dropAi}
+                                      />
+                                    ) : (
+                                      !editable && (
+                                        <div className="ga-goal-table__pad ga-cell-text">
+                                          <span className="muted">—</span>
+                                        </div>
+                                      )
+                                    )}
+                                    {editable && r.index != null && (
+                                      <div className="ga-act-cell__foot">
                                         <Button
                                           variant="icon"
-                                          title={`Gợi ý hoạt động (AI) cho dòng ${r.index + 1}`}
-                                          aria-label={`Gợi ý hoạt động bằng AI cho ${g.label}, dòng ${r.index + 1}`}
-                                          loading={ai.busy && String(ai.goalId) === String(g.id) && ai.lineIndex === r.index}
-                                          disabled={ai.busy || activityRun.cooling}
-                                          onClick={() => setActivityAsk({ goalId: g.id, lineIndex: r.index })}
+                                          title="Thêm hoạt động cho dòng này"
+                                          aria-label={`Thêm hoạt động cho ${g.label}, dòng ${r.index + 1}`}
+                                          onClick={() => setEditing({ card: null, goalIds: [g.id], refs: [`${g.id}:${r.index}`] })}
                                         >
-                                          <Sparkles size={16} aria-hidden />
+                                          <Plus size={16} aria-hidden />
                                         </Button>
-                                      )}
-                                    </div>
-                                  )}
+                                        {suggestActivities && (
+                                          <Button
+                                            variant="icon"
+                                            title={`Gợi ý hoạt động (AI) cho dòng ${r.index + 1}`}
+                                            aria-label={`Gợi ý hoạt động bằng AI cho ${g.label}, dòng ${r.index + 1}`}
+                                            loading={ai.busy && String(ai.goalId) === String(g.id) && ai.lineIndex === r.index}
+                                            disabled={ai.busy || activityRun.cooling}
+                                            onClick={() => setActivityAsk({ goalId: g.id, lineIndex: r.index })}
+                                          >
+                                            <Sparkles size={16} aria-hidden />
+                                          </Button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -590,53 +585,62 @@ export function ThemePlanBody({
                           {showCommon && (
                             <tr>
                               <td>
-                                {editable && rewriteContents && (
-                                  <ContentAi
-                                    goal={g}
-                                    pending={pending}
-                                    busy={rewrite.busy || activityRun.cooling}
-                                    onAsk={(lineIndex) => setRewrite({ scope: { goalId: g.id, lineIndex }, busy: false })}
-                                    onKeep={() => keepContent(g.id)}
-                                    onDrop={() => dropContent(g)}
-                                  />
-                                )}
+                                <div className="ga-act-cell">
+                                  {pending
+                                    ? pickAt < 0 && contentPick
+                                    : editable &&
+                                      rewriteContents && (
+                                        <div className="ga-act-cell__foot">
+                                          <Button
+                                            variant="icon"
+                                            icon={Sparkles}
+                                            title={`Viết lại nội dung ${g.label} (AI)`}
+                                            aria-label={`Viết lại toàn bộ nội dung ${g.label} bằng AI`}
+                                            disabled={rewrite.busy || activityRun.cooling}
+                                            onClick={() => setRewrite({ scope: { goalId: g.id, lineIndex: null }, busy: false })}
+                                          />
+                                        </div>
+                                      )}
+                                </div>
                               </td>
-                              <td>
-                                <div className="ga-goal-table__pad text-sm muted">Chung (không gắn dòng nội dung)</div>
-                                {common.length > 0 && (
-                                  <CardChips
-                                    cards={common}
-                                    editable={editable}
-                                    onEdit={(card) => setEditing({ card })}
-                                    pending={aiPending}
-                                    onKeep={settleAi}
-                                    onDrop={dropAi}
-                                  />
-                                )}
-                                {editable && (
-                                  <div className="ga-goal-table__pad row row--middle gap-1">
-                                    <Button
-                                      variant="icon"
-                                      title="Thêm hoạt động (chọn loại giờ, mục tiêu, nội dung)"
-                                      aria-label={`Thêm hoạt động cho ${g.label}`}
-                                      onClick={() => setEditing({ card: null, goalIds: [g.id] })}
-                                    >
-                                      <Plus size={16} aria-hidden />
-                                    </Button>
-                                    {suggestActivities && (
+                              <td className={common.some((c) => c.id in aiPending) ? 'ga-cell--ai' : ''}>
+                                <div className="ga-act-cell">
+                                  <div className="ga-goal-table__pad text-sm muted">Chung (không gắn dòng nội dung)</div>
+                                  {common.length > 0 && (
+                                    <CardChips
+                                      cards={common}
+                                      editable={editable}
+                                      onEdit={(card) => setEditing({ card })}
+                                      pending={aiPending}
+                                      onKeep={settleAi}
+                                      onDrop={dropAi}
+                                    />
+                                  )}
+                                  {editable && (
+                                    <div className="ga-act-cell__foot">
                                       <Button
                                         variant="icon"
-                                        title={`Gợi ý hoạt động (AI) cho mọi dòng của ${g.label}`}
-                                        aria-label={`Gợi ý hoạt động bằng AI cho mọi dòng của ${g.label}`}
-                                        loading={ai.busy && String(ai.goalId) === String(g.id) && ai.lineIndex == null}
-                                        disabled={ai.busy || activityRun.cooling}
-                                        onClick={() => setActivityAsk({ goalId: g.id, lineIndex: null })}
+                                        title="Thêm hoạt động (chọn loại giờ, mục tiêu, nội dung)"
+                                        aria-label={`Thêm hoạt động cho ${g.label}`}
+                                        onClick={() => setEditing({ card: null, goalIds: [g.id] })}
                                       >
-                                        <Sparkles size={16} aria-hidden />
+                                        <Plus size={16} aria-hidden />
                                       </Button>
-                                    )}
-                                  </div>
-                                )}
+                                      {suggestActivities && (
+                                        <Button
+                                          variant="icon"
+                                          title={`Gợi ý hoạt động (AI) cho mọi dòng của ${g.label}`}
+                                          aria-label={`Gợi ý hoạt động bằng AI cho mọi dòng của ${g.label}`}
+                                          loading={ai.busy && String(ai.goalId) === String(g.id) && ai.lineIndex == null}
+                                          disabled={ai.busy || activityRun.cooling}
+                                          onClick={() => setActivityAsk({ goalId: g.id, lineIndex: null })}
+                                        >
+                                          <Sparkles size={16} aria-hidden />
+                                        </Button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           )}

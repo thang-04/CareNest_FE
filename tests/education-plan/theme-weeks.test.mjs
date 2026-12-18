@@ -80,14 +80,11 @@ test('new annual themes suggest four teaching weeks from the next eligible Monda
   assert.deepEqual(nextThemeDates([], breaks, year, undefined, '2026-11-24'), { start: '2026-12-07', end: '2027-01-01' });
 });
 
-test('one-day breaks overlap on shared endpoints and saved historical starts can remain', async () => {
-  const { overlappingBreaks, hasNewPastThemeStart } = await import('@/models/education-plan/goalTable');
+test('one-day breaks overlap on shared endpoints', async () => {
+  const { overlappingBreaks } = await import('@/models/education-plan/goalTable');
   const span = { id: 'a', start: '2026-12-07', end: '2026-12-09' };
   const sameDay = { id: 'b', start: '2026-12-09' };
   const nextDay = { id: 'c', start: '2026-12-10' };
   assert.deepEqual(overlappingBreaks(span, [span, sameDay, nextDay]), [sameDay]);
   assert.deepEqual(overlappingBreaks(sameDay, [span, sameDay, nextDay]), [span]);
-  assert.equal(hasNewPastThemeStart(span, [span], '2026-12-10'), false);
-  assert.equal(hasNewPastThemeStart({ ...span, start: '2026-12-06' }, [span], '2026-12-10'), true);
-  assert.equal(hasNewPastThemeStart(nextDay, [], '2026-12-10'), false);
 });

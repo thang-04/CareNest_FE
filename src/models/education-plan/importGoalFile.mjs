@@ -6,6 +6,14 @@ import { duplicateAbbrThemeIds, themeScheduleIssue } from '@/models/education-pl
 // EDU-46: preview/apply cùng chế độ thay nội dung, giữ năm hệ thống và các trường cố định.
 export const FILE_IMPORT_MODES = { ALL: 'replace-all', PRESENT: 'replace-present' };
 
+// EDU-46 (Tiền 16/12/2026): nhập file luôn thay toàn bộ; kế hoạch đang có nội dung thì cảnh báo trước
+export const hasPlanContent = (form) =>
+  !!(
+    form.themes?.length ||
+    form.breaks?.length ||
+    form.domains?.some((d) => d.rows?.some((r) => r.text?.trim() || r.contents?.some((c) => c.text?.trim())))
+  );
+
 /** Bản xem trước dựng thành kế hoạch nguồn như mergeImportedGoals cần. */
 export const fileAsSourcePlan = (preview) => ({
   id: 'file',
@@ -84,7 +92,7 @@ const sourceGroup = (metadata) => {
 };
 const contentTicks = (domains) => (domains || []).flatMap((d) => (d.rows || []).flatMap((r) => r.contents || []));
 
-export function prepareFileImport(form, preview, { allowedAgeGroupIds, yearRange, mode = FILE_IMPORT_MODES.ALL } = {}) {
+export function prepareFileImport(form, preview, { allowedAgeGroupIds, takenAgeGroupIds, yearRange, mode = FILE_IMPORT_MODES.ALL } = {}) {
   const metadata = preview?.metadata;
   const all = mode === FILE_IMPORT_MODES.ALL;
   const present = {
@@ -103,6 +111,9 @@ export function prepareFileImport(form, preview, { allowedAgeGroupIds, yearRange
   const ageGroupId = form.ageGroupId || group?.id || '';
   if (ageGroupId && allowedAgeGroupIds && !allowedAgeGroupIds.includes(ageGroupId))
     error ||= 'Bạn không có quyền nhập vào nhóm tuổi của file.';
+  // BE:EDU-01 — nhóm tuổi đã có kế hoạch trong năm học thì không nhập file để lập thêm bản mới
+  if (takenAgeGroupIds?.includes(ageGroupId))
+    error ||= 'File thuộc nhóm tuổi đã có kế hoạch trong năm học. Mở kế hoạch đã có để chỉnh sửa.';
   if (!yearRange?.start || !yearRange?.end || yearRange.start > yearRange.end)
     error ||= 'Chưa có ngày bắt đầu, kết thúc năm học từ hệ thống. Kiểm tra cấu hình năm học trước khi nhập.';
   if (preview && !Object.values(present).some(Boolean)) error ||= 'File không có nội dung hợp lệ để thay vào kế hoạch.';
