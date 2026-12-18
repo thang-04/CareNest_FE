@@ -119,8 +119,8 @@ test('TEAM hiện phiên bản KHNH nguồn và KHT trong cột tên, giữ năm
   assert.match(html, /data-version-view="current"/);
   assert.equal((html.match(/data-status="APPROVED"/g) || []).length, 1);
   assert.match(html, /data-status="EDITING"/);
-  assert.match(html, /KHNH phiên bản 2<\/div><div>KHT phiên bản 3/);
-  assert.match(html, /KHT phiên bản 2/);
+  assert.match(html, /KHNH phiên bản 2 · KHT phiên bản 3/);
+  assert.match(html, />KHT phiên bản 2<\/div>/);
   assert.equal((html.match(/KHNH phiên bản/g) || []).length, 1);
   assert.equal((html.match(/<th[ >]/g) || []).length, 5);
   assert.doesNotMatch(html, /KHNH-|Phiên bản màu|hiện hành|đang soạn/);

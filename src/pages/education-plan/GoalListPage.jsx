@@ -233,15 +233,9 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                   >
                     <td>
                       <div className="ga-cell-title">{g.title}</div>
-                      <div className="text-xs text-primary">
-                        {annual ? (
-                          <>Phiên bản {versionOf(g)}</>
-                        ) : (
-                          <>
-                            {g.curriculumSourceVersion != null && <div>KHNH phiên bản {g.curriculumSourceVersion}</div>}
-                            <div>KHT phiên bản {versionOf(g)}</div>
-                          </>
-                        )}
+                      <div className="text-xs text-primary nowrap">
+                        {!annual && g.curriculumSourceVersion != null && `KHNH phiên bản ${g.curriculumSourceVersion} · `}
+                        {annual ? 'Phiên bản' : 'KHT phiên bản'} {versionOf(g)}
                       </div>
                     </td>
                     <td>{ageName(g.ageGroupId)}</td>
