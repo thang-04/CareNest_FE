@@ -119,7 +119,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, domainLa
                           <td>
                             <div className="ga-goal-table__pad">
                               {g.text}
-                              {/* MT chưa được xếp vào ngày nào: chữ đỏ nhỏ, chỉ cảnh báo (kế hoạch giáo dục chủ đề không chặn — EDU-80) */}
+                              {/* MT chưa được xếp vào ngày nào: chữ đỏ nhỏ, chặn khi gửi học kỳ (EDU-80) */}
                               {!r.count && <div className="text-danger text-sm">Chưa được xếp</div>}
                               {empty > 0 && <div className="text-danger text-sm">{empty} nội dung chưa có hoạt động</div>}
                             </div>

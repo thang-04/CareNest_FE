@@ -271,8 +271,9 @@ export function EducationPlanProvider({
           }
           return saved;
         } catch (err) {
-          if (isActive()) toastApi.error(err.message, 'Không thực hiện được');
-          args[3]?.onError?.(err);
+          // Chỉ bỏ thông báo nổi khi màn gửi đã hiển thị lỗi ngay tại hồ sơ.
+          const shownInline = args[3]?.onError?.(err) === true;
+          if (isActive() && !shownInline) toastApi.error(err.message, 'Không thực hiện được');
           if (err.status === 409 || err.status === 403) reload({ silent: true });
           return null;
         }
