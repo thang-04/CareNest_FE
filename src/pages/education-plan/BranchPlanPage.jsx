@@ -374,14 +374,20 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
       packageOf(themeId)?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.APPROVED
     );
   };
-  const canDropBranch = (themeId) => !themeLocked(themeId);
   const confirmRemove = (branch, weekCount) =>
     setConfirm({
       danger: true,
       title: 'Xóa chủ đề nhánh',
       message: `Xóa chủ đề nhánh "${branch.name?.trim() || 'chưa đặt tên'}" (${weekCount} tuần)? Kế hoạch tuần và giáo án ngày đã soạn của ${weekCount > 1 ? 'các tuần' : 'tuần'} này sẽ bị xóa khi bấm Lưu.`,
       confirmLabel: 'Xóa',
-      run: () => flagEdit((d) => removeBranch(d, yearPlan, branch.key)),
+      run: () => {
+        // Có thể đã sang ngày mới trong lúc hộp xác nhận đang mở.
+        if (startedBranchKeys(saved, deadlineToday()).has(branch.key)) {
+          toast('Chủ đề nhánh đã bắt đầu, không thể xóa', 'warn');
+          return;
+        }
+        flagEdit((d) => removeBranch(d, yearPlan, branch.key));
+      },
     });
   const dateIssue = calendarDurationIssue(draft, yearPlan);
   const branchForWeek = (row) =>
@@ -709,7 +715,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                       </td>
                     );
                     const branch = r.type === 'week' && branchForWeek(r);
-                    const nameAndDatesEditable = rowEditable && !started.has(branch?.key);
+                    const branchEditable = rowEditable && !started.has(branch?.key);
                     const firstBranchWeek = branch && branchWeeks(branch, yearPlan, draft)[0]?.start === r.start;
                     const schedule = draft.themeSchedules.find((item) => String(item.themeId) === String(r.theme.id));
                     const dateRange = branch || pendingDates[r.start] || {};
@@ -732,10 +738,10 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                       <tr key={r.start}>
                         {monthCell}
                         {themeCell}
-                        <td className={nameAndDatesEditable ? (pending[r.start] ? 'ga-cell--ai' : 'ga-cell-editable') : lockedCell}>
+                        <td className={branchEditable ? (pending[r.start] ? 'ga-cell--ai' : 'ga-cell-editable') : lockedCell}>
                           <div className="ga-goal-line__text">
                             <Cell
-                              editable={nameAndDatesEditable}
+                              editable={branchEditable}
                               value={draft.names[r.start]}
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
@@ -743,8 +749,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               data-focus={`branch-name-${r.start}`}
                               onKeyDown={nameKeys(i)}
                             />
-                            {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
-                            {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (
+                            {branchEditable && branch && firstBranchWeek && (
                               <Button
                                 variant="icon"
                                 className="icon-btn--danger"
@@ -755,7 +760,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               />
                             )}
                             {/* Tên nhập từ file: giữ (✓) hoặc bỏ (✗) ngay cạnh ô */}
-                            {nameAndDatesEditable && pending[r.start] && (
+                            {branchEditable && pending[r.start] && (
                               <>
                                 <button
                                   type="button"
@@ -780,10 +785,10 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                           </div>
                         </td>
                         <td
-                          className={`ga-branch-plan-table__week-cell${nameAndDatesEditable ? ' ga-cell-editable' : editable ? ' cell--fixed' : ''}`}
+                          className={`ga-branch-plan-table__week-cell${branchEditable ? ' ga-cell-editable' : editable ? ' cell--fixed' : ''}`}
                         >
                           <div className="ga-goal-table__pad">
-                            {nameAndDatesEditable && (firstBranchWeek || !branch) ? (
+                            {branchEditable && (firstBranchWeek || !branch) ? (
                               <div className="ga-branch-template-dates ga-branch-date-range ga-branch-week-dates">
                                 <DatePickerCell
                                   compact

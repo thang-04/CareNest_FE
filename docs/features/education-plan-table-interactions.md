@@ -18,7 +18,7 @@ Nguồn: Tiền yêu cầu ngày 13/11/2026. Tham chiếu nghiệp vụ: bản c
 
 Known pitfall: không lấy bản nháp đã lọc làm payload lưu; nối Enter vào mọi cột bảng góc. Xem [incident](../knowledge/incidents/FE-BUG-261113-corner-enter.md).
 
-- EDU-111 (Tiền 19/12/2026) — Từ ngày bắt đầu đã lưu của từng nhánh (tính cả ngày đó theo giờ Việt Nam), khóa tên, ngày bắt đầu và ngày kết thúc trên mọi tuần của nhánh, kể cả khi gói học kỳ đã ban hành. Giao diện và máy chủ cùng kiểm tra. Điều kiện này không khóa thêm ghi chú, thêm hoặc xóa nhánh. Vẫn áp dụng khóa theo trạng thái học kỳ và hồ sơ ngày.
+- EDU-111 (Tiền 19/12/2026) — Từ ngày bắt đầu đã lưu của từng nhánh (tính cả ngày đó theo giờ Việt Nam), khóa tên, ngày bắt đầu và ngày kết thúc trên mọi tuần của nhánh, kể cả khi gói học kỳ đã ban hành. Giao diện và máy chủ cùng kiểm tra. Từ cùng ngày đó, ẩn nút Xóa và chặn xóa nhánh khi lưu. Quyền sửa ghi chú và thêm nhánh giữ nguyên. Vẫn áp dụng khóa theo trạng thái học kỳ và hồ sơ ngày.
 
 ## Duyệt kế hoạch giáo dục
 
