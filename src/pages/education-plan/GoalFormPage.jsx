@@ -2,7 +2,7 @@ import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import TeamSourceReview from '@/components/education-plan/TeamSourceReview';
 import YearPlanSourceCard from '@/components/education-plan/YearPlanSourceCard';
 import { RowMenu } from '@/components/ui/RowMenu';
-import { branchScheduleIssue } from '@/models/education-plan/branchTemplateSchedule.mjs';
+import { branchScheduleIssue, BranchLabel } from '@/models/education-plan/branchTemplateSchedule.mjs';
 import { planLevel as levelOf, planRoute, inheritAnnual, reapplyTeamDraft } from '@/models/education-plan/planLevel.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -37,7 +37,6 @@ import {
   durationRangeIssue,
   mixedSubDomains,
   goalIdsToTicks,
-  hasNewPastThemeStart,
   isBlankTheme,
   numberGoals,
   overlappingBreaks,
@@ -115,10 +114,23 @@ const formOf = (goal) => ({
 
 const NO_THEME_NOTE = 'Chưa có chủ đề từ kế hoạch năm học nguồn để phân bổ nội dung.';
 
+// Lỗi nêu tên trong ngoặc kép (mục tiêu, nhóm, chủ đề): tới đúng ô mang tên đó, ưu tiên ô tích chủ đề cùng hàng để sửa luôn
+function namedIssueTarget(section, message) {
+  const name = /"(.+)"/.exec(message || '')?.[1]?.trim();
+  if (!name) return null;
+  const cell = [...(section?.querySelectorAll?.('td, th[title]') || [])].find((el) => {
+    const field = el.querySelector('textarea, input');
+    return el.title === name || (field ? field.value : el.textContent || '').trim().startsWith(name);
+  });
+  if (!cell) return null;
+  return cell.closest('tr')?.querySelector('.ga-theme-tick:not(:disabled)') || cell.querySelector('textarea, input, button') || cell;
+}
+
 export function focusYearPlanIssue(root, issue) {
   const section = root?.querySelector(`.ga-plan-section--${issue.section}`);
   const target =
     (issue.control && section?.querySelector(`#${issue.control}`)) ||
+    namedIssueTarget(section, issue.message) ||
     section?.querySelector('[aria-invalid="true"]') ||
     section?.querySelector('.ga-card-toggle');
   target?.scrollIntoView({ block: 'center' });
@@ -204,7 +216,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
           id: `g-${uid()}`,
         },
   );
-  const savedThemes = useRef(existing?.themes || []);
   const needsYearAgeGroups = annual && !existing;
   const {
     data: yearAgeGroups,
@@ -260,6 +271,10 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const dupGoal =
     !sameScope &&
     goals.some((g) => g.id !== form.id && sameSchoolYearId(g.schoolYearId, form.schoolYearId) && g.ageGroupId === form.ageGroupId);
+  // Nhóm tuổi đã có kế hoạch trong năm: khóa ở ô chọn và chặn khi nhập file (bản mới chưa lưu)
+  const takenAgeGroupIds = existing
+    ? []
+    : goals.filter((g) => sameSchoolYearId(g.schoolYearId, form.schoolYearId)).map((g) => g.ageGroupId);
   // Gợi ý dùng lại mục tiêu của kế hoạch năm khác năm học, cùng nhóm tuổi (EDU-24; ưu tiên năm gần nhất, bản đã ban hành)
   const priorYears = annual ? previousSchoolYears(yearOptions, form.schoolYearId) : [];
   const { data: reusePlan } = useAsync(
@@ -353,13 +368,10 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     (annual && form.breaks.some((item) => overlappingBreaks(item, form.breaks).length) && 'Các đợt nghỉ không được trùng ngày.') ||
     (form.breaks.some((item) => item.start && item.end && item.end < item.start) &&
       'Ngày kết thúc đợt nghỉ không được trước ngày bắt đầu.') ||
-    (annual &&
-      themes.some((theme) => hasNewPastThemeStart(theme, savedThemes.current, calendarToday)) &&
-      'Ngày bắt đầu chủ đề không được trước hôm nay.') ||
     themeScheduleIssue(themes, form.breaks) ||
     durationTheme ||
     branchScheduleIssue(form.branchTemplates || [], form.breaks, durationPolicy?.branch);
-  // Đã bấm Gửi duyệt / Ban hành: từ lúc này mới báo đỏ điều kiện gửi (thiếu ngày EDU-52, mục tiêu thiếu nội dung)
+  // Đã bấm Gửi duyệt / Ban hành: từ lúc này mới báo đỏ điều kiện gửi (thiếu ngày EDU-52)
   const [requireDates, setRequireDates] = useState(false);
   const validate = (s, action) => {
     const e = {};
@@ -389,6 +401,11 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       }
       if (!annual && (form.reviewItems || []).some((item) => !item.resolved)) {
         setErrors({ source: 'Còn mục cần rà soát theo nguồn mới. Kiểm tra dấu tích chủ đề và Lưu trước khi gửi.' });
+        return false;
+      }
+      const undatedBranch = !annual && (form.branchTemplates || []).find((t) => !t.startDate || !t.endDate);
+      if (undatedBranch) {
+        setErrors({ themes: `${BranchLabel(undatedBranch)} cần đủ ngày bắt đầu và kết thúc.` });
         return false;
       }
       if (annual && (form.branchTemplates || []).some((t) => !t.name?.trim())) {
@@ -501,6 +518,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     mayBackup: !existing || (contentReady && !contentError),
     userId: user.id,
     planKey: id || `new-${planLevel}-${schoolYear}`,
+    onError: (error) => toast(`Chưa lưu được: ${error.message}`, 'err'),
     onConflict: (error) => {
       setContentError(error.message || 'Đã mất quyền sửa');
       setContentReady(false);
@@ -508,8 +526,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
     save: async (snapshot, requestId) => {
       if (annual && snapshot.breaks.some((item) => overlappingBreaks(item, snapshot.breaks).length))
         throw Object.assign(new Error('Các đợt nghỉ không được trùng ngày.'), { status: 400 });
-      if (annual && snapshot.themes.some((theme) => hasNewPastThemeStart(theme, savedThemes.current, deadlineToday())))
-        throw Object.assign(new Error('Ngày bắt đầu chủ đề không được trước hôm nay.'), { status: 400 });
       // BE:EDU-42 viết tắt chủ đề trùng: không lưu tới khi sửa
       if (duplicateAbbrThemeIds(snapshot.themes || []).size)
         throw Object.assign(new Error('Tên viết tắt của các chủ đề bị trùng.'), { status: 400 });
@@ -522,7 +538,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
         snapshot,
       );
       const saved = await saveGoal(item, { silent: true, edit: { ...editRef.current, requestId } });
-      savedThemes.current = saved.themes || [];
       editRef.current.revision = saved.revision ?? editRef.current.revision;
       if (saved.id) savedId.current = saved.id;
       return formOf(saved);
@@ -648,7 +663,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
       if (fresh) {
         editRef.current.revision = fresh.revision ?? 0;
         const value = formOf(fresh);
-        savedThemes.current = value.themes;
         setForm(value);
         saver.markClean(value);
       } else await refreshPlans();
@@ -768,13 +782,13 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
   const importState = useRef(null);
   importState.current = { form, yearRange: fileYearRange, allowed: annual && canEdit && contentReady && !finishing && !contentError };
   // EDU-46: áp dụng nguyên tử theo chế độ, dùng khoảng năm học cấu hình của hệ thống.
-  const importFile = (preview, mode) => {
+  const importFile = (preview) => {
     const current = importState.current;
     if (!current.allowed) return false;
     const { patch, report, error } = mergeFilePlan(current.form, preview, () => `file-${uid()}`, {
       allowedAgeGroupIds,
+      takenAgeGroupIds,
       yearRange: current.yearRange,
-      mode,
     });
     if (error) {
       toast(error, 'warn');
@@ -1110,8 +1124,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
                         {needsYearAgeGroups && !yearAgeGroups && !yearAgeGroupsError ? 'Đang tải nhóm tuổi…' : 'Chọn nhóm tuổi'}
                       </option>
                       {ageGroupOptions.map((a) => {
-                        const taken =
-                          !existing && goals.some((g) => sameSchoolYearId(g.schoolYearId, form.schoolYearId) && g.ageGroupId === a.id);
+                        const taken = takenAgeGroupIds.includes(a.id);
                         return (
                           <option key={a.id} value={a.id} disabled={taken || (!existing && !allowedAgeGroupIds.includes(a.id))}>
                             {a.name}
@@ -1320,7 +1333,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             canAssignContents={!annual}
             canEditContents={!annual}
             numbers={numbers}
-            showRequired={requireDates}
             onChange={(domains) => set({ domains })}
             onReviewThemeTick={reviewTicksNow ? saveSourceReview : undefined}
             onKeepSourceTicks={reviewTicksNow ? saveSourceReview : undefined}
@@ -1381,7 +1393,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             branchEditable={!annual}
             yearRange={yearRange}
             today={calendarToday}
-            savedThemes={savedThemes.current}
             themes={form.themes}
             breaks={form.breaks}
             domains={form.domains}
@@ -1419,6 +1430,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             form={form}
             themes={themes}
             allowedAgeGroupIds={allowedAgeGroupIds}
+            takenAgeGroupIds={takenAgeGroupIds}
             yearRange={fileYearRange}
             onImport={importFile}
             onClose={() => setFileOpen(false)}

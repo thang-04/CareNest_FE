@@ -39,6 +39,7 @@ const loadConfig = (refresh = false) => {
   return configCache;
 };
 let eduConfigCache = null;
+let eduConfigUser = null;
 const loadEduConfig = async () => {
   const [config, workflow, durationPolicy] = await Promise.all([
     loadConfig(true),
@@ -408,8 +409,11 @@ export const educationPlanApi = {
     axiosClient.get('/education-plans/class-docs/overdue', { params: yearParam(schoolYearId), timeout: LIST_TIMEOUT }),
   getEduConfig: () => loadEduConfig(),
   getPlanYearAgeGroups: (schoolYearId, { signal } = {}) => axiosClient.get('/age-groups', { params: yearParam(schoolYearId), signal }),
-  // Provider mọi trang: cấu hình + luồng duyệt + chính sách thời lượng tải một lần mỗi phiên trang (lưu cấu hình thì tải lại)
-  getEduConfigCached: () => {
+  // Provider mọi trang: cấu hình + luồng duyệt + chính sách thời lượng tải một lần mỗi tài khoản (lưu cấu hình thì tải lại).
+  // Phạm vi soạn, quyền cấu hình là của riêng người xem; đăng xuất/đăng nhập không tải lại trang nên phải tách theo tài khoản
+  getEduConfigCached: (user) => {
+    if (user?.id !== eduConfigUser) eduConfigCache = null;
+    eduConfigUser = user?.id;
     eduConfigCache ||= loadEduConfig().catch((err) => {
       eduConfigCache = null;
       throw err;

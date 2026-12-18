@@ -22,7 +22,8 @@ export function DeadlineBadge({ doc }) {
 
 /** Lý do chưa gửi được (quá hạn, kế hoạch giáo dục chủ đề chưa duyệt) — chỉ hiện cho người soạn khi gói/hồ sơ còn Nháp. */
 export function BlockedNotice({ doc, author }) {
-  const text = author && doc?.status === 'DRAFT' ? BLOCKED_TEXT[doc.blockedReason] : null;
+  // Quá hạn đã có nhãn trạng thái; câu lý do chỉ hiện khi bấm Gửi duyệt (EDU-109, Tiền 16/12/2026)
+  const text = author && doc?.status === 'DRAFT' && doc.blockedReason !== 'DEADLINE_PASSED' ? BLOCKED_TEXT[doc.blockedReason] : null;
   return text ? <Notice>{text}</Notice> : null;
 }
 

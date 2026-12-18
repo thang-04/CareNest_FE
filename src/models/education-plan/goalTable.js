@@ -282,9 +282,6 @@ export const overlappingBreaks = (item, breaks) => {
   });
 };
 
-export const hasNewPastThemeStart = (theme, savedThemes, today) =>
-  Boolean(theme.start && theme.start < today && !savedThemes.some((saved) => saved.id === theme.id && saved.start === theme.start));
-
 /** Kiểm tra khoảng trống ngày học (Thứ 2 đến Thứ 6) giữa các chủ đề liên tiếp. */
 export const themeGapIssue = (themes, breaks = []) => {
   const dated = (themes || []).filter((t) => t.start && t.end && t.start <= t.end).sort((a, b) => a.start.localeCompare(b.start));

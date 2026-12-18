@@ -2,20 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Notice, fmtDate } from '@/components/education-plan/eduUi';
 import { ImportDialog } from '@/components/upload/ImportDialog';
 import { previewGoalFile } from '@/services/education-plan/educationPlanService';
-import { prepareFileImport, previewSummary, FILE_IMPORT_MODES } from '@/models/education-plan/importGoalFile.mjs';
+import { prepareFileImport, previewSummary, hasPlanContent } from '@/models/education-plan/importGoalFile.mjs';
 import { AGE_GROUPS, domainLabel } from '@/models/education-plan/educationPlanConstants';
 import { downloadDoc, goalTemplateFile } from '@/utils/education-plan/yearPlanDoc';
 import { PLAN_IMPORT_ACCEPT as ACCEPT, validatePlanImportFile } from '@/utils/education-plan/planImportFile';
 
 const SHOWN_WARNINGS = 8;
 
-export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yearRange, onImport, onClose }) {
+export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, takenAgeGroupIds, yearRange, onImport, onClose }) {
   const generation = useRef(0);
   const alive = useRef(true);
   const applying = useRef(false);
   const [state, setState] = useState({ status: 'idle' });
   const [applyError, setApplyError] = useState('');
-  const [mode, setMode] = useState(FILE_IMPORT_MODES.ALL);
   useEffect(() => {
     // Giữ ref trong biến để cleanup dùng đúng đối tượng ref (react-hooks/exhaustive-deps)
     const gen = generation;
@@ -27,7 +26,7 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yea
   }, []);
   const target = form || { themes, breaks: [], domains: [], ageGroupId: '', schoolYear: '' };
   const preview = state.status === 'ready' ? state.preview : null;
-  const prepared = prepareFileImport(target, preview, { allowedAgeGroupIds, yearRange, mode });
+  const prepared = prepareFileImport(target, preview, { allowedAgeGroupIds, takenAgeGroupIds, yearRange });
   const summary = preview ? previewSummary(preview) : [];
   const goals = summary.reduce((n, d) => n + d.goals, 0);
   const metadata = preview?.metadata;
@@ -59,7 +58,7 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yea
     if (!alive.current || applying.current || !canAdd) return;
     applying.current = true;
     try {
-      if (onImport(preview, mode)) {
+      if (onImport(preview)) {
         applying.current = false;
         close();
       } else setApplyError('Chưa thể áp dụng. Kiểm tra quyền sửa và thông tin kế hoạch hiện tại.');
@@ -77,8 +76,8 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yea
       title="Nhập file mục tiêu"
       guide={
         <>
-          Tải xuống <b>tệp mẫu</b>, điền chủ đề, đợt nghỉ và mục tiêu rồi tải lên. Hệ thống cho xem trước, bấm “Áp dụng vào kế hoạch” mới
-          thay đổi.
+          Tải xuống <b>tệp mẫu</b>, điền chủ đề, đợt nghỉ và mục tiêu rồi tải lên. Mục tiêu có nhiều nội dung thì ghi mỗi nội dung một dòng,
+          đầu dòng có dấu “-”. Hệ thống cho xem trước, bấm “Áp dụng vào kế hoạch” mới thay đổi.
         </>
       }
       onTemplate={template}
@@ -94,46 +93,8 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yea
       confirmDisabled={!canAdd}
       onConfirm={apply}
       onClose={close}
-      options={
-        <fieldset className="ga-edit-fieldset stack">
-          <legend className="field__label">Cách nhập file</legend>
-          <label className="radio">
-            <input
-              type="radio"
-              name="goal-file-mode"
-              value={FILE_IMPORT_MODES.ALL}
-              checked={mode === FILE_IMPORT_MODES.ALL}
-              onChange={() => {
-                setMode(FILE_IMPORT_MODES.ALL);
-                setApplyError('');
-              }}
-            />
-            <span>
-              <b>Thay toàn bộ theo file</b>
-              <br />
-              <span className="muted text-sm">Phần file không có sẽ để trống.</span>
-            </span>
-          </label>
-          <label className="radio">
-            <input
-              type="radio"
-              name="goal-file-mode"
-              value={FILE_IMPORT_MODES.PRESENT}
-              checked={mode === FILE_IMPORT_MODES.PRESENT}
-              onChange={() => {
-                setMode(FILE_IMPORT_MODES.PRESENT);
-                setApplyError('');
-              }}
-            />
-            <span>
-              <b>Chỉ thay phần có trong file</b>
-              <br />
-              <span className="muted text-sm">Phần file có thay nguyên phần cũ; phần thiếu giữ hiện có.</span>
-            </span>
-          </label>
-        </fieldset>
-      }
     >
+      {hasPlanContent(target) && <Notice>Kế hoạch đang có nội dung. Áp dụng file sẽ thay toàn bộ, phần file không có sẽ để trống.</Notice>}
       {state.status === 'error' && <Notice>{state.message}</Notice>}
       {applyError && <Notice>{applyError}</Notice>}
       {preview && (
@@ -311,12 +272,11 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, yea
               </table>
             </div>
           ) : (
-            <Notice tone="info">File không có mục tiêu. Phần này sẽ được xử lý theo cách nhập đã chọn ở trên.</Notice>
+            <Notice tone="info">File không có mục tiêu. Kế hoạch sẽ để trống phần này.</Notice>
           )}
           {prepared.missingThemes.length > 0 && (
             <Notice>
-              Chưa có chủ đề {prepared.missingThemes.join(', ')}: không ghép được dấu tích tương ứng. Kiểm tra chủ đề trong file; nếu file
-              thiếu danh sách chủ đề và muốn dùng chủ đề đang có, chọn “Chỉ thay phần có trong file”.
+              Chưa có chủ đề {prepared.missingThemes.join(', ')}: không ghép được dấu tích tương ứng. Kiểm tra danh sách chủ đề trong file.
             </Notice>
           )}
           {prepared.warnings.length > 0 && (

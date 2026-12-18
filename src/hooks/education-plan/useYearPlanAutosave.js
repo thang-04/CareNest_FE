@@ -14,9 +14,9 @@ const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinu
  * Còn khác bản đã lưu thì giữ ẩn một mốc trên máy (750ms + pagehide) cho lần soạn này; giữ 2 lần soạn mới nhất
  * ⇒ drafts cho Lịch sử phiên bản (Tiền 03/11), restore(entry) thay toàn bộ nội dung đang soạn.
  */
-export function useYearPlanAutosave({ doc, setDoc, enabled, mayBackup, save, userId, planKey, onConflict }) {
+export function useYearPlanAutosave({ doc, setDoc, enabled, mayBackup, save, userId, planKey, onConflict, onError }) {
   const latest = useRef({});
-  latest.current = { doc, setDoc, enabled, mayBackup, save, onConflict };
+  latest.current = { doc, setDoc, enabled, mayBackup, save, onConflict, onError };
   const scrollAfterSave = useRef(null);
   useLayoutEffect(() => {
     const positions = scrollAfterSave.current;
@@ -92,12 +92,14 @@ export function useYearPlanAutosave({ doc, setDoc, enabled, mayBackup, save, use
       onState: (next, error) => {
         if (mounted.current) setState({ phase: next, at: next === 'saved' ? new Date() : null });
         if (next === 'conflict') latest.current.onConflict?.(error);
+        if (next === 'error') latest.current.onError?.(error);
       },
     });
   }
   const saveNow = async () => {
     if (!navigator.onLine && queue.current.dirty()) {
       setState({ phase: 'error', at: null });
+      latest.current.onError?.(new Error('Mất kết nối mạng. Kiểm tra mạng rồi Lưu lại.'));
       return false;
     }
     return queue.current.flush();
