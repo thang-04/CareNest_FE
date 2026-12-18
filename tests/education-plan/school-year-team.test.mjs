@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { planLevel, planRoute, inheritAnnual, curriculumShape } from '../../src/models/education-plan/planLevel.mjs';
 import {
   branchDisplayRows,
+  startedBranchKeys,
   projectCalendar,
   adaptCalendar,
   resizeBranch,
@@ -214,4 +215,17 @@ test('BE:EDU-100 removing a branch (inherited too) clears its week names and kee
   assert.equal(result.names['2026-09-07'], 'X');
   assert.equal(result.names['2026-09-14'], undefined);
   assert.ok(result.branches.some((b) => b.key === keep));
+});
+
+test('EDU-111: khóa tên và ngày của cả nhánh từ ngày bắt đầu đã lưu', () => {
+  const saved = { branches: [
+    { key: 'family', startDate: '2026-12-14', endDate: '2026-12-25' },
+    { key: 'next', startDate: '2026-12-28', endDate: '2027-01-01' },
+    { key: 'empty', startDate: '' },
+  ] };
+  assert.equal(startedBranchKeys(saved, '2026-12-13').size, 0);
+  for (const today of ['2026-12-14', '2026-12-19', '2026-12-21', '2026-12-26']) {
+    assert.deepEqual([...startedBranchKeys(saved, today)], ['family']);
+  }
+  assert.equal(startedBranchKeys(null, '2026-12-19').size, 0);
 });

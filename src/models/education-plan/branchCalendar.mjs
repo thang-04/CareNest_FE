@@ -2,6 +2,10 @@ import { addDays, yearWeeks } from './classPlan.js';
 import { durationRangeIssue } from './goalTable.js';
 import { BranchLabel } from './branchTemplateSchedule.mjs';
 
+// EDU-111: dùng lịch đã lưu để một nhánh nhiều tuần khóa cùng lúc và ngày đang nhập không tự khóa ô.
+export const startedBranchKeys = (saved, today) =>
+  new Set((saved?.branches ?? []).filter((b) => b.startDate && b.startDate <= today).map((b) => b.key));
+
 export function calendarDurationIssue(doc, plan) {
   const limits = doc?.durationPolicySnapshot;
   if (limits?.mode !== 'BOUNDED') return null;
