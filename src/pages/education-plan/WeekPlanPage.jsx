@@ -686,15 +686,6 @@ export function WeekPlanInner({
               <>
                 <EduStatusBadge status={headDoc.status} doc={headDoc} />
                 <DeadlineBadge doc={headDoc} />
-                {dayPage && dossier?.canRequestExtension && (
-                  <RequestExtensionAction
-                    key={dossier.id}
-                    title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
-                    onRequest={(note, onError) =>
-                      requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
-                    }
-                  />
-                )}
               </>
             )}
             <FoldAllButton />
@@ -757,6 +748,15 @@ export function WeekPlanInner({
                   <Save size={16} aria-hidden /> Lưu
                 </Button>
               </>
+            )}
+            {dayPage && !dossier?.unreleased && dossier?.canRequestExtension && (
+              <RequestExtensionAction
+                key={dossier.id}
+                title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
+                onRequest={(note, onError) =>
+                  requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
+                }
+              />
             )}
             {canSendDossier && (
               <ReviewActions

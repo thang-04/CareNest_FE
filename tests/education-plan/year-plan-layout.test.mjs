@@ -15,7 +15,7 @@ import {branchScheduleIssue} from ${JSON.stringify(import.meta.resolve('../../sr
 import {previousSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 import {ageRangeKey} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/educationPlanConstants.js'))};
 const BranchTemplateEditor=()=>null;
-const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
+const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, RequestExtensionAction=()=> <button>Đề nghị mở hạn</button>, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
 import {BLOCKED_TEXT, planFormDeadline} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 const TeamSourceReview=()=>null;
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
@@ -121,7 +121,7 @@ import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/m
 const BranchTemplateEditor=()=>null;
 const TeamSourceReview=()=>null;
 const useParams=()=>({id:'test'}), useNavigate=()=>()=>{}, useLocation=()=>({state:null}), useSearchParams=()=>[new URLSearchParams(detailContext.search)];
-const DeadlineBadge=()=>null, ExtendDeadlineAction=({canExtend})=>canExtend ? <button>Mở hạn</button> : null;
+const DeadlineBadge=()=>null, RequestExtensionAction=()=> <button>Đề nghị mở hạn</button>, ExtendDeadlineAction=({canExtend})=>canExtend ? <button>Mở hạn</button> : null;
 const ROLE_LABELS={};
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
 const ROLES={VICE_PRINCIPAL:'vp'}, AGE_GROUPS=[], DOMAINS=[], SCHOOL_SCOPE='Toàn trường', EDU_STATUS={DRAFT:'DRAFT',EDITING:'EDITING',APPROVED:'APPROVED'};
@@ -202,7 +202,7 @@ test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt b�
         schoolYear: '2026 – 2027',
         ageGroupId: 'ag-5',
         permissions: { canEdit: true, canSubmit: false },
-        timeLock: { timeLocked: true, deadlineState: 'OVERDUE' },
+        timeLock: { timeLocked: true, deadlineState: 'OVERDUE', canRequestExtension: true },
       };
       Object.assign(formContext, { editId: draft.id, goals: [draft], dirty: true });
       detailContext.goals = [draft];
@@ -212,6 +212,7 @@ test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt b�
       assert.doesNotMatch(form, /<button[^>]*disabled=""[^>]*title="Lưu \(Ctrl\+S\)"/);
       assert.match(detail, /\/edit"[^>]*> Chỉnh sửa<\/a>/);
       for (const html of [form, detail]) {
+        assert.match(html, /ga-year-toolbar__group--end"[\s\S]*?<button>Đề nghị mở hạn<\/button><button[^>]*>Gửi duyệt<\/button>/);
         assert.match(html, /data-can-send="false" title="Kế hoạch đã quá hạn[^"]*">Gửi duyệt<\/button>/);
       }
     }
@@ -449,4 +450,10 @@ test('link lỗi nêu tên mục tiêu nhảy tới ô tích chủ đề cùng h
   const section = { querySelector: () => null, querySelectorAll: () => [cell] };
   focusYearPlanIssue({ querySelector: () => section }, { section: 'goals', message: 'Mục tiêu "Mục tiêu A" cần chọn nội dung' });
   assert.deepEqual(events, ['scroll', 'focus']);
+});
+
+test('EDU-109: trang ngày đặt đề nghị mở hạn ở nhóm phải trước thao tác gửi duyệt', async () => {
+  const week = await readFile(new URL('../../src/pages/education-plan/WeekPlanPage.jsx', import.meta.url), 'utf8');
+  const toolbar = week.split('ga-year-toolbar__group--end')[1].split('</ResponsiveToolbar>')[0];
+  assert.match(toolbar, /dayPage && !dossier\?\.unreleased && dossier\?\.canRequestExtension[\s\S]*?<RequestExtensionAction[\s\S]*?canSendDossier &&/);
 });

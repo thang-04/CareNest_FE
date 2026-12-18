@@ -292,12 +292,6 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
             )}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {g.timeLock?.canRequestExtension && (
-              <RequestExtensionAction
-                title={`Đề nghị mở hạn: ${g.title}`}
-                onRequest={(note, onError) => requestExtension({ id: g.id }, note, { onError })}
-              />
-            )}
             {overdueView && (
               <ExtendDeadlineAction
                 key={JSON.stringify([user.id, schoolYearId, g.id])}
@@ -317,6 +311,12 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
               <Link className="btn btn--sm btn--outline-primary" to={`${basePath}/${g.id}/edit`} replace state={{ backTo: basePath }}>
                 <Pencil size={16} aria-hidden /> {pending ? 'Sửa trước khi duyệt' : 'Chỉnh sửa'}
               </Link>
+            )}
+            {g.timeLock?.canRequestExtension && (
+              <RequestExtensionAction
+                title={`Đề nghị mở hạn: ${g.title}`}
+                onRequest={(note, onError) => requestExtension({ id: g.id }, note, { onError })}
+              />
             )}
             <ReviewActions
               name={pageLabel.toLowerCase()}

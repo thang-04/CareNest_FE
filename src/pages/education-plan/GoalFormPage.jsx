@@ -940,12 +940,6 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
             {/* Bên trái giữ các thao tác lấy nội dung; tên tài liệu chỉ ở header chung. */}
             <div className="ga-year-toolbar__group">
               {overdue && <DeadlineBadge doc={overdue} />}
-              {existing?.timeLock?.canRequestExtension && (
-                <RequestExtensionAction
-                  title={`Đề nghị mở hạn: ${existing.title}`}
-                  onRequest={(note, onError) => requestExtension({ id: existing.id }, note, { onError })}
-                />
-              )}
               <FoldAllButton />
               {annual && (
                 <RowMenu
@@ -1002,6 +996,12 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
               >
                 <Save size={16} aria-hidden /> Lưu
               </Button>
+              {existing?.timeLock?.canRequestExtension && (
+                <RequestExtensionAction
+                  title={`Đề nghị mở hạn: ${existing.title}`}
+                  onRequest={(note, onError) => requestExtension({ id: existing.id }, note, { onError })}
+                />
+              )}
               <ReviewActions
                 name={pageLabel.toLowerCase()}
                 approveLabel={pendingEdit ? 'Lưu và ban hành' : 'Ban hành'}
