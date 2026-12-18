@@ -5,7 +5,7 @@ import { classFilterPath, ClassPageEmpty, docReview, useClassPlanContext } from 
 import { fixedAgeScope, fixedAgeHomePath } from '@/models/education-plan/fixedAgeScope.mjs';
 import { Card, DocAvailabilityBadge, EduStatusBadge, EmptyCard, FoldAllButton, PageHead } from '@/components/education-plan/eduUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
-import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { LoadingState } from '@/components/ui/States';
 import { Eye, Pencil, Plus } from '@/components/ui/icons';
 import { DocTable } from '@/components/ui/DocTable';
@@ -97,8 +97,18 @@ function DayPlansWeek({ classId, params }) {
  */
 function DayPlansList({ classId }) {
   const [params] = useSearchParams();
-  const { user, dayPlans, themeDossiers, semesterPackages, classThemePlans, actOnClassDoc, eduConfig, pollClassDocs, yearOption } =
-    useEducationPlan();
+  const {
+    user,
+    dayPlans,
+    themeDossiers,
+    semesterPackages,
+    classThemePlans,
+    actOnClassDoc,
+    requestExtension,
+    eduConfig,
+    pollClassDocs,
+    yearOption,
+  } = useEducationPlan();
   const [folded, setFolded] = useState(() => new Set());
   // Lỗi BE trả khi gửi kế hoạch giáo dục ngày (7390 mục trống, 7396/7397 MT chưa dạy), theo từng chủ đề
   const [sendErr, setSendErr] = useState({});
@@ -214,6 +224,14 @@ function DayPlansList({ classId }) {
                   <>
                     <EduStatusBadge status={dossier.status} doc={dossier} />
                     <DeadlineBadge doc={dossier} />
+                    {dossier.canRequestExtension && (
+                      <RequestExtensionAction
+                        title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${t.name}`}
+                        onRequest={(note, onError) =>
+                          requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
+                        }
+                      />
+                    )}
                   </>
                 ) : (
                   !viewer && <DocAvailabilityBadge status="NOT_DRAFTED" />

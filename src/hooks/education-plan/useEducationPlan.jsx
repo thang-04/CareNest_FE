@@ -373,6 +373,25 @@ export function EducationPlanProvider({
           return null;
         }
       },
+      // BE:EDU-109 (10): target = { id } (kế hoạch năm/tổ) hoặc { kind, docKey, version } (hồ sơ lớp); chỉ gửi lời nhắn, không đổi hồ sơ
+      requestExtension: async (target, note, { onError } = {}) => {
+        try {
+          const result = target.kind
+            ? (
+                await service.actOnClassDoc(target.kind, target.docKey, { action: 'request_extension', note }, user, {
+                  version: target.version,
+                })
+              )?.extensionRequest
+            : (await service.requestGoalExtension(target.id, { note }))?.result;
+          if (isActive())
+            toast(result === 'ALREADY_SENT' ? 'Hôm nay đã gửi đề nghị mở hạn cho kế hoạch này' : 'Đã gửi đề nghị mở hạn tới Hiệu trưởng');
+          return result;
+        } catch (err) {
+          if (isActive()) toastApi.error(err, 'Không gửi được đề nghị');
+          onError?.(err);
+          return null;
+        }
+      },
       // Gửi / duyệt kế hoạch giáo dục ngày đổi trạng thái cả giáo án các tuần: nạp lại để các tuần không giữ trạng thái cũ
       actOnClassDoc: async (kind, ...args) => {
         const saved = await classCall(service.actOnClassDoc)(kind, ...args);

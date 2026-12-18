@@ -7,6 +7,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Card, Notice } from '@/components/education-plan/eduUi';
 import { docReview } from '@/components/education-plan/planUi';
 import { ReviewActions } from '@/components/education-plan/reviewUi';
+import { RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { usePolling } from '@/hooks/usePolling';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { numberGoals } from '@/models/education-plan/goalTable';
@@ -22,7 +23,7 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
 export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver, editMode, onRevised }) {
-  const { user, classThemePlans, weekPlans, actOnClassDoc, eduConfig, refreshClassDocs } = useEducationPlan();
+  const { user, classThemePlans, weekPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -141,6 +142,13 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
             Xóa phiên bản điều chỉnh
           </Button>
+        )}
+        {/* BE:EDU-109 (10) — cờ canRequestExtension do BE trả (người soạn / người duyệt đang tới lượt, hồ sơ quá hạn) */}
+        {pkg.canRequestExtension && (
+          <RequestExtensionAction
+            title={`Đề nghị mở hạn: Học kỳ ${pkg.semesterNo}`}
+            onRequest={(note, onError) => requestExtension({ kind: 'semester', docKey: pkg.id, version: pkg.version }, note, { onError })}
+          />
         )}
         <ReviewActions
           name={`học kỳ ${pkg.semesterNo}`}
