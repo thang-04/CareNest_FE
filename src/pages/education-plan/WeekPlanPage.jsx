@@ -117,6 +117,7 @@ export function WeekPlanInner({
   const weekStart = weekStartProp ?? params.weekStart;
   const {
     user,
+    overdueView,
     weekPlans,
     dayPlans,
     branchPlans,
@@ -688,102 +689,104 @@ export function WeekPlanInner({
                 <DeadlineBadge doc={headDoc} />
               </>
             )}
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
             {/* Lấy / gợi ý của ngày nằm trong card I của ngày (Tiền 18/11/2026) */}
             {/* Trả lại ở trái; Duyệt/Ban hành ở phải, luôn là nút riêng (Tiền 18/11/2026) */}
-            {dayPage && reviewTurn && (
+            {!overdueView && dayPage && reviewTurn && (
               <ReviewActions name={`kế hoạch giáo dục ngày ${week.theme.name}`} can={{ reject: dossierCan.reject }} onAct={dossierAct} />
             )}
           </div>
-          <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {dayPage && (
-              <>
-                {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
-                {dossier?.canDiscardRevision && (
-                  <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
-                    Xóa phiên bản điều chỉnh
-                  </Button>
-                )}
-                <ActionsMenu items={pageTools} />
-                {reviewTurn && (
-                  <ReviewActions
-                    name={`kế hoạch giáo dục ngày ${week.theme.name}`}
-                    approveLabel={lastReviewStep ? 'Ban hành' : 'Duyệt'}
-                    can={{ approve: dossierCan.approve }}
-                    onAct={dossierAct}
-                    variant="btn--outline-primary"
+          {!overdueView && (
+            <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+              {dayPage && (
+                <>
+                  {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
+                  {dossier?.canDiscardRevision && (
+                    <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
+                      Xóa phiên bản điều chỉnh
+                    </Button>
+                  )}
+                  <ActionsMenu items={pageTools} />
+                  {reviewTurn && (
+                    <ReviewActions
+                      name={`kế hoạch giáo dục ngày ${week.theme.name}`}
+                      approveLabel={lastReviewStep ? 'Ban hành' : 'Duyệt'}
+                      can={{ approve: dossierCan.approve }}
+                      onAct={dossierAct}
+                      variant="btn--outline-primary"
+                    />
+                  )}
+                </>
+              )}
+              {contentEditable && !editMode && (
+                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+                  {saved ? 'Chỉnh sửa' : 'Soạn'}
+                </Button>
+              )}
+              {editable && (
+                <>
+                  <p className="muted text-sm ga-year-save-status" aria-live="polite">
+                    {saver.label}
+                  </p>
+                  <VersionHistory
+                    drafts={saver.drafts}
+                    saved={saver.cleanDoc()}
+                    current={draft}
+                    unsaved={saver.unsaved}
+                    linesOf={docLines}
+                    onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
                   />
-                )}
-              </>
-            )}
-            {contentEditable && !editMode && (
-              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                {saved ? 'Chỉnh sửa' : 'Soạn'}
-              </Button>
-            )}
-            {editable && (
-              <>
-                <p className="muted text-sm ga-year-save-status" aria-live="polite">
-                  {saver.label}
-                </p>
-                <VersionHistory
-                  drafts={saver.drafts}
-                  saved={saver.cleanDoc()}
-                  current={draft}
-                  unsaved={saver.unsaved}
-                  linesOf={docLines}
-                  onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
+                  {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
+                  <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
+                    <X size={16} aria-hidden /> Hủy
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={saver.save}
+                    disabled={saver.saving || (!saver.unsaved && !saver.error)}
+                    title="Lưu (Ctrl+S)"
+                  >
+                    <Save size={16} aria-hidden /> Lưu
+                  </Button>
+                </>
+              )}
+              {dayPage && !dossier?.unreleased && dossier?.canRequestExtension && (
+                <RequestExtensionAction
+                  key={dossier.id}
+                  title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
+                  onRequest={(note, options) =>
+                    requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, options)
+                  }
                 />
-                {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
-                <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
-                  <X size={16} aria-hidden /> Hủy
+              )}
+              {canSendDossier && (
+                <ReviewActions
+                  name={`kế hoạch giáo dục ngày ${week.theme.name}`}
+                  sendTo={dossierReview.sendTo}
+                  sendLabel="Gửi duyệt"
+                  can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
+                  approveLabel={dossierReview.approveLabel}
+                  approveAction={dossierReview.approveAction}
+                  showSend={!dossierReview.principalPublish && canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT}
+                  sendDisabledReason={BLOCKED_TEXT[dossier.blockedReason] || 'Chưa gửi được kế hoạch giáo dục ngày này'}
+                  unsaved={saver.unsaved}
+                  onSave={saver.save}
+                  onAct={dossierAct}
+                  variant="btn--outline-primary"
+                  menu={{}}
+                />
+              )}
+              {semesterProgress.actions}
+              {/* EDU-90: xuất file theo vai trò người tạo, BE trả cờ; luôn ở góc phải ngoài cùng (Tiền 18/11/2026) */}
+              {dayPage && saved?.permissions?.canExport !== false && (
+                <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(dayPlansFile(exportArgs))}>
+                  Xuất file
                 </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={saver.save}
-                  disabled={saver.saving || (!saver.unsaved && !saver.error)}
-                  title="Lưu (Ctrl+S)"
-                >
-                  <Save size={16} aria-hidden /> Lưu
-                </Button>
-              </>
-            )}
-            {dayPage && !dossier?.unreleased && dossier?.canRequestExtension && (
-              <RequestExtensionAction
-                key={dossier.id}
-                title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
-                onRequest={(note, options) =>
-                  requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, options)
-                }
-              />
-            )}
-            {canSendDossier && (
-              <ReviewActions
-                name={`kế hoạch giáo dục ngày ${week.theme.name}`}
-                sendTo={dossierReview.sendTo}
-                sendLabel="Gửi duyệt"
-                can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
-                approveLabel={dossierReview.approveLabel}
-                approveAction={dossierReview.approveAction}
-                showSend={!dossierReview.principalPublish && canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT}
-                sendDisabledReason={BLOCKED_TEXT[dossier.blockedReason] || 'Chưa gửi được kế hoạch giáo dục ngày này'}
-                unsaved={saver.unsaved}
-                onSave={saver.save}
-                onAct={dossierAct}
-                variant="btn--outline-primary"
-                menu={{}}
-              />
-            )}
-            {semesterProgress.actions}
-            {/* EDU-90: xuất file theo vai trò người tạo, BE trả cờ; luôn ở góc phải ngoài cùng (Tiền 18/11/2026) */}
-            {dayPage && saved?.permissions?.canExport !== false && (
-              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(dayPlansFile(exportArgs))}>
-                Xuất file
-              </Button>
-            )}
-            {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
-          </div>
+              )}
+              {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
+            </div>
+          )}
         </ResponsiveToolbar>
         {planPicker}
         {dayPage && dayFilter(weekHead)}

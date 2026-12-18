@@ -182,12 +182,33 @@ test('chi tiết năm và tổ mở từ Kế hoạch quá hạn chỉ hiện M�
       detailContext.requested = { ...before.goals[0], planLevel, timeLock: { canUnlock: true } };
       const render = () => renderToStaticMarkup(React.createElement(GoalDetailPage, { planLevel }));
       assert.match(render(), /<button>Mở hạn<\/button>/);
-      assert.doesNotMatch(render(), /\/edit|Xuất file/);
+      assert.doesNotMatch(render(), /\/edit|Xuất file|Gửi duyệt|Đề nghị mở hạn/);
       detailContext.requested = { ...detailContext.requested, timeLock: { canUnlock: false } };
       assert.doesNotMatch(render(), /<button>Mở hạn<\/button>/);
     }
   } finally {
     Object.assign(detailContext, before);
+  }
+});
+
+test('EDU-109: chi tiết chủ đề và ngày quá hạn giữ trạng thái và hạn, ẩn các nút soạn, gửi và xuất', async () => {
+  for (const page of ['ClassThemePlanPage', 'WeekPlanPage']) {
+    const source = await readFile(new URL('../../src/pages/education-plan/' + page + '.jsx', import.meta.url), 'utf8');
+    const toolbar = source.match(/<ResponsiveToolbar[\s\S]*?<\/ResponsiveToolbar>/)[0];
+    const { code } = await transformWithOxc(
+      `import React from ${JSON.stringify(import.meta.resolve('react'))};
+       const ResponsiveToolbar = ({children}) => <div>{children}</div>;
+       const headDoc = {}, semester = {}, dayPage = true, reviewTurn = true;
+       const EduStatusBadge = () => <span>Quá hạn</span>, DeadlineBadge = () => <span>21/12</span>;
+       const FoldAllButton = () => <button>Thu gọn</button>;
+       export default function Toolbar({overdueView}) { return (${toolbar}); }`,
+      page + '.jsx',
+      { lang: 'jsx', jsx: { runtime: 'classic' } },
+    );
+    const { default: Toolbar } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+    const html = renderToStaticMarkup(React.createElement(Toolbar, { overdueView: true }));
+    assert.match(html, /Quá hạn.*21\/12/);
+    assert.doesNotMatch(html, /<button|Gửi duyệt|Xuất file/);
   }
 });
 

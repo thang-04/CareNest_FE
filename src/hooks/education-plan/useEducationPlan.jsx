@@ -411,6 +411,7 @@ export function EducationPlanProvider({
       user,
       toast,
       // Nội dung theo ID năm từ đầu API tới trang. Nhãn vẫn dùng cho biểu mẫu và hiển thị.
+      overdueView: scope.overdueView,
       schoolYearId: yearId,
       schoolYear: toEduYear(yearName(yearOption)),
       schoolYears: yearOptions.map((year) => toEduYear(yearName(year))),

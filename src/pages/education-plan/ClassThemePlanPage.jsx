@@ -56,7 +56,7 @@ function ThemePlanInner() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
   const coverageTab = query.get('tab') === 'coverage';
-  const { user, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } = useEducationPlan();
+  const { user, overdueView, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } = useEducationPlan();
   const [preview, setPreview] = useState(null);
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -295,50 +295,52 @@ function ThemePlanInner() {
                 <DeadlineBadge doc={semester} />
               </>
             )}
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
           </div>
-          <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {canWrite && !editMode && (
-              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                {saved ? 'Chỉnh sửa' : 'Soạn'}
-              </Button>
-            )}
-            {editable && (
-              <>
-                <p className="muted text-sm ga-year-save-status" aria-live="polite">
-                  {saver.label}
-                </p>
-                <VersionHistory
-                  drafts={saver.drafts}
-                  saved={saver.cleanDoc()}
-                  current={draft}
-                  unsaved={saver.unsaved}
-                  linesOf={docLines}
-                  onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
-                />
-                {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
-                <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
-                  <X size={16} aria-hidden /> Hủy
+          {!overdueView && (
+            <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+              {canWrite && !editMode && (
+                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+                  {saved ? 'Chỉnh sửa' : 'Soạn'}
                 </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={saver.save}
-                  disabled={saver.saving || (!saver.unsaved && !saver.error)}
-                  title="Lưu (Ctrl+S)"
-                >
-                  <Save size={16} aria-hidden /> Lưu
+              )}
+              {editable && (
+                <>
+                  <p className="muted text-sm ga-year-save-status" aria-live="polite">
+                    {saver.label}
+                  </p>
+                  <VersionHistory
+                    drafts={saver.drafts}
+                    saved={saver.cleanDoc()}
+                    current={draft}
+                    unsaved={saver.unsaved}
+                    linesOf={docLines}
+                    onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
+                  />
+                  {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
+                  <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
+                    <X size={16} aria-hidden /> Hủy
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={saver.save}
+                    disabled={saver.saving || (!saver.unsaved && !saver.error)}
+                    title="Lưu (Ctrl+S)"
+                  >
+                    <Save size={16} aria-hidden /> Lưu
+                  </Button>
+                </>
+              )}
+              {semesterProgress.actions}
+              {saved?.permissions?.canExport === true && (
+                <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
+                  Xuất file
                 </Button>
-              </>
-            )}
-            {semesterProgress.actions}
-            {saved?.permissions?.canExport === true && (
-              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
-                Xuất file
-              </Button>
-            )}
-            {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
-          </div>
+              )}
+              {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
+            </div>
+          )}
         </ResponsiveToolbar>
         <SemesterThemePicker ctx={ctx} semester={semester} classId={classId} themeId={themeId} plans={classThemePlans} onGo={guard.leave} />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}

@@ -279,7 +279,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           <div className="ga-year-toolbar__group">
             <VersionBadge plan={g} goals={goals} />
             <DeadlineBadge doc={g.timeLock} />
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
             {canDelete && (
               <button className="btn btn--sm btn--outline-danger" onClick={() => setModal('delete')}>
                 <Trash2 size={16} aria-hidden /> {isRevision ? 'Xóa phiên bản điều chỉnh' : 'Xóa'}
@@ -312,7 +312,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
                 <Pencil size={16} aria-hidden /> {pending ? 'Sửa trước khi duyệt' : 'Chỉnh sửa'}
               </Link>
             )}
-            {g.timeLock?.canRequestExtension && (
+            {!overdueView && g.timeLock?.canRequestExtension && (
               <RequestExtensionAction
                 title={`Đề nghị mở hạn: ${g.title}`}
                 onRequest={(note, options) => requestExtension({ id: g.id }, note, options)}
