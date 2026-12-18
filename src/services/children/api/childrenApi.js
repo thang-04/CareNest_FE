@@ -302,7 +302,10 @@ export const childrenApi = {
     readTrend(axiosClient.post(`/children/${childId}/health/trend-analysis`, null, { params: { period } })),
   // HLT-21: bản mới nhất (nháp hoặc đã duyệt), null khi trẻ chưa có bản nào
   getLatestHealthTrend: (childId) => readTrend(axiosClient.get(`/children/${childId}/health/trend-analysis`)),
-  // Chỉ GV phụ trách lớp hiện tại của trẻ (BE 403 5041); content trống ⇒ duyệt nguyên bản AI
+  // Mọi GV của lớp hiện tại (BE 403 5046); vẫn là nháp, bản đã duyệt thì BE trả nguyên bản
+  saveHealthTrendDraft: (childId, interpretationId, content) =>
+    readTrend(axiosClient.put(`/children/${childId}/health/trend-analysis/${interpretationId}/draft`, { content })),
+  // Chỉ GV chủ nhiệm lớp hiện tại của trẻ (BE 403 5041); content trống ⇒ duyệt nguyên bản AI
   approveHealthTrend: (childId, interpretationId, content) =>
     readTrend(axiosClient.post(`/children/${childId}/health/trend-analysis/${interpretationId}/approve`, content ? { content } : {})),
 };

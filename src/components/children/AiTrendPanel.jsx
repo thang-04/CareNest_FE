@@ -7,18 +7,19 @@ import { useAsync } from '@/hooks/useAsync';
 import { runWithAiHold } from '@/hooks/loadingTiming';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { TrendReviewBadge } from '@/components/children/ChildBadges';
-import { analyzeHealthTrend, approveHealthTrend, getLatestHealthTrend } from '@/services/children/childrenService';
+import { analyzeHealthTrend, approveHealthTrend, getLatestHealthTrend, saveHealthTrendDraft } from '@/services/children/childrenService';
 import { AI_TREND_STATUS } from '@/models/children/childrenConstants';
 import { trendBlocks, trendPeriodOf } from '@/utils/children/healthTrend';
 import { formatDateTime } from '@/utils/format';
 
 /**
  * Nhận định xu hướng (HLT-05, HLT-21): mở trang chỉ đọc bản mới nhất, AI chạy khi bấm "Phân tích" (user 14/11, thay chốt 20/10).
- * AI lỗi không chặn trang: số đo, biểu đồ vẫn dùng được (GBR-AI-06, MSG30). `canReview`: GV phụ trách lớp hiện tại của trẻ được
- * sửa, duyệt bản nháp (BE HLT-21 vẫn kiểm, 403 5041); bản đã duyệt chỉ xem (user 14/11, Q4). `period`: khoảng đang chọn trên
+ * AI lỗi không chặn trang: số đo, biểu đồ vẫn dùng được (GBR-AI-06, MSG30). `canEdit`: GV của lớp được sửa, lưu nháp;
+ * `canReview`: chỉ GV chủ nhiệm được duyệt (BE HLT-21 vẫn kiểm, 403 5046, 5041); bản đã duyệt chỉ xem (user 14/11, Q4). `canAnalyze`: GV của lớp; HT, PHT
+ * chỉ xem (user 10/12, BE 403 5046). `period`: khoảng đang chọn trên
  * biểu đồ — AI chỉ phân tích lần đo trong khoảng đó (HLT-21).
  */
-export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false, canAnalyze = false }) {
+export function AiTrendPanel({ childId, user, period = 'ALL', canEdit = false, canReview = false, canAnalyze = false }) {
   const toast = useToast();
   const { data, loading, error, reload, setData } = useAsync(() => getLatestHealthTrend(childId, user), [childId, user?.id], {
     enabled: !!childId,
@@ -34,6 +35,13 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
   const [serverErrors, setServerErrors] = useState({});
   const [approveError, setApproveError] = useState(null);
 
+  const showSaveError = (err) => {
+    setConfirm(null);
+    // 400: lỗi theo ô, giữ form đang sửa; 403 và lỗi khác: báo trong card
+    if (err.status === 400 && err.details && typeof err.details === 'object') setServerErrors(err.details);
+    else setApproveError(err);
+  };
+
   const approve = async () => {
     setSaving(true);
     try {
@@ -44,10 +52,24 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
       setApproveError(null);
       toast.success('Phụ huynh xem được bản này trên ứng dụng.', 'Đã duyệt nhận định xu hướng');
     } catch (err) {
-      setConfirm(null);
-      // 400: lỗi theo ô, giữ form đang sửa; 403 (không phải GV lớp) và lỗi khác: báo trong card
-      if (err.status === 400 && err.details && typeof err.details === 'object') setServerErrors(err.details);
-      else setApproveError(err);
+      showSaveError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveDraft = async (content) => {
+    setSaving(true);
+    try {
+      const saved = await saveHealthTrendDraft(childId, data.id, content, user);
+      setData(saved);
+      setEditing(false);
+      setServerErrors({});
+      setApproveError(null);
+      if (saved.draft) toast.success(canReview ? 'Phụ huynh chưa xem được bản nháp.' : 'Chờ giáo viên chủ nhiệm duyệt.', 'Đã lưu nháp');
+      else toast.warning('Giáo viên chủ nhiệm đã duyệt bản này nên nội dung vừa sửa không được lưu.', 'Chưa lưu nháp');
+    } catch (err) {
+      showSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -77,7 +99,7 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
   const overview = blocks.find((b) => b.key === 'overview');
   const columns = blocks.filter((b) => b.key === 'attention' || b.key === 'positives' || b.key === 'followUps');
   const limitations = blocks.find((b) => b.key === 'limitations');
-  const reviewable = canReview && hasAnalysis && data.draft && !editing;
+  const openDraft = hasAnalysis && data.draft && !editing;
   const selected = trendPeriodOf(period);
   const analyzeLabel = !hasAnalysis
     ? 'Phân tích'
@@ -94,17 +116,15 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
           {hasAnalysis && <span className="muted text-sm">Phân tích {trendPeriodOf(data.period).label.toLowerCase()}</span>}
         </div>
         <div className="row gap-2">
-          {reviewable && (
-            <>
-              {data.content && (
-                <Button size="sm" icon={Pencil} onClick={() => setEditing(true)}>
-                  Sửa
-                </Button>
-              )}
-              <Button size="sm" variant="primary" icon={CheckCircle2} onClick={() => setConfirm({ content: null })}>
-                Duyệt
-              </Button>
-            </>
+          {openDraft && canEdit && data.content && (
+            <Button size="sm" icon={Pencil} onClick={() => setEditing(true)}>
+              Sửa
+            </Button>
+          )}
+          {openDraft && canReview && (
+            <Button size="sm" variant="primary" icon={CheckCircle2} onClick={() => setConfirm({ content: null })}>
+              Duyệt
+            </Button>
           )}
           {canAnalyze && (
             <Button
@@ -123,7 +143,7 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
         {approveError && (
           <div className="alert alert--warning mb-12" role="alert">
             <AlertTriangle size={18} />
-            <div>{approveError.message || 'Không duyệt được nhận định xu hướng.'}</div>
+            <div>{approveError.message || 'Không lưu được nhận định xu hướng.'}</div>
           </div>
         )}
         {shortage && (
@@ -164,7 +184,11 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
           ) : (
             <EmptyState
               title="Chưa có nhận định xu hướng"
-              description={`Bấm “Phân tích” để trợ lý AI viết bản nháp từ các lần đo đã công bố trong ${selected.phrase}.`}
+              description={
+                canAnalyze
+                  ? `Bấm “Phân tích” để trợ lý AI viết bản nháp từ các lần đo đã công bố trong ${selected.phrase}.`
+                  : 'Giáo viên của lớp chưa phân tích xu hướng các lần đo của trẻ.'
+              }
             />
           )
         ) : (
@@ -173,7 +197,8 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
               <div className="alert alert--info mb-12" role="status">
                 <Info size={18} />
                 <div>
-                  Số đo trong khoảng phân tích đã thay đổi (có số đo mới hoặc lần đo cũ đã ra khỏi khoảng). Bấm “Phân tích lại” để cập nhật.
+                  Số đo trong khoảng phân tích đã thay đổi (có số đo mới hoặc lần đo cũ đã ra khỏi khoảng).
+                  {canAnalyze ? ' Bấm “Phân tích lại” để cập nhật.' : ' Giáo viên của lớp cần phân tích lại.'}
                 </div>
               </div>
             )}
@@ -186,7 +211,8 @@ export function AiTrendPanel({ childId, user, period = 'ALL', canReview = false,
                   setEditing(false);
                   setServerErrors({});
                 }}
-                onSubmit={(content) => setConfirm({ content })}
+                onSaveDraft={saveDraft}
+                onSubmit={canReview ? (content) => setConfirm({ content }) : undefined}
               />
             ) : blocks.length ? (
               // Tổng quan cả dòng; Cần chú ý / Điểm tích cực / Gợi ý theo dõi chia cột; lưu ý dữ liệu một dòng (phương án A, 14/11/2026)

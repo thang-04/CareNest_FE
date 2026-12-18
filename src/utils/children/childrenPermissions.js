@@ -4,6 +4,7 @@ import { PERMISSION_ACCESS } from '@/models/school-config/schoolConfigConstants'
 import { areaAccess, areaAllows } from '@/utils/school-config/schoolConfigPermissions';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { inBePermissionScope } from '@/utils/bePermissions';
+import { sameId } from '@/services/http/idStrings';
 
 /*
  * Who may do what with child records (SRS 4.4 Permission Matrix, rows "Child enrollment & health declaration",
@@ -116,14 +117,12 @@ export const canRecordMeasurement = (child, user, cls) =>
   !!child && child.status === CHILD_STATUS.ACTIVE && child.classId === cls?.id && teachesClass(cls, user);
 
 export const canEditMeasurement = canRecordMeasurement;
-/* Sửa, duyệt nhận định xu hướng: chỉ GV đang phân công lớp hiện tại của trẻ, cùng điều kiện nhập số đo (BE HLT-21, 403 5041). */
-export const canReviewHealthTrend = canRecordMeasurement;
-
-export const canAnalyzeHealthTrend = (child, user, cls) =>
-  !!child &&
-  (isPrincipal(user) ||
-    (isVicePrincipal(user) && (isBeUser(user) ? ownsCampus(user, child.campusId) : String(user.campusId) === String(child.campusId))) ||
-    teachesClass(cls, user));
+/* Sửa, lưu nháp nhận định xu hướng: mọi GV của lớp hiện tại (user chốt 11/12/2026; BE HLT-21, 403 5046). */
+export const canEditHealthTrend = canRecordMeasurement;
+/* Duyệt nhận định xu hướng: chỉ GV chủ nhiệm lớp hiện tại của trẻ (user chốt 10/12/2026; BE HLT-21, 403 5041). */
+export const canReviewHealthTrend = (child, user, cls) => canRecordMeasurement(child, user, cls) && sameId(cls.homeroomTeacherId, user.id);
+/* Bấm phân tích: mọi GV của lớp; HT, PHT chỉ xem (user chốt 10/12/2026; BE HLT-21, 403 5046). */
+export const canAnalyzeHealthTrend = (child, user, cls) => !!child && teachesClass(cls, user);
 
 /*
  * Đợt khám, kỳ cân đo (user chốt 2026-10-31, PROPOSED): Hiệu trưởng mọi điểm trường, PHT điểm trường của mình; giáo viên xem.

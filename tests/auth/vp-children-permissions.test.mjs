@@ -95,10 +95,10 @@ test('GEN-02: enrollment campus options follow granted scope', () => {
     ['2'],
   );
 });
-test('HLT-01: analysis uses actual campus assignments for BE and demo', () => {
-  assert.equal(children.canAnalyzeHealthTrend(child('1'), beVp([])), true);
+test('HLT-21: vice principal cannot run the trend analysis, for BE and demo', () => {
+  assert.equal(children.canAnalyzeHealthTrend(child('1'), beVp([])), false);
   assert.equal(children.canAnalyzeHealthTrend(child('2'), beVp([])), false);
   const demo = { role: 'VICE_PRINCIPAL', campusId: '1', locationIds: ['room_1'] };
-  assert.equal(children.canAnalyzeHealthTrend(child('1'), demo), true);
+  assert.equal(children.canAnalyzeHealthTrend(child('1'), demo), false);
   assert.equal(children.canAnalyzeHealthTrend(child('2'), demo), false);
 });

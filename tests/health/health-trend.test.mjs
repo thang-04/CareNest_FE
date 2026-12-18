@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { beforeEach, test } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { transformWithOxc } from 'vite';
 
 const values = new Map();
 globalThis.localStorage = {
@@ -17,11 +21,11 @@ const { childrenMockRepository: children, ensureChildRecordsSeeded } = await imp
 const { validateTrendContent, normalizeTrendContent, isTrendStale, trendBlocks, toEditable, toPayload, trendPeriodSince } = await import(
   '@/utils/children/healthTrend'
 );
-const { canReviewHealthTrend } = await import('@/utils/children/childrenPermissions');
+const { canAnalyzeHealthTrend, canEditHealthTrend, canReviewHealthTrend } = await import('@/utils/children/childrenPermissions');
 
 /*
  * Plan docs/plans/active/2026-11-14-health-trend-review.md, Phase 1 (BE HLT-21): nhận định xu hướng có cấu trúc, đọc bản mới nhất,
- * duyệt chỉ GV phụ trách lớp hiện tại của trẻ. Seed: ch_001 (lớp cls_c1_m1, GV u_an) có 5 lần đo. Dữ liệu giả.
+ * duyệt chỉ GV chủ nhiệm lớp hiện tại của trẻ. Seed: ch_001 (lớp cls_c1_m1, GV chủ nhiệm u_an) có 5 lần đo. Dữ liệu giả.
  */
 const CHILD = 'ch_001';
 const AN = { id: 'u_an', role: 'TEACHER', campusId: 'c1' };
@@ -54,6 +58,7 @@ test('HLT-21: adapter đọc bản mới nhất bằng GET; duyệt gửi { cont
   const latest = await childrenApi.getLatestHealthTrend('11');
   await childrenApi.approveHealthTrend('11', '90', { overview: 'Tăng đều.' });
   await childrenApi.approveHealthTrend('11', '90', null);
+  await childrenApi.saveHealthTrendDraft('11', '90', { overview: 'Nháp.' });
 
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url}`),
@@ -61,10 +66,12 @@ test('HLT-21: adapter đọc bản mới nhất bằng GET; duyệt gửi { cont
       'GET /children/11/health/trend-analysis',
       'POST /children/11/health/trend-analysis/90/approve',
       'POST /children/11/health/trend-analysis/90/approve',
+      'PUT /children/11/health/trend-analysis/90/draft',
     ],
   );
   assert.deepEqual(calls[1].body, { content: { overview: 'Tăng đều.' } });
   assert.deepEqual(calls[2].body, {});
+  assert.deepEqual(calls[3].body, { content: { overview: 'Nháp.' } });
   assert.equal(latest.id, '90');
   assert.equal(latest.approvedBy, '40');
 });
@@ -109,7 +116,7 @@ test('AI-02, HLT-21: kiểm bản sửa giống BE — tổng quan bắt buộc,
 test('HLT-21: bản giả lập — chưa có bản ⇒ null; phân tích ⇒ nháp có content, cảnh báo có mã; GET trả bản đó', async () => {
   assert.equal(await children.getLatestHealthTrend(CHILD, AN), null);
 
-  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', AN);
 
   assert.equal(draft.draft, true);
   assert.equal(draft.stale, false);
@@ -121,8 +128,51 @@ test('HLT-21: bản giả lập — chưa có bản ⇒ null; phân tích ⇒ nh
   assert.equal(latest.id, draft.id);
 });
 
-test('HLT-21: chỉ GV phụ trách lớp hiện tại của trẻ được duyệt; HT nhận 403', async () => {
-  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+test('HLT-21: HT, PHT không phân tích được ⇒ 403, không lưu bản nào', async () => {
+  const vp = { id: 'u_vp', role: 'VICE_PRINCIPAL', campusId: 'c1' };
+  for (const leader of [PRINCIPAL, vp])
+    await assert.rejects(children.analyzeHealthTrend(CHILD, 'ALL', leader), (err) => err.status === 403);
+  assert.equal(await children.getLatestHealthTrend(CHILD, AN), null);
+});
+
+test('HLT-21: GV cùng lớp không chủ nhiệm phân tích được, duyệt nhận 403', async () => {
+  writeDb((d) => {
+    d.classes.find((c) => c.id === 'cls_c1_m1').teacherIds.push('u_second');
+  });
+  const second = { id: 'u_second', role: 'TEACHER', campusId: 'c1' };
+
+  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', second);
+
+  assert.equal(draft.draft, true);
+  await assert.rejects(children.approveHealthTrend(CHILD, draft.id, null, second), (err) => err.status === 403);
+});
+
+test('HLT-21: GV cùng lớp lưu nháp được, vẫn chờ duyệt; nội dung sai ⇒ 400; HT ⇒ 403; đã duyệt ⇒ trả nguyên bản', async () => {
+  writeDb((d) => {
+    d.classes.find((c) => c.id === 'cls_c1_m1').teacherIds.push('u_second');
+  });
+  const second = { id: 'u_second', role: 'TEACHER', campusId: 'c1' };
+  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', second);
+  const edited = { ...draft.content, overview: ' Sửa bởi cô hai. ' };
+
+  await assert.rejects(children.saveHealthTrendDraft(CHILD, draft.id, edited, PRINCIPAL), (err) => err.status === 403);
+  await assert.rejects(
+    children.saveHealthTrendDraft(CHILD, draft.id, { ...draft.content, overview: '' }, second),
+    (err) => err.status === 400 && Object.hasOwn(err.details, 'content.overview'),
+  );
+  const saved = await children.saveHealthTrendDraft(CHILD, draft.id, edited, second);
+  assert.equal(saved.draft, true);
+  assert.equal(saved.source, 'HUMAN');
+  assert.equal((await children.getLatestHealthTrend(CHILD, AN)).content.overview, 'Sửa bởi cô hai.');
+
+  await children.approveHealthTrend(CHILD, draft.id, null, AN);
+  const late = await children.saveHealthTrendDraft(CHILD, draft.id, { ...edited, overview: 'Muộn.' }, second);
+  assert.equal(late.draft, false);
+  assert.equal(late.content.overview, 'Sửa bởi cô hai.');
+});
+
+test('HLT-21: chỉ GV chủ nhiệm lớp hiện tại của trẻ được duyệt; HT nhận 403', async () => {
+  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', AN);
 
   await assert.rejects(children.approveHealthTrend(CHILD, draft.id, null, PRINCIPAL), (err) => err.status === 403);
   const approved = await children.approveHealthTrend(CHILD, draft.id, null, AN);
@@ -132,7 +182,7 @@ test('HLT-21: chỉ GV phụ trách lớp hiện tại của trẻ được duy�
 });
 
 test('AI-02: duyệt có sửa ⇒ source HUMAN, summary ghép lại; bản sửa sai ⇒ 400 kèm ô lỗi, không duyệt', async () => {
-  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+  const draft = await children.analyzeHealthTrend(CHILD, 'ALL', AN);
 
   await assert.rejects(
     children.approveHealthTrend(CHILD, draft.id, { ...draft.content, overview: '' }, AN),
@@ -147,7 +197,7 @@ test('AI-02: duyệt có sửa ⇒ source HUMAN, summary ghép lại; bản sử
 });
 
 test('HLT-21: có số đo công bố mới sau lần phân tích ⇒ bản mới nhất stale', async () => {
-  await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+  await children.analyzeHealthTrend(CHILD, 'ALL', AN);
   writeDb((d) => {
     d.healthMeasurements.push({
       id: 'hm_trend_test',
@@ -205,19 +255,34 @@ test('AI-02: form sửa — toEditable có key từng dòng, toPayload bỏ key,
   assert.deepEqual(toPayload(form), { ...content, positives: ['Ăn tốt.'], limitations: '' });
 });
 
-test('HLT-21: nút Sửa, Duyệt chỉ cho GV đang phân công lớp hiện tại của trẻ; HT, GV lớp khác không thấy', () => {
+test('HLT-21: nút Duyệt chỉ cho GV chủ nhiệm lớp hiện tại của trẻ; nút Sửa, Phân tích cho mọi GV của lớp; HT, PHT không thấy', () => {
   const child = { id: 'ch_x', status: 'ACTIVE', classId: 'cls_x' };
-  const cls = { id: 'cls_x', teacherIds: ['u_an'] };
+  const cls = { id: 'cls_x', homeroomTeacherId: 'u_an', teacherIds: ['u_an', 'u_second'] };
+  const second = { id: 'u_second', role: 'TEACHER' };
+  const vp = { id: 'u_vp', role: 'VICE_PRINCIPAL', campusId: 'c1', locationIds: ['c1'] };
 
   assert.equal(canReviewHealthTrend(child, AN, cls), true);
   assert.equal(canReviewHealthTrend(child, { id: 'u_other', role: 'TEACHER' }, cls), false);
+  assert.equal(canReviewHealthTrend(child, second, cls), false);
+  assert.equal(canReviewHealthTrend(child, AN, { ...cls, homeroomTeacherId: null }), false);
   assert.equal(canReviewHealthTrend(child, PRINCIPAL, cls), false);
+
+  assert.equal(canEditHealthTrend(child, AN, cls), true);
+  assert.equal(canEditHealthTrend(child, second, cls), true);
+  assert.equal(canEditHealthTrend(child, { id: 'u_other', role: 'TEACHER' }, cls), false);
+  assert.equal(canEditHealthTrend(child, PRINCIPAL, cls), false);
+
+  assert.equal(canAnalyzeHealthTrend(child, AN, cls), true);
+  assert.equal(canAnalyzeHealthTrend(child, second, cls), true);
+  assert.equal(canAnalyzeHealthTrend(child, { id: 'u_other', role: 'TEACHER' }, cls), false);
+  assert.equal(canAnalyzeHealthTrend(child, PRINCIPAL, cls), false);
+  assert.equal(canAnalyzeHealthTrend({ ...child, campusId: 'c1' }, vp, cls), false);
 });
 
 test('HLT-21: mock — chỉ NORMAL ⇒ tổng quan mở đầu "Trẻ phát triển ổn định"; có cảnh báo ⇒ không dùng cụm này', async () => {
   const stableOf = (d) => d.content.overview.startsWith('Trong toàn bộ quá trình theo dõi, trẻ phát triển ổn định');
   const normalOnly = (d) => d.warnings.every((w) => w.code === 'NORMAL');
-  const first = await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+  const first = await children.analyzeHealthTrend(CHILD, 'ALL', AN);
   assert.equal(stableOf(first), normalOnly(first));
 
   writeDb((d) => {
@@ -233,7 +298,7 @@ test('HLT-21: mock — chỉ NORMAL ⇒ tổng quan mở đầu "Trẻ phát tri
       publishedAt: '2027-03-12T09:00:00.000Z',
     });
   });
-  const dropped = await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL);
+  const dropped = await children.analyzeHealthTrend(CHILD, 'ALL', AN);
   assert.ok(dropped.warnings.some((w) => w.code === 'WEIGHT_DROP'));
   assert.equal(dropped.content.overview.includes('phát triển ổn định'), false);
 });
@@ -275,7 +340,7 @@ test('HLT-21: mock — chỉ phân tích lần đo trong khoảng; tổng quan m
     ].forEach(([id, date, weightKg]) => d.healthMeasurements.push({ ...base, id, date, weightKg, published: true }));
   });
 
-  const six = await children.analyzeHealthTrend(CHILD, 'MONTHS_6', PRINCIPAL);
+  const six = await children.analyzeHealthTrend(CHILD, 'MONTHS_6', AN);
   assert.equal(six.period, 'MONTHS_6');
   assert.ok(six.content.overview.startsWith('Trong 6 tháng qua, '));
   assert.equal((await children.getLatestHealthTrend(CHILD, AN)).stale, false);
@@ -283,8 +348,27 @@ test('HLT-21: mock — chỉ phân tích lần đo trong khoảng; tổng quan m
   writeDb((d) => {
     d.healthMeasurements = d.healthMeasurements.filter((m) => m.id !== 'hm_p2');
   });
-  const short = await children.analyzeHealthTrend(CHILD, 'MONTHS_6', PRINCIPAL);
+  const short = await children.analyzeHealthTrend(CHILD, 'MONTHS_6', AN);
   assert.equal(short.status, 'NOT_ENOUGH_DATA');
   assert.equal(short.period, 'MONTHS_6');
-  assert.equal((await children.analyzeHealthTrend(CHILD, 'ALL', PRINCIPAL)).period, 'ALL');
+  assert.equal((await children.analyzeHealthTrend(CHILD, 'ALL', AN)).period, 'ALL');
+});
+
+test('HLT-21: khung sửa — GV chủ nhiệm có Lưu nháp và Lưu và duyệt; GV khác của lớp chỉ có Lưu nháp', async () => {
+  const source = await readFile(new URL('../../src/components/children/AiTrendEditor.jsx', import.meta.url), 'utf8');
+  const isolated = source.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '');
+  const stubs = `import React from 'react';
+const useState=React.useState, Plus=null, Trash2=null, TREND_CONTENT_LIMITS={positives:3}, TREND_FOLLOW_UP_LABELS={}, LABELS={cancel:'Hủy'};
+const Button=({children})=><button>{children}</button>, TextAreaField=()=>null;
+const newPositive=()=>({}), toEditable=(c)=>c, toPayload=(c)=>c, validateTrendContent=()=>({});\n`;
+  const { code } = await transformWithOxc(stubs + isolated, 'AiTrendEditor.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
+  const linked = code.replace('from "react"', `from ${JSON.stringify(import.meta.resolve('react'))}`);
+  const { AiTrendEditor } = await import(`data:text/javascript;base64,${Buffer.from(linked).toString('base64')}`);
+  const data = { warnings: [], content: { overview: '', attentionPoints: [], positives: [], followUps: [], limitations: '' } };
+  const render = (props) => renderToStaticMarkup(React.createElement(AiTrendEditor, { data, onSaveDraft() {}, ...props }));
+
+  const homeroom = render({ onSubmit() {} });
+  assert.ok(homeroom.includes('Lưu nháp') && homeroom.includes('Lưu và duyệt'));
+  const teacher = render({});
+  assert.ok(teacher.includes('Lưu nháp') && !teacher.includes('Lưu và duyệt'));
 });
