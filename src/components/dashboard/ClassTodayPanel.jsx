@@ -129,7 +129,7 @@ export function EduPlanAlertsWidget({ classId, to = '/education/theme-plans' }) 
               <span className="db-edu-plan__kind">{ALERT_KIND_LABEL[r.kind]}</span>
               <span className="db-edu-plan__status">
                 <EduStatusBadge status={r.doc.status} doc={r.doc} />
-                {r.doc.deadlineState !== 'OVERDUE' && <DeadlineBadge doc={r.doc} compact />}
+                {r.doc.deadlineState !== 'OVERDUE' && <DeadlineBadge doc={r.doc} />}
               </span>
               {r.progress && <span className="db-edu-plan__kind">{r.progress}</span>}
             </Link>
