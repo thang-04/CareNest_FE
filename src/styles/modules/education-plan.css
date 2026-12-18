@@ -873,6 +873,13 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 .ga-act-line--editable {
   padding-left: var(--space-3);
 }
+/* Chế độ xem: lề trái nằm ở dòng (không ở khối chữ) để nhãn MT xuống hàng vẫn thẳng với chữ, không dính viền ô */
+.ga-act-line:not(.ga-act-line--editable) {
+  padding-left: var(--space-3);
+}
+.ga-act-line:not(.ga-act-line--editable) > .ga-goal-table__pad {
+  padding-left: 0;
+}
 /* Hộp thêm học liệu: hàng "Cách thêm" thẳng lề với danh sách / form bên dưới (trong modal không cần lề của thanh lọc) */
 .ga-resource-picker__bar {
   padding-inline: 0;
