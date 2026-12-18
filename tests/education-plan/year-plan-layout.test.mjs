@@ -191,6 +191,14 @@ test('chi tiết năm và tổ mở từ Kế hoạch quá hạn chỉ hiện M�
   }
 });
 
+test('EDU-109: Mở hạn nằm bên phải cùng hàng trạng thái, ngoài vùng chỉ đọc của hồ sơ lớp', async () => {
+  const layout = await readFile(new URL('../../src/components/education-plan/EducationPlanLayout.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../src/styles/modules/education-plan.css', import.meta.url), 'utf8');
+  assert.match(layout, /<OverdueClassDeadline[^>]*\/>[\s\S]*?<fieldset disabled/);
+  assert.match(layout, /className="ga-year-toolbar"[\s\S]*?<DeadlineBadge[^>]*\/>\s*<\/div>\s*<div className="ga-year-toolbar__group ga-year-toolbar__group--end">\s*<ExtendDeadlineAction/);
+  assert.match(css, /\.ga-overdue-detail-actions \+ \.ga-overdue-fieldset \.ga-sticky-head > \.ga-year-toolbar \{\s*display: none/);
+});
+
 test('EDU-109: chi tiết chủ đề và ngày quá hạn giữ trạng thái và hạn, ẩn các nút soạn, gửi và xuất', async () => {
   for (const page of ['ClassThemePlanPage', 'WeekPlanPage']) {
     const source = await readFile(new URL('../../src/pages/education-plan/' + page + '.jsx', import.meta.url), 'utf8');

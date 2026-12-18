@@ -1003,13 +1003,13 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   min-width: 0;
 }
 
-.ga-overdue-detail-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-end: var(--space-4);
+/* EDU-109: cùng hàng trạng thái và vị trí Gửi duyệt, ngoài fieldset chỉ đọc. */
+.ga-overdue-detail-actions > .ga-year-toolbar {
+  --ga-stick-top: calc(var(--header-height) + var(--space-3));
+  margin-inline: var(--page-padding);
 }
 
-.ga-overdue-detail-actions:empty {
+.ga-overdue-detail-actions + .ga-overdue-fieldset .ga-sticky-head > .ga-year-toolbar {
   display: none;
 }
 
