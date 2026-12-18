@@ -122,6 +122,7 @@ export const toUiGoal = (detail, refs) => {
     })),
     newItems: (detail.newItems || []).map((item) => ({ ...item, itemId: String(item.itemId) })),
     sourceMode: detail.sourceMode || 'LEGACY',
+    curriculumSourceVersion: detail.curriculumSourceVersion ?? null,
     curriculumSourcePlanId: detail.curriculumSourcePlanId == null ? null : String(detail.curriculumSourcePlanId),
     branchTemplates: (detail.branchTemplates || []).map((t) => ({ ...t, id: String(t.id), themeId: String(t.themeId) })),
     sourceChanges: detail.sourceChanges || null,

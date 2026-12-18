@@ -482,14 +482,14 @@ test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ 
   const filter = nodes.find(n=>n.props.label==='Phiên bản');
   assert.equal(filter.props.value, 'current');
   assert.equal(labels(nodes).length, 2);
-  assert.match(labels(nodes)[0], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 1$/);
+  assert.match(labels(nodes)[0], /KHT phiên bản 2\nKHCD phiên bản 1$/);
   filter.props.onChange('all');
   const all = labels(render());
   assert.equal(all.length, 4);
   assert.doesNotMatch(all.join(" "), /Hiện hành|Bản cũ/);
-  assert.match(all[0], /Kế hoạch tổ phiên bản 1 · Chủ đề phiên bản 1$/);
-  assert.match(all[2], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 2$/);
-  assert.match(all[3], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 1$/);
+  assert.match(all[0], /KHT phiên bản 1\nKHCD phiên bản 1$/);
+  assert.match(all[2], /KHT phiên bản 2\nKHCD phiên bản 2$/);
+  assert.match(all[3], /KHT phiên bản 2\nKHCD phiên bản 1$/);
   filter.props.onChange('old');
   assert.deepEqual(labels(render()), [all[0], all[3]]);
   app.state.docs = [{
@@ -497,13 +497,13 @@ test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ 
     releases:[{ id:11, version:1, semesterVersion:1 }, { id:12, version:2, semesterVersion:2 }],
   }];
   const daily = labels(render('dossier'));
-  assert.match(daily[0], /Kế hoạch chủ đề phiên bản 2\nKế hoạch ngày phiên bản 2$/);
-  assert.match(daily[1], /Kế hoạch chủ đề phiên bản 1\nKế hoạch ngày phiên bản 1$/);
+  assert.match(daily[0], /KHCD phiên bản 2\nKH ngày phiên bản 2$/);
+  assert.match(daily[1], /KHCD phiên bản 1\nKH ngày phiên bản 1$/);
   assert.doesNotMatch(daily.join(' '), /Bản cũ|Hiện hành|Nháp|phiên bản \d+ ·/);
   app.state.docs[0].status = 'DRAFT';
-  assert.match(labels(render('dossier'))[0], /Kế hoạch chủ đề phiên bản 3\nKế hoạch ngày phiên bản 3$/);
+  assert.match(labels(render('dossier'))[0], /KHCD phiên bản 3\nKH ngày phiên bản 3$/);
   app.state.docs[0].semesterVersion = 1;
-  assert.match(labels(render('dossier'))[0], /Kế hoạch chủ đề phiên bản 1\nKế hoạch ngày phiên bản 3$/);
+  assert.match(labels(render('dossier'))[0], /KHCD phiên bản 1\nKH ngày phiên bản 3$/);
   delete app.state.docs[0].semesterVersion;
-  assert.match(labels(render('dossier'))[0], /Chưa xác định được kế hoạch chủ đề\nKế hoạch ngày phiên bản 3$/);
+  assert.match(labels(render('dossier'))[0], /Chưa xác định được KHCD\nKH ngày phiên bản 3$/);
 });

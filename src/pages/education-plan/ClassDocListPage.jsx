@@ -46,19 +46,15 @@ function VersionLine({ kind, doc }) {
   const semester = kind === 'semester';
   const release = doc.release ?? (doc.status === 'APPROVED' ? doc.releases?.at(-1) : null);
   const version = doc.release?.version ?? doc.versionNo;
-  if (!semester) {
-    const sourceVersion = release?.semesterVersion ?? doc.semesterVersion;
-    return (
-      <div className="text-xs text-primary">
-        <div>{sourceVersion ? `Kế hoạch chủ đề phiên bản ${sourceVersion}` : 'Chưa xác định được kế hoạch chủ đề'}</div>
-        <div>Kế hoạch ngày phiên bản {version}</div>
-      </div>
-    );
-  }
+  const sourceVersion = semester ? doc.yearPlanVersion : release?.semesterVersion ?? doc.semesterVersion;
   return (
     <div className="text-xs text-primary">
-      <span className="nowrap">Kế hoạch tổ phiên bản {doc.yearPlanVersion ?? '—'}</span> ·{' '}
-      <span className="nowrap">Chủ đề phiên bản {version}</span>
+      <div>
+        {sourceVersion != null
+          ? `${semester ? 'KHT' : 'KHCD'} phiên bản ${sourceVersion}`
+          : `Chưa xác định được ${semester ? 'KHT' : 'KHCD'}`}
+      </div>
+      <div>{semester ? 'KHCD' : 'KH ngày'} phiên bản {version}</div>
     </div>
   );
 }

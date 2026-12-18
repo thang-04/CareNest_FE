@@ -129,6 +129,12 @@ test('BE → UI: id thành chuỗi, mã nhóm tuổi, năm học có gạch dài
   assert.equal(goal.themes[0].start, '2026-09-07');
 });
 
+test('EDU-112: KHT nhận đúng phiên bản KHNH nguồn', () => {
+  const goal = toUiGoal({ ...detail(), curriculumSourceVersion: 2, versionNo: 3 }, refs);
+  assert.equal(goal.curriculumSourceVersion, 2);
+  assert.equal(goal.versionNo, 3);
+});
+
 test('BE → UI: người soạn cuối (EDU-21)', () => {
   const goal = toUiGoal({ ...detail(), lastAuthor: { userId: 9, name: 'Người soạn cuối', at: null } }, refs);
   assert.equal(goal.lastAuthor.name, 'Người soạn cuối');
