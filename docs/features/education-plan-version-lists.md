@@ -9,6 +9,7 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 - Mỗi dòng là một hồ sơ: Lớp · Nội dung (học kỳ / chủ đề, theo kế hoạch tổ phiên bản mấy) · Phiên bản ("Phiên bản n": bản đã ban hành là lần ban hành
   cuối, bản Nháp/điều chỉnh là n+1, như kế hoạch năm học và tổ, Tiền 10/12/2026; "Bản cũ" nếu thuộc kế hoạch tổ đã thay) · Các lần ban hành · Trạng thái · Hạn. Lọc nhóm tuổi, lớp; 10 hồ sơ/trang (phân trang ở BE).
   Tổ trưởng: nhóm tuổi cố định theo nhóm được giao (dạng chữ), ô Lớp chỉ lớp của nhóm đó; giáo viên: nhóm tuổi theo lớp đang dạy (BE:EDU-98, Tiền 29/11/2026).
+- EDU-112 (Tiền 19/12/2026) — Danh sách kế hoạch giáo dục chủ đề ghi phiên bản kế hoạch tổ nguồn và phiên bản chủ đề dưới tên hồ sơ, ví dụ “Kế hoạch tổ V2 · Chủ đề V1 · Hiện hành”. Ghi “Bản cũ” khi kế hoạch tổ nguồn hoặc lần ban hành đã bị thay thế. Nhãn theo bộ lọc phiên bản, trạng thái duyệt hiển thị riêng.
 - Ô chọn **Phiên bản** (Tất cả, Hiện hành, Bản cũ; mặc định Hiện hành, Tiền 10/12/2026) dùng chung cho mọi danh sách
   (kế hoạch năm học, tổ, kế hoạch giáo dục chủ đề, ngày). Hiện hành = `currentOnly=true`; Tất cả = cả bản đã thay thế và
   hồ sơ theo kế hoạch tổ đã bị thay thế; Bản cũ chỉ các bản đó (lọc ở FE, lấy tối đa 200 dòng rồi cắt trang).

@@ -25,6 +25,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 
 const PAGE_SIZE = 10;
+const isOldVersion = (doc) => doc.status === 'REPLACED' || doc.superseded;
 
 // BE EDU-112 (4)–(5): danh sách trước rồi mới vào chi tiết; mỗi dòng một hồ sơ (bản đang hiệu lực hoặc bản cũ của
 // kế hoạch tổ trước), kèm các lần ban hành. Người xem thấy gì do BE quyết định.
@@ -86,7 +87,7 @@ export default function ClassDocListPage({ kind }) {
     return out;
   });
   // Bản cũ: dòng đã thay thế và hồ sơ của kế hoạch tổ đã bị thay thế; lọc ở FE rồi tự cắt trang
-  const oldItems = oldView ? allItems.filter((r) => r.status === 'REPLACED' || r.superseded) : [];
+  const oldItems = oldView ? allItems.filter(isOldVersion) : [];
   const items = oldView ? pageSlice(oldItems, page, PAGE_SIZE) : allItems;
   const total = oldView ? oldItems.length : docs.data?.totalElements || 0;
   const classOf = (id) => classes.find((c) => c.id === id);
@@ -153,9 +154,18 @@ export default function ClassDocListPage({ kind }) {
                     <div className="ga-cell-title">
                       {classOf(d.classId)?.name || '—'} · {meta.what(d)}
                     </div>
-                    {/* Tiền 07/12/2026: bỏ dòng phiên bản tổ và các lần ban hành (xem ở trang chi tiết); chỉ đánh dấu bản cũ */}
-                    {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
-                    <div className="text-xs text-primary">Phiên bản {d.release ? d.release.version : d.versionNo}</div>
+                    {kind === 'semester' ? (
+                      <div className="text-xs text-muted">
+                        <span className="nowrap">Kế hoạch tổ {d.yearPlanVersion ? `V${d.yearPlanVersion}` : '—'}</span> ·{' '}
+                        <span className="nowrap">Chủ đề V{d.release?.version ?? d.versionNo}</span> ·{' '}
+                        <span className="nowrap">{isOldVersion(d) ? 'Bản cũ' : 'Hiện hành'}</span>
+                      </div>
+                    ) : (
+                      <>
+                        {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
+                        <div className="text-xs text-primary">Phiên bản {d.release?.version ?? d.versionNo}</div>
+                      </>
+                    )}
                   </>
                 ),
               },

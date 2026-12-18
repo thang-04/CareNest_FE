@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { transformWithOxc } from 'vite';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { classPlanVersionPath, classTeamPlanSelection } from '../../src/models/education-plan/planVersions.mjs';
 import { educationSchoolYears, previousSchoolYears } from '../../src/models/education-plan/schoolYearScope.mjs';
 
@@ -429,8 +430,7 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   assert.equal(app.state.reloads, 0);
 });
 
-test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
-  const app = await compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
+const compileClassDocList = () => compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
 import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
@@ -438,11 +438,18 @@ const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{}
 const sameAgeRange=(a,b)=>String(a)===String(b), ageRangeOptions=()=>[];
 const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
 const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
-const getClassDocSummaries=(_y,_u,query)=>state.requests.push(query);
-const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
+const getClassDocSummaries=(_y,_u,query)=>{
+  state.requests.push(query);
+  const items=(state.docs || []).filter(d=>!query.currentOnly || !d.superseded);
+  return {items, totalElements:items.length};
+};
+const useAsync=(load,_deps,options)=>({data:options.enabled ? load() : null});
 const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='section', EmptyState='div', LoadingState='div',
   ErrorState='div', Pagination='div', Checkbox='input', DataTable='table', Link='a', EduStatusBadge='span', DeadlineBadge='span', fmtDate=(d)=>d;
 `);
+
+test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
+  const app = await compileClassDocList();
   const nodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
   assert.deepEqual(app.state.requests.at(-1).classIds, ['c1']);
   assert.ok(nodes.some((n) => n.type === 'filter-text' && n.props.label === 'Nhóm tuổi' && n.props.value === 'Mẫu giáo 4-5 tuổi'));
@@ -454,4 +461,35 @@ const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='
   const vpNodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
   assert.ok(vpNodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
   assert.deepEqual(app.state.requests.at(-1).classIds, []);
+});
+
+test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ nguồn và lọc bản cũ', async () => {
+  const app = await compileClassDocList();
+  app.state.classes[0].name = 'Lớp Chồi 1';
+  const base = { classId:'c1', semesterNo:1, themeIds:[1,2], status:'APPROVED', yearPlanVersion:2 };
+  app.state.docs = [
+    { ...base, id:'old', yearPlanVersion:1, superseded:true, status:'DRAFT' },
+    { ...base, id:'new', releases:[{id:1, version:1}] },
+    { ...base, id:'second', semesterNo:2, releases:[{id:2, version:1},{id:3, version:2}] },
+  ];
+  const state = app.componentState();
+  const render = (kind='semester') => descendants(app.render(app.default, state, { kind }));
+  const labels = (nodes) => {
+    const { rows, columns } = nodes.find(n=>n.type==='table').props;
+    return rows.map(d=>renderToStaticMarkup(columns[0].render(d)).replace(/<[^>]+>/g, ''));
+  };
+  const nodes = render();
+  const filter = nodes.find(n=>n.props.label==='Phiên bản');
+  assert.equal(filter.props.value, 'current');
+  assert.equal(labels(nodes).length, 2);
+  assert.match(labels(nodes)[0], /Kế hoạch tổ V2 · Chủ đề V1 · Hiện hành/);
+  filter.props.onChange('all');
+  const all = labels(render());
+  assert.equal(all.length, 4);
+  assert.match(all[0], /Kế hoạch tổ V1 · Chủ đề V1 · Bản cũ/);
+  assert.match(all[2], /Kế hoạch tổ V2 · Chủ đề V2 · Hiện hành/);
+  assert.match(all[3], /Kế hoạch tổ V2 · Chủ đề V1 · Bản cũ/);
+  filter.props.onChange('old');
+  assert.deepEqual(labels(render()), [all[0], all[3]]);
+  assert.match(labels(render('dossier'))[0], /Bản cũPhiên bản 1/);
 });
