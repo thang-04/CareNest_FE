@@ -16,7 +16,7 @@ import {
   themeGoalBlocks,
 } from '@/models/education-plan/classPlan';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Adjustments, Check, Plus, RotateCcw, Sparkles } from '@/components/ui/icons';
+import { Adjustments, Check, Plus, RotateCcw, Sparkles, X } from '@/components/ui/icons';
 import { AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { RowMenu } from '@/components/ui/RowMenu';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
@@ -28,6 +28,7 @@ import {
   activityDrafts,
   activityTargets,
   applyRewrite,
+  dropAllPending,
   existingNames,
   pendingAiCount,
   replacedDrafts,
@@ -37,6 +38,7 @@ import {
 } from '@/models/education-plan/aiClassContent.mjs';
 import { AI_CONTENT_SOURCE_LABELS } from '@/models/education-plan/aiGoalContent.mjs';
 import { Button } from '@/components';
+import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 
 /**
  * Dòng của một mục tiêu. Nội dung giáo dục do Phó HT / Tổ trưởng lập ở kế hoạch năm (các nội dung đã tích cho chủ đề),
@@ -212,6 +214,15 @@ export function ThemePlanBody({
     setAiPending({});
     setContentPending({});
   };
+  // Bỏ hết một lần: xóa thẻ AI nháp, khôi phục nội dung và thẻ cũ của các MT được AI viết lại (gộp để không ghi đè nhau)
+  const [confirmDropAll, setConfirmDropAll] = useState(false);
+  const dropAllAi = () => {
+    const result = dropAllPending(cards, goals, aiPending, contentPending);
+    result.rows.forEach(({ goal, contents }) => setRow(goal, 'contents', contents));
+    putCards(result.cards);
+    setAiPending({});
+    setContentPending({});
+  };
   // Đã lưu ⇒ giữ hết gợi ý đang chờ
   useEffect(() => {
     if (!unsaved) {
@@ -332,6 +343,17 @@ export function ThemePlanBody({
                   Giữ tất cả gợi ý AI ({pendingAiCount(aiPending, contentPending)})
                 </Button>
               )}
+              {editable && pendingAiCount(aiPending, contentPending) > 0 && (
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  icon={X}
+                  disabled={ai.busy || rewrite.busy}
+                  onClick={() => setConfirmDropAll(true)}
+                >
+                  Bỏ tất cả gợi ý AI ({pendingAiCount(aiPending, contentPending)})
+                </Button>
+              )}
               {/* Bỏ viết lại nội dung cho cả chủ đề (Tiền 08/12/2026): chỉ còn theo mục tiêu / từng dòng */}
               {editable && suggestActivities && (
                 <RowMenu
@@ -378,6 +400,18 @@ export function ThemePlanBody({
               onClose={() => setEditing(null)}
             />
           )}
+          <ConfirmationModal
+            open={confirmDropAll}
+            danger
+            title="Bỏ tất cả gợi ý AI?"
+            message="Thẻ hoạt động AI vừa gợi ý bị xóa, nội dung AI viết lại trở về bản trước đó. Phần cô tự soạn không bị ảnh hưởng."
+            confirmLabel="Bỏ tất cả"
+            onConfirm={() => {
+              setConfirmDropAll(false);
+              dropAllAi();
+            }}
+            onClose={() => setConfirmDropAll(false)}
+          />
           {ai.busy && <AiWorkingOverlay lock onCancel={cancelActivities} text="AI đang gợi ý hoạt động…" />}
           {rewrite.busy && <AiWorkingOverlay lock onCancel={cancelRewrite} text="AI đang viết lại nội dung…" />}
           {activityAsk && (

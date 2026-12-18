@@ -5,6 +5,7 @@ import {
   activityTargets,
   applyRewrite,
   cardsLostByRewrite,
+  dropAllPending,
   existingNames,
   pendingAiCount,
   replacedDrafts,
@@ -135,4 +136,18 @@ test('nút "Giữ tất cả": đếm gợi ý AI chờ gồm thẻ hoạt độ
   assert.equal(pendingAiCount(undefined, undefined), 0);
   assert.equal(pendingAiCount({ c1: null, c2: { id: 'r' } }, {}), 2);
   assert.equal(pendingAiCount({ c1: null }, { 7: { before: 'x' }, 8: { before: 'y' } }), 3);
+});
+
+test('nút "Bỏ tất cả": xóa thẻ AI nháp, trả nội dung cũ và thẻ đã bị thay, không đụng thẻ cô tự soạn', () => {
+  const own = { id: 'own', name: 'Cô soạn', goalIds: ['1'] };
+  const draft = { id: 'ai1', name: 'AI gợi ý', goalIds: ['1'] };
+  const lost = { id: 'old', name: 'Thẻ cũ', goalIds: ['2'] };
+  const goals = [{ id: '1' }, { id: '2' }];
+  const result = dropAllPending([own, draft], goals, { ai1: null }, { 2: { before: 'chữ cũ', removed: [lost] } });
+  assert.deepEqual(
+    result.cards.map((c) => c.id),
+    ['own', 'old'],
+  );
+  assert.deepEqual(result.rows, [{ goal: { id: '2' }, contents: 'chữ cũ' }]);
+  assert.deepEqual(dropAllPending([own], goals, {}, {}), { cards: [own], rows: [] });
 });

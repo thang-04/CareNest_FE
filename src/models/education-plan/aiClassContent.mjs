@@ -85,6 +85,22 @@ const ofGoal = (c, goalId) => (c.goalIds || []).map(String).includes(String(goal
 export const pendingAiCount = (cardPending = {}, contentPending = {}) =>
   Object.keys(cardPending || {}).length + Object.keys(contentPending || {}).length;
 
+/**
+ * "Bỏ tất cả gợi ý AI": thẻ AI nháp bị xóa, MT được AI viết lại trở về nội dung cũ và lấy lại thẻ đã bị thay. Gộp một lần để
+ * nhiều MT không ghi đè nhau; trả { cards, rows: [{ goal, contents }] }.
+ */
+export function dropAllPending(cards, goals, cardPending = {}, contentPending = {}) {
+  let next = cards.filter((c) => !(c.id in cardPending));
+  const rows = [];
+  for (const goal of goals) {
+    const entry = contentPending[goal.id];
+    if (!entry) continue;
+    rows.push({ goal, contents: entry.before });
+    if (entry.removed?.length) next = restoreCards(next, entry.removed);
+  }
+  return { cards: next, rows };
+}
+
 export const replacedDrafts = (cards, pending, goalId, lineIndex = null) =>
   goalId == null
     ? []
