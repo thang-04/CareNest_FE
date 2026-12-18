@@ -103,7 +103,9 @@ export function EduPlanAlertsWidget({
         getClassDocContext(schoolYear, u),
       ]);
       const names = new Map(
-        (context.classes || []).filter((c) => !ageGroupId || String(c.ageGroupId) === String(ageGroupId)).map((c) => [String(c.id), c.name]),
+        (context.classes || [])
+          .filter((c) => !ageGroupId || String(c.ageGroupId) === String(ageGroupId))
+          .map((c) => [String(c.id), c.name]),
       );
       return eduAlertRows(
         docs.filter((d) => names.has(String(d.classId))),

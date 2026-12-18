@@ -94,9 +94,7 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, tak
       onConfirm={apply}
       onClose={close}
     >
-      {hasPlanContent(target) && (
-        <Notice>Kế hoạch đang có nội dung. Áp dụng file sẽ thay toàn bộ, phần file không có sẽ để trống.</Notice>
-      )}
+      {hasPlanContent(target) && <Notice>Kế hoạch đang có nội dung. Áp dụng file sẽ thay toàn bộ, phần file không có sẽ để trống.</Notice>}
       {state.status === 'error' && <Notice>{state.message}</Notice>}
       {applyError && <Notice>{applyError}</Notice>}
       {preview && (
@@ -278,8 +276,7 @@ export function ImportGoalFileModal({ form, themes = [], allowedAgeGroupIds, tak
           )}
           {prepared.missingThemes.length > 0 && (
             <Notice>
-              Chưa có chủ đề {prepared.missingThemes.join(', ')}: không ghép được dấu tích tương ứng. Kiểm tra danh sách chủ đề trong
-              file.
+              Chưa có chủ đề {prepared.missingThemes.join(', ')}: không ghép được dấu tích tương ứng. Kiểm tra danh sách chủ đề trong file.
             </Notice>
           )}
           {prepared.warnings.length > 0 && (

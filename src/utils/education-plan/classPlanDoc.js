@@ -217,7 +217,8 @@ const weekSigners = (doc, leaderName, dateLine) => {
   const people = signersOf(getEduConfig().signers.week, doc?.approvals, leaderName, snapshot);
   const nameOf = (role) => people.find((p) => p.role === role)?.name || soleSignerName(role) || '';
   const creator = (parseSnapshot(snapshot)?.slots || []).filter((s) => s.roleKey === 'CREATOR').flatMap((s) => s.names || []);
-  const cell = (title, name, top = dateLine ? '&nbsp;<br/>' : '') => `<td class="c">${top}<b>${title}</b><br/><div class="sign"></div>${esc(name)}</td>`;
+  const cell = (title, name, top = dateLine ? '&nbsp;<br/>' : '') =>
+    `<td class="c">${top}<b>${title}</b><br/><div class="sign"></div>${esc(name)}</td>`;
   return `<table class="plain sign-block"><tr>${cell('P. Hiệu trưởng', nameOf('VICE_PRINCIPAL'))}${cell(
     'Tổ trưởng CM',
     nameOf('TEAM_LEADER') || leaderName || '',

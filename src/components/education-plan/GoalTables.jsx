@@ -1537,9 +1537,7 @@ export function ThemeEventTable({
                 : 1;
               const durationIssue = readOnly ? null : durationRangeIssue(t, breaks, durationPolicy?.theme, 'Chủ đề');
               const overlap = overlapOf(t);
-              const startIssue =
-                yearDateIssue(t.start) ||
-                (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
+              const startIssue = yearDateIssue(t.start) || (t.start && weekdayOf(t.start) !== 1 && 'Chọn ngày Thứ Hai.');
               const endIssue =
                 yearDateIssue(t.end) ||
                 (reversedDates(t) && 'Ngày kết thúc phải từ ngày bắt đầu trở đi.') ||

@@ -117,7 +117,9 @@ const partA = (domains, themes, numbers, { labels } = {}) => {
           const no = numbers[r.id] || '';
           const head = `<td rowspan="${span}" class="c">${esc(r.displayLabel?.trim() || (no ? `MT${no}` : ''))}</td><td rowspan="${span}">${no ? `${no}. ` : ''}${esc(r.text)}</td>`;
           if (!contents.length) rows.push(`<tr>${head}<td></td>${ticks(null)}</tr>`);
-          contents.forEach((c, k) => rows.push(`<tr>${k === 0 ? head : ''}<td>- ${esc(c.text.replace(/^\s*[-–•+]\s*/, ''))}</td>${ticks(c)}</tr>`));
+          contents.forEach((c, k) =>
+            rows.push(`<tr>${k === 0 ? head : ''}<td>- ${esc(c.text.replace(/^\s*[-–•+]\s*/, ''))}</td>${ticks(c)}</tr>`),
+          );
         }
       });
       return rows.join('');
