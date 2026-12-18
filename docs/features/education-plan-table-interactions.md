@@ -17,3 +17,7 @@ Nguồn: Tiền yêu cầu ngày 13/11/2026. Tham chiếu nghiệp vụ: bản c
 - Các tab chuyển tài liệu (kế hoạch chủ đề, bảng phủ MT, tuần/ngày) vẫn điều hướng theo route. Không đổi điều kiện duyệt, quyền, API hoặc dữ liệu lưu.
 
 Known pitfall: không lấy bản nháp đã lọc làm payload lưu; nối Enter vào mọi cột bảng góc. Xem [incident](../knowledge/incidents/FE-BUG-261113-corner-enter.md).
+
+## Duyệt kế hoạch giáo dục
+
+Trang Duyệt (EDU-93, Tiền 19/12/2026) áp dụng cho kế hoạch năm, kế hoạch tổ, gói học kỳ và hồ sơ chủ đề. Bấm dòng để xem chi tiết. Chỉ người đúng lượt có menu ⋯ ở cột Thao tác thay hai nút trên dòng để chọn Duyệt (bước giữa) hoặc Ban hành (bước cuối) với hộp xác nhận và ghi chú tùy chọn, hoặc Trả lại với lý do bắt buộc. Giữ nguyên trang chi tiết và quyền do server quyết định.

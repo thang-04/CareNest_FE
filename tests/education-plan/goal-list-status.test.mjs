@@ -334,7 +334,7 @@ test('review queue uses exact annual/TEAM type, own title, sentBy.at fallback an
   assert.equal(queueContext.destination, '/education/goals/team-exact');
 });
 
-test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; người đúng lượt có Trả lại / Duyệt–Ban hành trên dòng (Tiền 06/12/2026)', async () => {
+test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; người đúng lượt có menu duyệt trên dòng', async () => {
   const dossier = (id, permissions) => ({
     id,
     classId: 'c1',
@@ -373,7 +373,7 @@ test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; ngư�
     // Chuỗi Tổ trưởng → PHT, đang ở bước Tổ trưởng ⇒ "Duyệt" (chưa phải bước cuối)
     const [actions] = queueContext.reviewActions;
     assert.equal(actions.approveLabel, 'Duyệt');
-    assert.equal(actions.iconOnly, true);
+    assert.equal(actions.reviewMenu, true);
     assert.deepEqual(actions.can, { approve: true, reject: true });
     await actions.onAct('reject', 'Thiếu MT3');
     assert.deepEqual(queueContext.acted.slice(0, 3), ['dossier', 'ds-my-turn', { action: 'reject', note: 'Thiếu MT3' }]);
