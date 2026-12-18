@@ -156,9 +156,8 @@ export default function ClassDocListPage({ kind }) {
                     </div>
                     {kind === 'semester' ? (
                       <div className="text-xs text-muted">
-                        <span className="nowrap">Kế hoạch tổ {d.yearPlanVersion ? `V${d.yearPlanVersion}` : '—'}</span> ·{' '}
-                        <span className="nowrap">Chủ đề V{d.release?.version ?? d.versionNo}</span> ·{' '}
-                        <span className="nowrap">{isOldVersion(d) ? 'Bản cũ' : 'Hiện hành'}</span>
+                        <span className="nowrap">Kế hoạch tổ phiên bản {d.yearPlanVersion ?? '—'}</span> ·{' '}
+                        <span className="nowrap">Chủ đề phiên bản {d.release?.version ?? d.versionNo}</span>
                       </div>
                     ) : (
                       <>

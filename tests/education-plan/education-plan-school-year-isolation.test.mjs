@@ -482,13 +482,14 @@ test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ 
   const filter = nodes.find(n=>n.props.label==='Phiên bản');
   assert.equal(filter.props.value, 'current');
   assert.equal(labels(nodes).length, 2);
-  assert.match(labels(nodes)[0], /Kế hoạch tổ V2 · Chủ đề V1 · Hiện hành/);
+  assert.match(labels(nodes)[0], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 1$/);
   filter.props.onChange('all');
   const all = labels(render());
   assert.equal(all.length, 4);
-  assert.match(all[0], /Kế hoạch tổ V1 · Chủ đề V1 · Bản cũ/);
-  assert.match(all[2], /Kế hoạch tổ V2 · Chủ đề V2 · Hiện hành/);
-  assert.match(all[3], /Kế hoạch tổ V2 · Chủ đề V1 · Bản cũ/);
+  assert.doesNotMatch(all.join(" "), /Hiện hành|Bản cũ/);
+  assert.match(all[0], /Kế hoạch tổ phiên bản 1 · Chủ đề phiên bản 1$/);
+  assert.match(all[2], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 2$/);
+  assert.match(all[3], /Kế hoạch tổ phiên bản 2 · Chủ đề phiên bản 1$/);
   filter.props.onChange('old');
   assert.deepEqual(labels(render()), [all[0], all[3]]);
   assert.match(labels(render('dossier'))[0], /Bản cũPhiên bản 1/);
