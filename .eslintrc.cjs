@@ -48,7 +48,6 @@ const CROSS_MODULE_DEBT = {
   'src/pages/children/ParentActivationPage.jsx': ['account'],
   'src/pages/dashboard/KitchenDashboard.jsx': ['kitchen'],
   'src/pages/dashboard/PrincipalDashboard.jsx': ['attendance', 'education-plan', 'facility', 'kitchen'],
-  'src/pages/dashboard/TeamLeaderDashboard.jsx': ['education-plan'],
   'src/pages/dashboard/VicePrincipalDashboard.jsx': ['attendance', 'children', 'kitchen'],
   'src/pages/kitchen/ConfirmedMealCountPage.jsx': ['attendance'],
   'src/pages/kitchen/DryStockPage.jsx': ['menu-planning'],
