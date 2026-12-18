@@ -24,7 +24,7 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
 export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, draft, saver, editMode, onRevised }) {
-  const { user, classThemePlans, weekPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs, toast } = useEducationPlan();
+  const { user, classThemePlans, weekPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -183,7 +183,6 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
             // EDU-80: còn MT chưa được xếp vào ngày nào ⇒ không mở hộp gửi, báo theo chủ đề
             if (unplacedByTheme.length) {
               setUnplaced({ id: pkg.id });
-              toast('Còn mục tiêu chưa được xếp vào ngày nào, xem danh sách theo chủ đề.', 'warn');
               return false;
             }
             return true;
