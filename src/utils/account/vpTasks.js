@@ -127,21 +127,37 @@ export const setVpCell = (draft, code, value) => {
   return { ...draft, [code]: { ...draft[code], on: true, scope: pinned ? VP_PLACE.CAMPUS : value, campusId: pinned } };
 };
 
-const setVpPreset = (draft, presetKey, items, on) => {
+/** Giao nhanh chỉ bật thêm, không tắt việc đã giao ở mảng khác. */
+export const applyVpPreset = (draft, presetKey, items = []) => {
   const preset = VP_TASK_PRESETS.find((p) => p.key === presetKey);
   if (!preset) return draft;
   const areas = vpAreasView(items, draft);
-  const next = areas.filter((area) => preset.areas.includes(area.key)).reduce((d, area) => setVpArea(d, area, on), draft);
-  // Giao nhãn có offAreas (PHT dinh dưỡng) ⇒ các mảng đó về chỉ xem; bỏ nhãn không tự bật lại
-  if (!on) return next;
+  const next = areas.filter((area) => preset.areas.includes(area.key)).reduce((d, area) => setVpArea(d, area, true), draft);
+  // Nhãn có offAreas (PHT dinh dưỡng) ⇒ các mảng đó về chỉ xem
   return areas.filter((area) => (preset.offAreas || []).includes(area.key)).reduce((d, area) => setVpArea(d, area, false), next);
 };
 
-/** Giao nhanh chỉ bật thêm, không tắt việc đã giao ở mảng khác. */
-export const applyVpPreset = (draft, presetKey, items = []) => setVpPreset(draft, presetKey, items, true);
-
-/** Bỏ nhãn: các mảng của nhãn về chỉ xem. */
-export const removeVpPreset = (draft, presetKey, items = []) => setVpPreset(draft, presetKey, items, false);
+/**
+ * Bỏ nhãn: chỉ gỡ phần nhãn đã thêm, không thu việc mặc định của vai trò. Nhãn vừa giao chưa lưu thì các mảng của nhãn
+ * về đúng như đã lưu; nhãn đã lưu từ trước thì mỗi việc về mặc định vai trò (ô ma trận = điểm trường phụ trách).
+ */
+export const removeVpPreset = (draft, presetKey, items = []) => {
+  const preset = VP_TASK_PRESETS.find((p) => p.key === presetKey);
+  if (!preset) return draft;
+  const saved = vpDraftOf(items);
+  const savedApplied = vpPresetsOf(items, saved).some((p) => p.key === presetKey && p.applied);
+  const roleOnOf = new Map(items.map((item) => [item.code, !!item.roleOn]));
+  return vpAreasView(items, draft)
+    .filter((area) => preset.areas.includes(area.key))
+    .flatMap((area) => area.tasks)
+    .reduce(
+      (next, task) => ({
+        ...next,
+        [task.code]: savedApplied ? { on: roleOnOf.get(task.code), scope: VP_PLACE.CAMPUS, campusId: null } : saved[task.code],
+      }),
+      draft,
+    );
+};
 
 /**
  * Nhãn giao nhanh suy từ việc đang giao (không lưu riêng ở BE): người được sửa đủ mọi việc của các mảng trong nhãn thì
