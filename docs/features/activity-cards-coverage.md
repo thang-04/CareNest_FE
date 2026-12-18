@@ -1,7 +1,7 @@
 # Thẻ hoạt động gắn MT, Bảng phủ MT, kế hoạch tuần theo kế hoạch giáo dục ngày
 
 Nguồn: `BE:docs/business/BUSINESS_RULES.md` EDU-78, EDU-79, EDU-80; spec `specs/006-activity-cards-mt-map` (Tiền 12/11/2026).
-BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu lực (`effectiveWeek`) và chặn gửi (7396/7397); màn chỉ hiển thị.
+BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu lực (`effectiveWeek`) và chặn gửi (7396/7397); Web kiểm trước khi mở hộp gửi học kỳ.
 
 ## Kế hoạch chủ đề (`ClassThemePlanPage` → `ThemePlanBody`)
 
@@ -38,11 +38,11 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
 - Mỗi ngày: dòng "MT trong ngày" (chip MT); ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
-- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
+- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được xếp vào ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
 
 ## Kế hoạch giáo dục chủ đề (`ClassPlanPage`)
 
-- Hộp xác nhận gửi kế hoạch giáo dục chủ đề liệt kê MT chưa dạy ngày nào (chỉ cảnh báo); học kỳ cuối BE chặn 7397.
+- Gửi kế hoạch giáo dục chủ đề (gói học kỳ) còn MT chưa được xếp vào ngày nào (EDU-80, Tiền 19/12/2026): Web không mở hộp gửi, hiện thông báo theo từng chủ đề; BE chặn 7396. Học kỳ cuối còn thêm MT của năm chặn 7397.
 
 - Tiền 13/11/2026 (nhập nhanh thẻ hoạt động): đầu phần I hiện dòng đếm xám "N mục tiêu · M chưa có hoạt động". Thẻ mới tích sẵn mọi nội dung của MT đang đứng (bỏ tích được), mặc định loại giờ vừa dùng ở thẻ trước, Enter ở ô tên là lưu; lưu thiếu thông tin thì con trỏ tới ô lỗi đầu tiên. Ô tên tắt tự điền của trình duyệt (từng bị điền email đăng nhập).
 - **Tiền 25/11/2026 (AI điền thẳng vào bảng, đồng bộ 2 trang):** gợi ý AI không mở hộp riêng. Kế hoạch chủ đề: thẻ hoạt động AI thêm thẳng vào ô MT; giáo án ngày: AI điền thẳng ô "Hoạt động của cô/trẻ". Ô/thẻ AI có ✓ (giữ) / ✗ (bỏ) ở góc dưới bên phải (`AiPick`, reviewUi), ô tiến trình viền xanh (`ga-cell--ai` sẵn có). Đánh dấu chờ chỉ ở màn hình (không ghi vào kế hoạch/giáo án, bỏ `days[].aiSteps`); **Lưu = giữ hết** (lưu xong xóa đánh dấu). Tham khảo RAG hiện dưới thẻ chờ / cạnh nhãn AI của ngày.

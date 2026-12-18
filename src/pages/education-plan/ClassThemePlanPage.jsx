@@ -123,6 +123,7 @@ function ThemePlanInner() {
 
   const semesterProgress = useSemesterProgress({
     ctx,
+    draft: saver.unsaved ? draft : null,
     pkg: semester,
     classId,
     themeId,

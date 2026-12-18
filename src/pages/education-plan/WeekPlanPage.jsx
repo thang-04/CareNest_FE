@@ -211,6 +211,7 @@ export function WeekPlanInner({
 
   const semesterProgress = useSemesterProgress({
     ctx,
+    draft: saver.unsaved ? draft : null,
     pkg: dayPage ? null : semester,
     classId,
     themeId: week?.theme.id,
@@ -833,7 +834,7 @@ export function WeekPlanInner({
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
         {days && goalErr.length > 0 && (
           <p className="text-danger text-sm text-right" role="alert">
-            MT chưa được dạy ngày nào:{' '}
+            MT chưa được xếp vào ngày nào:{' '}
             <GoalLinks
               goals={goalErr.map(
                 (g) =>

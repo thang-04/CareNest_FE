@@ -264,7 +264,7 @@ function DayPlansList({ classId }) {
               )}
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
-                  MT chưa được dạy ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
+                  MT chưa được xếp vào ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
                 </p>
               )}
               {emptyErrs.length > 0 && (

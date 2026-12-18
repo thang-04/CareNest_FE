@@ -14,6 +14,7 @@ import { numberGoals } from '@/models/education-plan/goalTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
+import { placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
 import { coverageOf, ddmm, normalizeTheme, themeBranchGroups, themeGoalBlocks, yearWeeks } from '@/models/education-plan/classPlan';
 
 const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch chủ đề', week: 'kế hoạch tuần' };
@@ -22,12 +23,14 @@ const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch 
  * Tiến độ học kỳ ở đầu trang kế hoạch giáo dục chủ đề: gửi/duyệt gói học kỳ một lần (cùng đơn vị với trang danh sách),
  * và danh sách từng chủ đề, từng tuần với phần còn thiếu để làm theo thứ tự. Mục thiếu do BE trả (`pkg.missing`).
  */
-export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, saver, editMode, onRevised }) {
-  const { user, classThemePlans, weekPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs } = useEducationPlan();
+export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = null, draft, saver, editMode, onRevised }) {
+  const { user, classThemePlans, weekPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs, toast } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [reported, setReported] = useState(null);
+  // EDU-80: MT chưa được xếp vào ngày nào, báo theo chủ đề; { id } (Web tự tính) | { groups } (BE trả 7396)
+  const [unplaced, setUnplaced] = useState(null);
   // EDU-112: a colleague may fill the gaps on another page. Never replace a local edit.
   const checked = !!pkg && reported?.id === pkg.id;
   const allMissing = pkg && pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
@@ -59,30 +62,42 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         ) {
           setReported({ id: pkg.id, snapshot: pkg, items: details });
         }
+        const groups = unplacedFromErrorDetails(details);
+        if ((action === 'submit' || action === 'principal_publish') && groups.length) setUnplaced({ id: pkg.id, groups, snapshot: pkg });
       },
     });
-    if (out) setReported(null);
+    if (out) {
+      setReported(null);
+      setUnplaced(null);
+    }
     return out;
   };
   const docOfTheme = (id) => classThemePlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.themeId === id) || null;
   const docOfWeek = (start) =>
     weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan.id && w.weekStart === start) || null;
 
-  // EDU-80 (FR-031): kế hoạch giáo dục chủ đề thiếu MT chỉ cảnh báo trong hộp gửi; học kỳ cuối do BE chặn (7397)
-  const untaught = themes.flatMap((t) => {
-    const gs = themeGoalBlocks(yearPlan.domains, numbers, t.id, docOfTheme(t.id)?.customTicks).flatMap((b) => b.goals);
-    const weeksOfTheme = rows
-      .filter((r) => r.type === 'week' && r.theme.id === t.id)
-      .map((w) => ({ start: w.start, offDays: w.offDays, doc: docOfWeek(w.start) }));
-    return coverageOf(
-      gs,
-      normalizeTheme(
-        docOfTheme(t.id),
-        gs.map((g) => g.id),
-      ),
-      weeksOfTheme,
-    ).missing.map((g) => g.label ?? `MT${g.no}`);
-  });
+  // EDU-80 (Tiền 19/12/2026): gói học kỳ còn MT chưa được xếp vào ngày nào thì không gửi duyệt; báo theo chủ đề (BE chặn 7396)
+  const source = placementSources({ themeId, weekStart, draft, docOfTheme, docOfWeek });
+  const unplacedByTheme = themes
+    .map((t) => {
+      const gs = themeGoalBlocks(yearPlan.domains, numbers, t.id, source.theme(t.id)?.customTicks).flatMap((b) => b.goals);
+      const weeksOfTheme = rows
+        .filter((r) => r.type === 'week' && String(r.theme.id) === String(t.id))
+        .map((w) => ({ start: w.start, offDays: w.offDays, doc: source.week(w.start) }));
+      const labels = coverageOf(
+        gs,
+        normalizeTheme(
+          source.theme(t.id),
+          gs.map((g) => g.id),
+        ),
+        weeksOfTheme,
+      ).missing.map((g) => g.label ?? `MT${g.no}`);
+      return { themeId: String(t.id), name: t.name, labels };
+    })
+    .filter((g) => g.labels.length);
+  const unplacedGroups = unplaced?.id === pkg.id && pkg.status !== 'APPROVED'
+    ? (unplaced.snapshot === pkg && !draft ? unplaced.groups : unplacedByTheme)
+    : [];
 
   const themeNo = (id) => allThemes.findIndex((t) => String(t.id) === String(id)) + 1;
   const missingOf = (id, start) =>
@@ -158,16 +173,26 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           approveLabel={review.approveLabel}
           approveAction={review.approveAction}
           beforeOpen={(next) => {
-            if (next !== 'submit' || saver.unsaved || !allMissing.length) return true;
-            setReported({ id: pkg.id });
-            return false;
+            const sending = next === 'submit' || (review.principalPublish && next === 'approve');
+            if (!sending) return true;
+            setUnplaced(null);
+            if (!saver.unsaved && allMissing.length) {
+              setReported({ id: pkg.id });
+              return false;
+            }
+            // EDU-80: còn MT chưa được xếp vào ngày nào ⇒ không mở hộp gửi, báo theo chủ đề
+            if (unplacedByTheme.length) {
+              setUnplaced({ id: pkg.id });
+              toast('Còn mục tiêu chưa được xếp vào ngày nào, xem danh sách theo chủ đề.', 'warn');
+              return false;
+            }
+            return true;
           }}
           showSend={
             !review.principalPublish &&
             (!!pkg.permissions?.canEdit || !!pkg.permissions?.canSubmit || (canComposeClassDocs && pkg.status === 'DRAFT'))
           }
           sendDisabledReason={BLOCKED_TEXT[pkg.blockedReason]}
-          notes={untaught.length ? { submit: `MT chưa được dạy ngày nào: ${[...new Set(untaught)].join(', ')}.` } : {}}
           unsaved={saver.unsaved}
           onSave={saver.save}
           onAct={act}
@@ -185,6 +210,21 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         )}
         {pkg.timeLocked && pkg.status === 'APPROVED' && canComposeClassDocs && (
           <Notice tone="info">Học kỳ đã bắt đầu, không điều chỉnh được nữa.</Notice>
+        )}
+        {unplacedGroups.length > 0 && (
+          <Notice>
+            <p className="ga-plan-error-summary" role="alert" tabIndex={-1}>Chưa gửi duyệt được học kỳ {pkg.semesterNo}: còn mục tiêu chưa được xếp vào ngày nào.</p>
+            <ul>
+              {unplacedGroups.map((g) => (
+                <li key={g.themeId}>
+                  <Link to={path(`/education/class/${classId}/themes/${g.themeId}`)}>
+                    Chủ đề {themeNo(g.themeId)}: {g.name}
+                  </Link>
+                  : {g.labels.join(', ')}
+                </li>
+              ))}
+            </ul>
+          </Notice>
         )}
         {items.length > 0 && (
           <Card title={`Tiến độ học kỳ ${pkg.semesterNo} · ${themes.length} chủ đề`} className="mb-16">
