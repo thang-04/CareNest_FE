@@ -24,6 +24,7 @@ const SUMMARY_FIELDS = [
   'containerKey',
   'containerStatus',
   'deadline',
+  'canRequestExtension',
   'reviewDeadline',
   'extendedTo',
   'blockedReason',

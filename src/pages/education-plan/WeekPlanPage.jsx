@@ -7,7 +7,7 @@ import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/compon
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { DayWeekPicker, SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
-import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
@@ -126,6 +126,7 @@ export function WeekPlanInner({
     yearOption,
     saveClassDoc,
     actOnClassDoc,
+    requestExtension,
     toast,
     staff,
     eduConfig,
@@ -685,6 +686,15 @@ export function WeekPlanInner({
               <>
                 <EduStatusBadge status={headDoc.status} doc={headDoc} />
                 <DeadlineBadge doc={headDoc} />
+                {dayPage && dossier?.canRequestExtension && (
+                  <RequestExtensionAction
+                    key={dossier.id}
+                    title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
+                    onRequest={(note, onError) =>
+                      requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
+                    }
+                  />
+                )}
               </>
             )}
             <FoldAllButton />

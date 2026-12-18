@@ -10,13 +10,15 @@ test('edu-list-paging: bản gọn bỏ nội dung soạn, giữ quyền/trạng
     kind: 'semester',
     classId: '1',
     status: 'REVIEW',
-    permissions: { canApprove: true },
+    canRequestExtension: true,
+    permissions: { canApprove: false },
     names: { '2026-09-07': 'Nhánh' },
     grid: { a: 1 },
     history: Array.from({ length: 8 }, (_, i) => ({ at: i })),
   };
   const summary = classDocSummary(doc);
-  assert.deepEqual(Object.keys(summary).sort(), ['classId', 'history', 'id', 'kind', 'permissions', 'status']);
+  assert.equal(summary.canRequestExtension, true);
+  assert.deepEqual(Object.keys(summary).sort(), ['canRequestExtension', 'classId', 'history', 'id', 'kind', 'permissions', 'status']);
   assert.deepEqual(
     summary.history.map((h) => h.at),
     [3, 4, 5, 6, 7],

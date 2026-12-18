@@ -15,6 +15,7 @@ import {isReviewTurn} from ${JSON.stringify(import.meta.resolve('../../src/model
 import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 export const context={goals:[],schoolYear:'2026',schoolYearId:1,yearOption:{id:1,status:'ACTIVE'},role:'vp',user:{id:'test'},classes:[]};
+const RequestExtensionAction=(p)=>{context.requests.push(p);return <button>{p.title}</button>};
 const useGoalDetails=()=>({loading:false});const useEducationPlan=()=>context, useNavigate=()=>()=>{};
 const ROLES={VICE_PRINCIPAL:'vp', PRINCIPAL:'principal', TEAM_LEADER:'leader'}, AGE_GROUPS=[], ageRangeOptions=()=>AGE_GROUPS, ageRangeKey=(g)=>g?.rangeKey, sameAgeRange=(a,b)=>a===b, EDU_STATUS={APPROVED:'APPROVED',SENT:'SENT',PENDING_VP:'PENDING_VP'};
 const isEduVicePrincipal=()=>context.role===ROLES.VICE_PRINCIPAL, canEduApprove=()=>true;
@@ -400,4 +401,38 @@ test('EDU-93: người duyệt bước khác chỉ bấm dòng để xem; ngư�
     for (const key of ['queue', 'classes', 'semesterPackages', 'themeDossiers', 'reviewActions', 'acted', 'saved', 'toast', 'toasted'])
       delete queueContext[key];
   }
+});
+
+test('EDU-109: danh sách năm và tổ chỉ hiện đề nghị mở hạn cho hồ sơ được BE cho phép', () => {
+  for (const planLevel of ['SCHOOL_YEAR', 'TEAM']) {
+    context.requests = [];
+    context.requestExtension = (target) => target;
+    context.goals = [true, false].map((allowed) =>
+      plan(String(allowed), 1, 'DRAFT', { planLevel, timeLock: { canRequestExtension: allowed } }),
+    );
+    renderToStaticMarkup(React.createElement(GoalListPage, { planLevel }));
+    assert.equal(context.requests.length, 1);
+    assert.deepEqual(context.requests[0].onRequest(''), { id: 'true' });
+  }
+});
+
+test('EDU-109: hàng chờ vẫn gửi được đề nghị cho cả bốn loại khi quyền duyệt bị khóa', () => {
+  const locked = { status: 'REVIEW', permissions: { canApprove: false, canReturn: false } };
+  const timeLock = { canRequestExtension: true };
+  Object.assign(queueContext, {
+    user: { role: 'vp' }, classes: [], requests: [], requestExtension: (target, note) => [target, note],
+    queue: ['SCHOOL_YEAR', 'TEAM'].map((planLevel) => plan(planLevel, 1, 'REVIEW', { ...locked, planLevel, timeLock })),
+    semesterPackages: [{ ...locked, ...timeLock, kind: 'semester', id: 'sp', version: 4 }],
+    themeDossiers: [
+      { ...locked, ...timeLock, kind: 'dossier', id: 'ds', version: 5 },
+      { ...locked, kind: 'dossier', id: 'other', canRequestExtension: false },
+    ],
+  });
+  renderToStaticMarkup(PlanReviewQueuePage());
+  assert.deepEqual(queueContext.requests.map((p) => p.onRequest('xin mở')), [
+    [{ id: 'SCHOOL_YEAR' }, 'xin mở'],
+    [{ id: 'TEAM' }, 'xin mở'],
+    [{ kind: 'semester', docKey: 'sp', version: 4 }, 'xin mở'],
+    [{ kind: 'dossier', docKey: 'ds', version: 5 }, 'xin mở'],
+  ]);
 });
