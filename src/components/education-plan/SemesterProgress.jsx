@@ -184,7 +184,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         {pkg.canRequestExtension && (
           <RequestExtensionAction
             title={`Đề nghị mở hạn: Học kỳ ${pkg.semesterNo}`}
-            onRequest={(note, onError) => requestExtension({ kind: 'semester', docKey: pkg.id, version: pkg.version }, note, { onError })}
+            onRequest={(note, options) => requestExtension({ kind: 'semester', docKey: pkg.id, version: pkg.version }, note, options)}
           />
         )}
         <ReviewActions

@@ -753,8 +753,8 @@ export function WeekPlanInner({
               <RequestExtensionAction
                 key={dossier.id}
                 title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
-                onRequest={(note, onError) =>
-                  requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
+                onRequest={(note, options) =>
+                  requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, options)
                 }
               />
             )}

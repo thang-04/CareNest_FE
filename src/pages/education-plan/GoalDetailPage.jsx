@@ -315,7 +315,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
             {g.timeLock?.canRequestExtension && (
               <RequestExtensionAction
                 title={`Đề nghị mở hạn: ${g.title}`}
-                onRequest={(note, onError) => requestExtension({ id: g.id }, note, { onError })}
+                onRequest={(note, options) => requestExtension({ id: g.id }, note, options)}
               />
             )}
             <ReviewActions

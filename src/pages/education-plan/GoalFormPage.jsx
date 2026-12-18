@@ -999,7 +999,7 @@ function GoalFormInner({ planLevel = 'TEAM' }) {
               {existing?.timeLock?.canRequestExtension && (
                 <RequestExtensionAction
                   title={`Đề nghị mở hạn: ${existing.title}`}
-                  onRequest={(note, onError) => requestExtension({ id: existing.id }, note, { onError })}
+                  onRequest={(note, options) => requestExtension({ id: existing.id }, note, options)}
                 />
               )}
               <ReviewActions

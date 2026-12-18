@@ -149,9 +149,11 @@ export const state = {
 };
 export let loadCurrent;
 const actor = { id:'principal', role:'PRINCIPAL', fullName:'Hiệu trưởng thử' };
-const useAuth = () => ({user: actor}), useToast = () => ({success:()=>{}});
+const useAuth = () => ({user: actor}), useToast = () => ({success:message=>state.toast=message,error:()=>state.failed=true});
 const useSchoolYear = () => ({schoolYear:state.year, schoolYears:state.years, setSchoolYear:() => {}});
 const service = {
+  extensionRequestedToday: async target => state.check(target),
+  requestGoalExtension: async (id, body) => state.send(id, body),
   saveClassDoc: async (_, doc) => doc,
   actOnClassDoc: async (_, id) => ({id, status:'REVIEW'}),
   saveGoal: async (item) => item,
@@ -506,4 +508,36 @@ test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ 
   assert.match(labels(render('dossier'))[0], /KHCD phiên bản 1 · KH ngày phiên bản 3$/);
   delete app.state.docs[0].semesterVersion;
   assert.match(labels(render('dossier'))[0], /Chưa xác định được KHCD · KH ngày phiên bản 3$/);
+});
+
+test('EDU-109: kiểm tra trước khi mở hộp, đã gửi thì báo ngay, lỗi không tự gửi', async () => {
+  const provider = await compileProvider();
+  const { requestExtension } = provider.render(provider.EducationPlanProvider, provider.componentState(), {}).props.value;
+  const ui = await compileComponent('../../src/components/education-plan/DeadlineWidgets.jsx', hookStubs + `
+const Button='button', Modal='dialog', TextAreaField='textarea';
+`);
+  const state = ui.componentState();
+  const target = { id: '41' };
+  let sent = 0;
+  provider.state.check = doc => { assert.equal(doc, target); return true; };
+  provider.state.send = () => { sent++; return { result:'SENT' }; };
+  const render = () => descendants(ui.render(ui.RequestExtensionAction, state, {
+    title: 'Đề nghị mở hạn', onRequest: (note, options) => requestExtension(target, note, options),
+  }));
+  const click = () => render().find(n => n.type === 'button').props.onClick();
+  const modal = () => render().find(n => n.type === 'dialog');
+  await click();
+  assert.equal(modal(), undefined);
+  assert.match(provider.state.toast, /Hôm nay đã gửi đề nghị/);
+  provider.state.check = () => { throw Error('Mất mạng'); };
+  await click();
+  assert.equal(provider.state.failed, true);
+  assert.equal(modal(), undefined);
+  provider.state.check = () => false;
+  await click();
+  assert.ok(modal());
+  assert.equal(sent, 0);
+  await descendants(modal().props.footer).find(n => n.props.children === 'Gửi đề nghị').props.onClick();
+  assert.equal(sent, 1);
+  assert.equal(modal(), undefined);
 });

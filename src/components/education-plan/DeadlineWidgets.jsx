@@ -155,7 +155,7 @@ export function RequestExtensionAction({ title, onRequest }) {
     setBusy(true);
     setError('');
     try {
-      const result = await onRequest(note.trim(), (err) => setError(err.message || 'Không gửi được đề nghị'));
+      const result = await onRequest(note.trim(), { onError: (err) => setError(err.message || 'Không gửi được đề nghị') });
       if (result) {
         setOpen(false);
         setNote('');
@@ -169,9 +169,16 @@ export function RequestExtensionAction({ title, onRequest }) {
       <Button
         variant="outline-primary"
         size="sm"
-        onClick={() => {
+        loading={busy && !open}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
           setError('');
-          setOpen(true);
+          try {
+            if ((await onRequest(null, { checkOnly: true })) === 'READY') setOpen(true);
+          } finally {
+            setBusy(false);
+          }
         }}
       >
         Đề nghị mở hạn

@@ -38,6 +38,7 @@ export const getGoalChanges = (id, fromId, user) => repo.getGoalChanges(id, from
 // Spec 004 Q5: Hiệu trưởng mở khóa kế hoạch năm/tổ đã khóa theo ngày bắt đầu năm học
 export const unlockGoal = (id, body) => repo.unlockGoal(id, body);
 // BE:EDU-109 (10): người soạn / người duyệt đang tới lượt nhắn Hiệu trưởng mở hạn kế hoạch năm học/tổ
+export const extensionRequestedToday = (target) => repo.extensionRequestedToday(target);
 export const requestGoalExtension = (id, body) => repo.requestGoalExtension(id, body);
 // Nhập file bảng mục tiêu (BE:EDU-46): bản xem trước, không lưu
 export const previewGoalFile = (file) => repo.previewGoalFile(file);

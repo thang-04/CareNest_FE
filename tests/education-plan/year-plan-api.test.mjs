@@ -667,3 +667,15 @@ test('Kế hoạch quá hạn: hồ sơ lớp mở bằng view=OVERDUE kèm lớ
   assert.equal(read.params.classId, 9);
   assert.equal(read.params.schoolYearId, 5);
 });
+
+test('EDU-109: kiểm tra đề nghị bằng GET đúng hồ sơ, không gửi yêu cầu mở hạn', async (t) => {
+  const get = t.mock.method(axiosClient, 'get', async () => false);
+  for (const [target, path] of [
+    [{ id: '41' }, 'goals/41'],
+    [{ kind: 'semester', docKey: 'sp_6_66_1' }, 'class-docs/semester/sp_6_66_1'],
+    [{ kind: 'dossier', docKey: 'ds_6_31' }, 'class-docs/dossier/ds_6_31'],
+  ]) {
+    assert.equal(await educationPlanApi.extensionRequestedToday(target), false);
+    assert.equal(get.mock.calls.at(-1).arguments[0], '/education-plans/' + path + '/extension-request');
+  }
+});

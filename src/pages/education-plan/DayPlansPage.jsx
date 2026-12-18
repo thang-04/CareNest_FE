@@ -227,8 +227,8 @@ function DayPlansList({ classId }) {
                     {dossier.canRequestExtension && (
                       <RequestExtensionAction
                         title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${t.name}`}
-                        onRequest={(note, onError) =>
-                          requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, { onError })
+                        onRequest={(note, options) =>
+                          requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, options)
                         }
                       />
                     )}

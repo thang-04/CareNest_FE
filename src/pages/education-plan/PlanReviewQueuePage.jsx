@@ -288,13 +288,13 @@ export default function PlanReviewQueuePage() {
                       {(it.kind === 'year' ? it.doc.timeLock : it.doc)?.canRequestExtension && (
                         <RequestExtensionAction
                           title={`Đề nghị mở hạn: ${it.what}`}
-                          onRequest={(note, onError) =>
+                          onRequest={(note, options) =>
                             requestExtension(
                               it.kind === 'year'
                                 ? { id: it.doc.id }
                                 : { kind: it.kind === 'semester' ? 'semester' : 'dossier', docKey: it.doc.id, version: it.doc.version },
                               note,
-                              { onError },
+                              options,
                             )
                           }
                         />
