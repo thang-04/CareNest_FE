@@ -31,6 +31,7 @@ import { Pagination, paginate } from '@/components/ui/Pagination';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
 import { RowActions } from '@/components/ui/RowActions';
 import { clickableRowProps } from '@/utils/clickableRow';
+import { inOwnCampus } from '@/utils/bePermissions';
 import { ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
 import { WithdrawChildModal } from '@/components/children/WithdrawChildModal';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
@@ -155,8 +156,14 @@ export default function ChildrenListPage() {
   const startDueCount = all.filter((c) => c.startDue).length;
   // G94-180/CHD-14: dòng nhắc xếp lớp cho cả HT và PHT; nhắc kích hoạt tài khoản giữ cho PHT như trước
   const remindsPlacement = isVicePrincipal(user) || isPrincipal(user);
+  // Cùng cách đếm với màn Kích hoạt tài khoản: trẻ ở điểm trường PHT phụ trách (màn đó mở theo điểm trường này)
+  // chưa có phụ huynh nào kích hoạt (không tính trẻ đã có 1 phụ huynh dùng App)
   const notActivated = all.filter(
-    (c) => c.status !== CHILD_STATUS.LEFT && c.guardians.some((g) => g.accountStatus === PARENT_ACCOUNT_STATUS.NOT_ACTIVATED),
+    (c) =>
+      c.status !== CHILD_STATUS.LEFT &&
+      inOwnCampus(user, c.campusId) &&
+      c.guardians.length > 0 &&
+      c.guardians.every((g) => g.accountStatus === PARENT_ACCOUNT_STATUS.NOT_ACTIVATED),
   ).length;
   // G94-180/CHD-11 (Cần chốt 19/11, BUG-43): trẻ đã tiếp nhận cho năm sau phải có lớp trước khi kích hoạt năm học
   const plannedWithoutClass = all.filter((c) => c.plannedAdmission && !c.plannedAdmission.classId).length;
@@ -232,7 +239,7 @@ export default function ChildrenListPage() {
             )}
             {isVicePrincipal(user) && notActivated > 0 && (
               <span>
-                <b>{notActivated}</b> trẻ có phụ huynh chưa được kích hoạt tài khoản.{' '}
+                <b>{notActivated}</b> trẻ chưa có phụ huynh nào được kích hoạt tài khoản.{' '}
                 <Link to="/children/activation" className="text-primary">
                   <KeyRound size={14} /> Kích hoạt tài khoản
                 </Link>

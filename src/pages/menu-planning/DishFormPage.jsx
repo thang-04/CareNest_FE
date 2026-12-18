@@ -21,7 +21,7 @@ import { activeAgeGroups, ageAbbr } from '@/utils/menu-planning/nutritionSetup';
 import { validateDish, hasErrors } from '@/utils/menu-planning/menuPlanningValidation';
 import { copyPortions, countReplacedCells, duplicateDishForm, recipeRow } from '@/utils/menu-planning/recipeCopy';
 import { dishCrumbs } from '@/utils/menu-planning/breadcrumbs';
-import { AGE_GROUPS } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS } from '@/models/School';
 import { DISH_STATUS, DISH_TYPE_LABELS, FOOD_GROUP_LABELS, RECORD_STATUS } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';
 import { Button, Checkbox, DecimalField, SelectField, TextField } from '@/components';

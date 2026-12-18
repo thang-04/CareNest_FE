@@ -132,9 +132,12 @@ export function ClassListSection({
   }, [q, group, status, campus, classes]);
 
   const roomCell = (c) => {
-    // Phòng đã xóa khỏi danh sách phòng (lớp năm cũ): dùng mã/tên BE trả kèm lớp
+    // Không có trong danh sách phòng: dùng mã/tên BE trả kèm lớp. Chỉ ghi "đã xóa" khi danh sách có phòng của
+    // cơ sở đó (người xem quản lý cơ sở); cơ sở ngoài phạm vi thì danh sách không có phòng nào, không phải đã xóa
+    const campusRoomsKnown = md.locations.some((x) => String(x.campusId) === String(c.campusId));
     const l =
-      (c.locationId && md.locationById(c.locationId)) || (c.roomCode ? { room: c.roomCode, name: `${c.roomName || ''} (đã xóa)` } : null);
+      (c.locationId && md.locationById(c.locationId)) ||
+      (c.roomCode ? { room: c.roomCode, name: `${c.roomName || ''}${campusRoomsKnown ? ' (đã xóa)' : ''}` } : null);
     if (!l) return <span className="muted text-sm">Chưa có phòng</span>;
     return (
       <span className="text-sm">

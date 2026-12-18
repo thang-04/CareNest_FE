@@ -224,7 +224,10 @@ export default function EduConfigPage() {
                             <button
                               type="button"
                               className="icon-btn icon-btn--danger"
-                              aria-label={`Xóa lĩnh vực ${d}`}
+                              aria-label={extra ? `Xóa lĩnh vực ${d}` : `Không xóa được lĩnh vực ${d}`}
+                              // 5 lĩnh vực theo Chương trình GDMN: khóa nút và nói lý do ngay, không để bấm rồi mới báo
+                              disabled={!extra}
+                              title={extra ? undefined : 'Lĩnh vực theo Chương trình Giáo dục mầm non, không xóa được'}
                               onClick={() =>
                                 extra
                                   ? setConfirmDelete({

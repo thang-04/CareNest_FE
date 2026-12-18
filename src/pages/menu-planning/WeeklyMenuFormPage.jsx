@@ -20,7 +20,7 @@ import { mealsTotals } from '@/utils/menu-planning/menuCalculations';
 import { validateWeeklyMenu, hasErrors } from '@/utils/menu-planning/menuPlanningValidation';
 import { weeklyCrumbs } from '@/utils/menu-planning/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
-import { AGE_GROUPS } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS } from '@/models/School';
 import { activeAgeGroups } from '@/utils/menu-planning/nutritionSetup';
 import { RECORD_STATUS, WEEKDAY_LABELS, WEEKLY_STATUS, addDays, mondayOf, weekDates } from '@/models/menu-planning/menuPlanningConstants';
 import '@/styles/modules/menu-planning.css';

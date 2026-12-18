@@ -252,6 +252,12 @@ export default function RoleDefaultsPage() {
                 ))}
               </ul>
             </details>
+            {/* EDU-110 (6): cột HT tick được 8 ô soạn/duyệt; ghi rõ nghĩa để không hiểu nhầm là HT tự thêm quyền quản trị */}
+            <p className="perm-scope-note muted text-sm">
+              Kế hoạch giáo dục: ô Soạn, Duyệt ở cột Hiệu trưởng chỉ chọn Hiệu trưởng có tham gia quy trình của loại hồ sơ đó hay không,
+              không thêm quyền nào khác. Tick Duyệt: Hiệu trưởng là cấp duyệt cuối, sau các cấp dưới. Tick Soạn: Hiệu trưởng tự soạn và ban
+              hành, không cần người duyệt.
+            </p>
             <p className="perm-notice" role="status" aria-live="polite">
               {notice}
             </p>

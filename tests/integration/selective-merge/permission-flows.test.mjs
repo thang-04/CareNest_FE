@@ -73,23 +73,27 @@ test('toggleFlow chỉ đổi mã chỉnh được và giữ quan hệ cần-có
   assert.ok(onlyManage.codes.includes('NUTRITION_MANAGE'), 'mã ngoài luồng giữ nguyên');
 });
 
-test('accountDutyTags: tag dinh dưỡng chỉ cho Phó hiệu trưởng có NUTRITION_MANAGE từ BE', () => {
-  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['NUTRITION_MANAGE'] }), [
+// Nhãn ở tài khoản PHT theo cùng quy tắc đủ bộ của màn Phân công PHT (vpPresetsOf); có lẻ vài mã chưa là được giao
+const VP_MEALS = ['MENU_MANAGE', 'NUTRITION_MANAGE', 'MEAL_COUNT_CONFIRM', 'STOCK_MANAGE', 'FOOD_SAFETY_APPROVE'];
+const VP_CHILDREN = ['CHILD_ENROLL', 'CHILD_PROFILE_EDIT', 'CHILD_PLACEMENT', 'PARENT_ACCOUNT_MANAGE'];
+
+test('accountDutyTags: tag dinh dưỡng chỉ khi PHT được giao đủ 5 việc bán trú và đã thu hồi chuyên môn', () => {
+  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: VP_MEALS }), [
     { key: 'nutrition', label: 'Phụ trách dinh dưỡng', short: 'Dinh dưỡng' },
   ]);
-  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['MENU_MANAGE'] }), []);
-  assert.deepEqual(accountDutyTags({ role: 'PRINCIPAL', bePermissions: ['NUTRITION_MANAGE'] }), []);
+  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['NUTRITION_MANAGE'] }), []);
+  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: [...VP_MEALS, 'EDU_ACADEMIC_DUTY'] }), []);
+  assert.deepEqual(accountDutyTags({ role: 'PRINCIPAL', bePermissions: VP_MEALS }), []);
   assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL' }), [], 'mock không có bePermissions');
   assert.deepEqual(accountDutyTags(null), []);
 });
 
-test('accountDutyTags: PHT còn EDU_ACADEMIC_DUTY mang nhãn chuyên môn; PHT dinh dưỡng bị thu hồi thì không (EDU-108)', () => {
+test('accountDutyTags: EDU_ACADEMIC_DUTY mặc định (EDU-108) chưa là được giao chuyên môn; đủ bộ mới mang nhãn', () => {
+  assert.deepEqual(accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['EDU_ACADEMIC_DUTY', 'STOCK_MANAGE'] }), []);
   assert.deepEqual(
-    accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['EDU_ACADEMIC_DUTY', 'STOCK_MANAGE'] }).map((t) => t.key),
-    ['academic'],
-  );
-  assert.deepEqual(
-    accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: ['NUTRITION_MANAGE', 'MENU_MANAGE'] }).map((t) => t.short),
-    ['Dinh dưỡng'],
+    accountDutyTags({ role: 'VICE_PRINCIPAL', bePermissions: [...VP_CHILDREN, 'EDU_ACADEMIC_DUTY', 'EDU_PLAN_CONFIG'] }).map(
+      (t) => t.short,
+    ),
+    ['Chuyên môn'],
   );
 });

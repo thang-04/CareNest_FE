@@ -16,6 +16,7 @@ import {
 } from '@/components';
 import { KbCampusFilter, KbDateFilter } from '@/components/kitchen/KitchenFilters';
 import { DayBandRow } from '@/components/kitchen/DayBandRow';
+import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { FoodSampleFormPrint } from '@/components/kitchen/FoodSampleFormPrint';
 import { SampleDisposalBadge, SampleStatusBadge } from '@/components/kitchen/SampleRecordBadges';
 import { useToast } from '@/contexts/ToastContext';
@@ -131,6 +132,8 @@ export default function FoodSampleQueuePage() {
   const printable = useMemo(() => printableSamples(samples.data), [samples.data]);
   const mealCountOf = useMemo(() => sameMealCount(samples.data), [samples.data]);
 
+  // Duyệt xong bếp không sửa được bản ghi, duyệt hủy có hiệu lực ngay ⇒ hỏi lại trước khi duyệt
+  const [asking, setAsking] = useState(null);
   const approve = async (sample, kind) => {
     setBusyId(sample.id);
     try {
@@ -203,7 +206,7 @@ export default function FoodSampleQueuePage() {
                         sample={sample}
                         sameMeal={mealCountOf(sample)}
                         busy={busyId === sample.id}
-                        onApprove={approve}
+                        onApprove={(sample, kind) => setAsking({ sample, kind })}
                       />
                     ))}
                 </tbody>
@@ -252,6 +255,21 @@ export default function FoodSampleQueuePage() {
         </div>
       </div>
       {body}
+      <ConfirmationModal
+        open={!!asking}
+        title={asking?.kind === 'sample' ? 'Duyệt lưu mẫu' : 'Duyệt hủy mẫu'}
+        message={
+          asking?.kind === 'sample'
+            ? `Duyệt lưu mẫu ${MEAL_SESSION_LABELS[asking.sample.session] || asking?.sample.session || ''} ngày ${formatDate(asking.sample.date)}? Duyệt xong bếp không sửa được bản ghi này.`
+            : `Duyệt hủy mẫu ${MEAL_SESSION_LABELS[asking?.sample.session] || asking?.sample.session || ''} ngày ${formatDate(asking?.sample.date)}? Mẫu được ghi nhận đã hủy, không hoàn tác được.`
+        }
+        confirmLabel={asking?.kind === 'sample' ? 'Duyệt lưu mẫu' : 'Duyệt hủy mẫu'}
+        onConfirm={async () => {
+          await approve(asking.sample, asking.kind);
+          setAsking(null);
+        }}
+        onClose={() => setAsking(null)}
+      />
       <Modal
         open={printing}
         onClose={() => setPrinting(false)}

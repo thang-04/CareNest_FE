@@ -10,7 +10,7 @@ import { KbCampusFilter, KbDateFilter, KbSessionFilter, fmtQty } from '@/compone
 import { AllergyMenuChanges } from '@/components/kitchen/AllergyMenuChanges';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, ageGroupById } from '@/models/School';
 import { MEAL_SESSION_LABELS, MENU_TYPE, MENU_TYPE_LABELS } from '@/models/kitchen/kitchenConstants';
 import '@/styles/modules/kitchen.css';
 

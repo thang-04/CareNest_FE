@@ -24,7 +24,7 @@ export function ToastProvider({ children }) {
     [remove],
   );
 
-  // message: chuỗi hoặc object lỗi (lấy mã từ err.status để ghi "Thất bại · Mã 403")
+  // message: chuỗi hoặc object lỗi (lấy err.status để ghi lý do, vd "Thất bại · Không có quyền")
   const show = useCallback(
     (type, message, title) => {
       const id = `${Date.now()}${Math.random()}`;

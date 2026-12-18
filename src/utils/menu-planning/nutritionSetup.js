@@ -1,4 +1,4 @@
-import { AGE_GROUPS, ageGroupById } from '@/models/School';
+import { ALL_AGE_GROUPS as AGE_GROUPS, INFANT_AGE_GROUPS, ageGroupById } from '@/models/School';
 import { ageBlockOf, ageRangeLabel } from '@/models/ageGroupDisplay';
 import {
   MEAL_SESSION_LABELS,
@@ -114,7 +114,12 @@ export const setupGroupInfo = (setup, ageGroupId = setup?.ageGroupId) => {
 
 /** Nhóm tuổi đang bật ở Thiết lập; chưa có thiết lập thì là cả 4 nhóm. */
 export const activeAgeGroups = (nutritionSetups = []) =>
-  AGE_GROUPS.filter((g) => nutritionSetups.find((s) => s.ageGroupId === g.id)?.enabled !== false);
+  AGE_GROUPS.filter((g) => {
+    const enabled = nutritionSetups.find((s) => s.ageGroupId === g.id)?.enabled;
+    // Nhóm dưới 24 tháng chỉ hiện khi Thiết lập bật rõ; 4 nhóm gốc hiện trừ khi bị tắt
+    return INFANT_IDS.has(g.id) ? enabled === true : enabled !== false;
+  });
+const INFANT_IDS = new Set(INFANT_AGE_GROUPS.map((g) => g.id));
 
 /** Bữa của nhóm tuổi theo Thiết lập [{ code, name }]; chưa có thiết lập thì là bữa gốc. */
 export const mealsOf = (setups, ageGroupId) => {

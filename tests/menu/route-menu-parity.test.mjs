@@ -39,16 +39,22 @@ const readRoutes = () => {
   marks.forEach((at, i) => {
     const chunk = body.slice(at, marks[i + 1] ?? body.length);
     if (chunk.startsWith('</Route>')) return void stack.pop();
-    const container = chunk.match(/^<Route(?:\s+path="([^"]*)")?(?:\s+element=\{<\w+\s*\/>\})?\s*>/);
+    // Khung có thể bọc guard (vd edu(EDU_VIEW, <EducationPlanLayout />)): trang con vẫn tự khai báo quyền riêng
+    const container = chunk.match(/^<Route(?:\s+path="([^"]*)")?(?:\s+element=\{(?:\w+\([^<]*)?<\w+\s*\/>\)?\})?\s*>/);
     if (container) return void stack.push(container[1] || '');
     const leaf = chunk.match(/^<Route\s+(?:path="([^"]+)"|index)/);
     if (!leaf) return;
     const path = `/${[...stack, leaf[1] || ''].filter(Boolean).join('/')}`;
-    const guard = chunk.match(/\b(only|edu|permit)\(\s*(\[[^\]]*\]|[A-Z_]+)/);
+    const guard = chunk.match(/\b(only|edu|permit|classPermit)\(\s*(\[[^\]]*\]|[A-Z_]+)/);
     let rule = { kind: 'open' };
     if (guard?.[1] === 'permit') {
       const codes = [...guard[2].matchAll(/PERMISSIONS\.([A-Z_]+)/g)].map(([, code]) => code);
       rule = { kind: 'roles', roles: codes.flatMap((code) => DEMO_DEFAULT_ROLES[code] || []) };
+    } else if (guard?.[1] === 'classPermit') {
+      // Màn theo lớp: mã quyền như permit nhưng chỉ GV, tổ trưởng
+      const codes = [...guard[2].matchAll(/PERMISSIONS\.([A-Z_]+)/g)].map(([, code]) => code);
+      const roles = new Set(codes.flatMap((code) => DEMO_DEFAULT_ROLES[code] || []));
+      rule = { kind: 'roles', roles: ROLE_GROUPS.CLASS_STAFF.filter((role) => roles.has(role)) };
     } else if (guard) rule = { kind: 'roles', roles: rolesOf(guard[2]) };
     else if (/\ballow=\{/.test(chunk)) rule = { kind: 'custom' };
     routes.set(path, rule);
@@ -69,6 +75,9 @@ test('đọc được cây route: các trang chính có quyền đúng như khai
   assert.deepEqual(ROUTES.get('/school/teachers'), { kind: 'custom' });
   assert.deepEqual(ROUTES.get('/notifications'), { kind: 'open' });
   assert.ok(ROUTES.get('/attendance').roles.includes(TEACHER));
+  // HT, PHT xem điểm danh, đánh giá qua màn tổng hợp: không mở màn làm việc theo lớp bằng URL
+  assert.ok(!ROUTES.get('/attendance').roles.includes(PRINCIPAL));
+  assert.ok(!ROUTES.get('/assessment/daily').roles.includes(VICE_PRINCIPAL));
   assert.ok(ROUTES.size > 150, `chỉ đọc được ${ROUTES.size} route`);
 });
 

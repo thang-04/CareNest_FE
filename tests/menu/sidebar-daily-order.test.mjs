@@ -63,7 +63,11 @@ test('PHT: khu Bán trú đứng trước Chuyên môn khi phụ trách bán tr�
   const BOARDING_FIRST = ['Bán trú', 'Chuyên môn'];
   const ACADEMIC_FIRST = ['Chuyên môn', 'Bán trú'];
   // Đăng nhập BE: mảng phụ trách suy từ mã quyền
-  assert.deepEqual(order({ bePermissions: ['NUTRITION_MANAGE', 'ATTENDANCE_VIEW'] }), BOARDING_FIRST);
+  // PHT dinh dưỡng = được giao đủ 5 việc bán trú, đã thu hồi chuyên môn (cùng quy tắc màn Phân công PHT)
+  const meals = ['MENU_MANAGE', 'NUTRITION_MANAGE', 'MEAL_COUNT_CONFIRM', 'STOCK_MANAGE', 'FOOD_SAFETY_APPROVE'];
+  assert.deepEqual(order({ bePermissions: [...meals, 'ATTENDANCE_VIEW'] }), BOARDING_FIRST);
+  // Có lẻ NUTRITION_MANAGE chưa phải được giao dinh dưỡng
+  assert.deepEqual(order({ bePermissions: ['NUTRITION_MANAGE', 'ATTENDANCE_VIEW'] }), ACADEMIC_FIRST);
   assert.deepEqual(order({ bePermissions: ['EDU_ACADEMIC_DUTY', 'ATTENDANCE_VIEW'] }), ACADEMIC_FIRST);
   assert.deepEqual(order({ bePermissions: ['NUTRITION_MANAGE', 'EDU_ACADEMIC_DUTY', 'ATTENDANCE_VIEW'] }), ACADEMIC_FIRST);
   assert.deepEqual(order({ bePermissions: ['ATTENDANCE_VIEW'] }), ACADEMIC_FIRST);
