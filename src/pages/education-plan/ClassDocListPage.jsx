@@ -45,16 +45,20 @@ const KINDS = {
 function VersionLine({ kind, doc }) {
   const semester = kind === 'semester';
   const release = doc.release ?? (doc.status === 'APPROVED' ? doc.releases?.at(-1) : null);
-  const sourceVersion = semester ? doc.yearPlanVersion : (release ?? doc).semesterVersion;
+  const version = doc.release?.version ?? doc.versionNo;
+  if (!semester) {
+    const sourceVersion = release?.semesterVersion ?? doc.semesterVersion;
+    return (
+      <div className="text-xs text-primary">
+        <div>{sourceVersion ? `Kế hoạch chủ đề phiên bản ${sourceVersion}` : 'Chưa xác định được kế hoạch chủ đề'}</div>
+        <div>Kế hoạch ngày phiên bản {version}</div>
+      </div>
+    );
+  }
   return (
     <div className="text-xs text-primary">
-      <span className="nowrap">
-        {semester ? 'Kế hoạch tổ' : 'Kế hoạch chủ đề'} phiên bản {sourceVersion ?? '—'}
-      </span>{' '}
-      ·{' '}
-      <span className="nowrap">
-        {semester ? 'Chủ đề' : 'Kế hoạch ngày'} phiên bản {doc.release?.version ?? doc.versionNo}
-      </span>
+      <span className="nowrap">Kế hoạch tổ phiên bản {doc.yearPlanVersion ?? '—'}</span> ·{' '}
+      <span className="nowrap">Chủ đề phiên bản {version}</span>
     </div>
   );
 }
