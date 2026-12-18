@@ -14,9 +14,7 @@ export function classPlanTarget(doc, review = false) {
 export function progressText(doc) {
   const parts = [];
   if (Array.isArray(doc.missing) && doc.missing.length) parts.push('Thiếu ' + doc.missing.length + ' mục');
-  if (Number.isInteger(doc.unplacedCount)) {
-    parts.push(doc.unplacedCount ? doc.unplacedCount + ' MT chưa được xếp' : 'Đã xếp đủ MT chủ đề');
-  }
+  if (doc.unplacedCount === 0) parts.push('Đã xếp đủ MT chủ đề');
   return parts.join(' · ');
 }
 

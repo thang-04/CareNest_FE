@@ -47,7 +47,12 @@ test('mở đúng lớp, kỳ, chủ đề và phiên bản khi duyệt', () => 
 test('không nhắc soạn khung chưa ban hành hoặc bản chỉ xem', () => {
   const doc = { kind: 'semester', status: 'DRAFT', deadlineState: 'NEAR' };
   assert.deepEqual(eduAlertRows([{ ...doc, unreleased: true }, { ...doc, releasedView: true }]), []);
-  assert.equal(progressText({ unplacedCount: 1, missing: [{}] }), 'Thiếu 1 mục · 1 MT chưa được xếp');
+});
+
+test('trang chủ ẩn cảnh báo MT chưa xếp, giữ mục thiếu khác và trạng thái hoàn tất', () => {
+  assert.equal(progressText({ unplacedCount: 1, missing: [{}] }), 'Thiếu 1 mục');
+  assert.equal(progressText({ unplacedCount: 5 }), '');
+  assert.equal(progressText({ unplacedCount: 0 }), 'Đã xếp đủ MT chủ đề');
   assert.equal(progressText({}), '');
 });
 
