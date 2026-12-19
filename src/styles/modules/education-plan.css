@@ -3339,55 +3339,222 @@ html:has(.ga-page) {
   }
 }
 
-.ga-day-ai__scope {
+.ga-day-ai__body {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ga-day-ai__context,
+.ga-day-ai__fill,
+.ga-day-ai__change,
+.ga-day-ai__option,
+.ga-day-ai__result > summary,
+.ga-day-ai__settings > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ga-day-ai__context {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+.ga-day-ai__context strong {
+  color: var(--color-text);
+}
+.ga-day-ai__context svg,
+.ga-day-ai__icon {
+  color: var(--color-primary-hover);
+  flex: none;
+}
+.ga-day-ai__scope,
+.ga-day-ai__level {
   min-width: 0;
-  padding: 0;
   margin: 0;
+  padding: 0;
   border: 0;
 }
-.ga-day-ai__scope legend {
+.ga-day-ai__scope,
+.ga-day-ai__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.ga-day-ai legend {
+  width: 100%;
+  padding: 0;
   font-weight: var(--fw-semibold);
   margin-bottom: var(--space-2);
 }
+.ga-day-ai legend span {
+  float: right;
+  color: var(--color-primary-hover);
+  font-size: var(--fs-sm);
+}
 .ga-day-ai__option,
-.ga-day-ai__result {
-  display: flex;
-  gap: var(--space-2);
+.ga-day-ai__result,
+.ga-day-ai__settings {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  overflow-wrap: anywhere;
+  background: var(--color-surface);
 }
-.ga-day-ai__result {
-  flex-direction: column;
+.ga-day-ai__option,
+.ga-day-ai__change,
+.ga-day-ai__fill {
+  align-items: flex-start;
+  cursor: pointer;
 }
 .ga-day-ai__option {
-  cursor: pointer;
-  align-items: flex-start;
-  min-height: var(--input-height);
+  padding: var(--space-3);
+  min-width: 0;
+}
+.ga-day-ai__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+.ga-day-ai__copy,
+.ga-day-ai__fill > span,
+.ga-day-ai__change > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-1);
+}
+.ga-day-ai__copy .text-sm {
+  color: var(--color-text-secondary);
+}
+.ga-day-ai .chip {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  margin-top: var(--space-1);
+}
+.ga-day-ai input[type="checkbox"] {
+  flex: none;
+  margin-top: var(--space-1);
+  accent-color: var(--color-primary);
 }
 .ga-day-ai__option:has(:checked) {
+  border-color: var(--color-primary);
   background: var(--color-primary-soft);
 }
-.ga-day-ai__scope .ga-day-ai__option:has(input:disabled) {
+.ga-day-ai__option:has(:checked) .ga-day-ai__icon {
+  background: var(--color-surface);
+}
+.ga-day-ai__option:has(:disabled) {
   background: var(--neutral-100);
   border-color: var(--neutral-300);
   color: var(--neutral-600);
   cursor: not-allowed;
 }
-.ga-day-ai__scope .ga-day-ai__option:has(input:disabled) .muted {
+.ga-day-ai__option:has(:disabled) :is(.text-sm, .ga-day-ai__icon) {
   color: inherit;
+  background: transparent;
 }
-.ga-day-ai__option > span {
+.ga-day-ai__level > div {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--space-1);
   gap: var(--space-1);
+  background: var(--neutral-100);
+  border-radius: var(--radius-lg);
+}
+.ga-day-ai__level label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.ga-day-ai__level input {
+  margin: 0;
+  accent-color: var(--color-primary-hover);
+}
+.ga-day-ai__level label:has(:checked) {
+  color: var(--color-primary-active);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  font-weight: var(--fw-semibold);
+}
+.ga-day-ai label:has(input:focus-visible),
+.ga-day-ai summary:focus-visible {
+  outline: 2px solid var(--color-primary-hover);
+  outline-offset: 2px;
+}
+.ga-day-ai__settings > summary,
+.ga-day-ai__result > summary {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  list-style: none;
+  font-weight: var(--fw-semibold);
+}
+.ga-day-ai summary::-webkit-details-marker {
+  display: none;
+}
+.ga-day-ai summary > svg:last-child {
+  flex: none;
+  margin-left: auto;
+}
+.ga-day-ai details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.ga-day-ai__settings > :not(summary) {
+  padding: var(--space-3);
+}
+.ga-day-ai__fields > * {
   min-width: 0;
+}
+.ga-day-ai__result {
+  padding: 0 var(--space-3);
+}
+.ga-day-ai__result > summary {
+  min-height: 64px;
+  padding-inline: 0 7.5rem;
+}
+.ga-day-ai__result summary > span:nth-child(2) {
+  display: grid;
+}
+.ga-day-ai__result summary .text-sm {
+  color: var(--color-primary-hover);
+  white-space: nowrap;
+}
+.ga-day-ai__group {
+  position: relative;
+}
+.ga-day-ai__group .ga-day-ai__retry {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  min-height: 44px;
+}
+.ga-day-ai__result > .chip {
+  margin: 0 0 var(--space-2);
+}
+.ga-day-ai__change {
+  padding: var(--space-3) var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+.ga-day-ai__change:has(:checked) strong {
+  color: var(--color-primary-hover);
+}
+.ga-day-ai__change:not(:has(:checked)) {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
 }
 .ga-day-ai__text {
   white-space: pre-wrap;
+  line-height: 1.65;
 }
 .ga-day-ai__progress {
   display: block;
@@ -3397,4 +3564,27 @@ html:has(.ga-page) {
 }
 .ga-day-ai .modal__footer {
   flex-wrap: wrap;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+@media (max-width: 680px) {
+  .ga-day-ai__scope,
+  .ga-day-ai__fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .ga-day-ai__level label {
+    gap: var(--space-1);
+    font-size: var(--fs-sm);
+  }
+  .ga-day-ai .modal__footer {
+    gap: var(--space-2);
+  }
+  .ga-day-ai__result .ga-day-ai__icon {
+    display: none;
+  }
+  .ga-day-ai__result > summary {
+    gap: var(--space-1);
+    padding-right: 6.5rem;
+  }
 }
