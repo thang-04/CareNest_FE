@@ -354,7 +354,7 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
   assert.ok(!multi.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
 });
 
-test('EDU-112: gửi thiếu mở đúng tuần và chỉ chuyển đến mục lỗi một lần trong đúng hồ sơ', async () => {
+test('EDU-112: gửi thiếu giữ nguyên tuần, chỉ chọn liên kết lỗi mới mở hoạt động', async () => {
   const app = await compileComponent('../../src/pages/education-plan/DayPlansPage.jsx', hookStubs + `
     import { yearWeeks, firstMissingActivity } from '@/models/education-plan/classPlan';
     const EDU_ERROR_CODE = { DAY_PLAN_SECTION_EMPTY: 7390 };
@@ -372,20 +372,26 @@ test('EDU-112: gửi thiếu mở đúng tuần và chỉ chuyển đến mục 
     return app.render(node.type, app.componentState(), node.props).props;
   };
   const error = { errorCode: 7390, details: { details: [{ date: '2027-01-06', section: 'goc' }] } };
-  assert.equal(page().props.reportIssue(error, app.plan, 't'), true);
+  assert.equal(page().props.reportIssue(error, app.plan, 't', { openActivity: true }), true);
   assert.equal(app.state.params.get('plan'), 'p');
   assert.equal(detail().weekStart, '2027-01-04');
   assert.deepEqual(detail().focusTarget, { weekStart: '2027-01-04', index: 2, section: 'goc' });
   detail().onFocused();
   assert.equal(detail().focusTarget, null);
   assert.equal(detail().submissionIssue, error);
-  // Tuần đang sửa chưa lưu: chỉ báo vị trí. Chọn lỗi sau khi qua guard mới chuyển tuần.
+  // Gửi ở trang chi tiết luôn giữ nguyên tuần và tab, cả khi không có thay đổi chưa lưu.
+  app.state.params.set('tab', 'week');
+  assert.equal(detail().onSubmissionIssue(error), false);
+  assert.equal(detail().focusTarget, null);
+  assert.equal(app.state.params.get('tab'), 'week');
   const earlier = { errorCode: 7390, details: { details: [{ date: '2026-12-28', section: 'hoc' }] } };
-  assert.equal(detail().onSubmissionIssue(earlier, true), false);
+  assert.equal(detail().onSubmissionIssue(earlier), false);
   assert.equal(detail().weekStart, '2027-01-04');
   assert.equal(detail().focusTarget, null);
   assert.equal(detail().submissionIssue, earlier);
-  assert.equal(detail().onSubmissionIssue(earlier), true);
+  assert.equal(app.state.params.get('tab'), 'week');
+  assert.equal(detail().onSubmissionIssue(earlier, { openActivity: true }), true);
+  assert.equal(app.state.params.has('tab'), false);
   assert.equal(detail().weekStart, '2026-12-28');
   assert.deepEqual(detail().focusTarget, { weekStart: '2026-12-28', index: 0, section: 'hoc' });
   assert.equal(detail().onSubmissionIssue({ errorCode: 409 }), false);

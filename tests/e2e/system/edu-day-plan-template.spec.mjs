@@ -150,7 +150,7 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   expect((await saved).status()).toBe(200);
 });
 
-test('ST-005-03 gửi thiếu hoạt động ⇒ báo vị trí và mở đúng mục trống đầu tiên', async ({ page }) => {
+test('ST-005-03 gửi thiếu hoạt động ⇒ tập trung vào thông báo, bấm liên kết mới mở mục thiếu', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
   const docs = (await classDocsOf(U.tl, DOCS)).data;
   const dossier = docs.themeDossiers.find((d) => String(d.classId) === String(cls.id) && String(d.themeId) === String(week.themeId));
@@ -214,12 +214,19 @@ test('ST-005-03 gửi thiếu hoạt động ⇒ báo vị trí và mở đúng 
   await expect(page.locator('.ga-missing-count, .ga-day-section--empty')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible();
+  const weekTab = page.getByRole('tab', { name: 'Kế hoạch tuần' });
+  await weekTab.click();
   const submits = [];
   page.on('request', (r) => {
     if (r.url().includes(DOCS + '/dossier/') && r.url().endsWith('/actions')) submits.push(r.url());
   });
   await clickAction(page, 'Gửi duyệt');
   await expect(issue).toContainText(day + '/' + month);
+  await expect(issue).toBeFocused();
+  await expect(issue).toBeInViewport();
+  await expect(weekTab).toHaveAttribute('aria-selected', 'true');
+  await issue.getByRole('button').click();
+  await expect(page.getByRole('tab', { selected: true })).toContainText(day + '/' + month);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(section.locator('th[scope=colgroup]')).toBeFocused();
   expect(submits).toEqual([]);

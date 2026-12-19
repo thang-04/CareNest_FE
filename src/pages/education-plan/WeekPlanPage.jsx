@@ -436,9 +436,14 @@ export function WeekPlanInner({
       version: savedDoc?.dossierVersion ?? dossier.version,
       onError: (err) => {
         if (action === 'submit' || action === 'principal_publish') {
-          const focused = onSubmissionIssue?.(err);
           const code = Number(err.errorCode);
-          if (code === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY) return focused && progress?.total > 0;
+          if (code === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY) {
+            // Máy chủ có thể phát hiện mục thiếu sau bước kiểm tra tại trang.
+            const serverMissing = err.details?.details?.find?.((item) => firstMissingActivity(themeWeeks, [item]));
+            onSubmissionIssue?.({ errorCode: code, serverMissing, version: savedDoc?.dossierVersion ?? dossier.version });
+            return !!(progress?.first || serverMissing);
+          }
+          onSubmissionIssue?.(err);
           if (code === EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING)
             return themeWeeks.some((w) => !dayDocs.some((doc) => doc.weekStart === w.start));
           return Array.isArray(err.details?.details) && err.details.details.some((item) => item?.goalNo != null);
@@ -461,7 +466,8 @@ export function WeekPlanInner({
   const lastReviewStep = dossier?.review?.roles?.at(-1) === dossier?.review?.waitingRole;
   const details = Array.isArray(submissionIssue?.details?.details) ? submissionIssue.details.details : [];
   const goalErr = details.filter((item) => item?.goalNo != null);
-  const firstEmpty = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && progress?.first;
+  const serverMissing = !saver.unsaved && submissionIssue?.version === dossier?.version && submissionIssue?.serverMissing;
+  const firstEmpty = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && (progress?.first || serverMissing);
   const missingLocation = firstEmpty && firstMissingActivity(themeWeeks, [firstEmpty]);
   const missingWeekReason = {
     [EDU_ERROR_CODE.BRANCH_WEEKS_UNNAMED]: { label: 'Thiếu tên chủ đề nhánh', missing: (start) => !branch?.names?.[start]?.trim() },
@@ -698,27 +704,21 @@ export function WeekPlanInner({
       },
     });
   };
-  const reportEmpty = (item, defer = false) => onSubmissionIssue({
-    errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY,
-    details: { details: [item] },
-  }, defer);
   const beforeSend = (action) => beforePlanReview(action, dossierReview.principalPublish, {
     missing: progress?.first,
     unplaced: summary.theme.missing,
     checkYear,
-    report: (kind, value) => {
-      if (kind === 'missing') {
-        const target = firstMissingActivity(themeWeeks, [value]);
-        // Chỉ chuyển tuần qua guard khi người dùng chọn vị trí lỗi, tránh mất bản đang nhập.
-        reportEmpty(value, saver.unsaved && target?.weekStart !== weekStart);
-      } else {
-        onSubmissionIssue({ placement: kind });
-      }
+    report: (kind) => {
+      if (kind === 'missing') onSubmissionIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY });
+      else onSubmissionIssue({ placement: kind });
     },
   });
   const yearIssues = submissionIssue?.placement === 'year' ? checkYear() : [];
   const openMissing = () => {
-    const focus = () => reportEmpty(firstEmpty);
+    const focus = () => onSubmissionIssue({
+      ...submissionIssue,
+      details: { details: [firstEmpty] },
+    }, { openActivity: true });
     if (missingLocation.weekStart === weekStart) focus();
     else guard.leave(focus);
   };

@@ -45,9 +45,9 @@ export default function DayPlansPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [issue, setIssue] = useState(null);
-  const reportIssue = (error, yearPlan, themeId, deferNavigation = false) => {
+  const reportIssue = (error, yearPlan, themeId, { openActivity = false } = {}) => {
     const dossierKey = `${classId}/${yearPlan.id}/${themeId}`;
-    const target = !deferNavigation && Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
+    const target = openActivity && Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
       ? firstMissingActivity(
           yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId),
           error.details?.details,
@@ -113,7 +113,7 @@ function DayPlansWeek({ classId, params, issue, reportIssue, onFocused }) {
       submissionIssue={issue?.dossierKey === dossierKey ? issue.error : null}
       focusTarget={issue?.dossierKey === dossierKey ? issue.target : null}
       onFocused={onFocused}
-      onSubmissionIssue={(error, defer) => reportIssue(error, ctx.yearPlan, week.theme.id, defer)}
+      onSubmissionIssue={(error, options) => reportIssue(error, ctx.yearPlan, week.theme.id, options)}
     />
   );
 }
@@ -217,7 +217,7 @@ function DayPlansList({ classId, reportIssue }) {
           const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
             version: dossier.version,
             onError: (err) => {
-              if (Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && reportIssue(err, yearPlan, t.id)) return true;
+              if (Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && reportIssue(err, yearPlan, t.id, { openActivity: true })) return true;
               setSendErr((m) => ({ ...m, [t.id]: (err.details?.details || []).filter(Boolean) }));
             },
           });
