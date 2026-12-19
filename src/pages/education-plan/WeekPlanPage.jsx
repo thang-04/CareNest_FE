@@ -173,6 +173,7 @@ export function WeekPlanInner({
   // Nội dung sửa khi Nháp / Bị trả lại trên phiên bản hiện hành
   const coverageTab = dayPage && dayParams?.get('tab') === 'coverage';
   const canEditContent =
+    !overdueView &&
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
@@ -286,8 +287,10 @@ export function WeekPlanInner({
     // Bản soạn theo bố cục cũ hiện đúng ở mẫu mới, không mất chữ (FR-007, FR-013)
     const normalized = normalizeWeek(doc);
     normalized.days = (normalized.days || []).map(normalizeDay);
-    // FR-011, FR-025: ô a) còn trống được điền câu MT một lần (người soạn)
-    if (days && (saved?.permissions?.canEdit ?? canComposeClassDocs)) {
+    // FR-011, FR-025: bản xem phải khớp dữ liệu gửi duyệt. MT tự điền khi soạn là thay đổi cần lưu.
+    saver.markClean(normalized);
+    if (days && contentEditable && editMode) {
+      normalized.days = structuredClone(normalized.days);
       const themeDoc = themeDocOf();
       const gs = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks).flatMap(
         (b) => b.goals,
@@ -299,11 +302,13 @@ export function WeekPlanInner({
       );
       normalized.days.forEach((d, i) => {
         const fw = dayDraftFromWeek(normalized, i, gs, cs);
-        if (prefillDayAims(d, fw) && !d.basis) markDayBasis(d, fw);
+        if (prefillDayAims(d, fw)) {
+          if (!d.basis) markDayBasis(d, fw);
+          setDirty(true);
+        }
       });
     }
     setDraft(normalized);
-    saver.markClean(normalized);
     // dirty: lưu xong phải nạp lại bản đã lưu để mang số phiên bản mới, nếu không lần lưu kế tiếp bị từ chối (409)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -316,6 +321,8 @@ export function WeekPlanInner({
     week?.start,
     classId,
     dirty,
+    editMode,
+    contentEditable,
   ]);
 
   if (ctx.loading) return <LoadingState />;
@@ -425,7 +432,14 @@ export function WeekPlanInner({
     const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
       version: savedDoc?.dossierVersion ?? dossier.version,
       onError: (err) => {
-        if (action === 'submit' || action === 'principal_publish') return onSubmissionIssue?.(err);
+        if (action === 'submit' || action === 'principal_publish') {
+          const focused = onSubmissionIssue?.(err);
+          const code = Number(err.errorCode);
+          if (code === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY) return focused && progress?.total > 0;
+          if (code === EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING)
+            return themeWeeks.some((w) => !dayDocs.some((doc) => doc.weekStart === w.start));
+          return Array.isArray(err.details?.details) && err.details.details.some((item) => item?.goalNo != null);
+        }
       },
     });
     if (out) onSubmissionIssue?.(null);
@@ -768,7 +782,7 @@ export function WeekPlanInner({
                 </>
               )}
               {contentEditable && !editMode && (
-                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+                <Button variant="outline-primary" size="sm" icon={Pencil} data-close-toolbar onClick={() => setEditMode(true)}>
                   {saved ? 'Chỉnh sửa' : 'Soạn'}
                 </Button>
               )}

@@ -104,6 +104,12 @@ export function ResponsiveToolbar({ children, className = '', 'aria-label': labe
       )}
       <div
         ref={content}
+        onClick={(event) => {
+          if (open && event.target.closest('[data-close-toolbar]')) {
+            setOpen(false);
+            trigger.current?.focus();
+          }
+        }}
         id={id}
         className="responsive-toolbar__content"
         data-open={open || undefined}

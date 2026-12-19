@@ -87,6 +87,15 @@ test('FR-007a: mục chỉ có tên dòng gợi ý không tính có nội dung; 
   assert.equal(cp.sectionHasContent({ aims: '', prep: '', rows: [{ ...cp.emptyRow(), note: 'x' }] }), true);
 });
 
+test('EDU-112: tuần chưa lưu giữ nguyên số mục thiếu khi chuyển tuần hoặc mở bảng phủ', () => {
+  const weeks = [{ start: '2026-12-28', offDays: ['', '', '', '', 'Tết'] }, { start: '2027-01-04' }];
+  for (const draft of [null, ...weeks.map(({ start }) => cp.emptyWeekPlan({ weekStart: start }))]) {
+    const progress = cp.daySectionProgress(weeks, [], draft);
+    assert.deepEqual(progress.byWeek, { '2026-12-28': 16, '2027-01-04': 20 });
+    assert.equal(progress.total, 36);
+  }
+});
+
 test('EDU-112: 48 mục thiếu trong ba tuần cập nhật ngay khi nhập, xóa và đổi tuần', () => {
   const weeks = ['2026-12-28', '2027-01-04', '2027-01-11'].map((start, i) => ({
     start, end: cp.addDays(start, 4), offDays: i ? [] : [null, null, null, null, 'Tết'],

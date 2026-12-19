@@ -86,7 +86,8 @@ export default function EducationPlanLayout() {
         {overdueView ? (
           <>
             {askedOverdue && deadlineKind && <OverdueClassDeadline kind={deadlineKind} classId={classId} params={params} />}
-            <fieldset disabled className="ga-overdue-fieldset">
+            {/* Trang ngày khóa phần soạn trong WeekPlanInner, giữ các tab xem hồ sơ hoạt động. */}
+            <fieldset disabled={!(dayPlans && (params.get('week') || params.get('theme')))} className="ga-overdue-fieldset">
               <Outlet />
             </fieldset>
           </>

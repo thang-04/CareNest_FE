@@ -204,7 +204,7 @@ test('ST-005-03 gửi thiếu hoạt động ⇒ tóm tắt và mở đúng mụ
   expect(sectionIndex).toBeGreaterThanOrEqual(0);
   const [, month, day] = first.date.split('-');
   await expect(page.getByRole('tab', { selected: true })).toContainText(`${day}/${month}`);
-  await expect(page.getByRole('alert').filter({ hasText: /Còn \d+ mục chưa có nội dung trong \d+ tuần/ })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: `Còn ${body.data.details.length} mục chưa có nội dung trong` })).toBeVisible();
   await expect(page.getByText(/Tiến độ chủ đề:|Bấm vào từng mục để mở đúng tuần/)).toHaveCount(0);
   const section = page.locator('.ga-day-activity-tables table').nth(sectionIndex);
   await expect(section).toContainText('Chưa có nội dung');

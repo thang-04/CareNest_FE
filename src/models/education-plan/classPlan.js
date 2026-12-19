@@ -309,7 +309,8 @@ export function daySectionProgress(weeks, docs, draft) {
   const byDate = {};
   let total = 0;
   for (const week of weeks) {
-    const missing = emptyDaySections([byStart.get(week.start)], [week]);
+    const doc = byStart.get(week.start);
+    const missing = emptyDaySections([doc?.days?.length ? doc : emptyWeekPlan({ weekStart: week.start })], [week]);
     if (!missing.length) continue;
     total += missing.length;
     byWeek[week.start] = missing.length;
