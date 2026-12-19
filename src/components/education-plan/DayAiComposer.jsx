@@ -6,7 +6,7 @@ import { Sparkles } from '@/components/ui/icons';
 import { SelectField, TextAreaField } from '@/components/form/Field';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { DAY_SECTIONS, longDay } from '@/models/education-plan/classPlan';
-import { applyLessonChanges, generateLessons, lessonChanges, lessonInput, mergeLessonResult } from '@/models/education-plan/dayLessonDraft.mjs';
+import { applyLessonChanges, availableLessonKeys, generateLessons, lessonChanges, lessonInput, mergeLessonResult } from '@/models/education-plan/dayLessonDraft.mjs';
 import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
 import { RagRefLine } from './reviewUi';
 
@@ -21,19 +21,22 @@ const levels = [
 export function DayAiComposer(props) {
   const [open, setOpen] = useState(false);
   const { cooling } = useAiRun();
+  const available = availableLessonKeys(props.fromWeek);
+  if (!available.length) return null;
   return (
     <>
       <Button variant="outline-primary" size="sm" icon={Sparkles} disabled={cooling} onClick={() => setOpen(true)}>
         AI soạn giáo án
       </Button>
-      {open && <DayAiDialog {...props} onClose={() => setOpen(false)} />}
+      {open && <DayAiDialog {...props} available={available} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, onClose }) {
+function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, available, onClose }) {
   const day = draft.days[index];
-  const [selected, setSelected] = useState(allKeys);
+  const [checkedKeys, setCheckedKeys] = useState(available);
+  const selected = available.filter((key) => checkedKeys.includes(key));
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
   const [situation, setSituation] = useState('');
@@ -122,13 +125,13 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, on
               <legend>Hoạt động cần soạn</legend>
               {DAY_SECTIONS.map(({ key }) => (
                 <label key={key} className="ga-day-ai__option">
-                  <Checkbox checked={selected.includes(key)} onChange={(e) => {
+                  <Checkbox disabled={!available.includes(key)} checked={selected.includes(key)} onChange={(e) => {
                     const checked = e.target.checked;
-                    setSelected((prev) => allKeys.filter((k) => k === key ? checked : prev.includes(k)));
+                    setCheckedKeys((prev) => available.filter((k) => k === key ? checked : prev.includes(k)));
                   }} />
                   <span>
                     <strong>{label(key)}</strong>
-                    <span className="muted text-sm">{fromWeek[key].main || fromWeek[key].name || 'Chưa có tên hoạt động ở kế hoạch tuần'}</span>
+                    <span className="muted text-sm">{available.includes(key) ? fromWeek[key].main || fromWeek[key].name : 'Chưa có nội dung'}</span>
                   </span>
                 </label>
               ))}

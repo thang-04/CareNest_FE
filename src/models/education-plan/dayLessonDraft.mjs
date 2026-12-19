@@ -29,6 +29,11 @@ export function seedDayFromWeek(day, source) {
   return next;
 }
 
+// Dòng lấy từ tuần đã loại dòng trắng và gồm cả phần chung. Tên môn riêng lẻ không tạo dòng.
+export function availableLessonKeys(fromWeek) {
+  return DAY_SECTIONS.filter(({ key }) => fromWeek[key].rows.length > 0).map(({ key }) => key);
+}
+
 export function lessonInput({ draft, index, goals, cards, context, key, detail, situation, request, fillOnly }) {
   const section = draft.days[index].sections[key];
   const source = dayDraftFromWeek(draft, index, goals, cards)[key];

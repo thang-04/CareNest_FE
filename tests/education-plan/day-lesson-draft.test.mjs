@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayDraftFromWeek, emptyWeekPlan, emptyRow, removePart } from '@/models/education-plan/classPlan';
-import { applyLessonChanges, generateLessons, mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek } from '../../src/models/education-plan/dayLessonDraft.mjs';
+import { applyLessonChanges, availableLessonKeys, generateLessons, mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek } from '../../src/models/education-plan/dayLessonDraft.mjs';
 
 function fixture() {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
@@ -15,6 +15,22 @@ function fixture() {
     contentsOf: (g) => g.contents.join(' ') };
   return { draft, goals, cards, context, index: 0, key: 'hoc', detail: 'short', fillOnly: true };
 }
+
+test('AI ngày chỉ chọn mục có nội dung tuần, kể cả khi chưa gắn mục tiêu', () => {
+  const input = fixture();
+  const { draft, goals, cards } = input;
+  const available = () => availableLessonKeys(dayDraftFromWeek(draft, 0, goals, cards));
+  draft.grid.ngoai_troi.days[0] = 'Quan sát cây xanh';
+  assert.deepEqual(available(), ['hoc', 'ngoai_troi']);
+  const request = lessonInput({ ...input, key: 'ngoai_troi' });
+  assert.deepEqual(request.goals, []);
+  assert.deepEqual(request.topics, ['Quan sát cây xanh']);
+  draft.grid.hoc.days[0].topic = '  ';
+  draft.grid.ngoai_troi.days[0] = '';
+  assert.deepEqual(available(), []);
+  draft.grid.ngoai_troi.extra = 'Chơi tự do';
+  assert.deepEqual(available(), ['ngoai_troi']);
+});
 
 test('AI ngày lấy đúng ngữ cảnh, bỏ ngày nghỉ và giới hạn 10 bước', () => {
   const input = fixture();
