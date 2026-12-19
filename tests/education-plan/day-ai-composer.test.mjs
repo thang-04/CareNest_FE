@@ -32,6 +32,7 @@ after(async () => {
 const { ActivityScope, ActivityPreview, DayAiDialog } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
 const { LessonEditForm } = await server.ssrLoadModule('/src/components/education-plan/DayCellAi.jsx');
 const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
+const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-plan/ThemePlanBody.jsx');
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
 
 test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', async () => {
@@ -82,6 +83,8 @@ test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô �
   assert.match(html, /Hiện tại.*hỏi.*Đề xuất AI/s);
   assert.doesNotMatch(html, /Cô hỏi trẻ/);
   assert.match(editForm({ replacement: 'hỏi' }), /Không đổi.*btn--primary[^>]*disabled/s);
+  const retry = editForm({ previous: 'mời', replacement: 'gọi' });
+  assert.match(retry, /Hiện tại.*hỏi.*Đề xuất AI.*gọi.*Gợi ý lần trước.*mời/s);
   assert.match(html, /Bỏ.*Thử lại.*Áp dụng/s);
   assert.equal(html.match(/btn--primary/g).length, 1);
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
@@ -169,6 +172,14 @@ test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng p
   assert.equal(html.match(/checked=""/g).length, 1);
   assert.match(html, /Viết lại Hoạt động góc/);
   assert.match(html, /Áp dụng cả tuần/);
+});
+
+test('Kế hoạch chủ đề chỉ mở đối chiếu khi có gợi ý chờ duyệt', () => {
+  const html = renderToStaticMarkup(createElement(ThemePlanBody, {
+    yearPlan: { domains: [] }, draft: { activities: [] }, editable: true,
+  }));
+  assert.match(html, /Mục tiêu, nội dung và hoạt động giáo dục/);
+  assert.doesNotMatch(html, /Đối chiếu gợi ý AI|Giữ tất cả gợi ý AI/);
 });
 
 test('Đối chiếu kế hoạch chủ đề liệt kê đúng thêm, sửa, gỡ và cách giữ nháp', () => {

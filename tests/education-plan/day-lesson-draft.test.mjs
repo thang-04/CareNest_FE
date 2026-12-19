@@ -78,6 +78,23 @@ test('EDU-95: giữ giữa tuần áp dụng cả trước và sau, bỏ ngày n
   assert.equal(alreadyApplied(days[0], 'goc', next), false);
 });
 
+test('EDU-95: đổi tên bước trong ngày đang soạn vẫn chuyển đúng dòng tuần và bảo vệ ngày đã sửa riêng', () => {
+  const { draft, result, options } = sharedFixture();
+  const { days } = draft;
+  result.rows[0].title = 'Xếp nhà theo nhóm';
+  days[1].sections.goc.rows[0].title = 'Góc tạo hình riêng';
+  days[1].sections.goc.rows[0].teacher = 'Cô hướng dẫn tô màu';
+  const changes = lessonChanges(days[3], 'goc', result, false);
+  applyLessonSelection(draft, 3, changes, options);
+  for (const i of [0, 3, 4]) {
+    assert.equal(days[i].sections.goc.rows[0].title, result.rows[0].title);
+    assert.equal(days[i].sections.goc.rows[0].child, result.rows[0].child);
+  }
+  assert.equal(days[1].sections.goc.rows[0].title, 'Góc tạo hình riêng');
+  assert.equal(days[1].sections.goc.rows[0].teacher, 'Cô hướng dẫn tô màu');
+  assert.equal(days[1].sections.goc.rows[0].child, '');
+});
+
 test('EDU-95: giữ chữ nhập tay, phần tắt và bước đã đổi tên khi áp dụng cả tuần', () => {
   const { draft, result, options } = sharedFixture();
   const { days } = draft;

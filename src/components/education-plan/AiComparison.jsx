@@ -34,7 +34,7 @@ export function AiComparison({ current = '', next = '', onlyChanges, beforeLabel
       <span className="ga-compare-text">
         {onlyChanges && !parts.some((part) => part.kind !== 'same' && part[key]) ? '—' : parts.map((part, i) => {
           if (!part[key]) return null;
-          if (part.kind === 'same') return onlyChanges && kind !== 'same' ? ' … ' : part[key];
+          if (part.kind === 'same') return onlyChanges && kind !== 'same' && part[key].trim() ? ' … ' : part[key];
           if (key === 'current') return <del className="ga-compare-remove" key={i}>{part.current}</del>;
           return <ins key={i} className={'ga-compare-' + part.kind}>{part.next}</ins>;
         })}
