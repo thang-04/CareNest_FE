@@ -710,7 +710,7 @@ export function DayTab({
   flagOf = () => null,
   offLabel = null,
   showMediaHints = editable,
-  onAddResource,
+  resourceActions,
   emptySections = [],
   focusSection,
   onFocused,
@@ -777,7 +777,7 @@ export function DayTab({
           {f.label}: {f.message}
         </p>
       ))}
-      <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
+      <Section title="Kế hoạch giáo dục ngày" reveal={focusSection}>
         <DayTools
           editable={editable}
           offLabel={offLabel}
@@ -819,11 +819,12 @@ export function DayTab({
                       className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
                     >
                       <div className="ga-goal-table__pad">
-                        <div className="row row--between">
+                        <div className="row row--between row--middle row--wrap gap-2">
                           <span>
                             {s.label}
                             {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
                           </span>
+                          {resourceActions?.(s)}
                         </div>
                         {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
                         {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
@@ -897,7 +898,7 @@ export function DayTab({
                   {showMediaHints && !offLabel && d.mediaHints?.[s.key] && (
                     <tr>
                       <td colSpan={cols}>
-                        <LessonMediaHints hints={d.mediaHints[s.key]} section={s} onAdd={editable ? onAddResource : undefined} />
+                        <LessonMediaHints hints={d.mediaHints[s.key]} section={s} />
                       </td>
                     </tr>
                   )}

@@ -223,7 +223,7 @@ function ResourceLibraryForYear({ schoolYearId }) {
             desc={
               filtered
                 ? 'Bỏ bớt bộ lọc hoặc thử từ khóa ngắn hơn.'
-                : 'Mở kế hoạch giáo dục ngày, mục III, bấm "+ Thêm học liệu" để tải lên hoặc dán link. Học liệu tự vào kho này.'
+                : 'Mở kế hoạch giáo dục ngày, bấm “Thêm học liệu” ở hoạt động cần dùng để tải lên hoặc dán link. Học liệu tự vào kho này.'
             }
           />
         </Card>

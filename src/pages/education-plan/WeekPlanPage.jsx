@@ -145,7 +145,6 @@ export function WeekPlanInner({
   const [cardFor, setCardFor] = useState(null);
   const [cardEdit, setCardEdit] = useState(null);
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
-  const resourcePicker = useRef(null);
   const weekEditableRef = useRef({ editable: false }).current;
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -1019,49 +1018,49 @@ export function WeekPlanInner({
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           />
         ) : (
-          <DayTab
-            showMediaHints={contentEditable}
-            onAddResource={split ? (section) => resourcePicker.current?.open(section) : undefined}
+          <DayResources
+            enabled={split}
             key={draft.days[day].date}
-            context={{
-              ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',
-              theme: week.theme.name,
-              branch: branchName,
-              offDays: week.offDays,
-              contentsOf: (g) => themeRowOf(themeDoc, g).contents,
-            }}
-            draft={draft}
-            index={day}
+            user={user}
+            docKey={savedDay?.id || null}
+            date={draft.days[day].date}
             editable={dayEditable(day)}
-            update={update}
-            goals={goals}
-            cards={cards}
-            reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
-            emptySections={progress?.byDate[draft.days[day].date]}
-            focusSection={jump?.index === day ? jump.section : null}
-            onFocused={onFocused}
-            flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
-            offLabel={week?.offDays?.[day] || null}
-          />
+            ageGroupId={cls.ageGroupId}
+            // BE:EDU-87 — nhãn học liệu = chủ đề của tuần + MT của các hoạt động đã xếp vào mục của ngày
+            tagsOf={(key) => ({
+              themeId: week.theme.id,
+              themeName: week.theme.name,
+              goalIds: (dayDraftFromWeek(draft, day, goals, cards)[key]?.goals || []).map((g) => g.id),
+            })}
+          >
+            {(resourceActions) => (
+              <DayTab
+                showMediaHints={contentEditable}
+                resourceActions={resourceActions}
+                context={{
+                  ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',
+                  theme: week.theme.name,
+                  branch: branchName,
+                  offDays: week.offDays,
+                  contentsOf: (g) => themeRowOf(themeDoc, g).contents,
+                }}
+                draft={draft}
+                index={day}
+                editable={dayEditable(day)}
+                update={update}
+                goals={goals}
+                cards={cards}
+                reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
+                emptySections={progress?.byDate[draft.days[day].date]}
+                focusSection={jump?.index === day ? jump.section : null}
+                onFocused={onFocused}
+                flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
+                offLabel={week?.offDays?.[day] || null}
+              />
+            )}
+          </DayResources>
         )}
       </div>
-      {/* BE:EDU-81 — học liệu chỉ ở kế hoạch giáo dục ngày, theo từng mục của ngày đang mở */}
-      {split && day >= 0 && (
-        <DayResources
-          pickerRef={resourcePicker}
-          user={user}
-          docKey={savedDay?.id || null}
-          date={draft.days[day].date}
-          editable={dayEditable(day)}
-          ageGroupId={cls.ageGroupId}
-          // BE:EDU-87 — nhãn học liệu = chủ đề của tuần + MT của các hoạt động đã xếp vào mục của ngày
-          tagsOf={(key) => ({
-            themeId: week.theme.id,
-            themeName: week.theme.name,
-            goalIds: (dayDraftFromWeek(draft, day, goals, cards)[key]?.goals || []).map((g) => g.id),
-          })}
-        />
-      )}
       {cardEdit && (
         <ActivityCardEditor
           card={cardEdit}

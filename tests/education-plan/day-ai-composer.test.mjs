@@ -13,6 +13,8 @@ const server = await createServer({
     name: 'lesson-static-rows',
     enforce: 'pre',
     load(id) {
+      if (id.endsWith('/hooks/education-plan/useEducationPlan.jsx'))
+        return 'export const useEducationPlan = () => ({}); export const useGoalDetails = () => [];';
       if (id.endsWith('/components/ui/Modal.jsx')) return `
         export const Modal = ({ open, title, children, footer }) => open ?
           <div role="dialog"><h2>{title}</h2>{children}<footer>{footer}</footer></div> : null;
@@ -34,6 +36,7 @@ const { LessonEditForm } = await server.ssrLoadModule('/src/components/education
 const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
 const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-plan/ThemePlanBody.jsx');
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
+const { DayResources, ActivityResourcesModal } = await server.ssrLoadModule('/src/components/education-plan/DayResources.jsx');
 const { DayTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
 const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
 
@@ -150,11 +153,11 @@ test('Gợi ý học liệu ở đúng bảng hoạt động, không ở hộp x
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
   draft.days[0].mediaHints = { hoc: mediaHints };
   const render = (props) => renderToStaticMarkup(createElement(DayTab, {
-    draft, index: 0, editable: true, onAddResource: () => {}, ...props,
+    draft, index: 0, editable: true, ...props,
   }));
   const html = render({});
   assert.match(html, /Gợi ý học liệu – 1. Hoạt động học/);
-  assert.match(html, /Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh.*Thêm học liệu/s);
+  assert.match(html, /Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh/s);
   assert.equal(html.match(/ga-day-ai__media/g).length, 1);
   assert.doesNotMatch(render({ index: 1 }), /Gợi ý học liệu/);
   assert.doesNotMatch(render({ editable: false }), /Gợi ý học liệu/);
@@ -222,4 +225,32 @@ test('AI ngày hiển thị đầy đủ bản cũ và đề xuất mới nhất
   const html = renderToStaticMarkup(createElement(ActivityPreview, props));
   assert.match(html, /Nội dung cũ.*Giỏ lá xanh.*>AI<.*Giỏ lá vàng/s);
   assert.doesNotMatch(html, /<del|<ins|ga-compare-tag|Giỏ lá đỏ|Gợi ý lần trước/);
+});
+
+test('EDU-81/86: quản lý tại đầu từng hoạt động không cần AI, người xem chỉ có Xem học liệu', () => {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  const render = (editable) => renderToStaticMarkup(createElement(DayResources, {
+    enabled: true, date: draft.days[0].date, editable, docKey: 'day',
+    children: (resourceActions) => createElement(DayTab, { draft, index: 0, editable, resourceActions }),
+  }));
+  const html = render(true);
+  assert.match(html, /Thêm học liệu cho mục Hoạt động học.*Xem học liệu cho mục Hoạt động học.*Mục đích/s);
+  assert.equal(html.match(/aria-label="Thêm học liệu cho mục/g).length, Object.keys(draft.days[0].sections).length);
+  assert.doesNotMatch(html, /Học liệu theo mục hoạt động|Gợi ý học liệu|ga-media-unbound/);
+  assert.match(render(false), /Xem học liệu cho mục Hoạt động học/);
+  assert.doesNotMatch(render(false), /Thêm học liệu/);
+});
+
+test('EDU-82: hộp học liệu chỉ hiển thị đúng ngày, mục và quyền', () => {
+  const date = '2026-12-28';
+  const items = [date + '#hoc', date + '#goc', '2026-12-29#hoc'].map((activityKey, id) => ({
+    id: id + 1, title: 'Tranh số ' + id, active: true, activityKey, kind: 'LINK',
+  }));
+  const render = (editable, key = 'hoc') => renderToStaticMarkup(createElement(ActivityResourcesModal, {
+    section: { key, label: '1. Hoạt động học' }, date, items, editable, loaded: true, error: {},
+  }));
+  assert.match(render(false), /role="dialog".*Học liệu · Hoạt động học.*Xem Tranh số 0/s);
+  assert.doesNotMatch(render(false), /Tranh số [12]|Thao tác với|Thêm học liệu/);
+  assert.match(render(true), /Thao tác với Tranh số 0/);
+  assert.match(render(false, 'empty'), /Chưa có học liệu/);
 });

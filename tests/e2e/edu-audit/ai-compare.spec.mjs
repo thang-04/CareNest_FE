@@ -99,7 +99,7 @@ test('AI-D1 đối chiếu hai cột, viết lại, giữ từng ô, lưu và đ
   const hints = page.getByRole('region', { name: /Gợi ý học liệu – 1. Hoạt động học/ });
   await hints.getByRole('button', { name: 'Prompt tạo ảnh' }).click();
   await expect(hints).toContainText('Vẽ giỏ lá.');
-  await hints.getByRole('button', { name: 'Thêm học liệu' }).click();
+  await page.getByRole('button', { name: 'Thêm học liệu cho mục Hoạt động học', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Thêm học liệu · Hoạt động học');
   expect(saved.aims).not.toContain('Phân loại theo màu');
   expect(JSON.stringify(saved)).not.toMatch(/Gợi ý lần trước|Vẽ giỏ lá|Dùng lá vàng|ga-compare/);

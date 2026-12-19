@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Check, Copy, Images, Plus } from '@/components/ui/icons';
+import { Check, Copy, Images } from '@/components/ui/icons';
 
 const options = [
   ['videoQuery', 'Từ khóa tìm video'],
@@ -8,7 +8,7 @@ const options = [
   ['imagePrompt', 'Prompt tạo ảnh'],
 ];
 
-export function LessonMediaHints({ hints, section, onAdd }) {
+export function LessonMediaHints({ hints, section }) {
   const [active, setActive] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const items = options.filter(([key]) => typeof hints?.[key] === 'string' && hints[key].trim());
@@ -45,11 +45,6 @@ export function LessonMediaHints({ hints, section, onAdd }) {
             {title}
           </Button>
         ))}
-        {onAdd && (
-          <Button size="sm" icon={Plus} variant="outline-primary" onClick={() => onAdd(section)}>
-            Thêm học liệu
-          </Button>
-        )}
       </div>
       {selected && (
         <div className="ga-day-ai__hint">

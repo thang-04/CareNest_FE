@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useId, useRef, useState } from 'react';
-import { Card, Modal, Notice } from './eduUi';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Modal, Notice } from './eduUi';
 import { Button } from '@/components/ui/Button';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { RowMenu } from '@/components/ui/RowMenu';
@@ -12,7 +12,6 @@ import { LearningResourceViewer } from './LearningResourceViewer';
 import { ResourcePickerModal } from './ResourcePickerModal';
 import { learningResourceService as api } from '@/services/education-plan/learningResourceService';
 import { resourceLibraryService as library } from '@/services/education-plan/resourceLibraryService';
-import { DAY_SECTIONS } from '@/models/education-plan/classPlan';
 import {
   KIND_LABELS,
   MAX_PER_SECTION,
@@ -31,27 +30,27 @@ const sectionName = (section) => section.label.replace(/^\d+\.\s*/, '');
  * tagsOf(sectionKey) ⇒ { themeId, themeName, goalIds } gửi kèm khi tải lên / dán link / gắn (nhãn tự thêm, BE:EDU-87);
  * ageGroupId để kho lọc mặc định cùng nhóm tuổi.
  */
-export function DayResources({ pickerRef, user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
+export function DayResources({ children, enabled, user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
   const [items, setItems] = useState([]);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState({ section: '', text: '' });
-  // Phần III thu gọn / mở rộng như các phần khác, "Thu gọn tất cả" bấm được (Tiền 13/11/2026)
-  const [folded, setFolded] = useState(false);
-  const [preview, setPreview] = useState(null);
+  const [section, setSection] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   const [remove, setRemove] = useState(null);
   const [pickFor, setPickFor] = useState(null);
   const [rename, setRename] = useState(null);
   const { toast } = useEducationPlan();
   const attempt = useRef(null);
   useEffect(() => {
-    if (!docKey) return undefined;
+    if (!enabled || !docKey) return undefined;
     let alive = true;
     api
       .list(user, docKey)
       .then((rows) => {
         if (alive) {
           setItems(rows);
+          setLoaded(true);
           setError({ section: '', text: '' });
         }
       })
@@ -59,18 +58,7 @@ export function DayResources({ pickerRef, user, docKey, date, editable, ageGroup
     return () => {
       alive = false;
     };
-  }, [user, docKey, version]);
-  useImperativeHandle(pickerRef, () => ({
-    open(section) {
-      if (!editable || busy) return;
-      if (!docKey) return toast('Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.', 'warn');
-      if (resourcesOf(items, date, section.key).length >= MAX_PER_SECTION)
-        return toast('Mục đã đủ học liệu. Hãy gỡ bớt trước khi thêm.', 'warn');
-      setFolded(false);
-      setPickFor(section);
-    },
-  }));
-  if (!docKey) return <Notice tone="info">Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.</Notice>;
+  }, [enabled, user, docKey, version]);
   const run = async (section, fn) => {
     setBusy(section);
     setError({ section: '', text: '' });
@@ -107,110 +95,59 @@ export function DayResources({ pickerRef, user, docKey, date, editable, ageGroup
     setItems((all) => [...all.filter((r) => !ids.includes(r.id)), ...ids.map((id) => bound.find((r) => r.id === id))]);
     run(section.key, () => api.reorder(user, docKey, { activityKey: sectionKey(date, section.key), ids }));
   };
-  const nameOf = (r) => r.title || r.fileName;
-  // EDU-84: kho cá nhân, chỉ gắn được học liệu của mình ⇒ người gắn (uploadedBy) = chủ học liệu; chỉ chủ mới đổi tên
-  const mine = (r) => r.uploadedBy != null && String(r.uploadedBy) === String(user?.id);
+  const actions = (activity) => {
+    const count = resourcesOf(items, date, activity.key).length;
+    const label = sectionName(activity);
+    return (
+      <div className="row row--middle row--wrap gap-2">
+        {editable && (
+          <Button
+            variant="outline-primary"
+            size="sm"
+            icon={Plus}
+            disabled={!!busy || count >= MAX_PER_SECTION || (!!docKey && !loaded)}
+            disabledReason={!docKey ? 'Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.' : undefined}
+            aria-label={`Thêm học liệu cho mục ${label}`}
+            onClick={() => setPickFor(activity)}
+          >
+            Thêm học liệu
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={Eye}
+          aria-label={`Xem học liệu cho mục ${label}`}
+          aria-haspopup="dialog"
+          onClick={() => setSection(activity)}
+        >
+          Xem học liệu{loaded && ` (${count})`}
+        </Button>
+      </div>
+    );
+  };
 
   return (
-    <Card title="II. Học liệu theo mục hoạt động" collapsed={folded} onToggle={() => setFolded((v) => !v)}>
-      {error.text && !error.section && <Notice>{error.text}</Notice>}
-      {DAY_SECTIONS.map((section) => {
-        const bound = resourcesOf(items, date, section.key);
-        const full = bound.length >= MAX_PER_SECTION;
-        const name = sectionName(section);
-        const sortable = editable && bound.length > 1;
-        return (
-          <section key={section.key} className="ga-media-unbound" aria-label={section.label}>
-            <div className="ga-media-upload">
-              <h3 className="row gap-2">
-                {section.label}
-                <span className="chip chip--gray">{bound.length} học liệu</span>
-              </h3>
-              {editable && (
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  icon={Plus}
-                  disabled={!!busy || full}
-                  aria-label={`Thêm học liệu cho mục ${name}`}
-                  onClick={() => setPickFor(section)}
-                >
-                  Thêm học liệu
-                </Button>
-              )}
-            </div>
-            {full && editable && <p className="muted text-sm">Mục đã đủ {MAX_PER_SECTION} học liệu; gỡ bớt để thêm.</p>}
-            {busy === section.key && <p role="status">Đang lưu học liệu…</p>}
-            {error.text && error.section === section.key && <Notice>{error.text}</Notice>}
-            {bound.length ? (
-              <SortableList
-                ids={bound.map((r) => r.id)}
-                disabled={!sortable || !!busy}
-                labelOf={(i) => nameOf(bound[i])}
-                onMove={(from, to) => move(section, bound, from, to)}
-              >
-                <ul className="ga-resource-list stack" aria-label={`Học liệu của mục ${name}`}>
-                  {bound.map((r) => {
-                    const kind = resourceKind(r);
-                    const Icon = KIND_ICONS[kind] || FileText;
-                    return (
-                      <SortableRow key={r.id} id={r.id} as="li" className="file-row">
-                        {sortable && <SortHandle label={nameOf(r)} />}
-                        <span className="ga-resource-icon" aria-hidden>
-                          <Icon size={18} />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <span className="file-row__name">{nameOf(r)}</span>
-                          <span className="muted text-sm">
-                            {KIND_LABELS[kind]}
-                            {r.kind !== 'LINK' && r.byteSize ? ` · ${formatBytes(r.byteSize)}` : ''}
-                          </span>
-                        </div>
-                        <span className="row gap-1">
-                          {editable ? (
-                            <RowMenu
-                              label={`Thao tác với ${nameOf(r)}`}
-                              items={[
-                                {
-                                  label: preview?.id === r.id ? 'Ẩn xem' : 'Xem',
-                                  icon: Eye,
-                                  onClick: () => setPreview(preview?.id === r.id ? null : r),
-                                },
-                                mine(r) && {
-                                  label: 'Đổi tên',
-                                  icon: Pencil,
-                                  disabled: !!busy,
-                                  onClick: () => setRename({ id: r.itemId, title: nameOf(r) }),
-                                },
-                                { label: 'Gỡ khỏi mục', icon: Trash2, danger: true, disabled: !!busy, onClick: () => setRemove(r) },
-                              ].filter(Boolean)}
-                            />
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={Eye}
-                              aria-expanded={preview?.id === r.id}
-                              aria-label={`Xem ${nameOf(r)}`}
-                              onClick={() => setPreview(preview?.id === r.id ? null : r)}
-                            >
-                              {preview?.id === r.id ? 'Ẩn xem' : 'Xem'}
-                            </Button>
-                          )}
-                        </span>
-                      </SortableRow>
-                    );
-                  })}
-                </ul>
-              </SortableList>
-            ) : (
-              <p className="muted text-sm">Chưa có học liệu.</p>
-            )}
-            {preview && bound.some((r) => r.id === preview.id) && <LearningResourceViewer user={user} docKey={docKey} resource={preview} />}
-          </section>
-        );
-      })}
-      {pickFor && (
+    <>
+      {children(enabled ? actions : undefined)}
+      {section && (
+        <ActivityResourcesModal
+          section={section}
+          date={date}
+          user={user}
+          docKey={docKey}
+          items={items}
+          loaded={loaded}
+          editable={editable}
+          busy={busy}
+          error={error}
+          move={move}
+          setRename={setRename}
+          setRemove={setRemove}
+          onClose={() => setSection(null)}
+        />
+      )}
+      {editable && pickFor && (
         <ResourcePickerModal
           user={user}
           sectionLabel={sectionName(pickFor)}
@@ -224,7 +161,7 @@ export function DayResources({ pickerRef, user, docKey, date, editable, ageGroup
           onAddLink={(link) => addLink(pickFor, link)}
         />
       )}
-      {rename && (
+      {editable && rename && (
         <ResourceRenameModal
           user={user}
           item={rename}
@@ -237,7 +174,7 @@ export function DayResources({ pickerRef, user, docKey, date, editable, ageGroup
         />
       )}
       <ConfirmationModal
-        open={!!remove}
+        open={editable && !!remove}
         title="Gỡ học liệu khỏi mục?"
         message="Học liệu không còn hiện khi dạy học ngày này. Học liệu vẫn ở trong kho của người tạo và ở các ngày khác đang dùng."
         confirmLabel="Gỡ học liệu"
@@ -247,11 +184,106 @@ export function DayResources({ pickerRef, user, docKey, date, editable, ageGroup
           run(remove.activityKey.split('#')[1], async () => {
             await api.detach(user, docKey, remove.id);
             setRemove(null);
-            setPreview(null);
           })
         }
       />
-    </Card>
+    </>
+  );
+}
+
+export function ActivityResourcesModal({
+  section, date, user, docKey, items, loaded, editable, busy, error, move, setRename, setRemove, onClose,
+}) {
+  const [preview, setPreview] = useState(null);
+  const nameOf = (r) => r.title || r.fileName;
+  // EDU-84: kho cá nhân, chỉ gắn được học liệu của mình ⇒ người gắn (uploadedBy) = chủ học liệu; chỉ chủ mới đổi tên
+  const mine = (r) => r.uploadedBy != null && String(r.uploadedBy) === String(user?.id);
+
+  const bound = resourcesOf(items, date, section.key);
+  const name = sectionName(section);
+  const sortable = editable && bound.length > 1;
+  const full = bound.length >= MAX_PER_SECTION;
+  return (
+    <Modal
+      open
+      size="lg"
+      title={`Học liệu · ${name}`}
+      onClose={onClose}
+    >
+      <section className="ga-media-unbound" aria-label={section.label}>
+        {error.text && !error.section && <Notice>{error.text}</Notice>}
+        {full && editable && <p className="muted text-sm">Mục đã đủ {MAX_PER_SECTION} học liệu; gỡ bớt để thêm.</p>}
+        {busy === section.key && <p role="status">Đang lưu học liệu…</p>}
+        {error.text && error.section === section.key && <Notice>{error.text}</Notice>}
+        {docKey && !loaded ? (
+          !error.text && <p role="status">Đang tải học liệu…</p>
+        ) : bound.length ? (
+          <SortableList
+            ids={bound.map((r) => r.id)}
+            disabled={!sortable || !!busy}
+            labelOf={(i) => nameOf(bound[i])}
+            onMove={(from, to) => move(section, bound, from, to)}
+          >
+            <ul className="ga-resource-list stack" aria-label={`Học liệu của mục ${name}`}>
+              {bound.map((r) => {
+                const kind = resourceKind(r);
+                const Icon = KIND_ICONS[kind] || FileText;
+                return (
+                  <SortableRow key={r.id} id={r.id} as="li" className="file-row">
+                    {sortable && <SortHandle label={nameOf(r)} />}
+                    <span className="ga-resource-icon" aria-hidden>
+                      <Icon size={18} />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <span className="file-row__name">{nameOf(r)}</span>
+                      <span className="muted text-sm">
+                        {KIND_LABELS[kind]}
+                        {r.kind !== 'LINK' && r.byteSize ? ` · ${formatBytes(r.byteSize)}` : ''}
+                      </span>
+                    </div>
+                    <span className="row gap-1">
+                      {editable ? (
+                        <RowMenu
+                          label={`Thao tác với ${nameOf(r)}`}
+                          items={[
+                            {
+                              label: preview?.id === r.id ? 'Ẩn xem' : 'Xem',
+                              icon: Eye,
+                              onClick: () => setPreview(preview?.id === r.id ? null : r),
+                            },
+                            mine(r) && {
+                              label: 'Đổi tên',
+                              icon: Pencil,
+                              disabled: !!busy,
+                              onClick: () => setRename({ id: r.itemId, title: nameOf(r) }),
+                            },
+                            { label: 'Gỡ khỏi mục', icon: Trash2, danger: true, disabled: !!busy, onClick: () => setRemove(r) },
+                          ].filter(Boolean)}
+                        />
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Eye}
+                          aria-expanded={preview?.id === r.id}
+                          aria-label={`Xem ${nameOf(r)}`}
+                          onClick={() => setPreview(preview?.id === r.id ? null : r)}
+                        >
+                          {preview?.id === r.id ? 'Ẩn xem' : 'Xem'}
+                        </Button>
+                      )}
+                    </span>
+                  </SortableRow>
+                );
+              })}
+            </ul>
+          </SortableList>
+        ) : (
+          <p className="muted text-sm">Chưa có học liệu.</p>
+        )}
+        {preview && bound.some((r) => r.id === preview.id) && <LearningResourceViewer user={user} docKey={docKey} resource={preview} />}
+      </section>
+    </Modal>
   );
 }
 
