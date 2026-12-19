@@ -6,7 +6,7 @@
 
 Áp dụng cấu hình local và kiểm tra JDBC bên dưới. Trước khi khởi động BE thử nghiệm, đặt `CARENEST_AI_ENABLED=true`, trỏ cả `AI_GROQ_BASE_URL` và `CARENEST_AI_BASE_URL` tới `http://127.0.0.1:19187/v1`, dùng giá trị giả cho model và khóa của cả hai, tắt embedding và tác vụ gửi tin. Playwright mở máy chủ giả lập phản hồi AI tại cổng này. Đăng nhập, tạo phiên bản, xử lý prompt, kiểm quyền và lưu hồ sơ đi qua dịch vụ local thật.
 
-Chạy riêng từ thư mục FE bằng `node node_modules/@playwright/test/cli.js test --config tests/e2e/edu-audit/playwright.config.mjs ai-compare.spec.mjs --workers=1`. AI-D1 đến AI-D6 kiểm tra giáo án ngày, AI-C1 đến AI-C3 kiểm tra kế hoạch chủ đề, AI-T1 kiểm tra kế hoạch tổ. Kết quả chỉ xác nhận hành vi đối chiếu với phản hồi được định trước.
+Chạy riêng từ thư mục FE bằng `node node_modules/@playwright/test/cli.js test --config tests/e2e/edu-audit/playwright.config.mjs ai-compare.spec.mjs --workers=1`. AI-D1 đến AI-D7 kiểm tra giáo án ngày (AI-D7 kiểm tra thứ tự cô trước trẻ và bỏ chọn riêng bước 2 của trẻ), AI-C1 đến AI-C3 kiểm tra kế hoạch chủ đề, AI-T1 kiểm tra kế hoạch tổ. Kết quả chỉ xác nhận hành vi đối chiếu với phản hồi được định trước.
 
 ## Môi trường kiểm thử chung
 

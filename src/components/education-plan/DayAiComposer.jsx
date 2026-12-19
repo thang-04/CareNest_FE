@@ -288,6 +288,15 @@ export function ActivityScope({ day, shared, fromWeek, selected, available, setC
   );
 }
 
+// EDU-95: chỉ nhóm ở bản xem trước. Giữ nguyên id, số dòng và thứ tự dữ liệu khi áp dụng.
+const previewGroups = [
+  ['aims'],
+  ['prep'],
+  ['title', 'Tên các bước'],
+  ['teacher', 'Hoạt động của cô'],
+  ['child', 'Hoạt động của trẻ'],
+];
+
 export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry }) {
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
@@ -309,25 +318,35 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
           </p>
         )}
         {!result.error && !result.changes?.length && <p className="muted text-sm">Không có nội dung mới để bổ sung.</p>}
-        {result.changes?.map((item) => (
-          <label key={item.id} className="ga-day-ai__change">
-            <Checkbox
-              checked={!skipped.has(item.id)}
-              onChange={() =>
-                setSkipped((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(item.id)) next.delete(item.id);
-                  else next.add(item.id);
-                  return next;
-                })
-              }
-            />
-            <span>
-              <strong>{item.label}</strong>
-              <AiComparison current={item.current} next={item.next} />
-            </span>
-          </label>
-        ))}
+        {previewGroups.map(([field, heading]) => {
+          const items = changes.filter((item) => item.field === field);
+          if (!items.length) return null;
+          return (
+            <div key={field} role="group" aria-label={heading || items[0].label}>
+              {heading && <h4 className="ga-day-ai__heading">{heading}</h4>}
+              {items.map((item) => (
+                <label key={item.id} className="ga-day-ai__change">
+                  <Checkbox
+                    aria-label={item.label}
+                    checked={!skipped.has(item.id)}
+                    onChange={() =>
+                      setSkipped((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(item.id)) next.delete(item.id);
+                        else next.add(item.id);
+                        return next;
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>{item.row == null ? item.label : `Bước ${item.row + 1}`}</strong>
+                    <AiComparison current={item.current} next={item.next} />
+                  </span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
         {!!result.refs?.length && <RagRefLine refs={result.refs} />}
       </details>
       <Button

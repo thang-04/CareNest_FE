@@ -322,6 +322,31 @@ test('AI-D5 nhiều hoạt động, giữ lựa chọn của nhóm khác khi vi�
   await expect(page.getByRole('textbox', { name: /Hoạt động góc – chuẩn bị/ })).not.toHaveValue('Giỏ lá tím');
 });
 
+test('AI-D7 nhóm cô trước trẻ và giữ đúng ô khi bỏ bước 2 của trẻ', async ({ page }) => {
+  await openDay(page);
+  const field = (name) => page.getByRole('textbox', { name: '1. Hoạt động học – ' + name, exact: true });
+  for (let i = 2; i <= 3; i++) {
+    if (!(await field('tên bước ' + i).count())) await field('tên bước mới').fill('Bước cũ ' + i);
+  }
+  await field('hoạt động của trẻ dòng 2').fill('Trẻ giữ nguyên');
+  response = () => ({
+    ...lesson('cam'),
+    rows: [1, 2, 3].map((i) => ({ title: 'Tên mới ' + i, teacher: 'Cô làm mẫu ' + i, child: 'Trẻ thực hành ' + i })),
+  });
+  const modal = await compose(page, 'Hoạt động học');
+  await expect(modal.locator('.ga-day-ai__heading')).toHaveText(['Tên các bước', 'Hoạt động của cô', 'Hoạt động của trẻ']);
+  for (const [group, text] of [['Hoạt động của cô', 'Cô làm mẫu'], ['Hoạt động của trẻ', 'Trẻ thực hành']]) {
+    const list = modal.getByRole('group', { name: group, exact: true });
+    await expect(list.locator('.ga-compare-side:last-child .ga-compare-text')).toHaveText([1, 2, 3].map((i) => text + ' ' + i));
+  }
+  await modal.getByRole('checkbox', { name: 'Bước 2 · Hoạt động của trẻ', exact: true }).uncheck();
+  await button(modal, /Giữ phần đã chọn/).click();
+  for (const i of [1, 2, 3]) {
+    await expect(field('hoạt động của cô dòng ' + i)).toHaveValue('Cô làm mẫu ' + i);
+    await expect(field('hoạt động của trẻ dòng ' + i)).toHaveValue(i === 2 ? 'Trẻ giữ nguyên' : 'Trẻ thực hành ' + i);
+  }
+});
+
 test('AI-D6 bỏ qua phản hồi sau Hủy, chặn áp dụng khi không đổi', async ({ page }) => {
   await openDay(page);
   await prep(page).fill('Đồ dùng cũ');

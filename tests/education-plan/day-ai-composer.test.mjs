@@ -176,8 +176,8 @@ test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng p
   const html = renderToStaticMarkup(createElement(ActivityPreview, {
     activity: 'goc', shared: true, skipped: new Set(['prep']),
     result: { changes: [
-      { id: 'prep', label: 'Chuẩn bị', next: 'Khối gỗ' },
-      { id: 'child', label: 'Hoạt động của trẻ', next: 'Trẻ xếp khối' },
+      { id: 'prep', field: 'prep', label: 'Chuẩn bị', next: 'Khối gỗ' },
+      { id: 'child', field: 'child', row: 0, label: 'Hoạt động của trẻ', next: 'Trẻ xếp khối' },
     ] },
   }));
   assert.match(html, /<summary/);
@@ -223,7 +223,7 @@ test('AI ngày hiển thị đầy đủ bản cũ và đề xuất mới nhất
   const props = {
     activity: 'hoc', skipped: new Set(),
     result: { changes: [
-      { id: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
+      { id: 'prep', field: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
     ] },
   };
   const html = renderToStaticMarkup(createElement(ActivityPreview, props));
@@ -257,4 +257,21 @@ test('EDU-82: hộp học liệu chỉ hiển thị đúng ngày, mục và quy�
   assert.doesNotMatch(render(false), /Tranh số [12]|Thao tác với|Thêm học liệu/);
   assert.match(render(true), /Xem Tranh số 0.*Thao tác với Tranh số 0/s);
   assert.match(render(false, 'empty'), /Chưa có học liệu/);
+});
+
+test('EDU-95: nhóm tên bước, cô rồi trẻ, giữ số gốc và lựa chọn khi thiếu bước', () => {
+  const changes = [0, 1, 2].flatMap((row) =>
+    ['title', 'teacher', 'child'].filter((field) => field !== 'child' || row !== 1).map((field) => ({
+      id: 'hoc:' + row + ':' + field, field, row, label: field + row, next: field + (row + 1),
+    })),
+  );
+  const original = structuredClone(changes);
+  const html = renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', result: { changes }, skipped: new Set(['hoc:2:child']),
+  }));
+  assert.match(html, /Tên các bước.*>title1<.*>title2<.*>title3<.*Hoạt động của cô.*>teacher1<.*>teacher2<.*>teacher3<.*Hoạt động của trẻ.*>Bước 1<.*>child1<.*>Bước 3<.*>child3</s);
+  assert.doesNotMatch(html.split('Hoạt động của trẻ').at(-1), /Bước 2/);
+  assert.match(html, /aria-label="teacher2"[^>]*checked/);
+  assert.doesNotMatch(html, /aria-label="child2"[^>]*checked/);
+  assert.deepEqual(changes, original);
 });
