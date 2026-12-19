@@ -41,7 +41,6 @@ export function AccountSideCard({ profile, children }) {
           <Mail size={16} />
           <span>{profile.email}</span>
         </li>
-        {/* API không trả SĐT riêng: SĐT đăng nhập hiện ở dòng tên đăng nhập (BE AUTH-15) */}
         {profile.phone && (
           <li>
             <Phone size={16} />

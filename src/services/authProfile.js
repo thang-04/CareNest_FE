@@ -28,6 +28,8 @@ export const normalizeAccountProfile = (profile) => {
     username: profile.username,
     fullName: profile.fullName,
     email: profile.email,
+    // SĐT liên hệ do nhà trường quản lý (BE V290); null = chưa có
+    phone: profile.phone ?? null,
     roles,
     // Quyền hiệu lực BE tính (ADR-0017); chỉ dùng ẩn/hiện UI, BE vẫn kiểm từng API
     permissions: Array.isArray(profile.permissions) ? [...new Set(profile.permissions)] : [],

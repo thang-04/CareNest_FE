@@ -42,20 +42,33 @@ export const vpItemsKey = (items = []) =>
 
 const isSchoolWide = (item) => item.effect === OVERRIDE_EFFECT.GRANT && item.scope === VP_PLACE.SCHOOL;
 
+/** Việc chỉ có hiệu lực khi việc khác đang bật: { [mã]: mã cần có }. */
+const VP_REQUIRES = new Map(
+  VP_TASK_AREAS.flatMap((area) => area.tasks.filter((task) => task.requires).map((task) => [task.code, task.requires])),
+);
+
+/** Việc phụ thuộc mà việc cần có đang tắt: không có hiệu lực ở BE nên coi như tắt. */
+const vpLockedIn = (draft, code) => VP_REQUIRES.has(code) && draft[VP_REQUIRES.get(code)]?.on === false;
+
+const withoutLocked = (draft) =>
+  Object.fromEntries(Object.entries(draft).map(([code, cell]) => [code, vpLockedIn(draft, code) ? { ...cell, on: false } : cell]));
+
 /**
  * Bản nháp giao việc của một người: { [mã]: { on, scope, campusId } }. Ô ma trận bật được hiểu là điểm trường phụ trách;
- * campusId chỉ có khi HT giao việc tại một điểm trường cụ thể.
+ * campusId chỉ có khi HT giao việc tại một điểm trường cụ thể. Việc phụ thuộc theo quyền hiệu lực, không theo dòng đã lưu.
  */
 export const vpDraftOf = (items = []) =>
-  Object.fromEntries(
-    items.map((item) => [
-      item.code,
-      {
-        on: !!item.on,
-        scope: isSchoolWide(item) ? VP_PLACE.SCHOOL : VP_PLACE.CAMPUS,
-        campusId: !isSchoolWide(item) && item.campusId != null ? String(item.campusId) : null,
-      },
-    ]),
+  withoutLocked(
+    Object.fromEntries(
+      items.map((item) => [
+        item.code,
+        {
+          on: !!item.on,
+          scope: isSchoolWide(item) ? VP_PLACE.SCHOOL : VP_PLACE.CAMPUS,
+          campusId: !isSchoolWide(item) && item.campusId != null ? String(item.campusId) : null,
+        },
+      ]),
+    ),
   );
 
 const placeOf = (task, item, draft) => {
@@ -86,6 +99,7 @@ export const vpAreasView = (items = [], draft = vpDraftOf(items)) => {
             on: !!draft[item.code]?.on,
             place: placeOf(task, item, draft),
             choosable: !!item.campusScoped,
+            locked: vpLockedIn(draft, item.code),
           };
         });
       const onCount = tasks.filter((task) => task.on).length;
@@ -99,7 +113,7 @@ export const vpAreasView = (items = [], draft = vpDraftOf(items)) => {
 export const vpViewOff = (items = [], draft = vpDraftOf(items)) =>
   items.some((item) => item.code === VP_VIEW_CODE) && !draft[VP_VIEW_CODE]?.on;
 
-export const setVpTask = (draft, code, on) => ({ ...draft, [code]: { ...draft[code], on } });
+export const setVpTask = (draft, code, on) => withoutLocked({ ...draft, [code]: { ...draft[code], on } });
 
 export const setVpTaskScope = (draft, code, scope) => ({ ...draft, [code]: { ...draft[code], scope, campusId: null } });
 
@@ -124,7 +138,7 @@ export const vpCellText = (value, campusName, campusNameOf) =>
 export const setVpCell = (draft, code, value) => {
   if (value === VP_CELL.VIEW) return setVpTask(draft, code, false);
   const pinned = vpPinnedCampusId(value);
-  return { ...draft, [code]: { ...draft[code], on: true, scope: pinned ? VP_PLACE.CAMPUS : value, campusId: pinned } };
+  return withoutLocked({ ...draft, [code]: { ...draft[code], on: true, scope: pinned ? VP_PLACE.CAMPUS : value, campusId: pinned } });
 };
 
 /** Giao nhanh chỉ bật thêm, không tắt việc đã giao ở mảng khác. */

@@ -13,6 +13,7 @@ const {
   templateItemsForDate,
   toTemplateRequest,
   toStatisticsItems,
+  weekTemplateItems,
 } = await import('@/utils/menu-planning/menuTemplateGrid');
 const { createMenuTemplateApi } = await import('@/services/menuTemplateApi');
 
@@ -253,4 +254,38 @@ test('groupTemplatesByBlock: Nhà trẻ trước Mẫu giáo, ẩn khối rỗng
     ['KINDERGARTEN'],
   );
   assert.deepEqual(groupTemplatesByBlock([]), []);
+});
+
+test('weekTemplateItems: chép món một khối Thứ Hai–Sáu thành mẫu Tuần 1, bỏ ngày nghỉ, cuối tuần, món ngừng dùng, bữa không phục vụ', () => {
+  const item = (session, block, dishId) => ({ session, block, dishId: String(dishId), dishName: `Món ${dishId}`, dishType: 'MAIN' });
+  // 2026-12-14 là Thứ Hai
+  const week = {
+    days: [
+      { date: '2026-12-14', off: false, items: [item('LUNCH', 'KINDERGARTEN', 1), item('LUNCH', 'NURSERY', 2)] },
+      { date: '2026-12-15', off: true, items: [item('LUNCH', 'KINDERGARTEN', 1)] },
+      { date: '2026-12-16', off: false, items: [item('LUNCH', 'KINDERGARTEN', 9), item('BREAKFAST', 'KINDERGARTEN', 1)] },
+      { date: '2026-12-18', off: false, items: [item('AFTERNOON', 'KINDERGARTEN', 3)] },
+      { date: '2026-12-19', off: false, items: [item('LUNCH', 'KINDERGARTEN', 1)] },
+    ],
+  };
+  const { items, skipped } = weekTemplateItems(week, 'KINDERGARTEN', {
+    sessions: ['LUNCH', 'AFTERNOON'],
+    activeDishIds: [1, 2, 3],
+  });
+  assert.deepEqual(
+    items.map(({ weekNo, weekday, session, dishId }) => [weekNo, weekday, session, dishId]),
+    [
+      [1, 1, 'LUNCH', '1'],
+      [1, 5, 'AFTERNOON', '3'],
+    ],
+  );
+  assert.equal(items[0].dishName, 'Món 1');
+  // món 9 ngừng dùng + bữa sáng khối không phục vụ; ngày nghỉ và Thứ Bảy không tính
+  assert.equal(skipped, 2);
+  assert.deepEqual(toTemplateRequest({ name: 'Tuần', block: 'KINDERGARTEN', items }).items[0], {
+    weekNo: 1,
+    weekday: 1,
+    session: 'LUNCH',
+    dishId: '1',
+  });
 });
