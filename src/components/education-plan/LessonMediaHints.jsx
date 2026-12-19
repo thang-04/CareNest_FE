@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Check, Copy, Images } from '@/components/ui/icons';
+import { Check, Copy, FileImage, Play, Sparkles, Wand2 } from '@/components/ui/icons';
 
 const options = [
-  ['videoQuery', 'Từ khóa tìm video'],
-  ['imageQuery', 'Từ khóa tìm ảnh'],
-  ['imagePrompt', 'Prompt tạo ảnh'],
+  ['videoQuery', 'Từ khóa tìm video', Play],
+  ['imageQuery', 'Từ khóa tìm ảnh', FileImage],
+  ['imagePrompt', 'Prompt tạo ảnh', Wand2],
 ];
 
-export function LessonMediaHints({ hints, section }) {
+export function LessonMediaHints({ hints, sectionLabel }) {
   const [active, setActive] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const items = options.filter(([key]) => typeof hints?.[key] === 'string' && hints[key].trim());
@@ -25,17 +25,18 @@ export function LessonMediaHints({ hints, section }) {
     }
   };
   return (
-    <section className="ga-day-ai__media" aria-label={'Gợi ý học liệu – ' + section.label}>
+    <section className="ga-day-ai__media" aria-label={'Gợi ý học liệu – ' + sectionLabel}>
       <div className="row row--middle row--wrap gap-2">
         <strong className="row row--middle gap-2">
-          <Images size={18} aria-hidden="true" />
-          Gợi ý học liệu
+          <Sparkles size={18} aria-hidden="true" />
+          Gợi ý AI
         </strong>
-        {items.map(([key, title]) => (
+        {items.map(([key, title, Icon]) => (
           <Button
             key={key}
+            icon={Icon}
             size="sm"
-            variant={active === key ? 'primary' : 'outline-primary'}
+            variant={active === key ? 'outline-primary' : 'ghost'}
             aria-expanded={active === key}
             onClick={() => {
               setFeedback(null);

@@ -1020,6 +1020,7 @@ export function WeekPlanInner({
         ) : (
           <DayResources
             enabled={split}
+            mediaHints={draft.days[day].mediaHints}
             key={draft.days[day].date}
             user={user}
             docKey={savedDay?.id || null}
@@ -1035,7 +1036,6 @@ export function WeekPlanInner({
           >
             {(resourceActions) => (
               <DayTab
-                showMediaHints={contentEditable}
                 resourceActions={resourceActions}
                 context={{
                   ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',

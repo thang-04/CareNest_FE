@@ -36,6 +36,7 @@ const { LessonEditForm } = await server.ssrLoadModule('/src/components/education
 const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
 const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-plan/ThemePlanBody.jsx');
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
+const { ResourcePickerModal } = await server.ssrLoadModule('/src/components/education-plan/ResourcePickerModal.jsx');
 const { DayResources, ActivityResourcesModal } = await server.ssrLoadModule('/src/components/education-plan/DayResources.jsx');
 const { DayTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
 const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
@@ -144,28 +145,31 @@ test('AI ngày hiển thị đủ bốn thẻ, số đã chọn, mục khóa và
   assert.match(html, /Vẽ ngôi nhà/);
 });
 
-test('Gợi ý học liệu ở đúng bảng hoạt động, không ở hộp xem trước', () => {
-  const mediaHints = { videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh', imagePrompt: 'Vẽ hai giỏ lá' };
-  const modal = renderToStaticMarkup(createElement(ActivityPreview, {
-    activity: 'hoc', skipped: new Set(), result: { changes: [], mediaHints },
+test('EDU-95: gợi ý chỉ hiện trong Thêm học liệu, không hiện trong bảng, xem học liệu hay xem trước AI', () => {
+  const hints = { videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh', imagePrompt: 'Vẽ hai giỏ lá' };
+  const preview = renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', skipped: new Set(), result: { changes: [], mediaHints: hints },
   }));
-  assert.doesNotMatch(modal, /Gợi ý học liệu|Bé phân loại lá/);
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
-  draft.days[0].mediaHints = { hoc: mediaHints };
-  const render = (props) => renderToStaticMarkup(createElement(DayTab, {
-    draft, index: 0, editable: true, ...props,
+  draft.days[0].mediaHints = { hoc: hints };
+  const table = renderToStaticMarkup(createElement(DayTab, { draft, index: 0, editable: true }));
+  const list = renderToStaticMarkup(createElement(ActivityResourcesModal, {
+    section: { key: 'hoc', label: '1. Hoạt động học' }, date: draft.days[0].date, items: [], editable: true, loaded: true, error: {},
   }));
-  const html = render({});
-  assert.match(html, /Gợi ý học liệu – 1. Hoạt động học/);
-  assert.match(html, /Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh/s);
-  assert.equal(html.match(/ga-day-ai__media/g).length, 1);
-  assert.doesNotMatch(render({ index: 1 }), /Gợi ý học liệu/);
-  assert.doesNotMatch(render({ editable: false }), /Gợi ý học liệu/);
-  const reopened = render({ editable: false, showMediaHints: true });
-  assert.match(reopened, /Gợi ý học liệu/);
-  assert.doesNotMatch(reopened, /Thêm học liệu/);
-  draft.days[0].mediaHints.hoc = { imagePrompt: 'Vẽ lá', videoQuery: ' ' };
-  assert.doesNotMatch(render({}), /Từ khóa tìm/);
+  for (const html of [table, preview, list]) assert.doesNotMatch(html, /ga-day-ai__media|Bé phân loại lá/);
+  const render = (value) => renderToStaticMarkup(createElement(ResourcePickerModal, {
+    sectionLabel: 'Hoạt động học', hints: value, room: 20, context: { docKey: 'day' },
+  }));
+  const unsaved = renderToStaticMarkup(createElement(ResourcePickerModal, {
+    sectionLabel: 'Hoạt động học', hints, context: {},
+  }));
+  assert.match(unsaved, /Prompt tạo ảnh.*Lưu kế hoạch giáo dục ngày trước khi gắn/s);
+  assert.doesNotMatch(unsaved, /Gắn vào mục này|Tải lên/);
+  const html = render(hints);
+  assert.match(html, /Gợi ý học liệu – Hoạt động học.*Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh/s);
+  assert.match(html, /Kho học liệu.*Tải lên.*Dán link.*Gợi ý từ kho của tôi/s);
+  assert.doesNotMatch(render(), /ga-day-ai__media/);
+  assert.doesNotMatch(render({ imagePrompt: 'Vẽ lá', videoQuery: ' ' }), /Từ khóa tìm/);
 });
 
 test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng phần giữ', () => {
@@ -234,7 +238,7 @@ test('EDU-81/86: quản lý tại đầu từng hoạt động không cần AI, 
     children: (resourceActions) => createElement(DayTab, { draft, index: 0, editable, resourceActions }),
   }));
   const html = render(true);
-  assert.match(html, /Thêm học liệu cho mục Hoạt động học.*Xem học liệu cho mục Hoạt động học.*Mục đích/s);
+  assert.match(html, /Xem học liệu cho mục Hoạt động học.*Thêm học liệu cho mục Hoạt động học.*Mục đích/s);
   assert.equal(html.match(/aria-label="Thêm học liệu cho mục/g).length, Object.keys(draft.days[0].sections).length);
   assert.doesNotMatch(html, /Học liệu theo mục hoạt động|Gợi ý học liệu|ga-media-unbound/);
   assert.match(render(false), /Xem học liệu cho mục Hoạt động học/);
@@ -251,6 +255,6 @@ test('EDU-82: hộp học liệu chỉ hiển thị đúng ngày, mục và quy�
   }));
   assert.match(render(false), /role="dialog".*Học liệu · Hoạt động học.*Xem Tranh số 0/s);
   assert.doesNotMatch(render(false), /Tranh số [12]|Thao tác với|Thêm học liệu/);
-  assert.match(render(true), /Thao tác với Tranh số 0/);
+  assert.match(render(true), /Xem Tranh số 0.*Thao tác với Tranh số 0/s);
   assert.match(render(false, 'empty'), /Chưa có học liệu/);
 });

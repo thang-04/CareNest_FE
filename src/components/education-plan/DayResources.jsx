@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Modal, Notice } from './eduUi';
+import { EmptyState, Modal, Notice } from './eduUi';
 import { Button } from '@/components/ui/Button';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { RowMenu } from '@/components/ui/RowMenu';
@@ -30,7 +30,7 @@ const sectionName = (section) => section.label.replace(/^\d+\.\s*/, '');
  * tagsOf(sectionKey) ⇒ { themeId, themeName, goalIds } gửi kèm khi tải lên / dán link / gắn (nhãn tự thêm, BE:EDU-87);
  * ageGroupId để kho lọc mặc định cùng nhóm tuổi.
  */
-export function DayResources({ children, enabled, user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
+export function DayResources({ children, enabled, mediaHints, user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
   const [items, setItems] = useState([]);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState('');
@@ -99,30 +99,31 @@ export function DayResources({ children, enabled, user, docKey, date, editable, 
     const count = resourcesOf(items, date, activity.key).length;
     const label = sectionName(activity);
     return (
-      <div className="row row--middle row--wrap gap-2">
-        {editable && (
-          <Button
-            variant="outline-primary"
-            size="sm"
-            icon={Plus}
-            disabled={!!busy || count >= MAX_PER_SECTION || (!!docKey && !loaded)}
-            disabledReason={!docKey ? 'Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.' : undefined}
-            aria-label={`Thêm học liệu cho mục ${label}`}
-            onClick={() => setPickFor(activity)}
-          >
-            Thêm học liệu
-          </Button>
-        )}
+      <div className="row row--middle row--wrap gap-2 ga-resource-actions">
         <Button
-          variant="ghost"
+          variant="outline-primary"
           size="sm"
           icon={Eye}
           aria-label={`Xem học liệu cho mục ${label}`}
           aria-haspopup="dialog"
           onClick={() => setSection(activity)}
         >
-          Xem học liệu{loaded && ` (${count})`}
+          Xem học liệu {loaded && <span className="chip chip--blue">{count}</span>}
         </Button>
+        {editable && (
+          <Button
+            variant="primary"
+            size="sm"
+            icon={Plus}
+            aria-haspopup="dialog"
+            disabled={!!busy || count >= MAX_PER_SECTION || (!!docKey && !loaded)}
+            disabledReason={!docKey && !mediaHints?.[activity.key] ? 'Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.' : undefined}
+            aria-label={`Thêm học liệu cho mục ${label}`}
+            onClick={() => setPickFor(activity)}
+          >
+            Thêm học liệu
+          </Button>
+        )}
       </div>
     );
   };
@@ -151,6 +152,7 @@ export function DayResources({ children, enabled, user, docKey, date, editable, 
         <ResourcePickerModal
           user={user}
           sectionLabel={sectionName(pickFor)}
+          hints={mediaHints?.[pickFor.key]}
           room={MAX_PER_SECTION - resourcesOf(items, date, pickFor.key).length}
           busy={busy === pickFor.key}
           error={error.section === pickFor.key ? error.text : ''}
@@ -205,12 +207,17 @@ export function ActivityResourcesModal({
   const full = bound.length >= MAX_PER_SECTION;
   return (
     <Modal
-      open
-      size="lg"
+      width={700}
       title={`Học liệu · ${name}`}
       onClose={onClose}
     >
       <section className="ga-media-unbound" aria-label={section.label}>
+        {bound.length > 0 && (
+          <div className="row row--middle row--wrap gap-2">
+            <strong>{bound.length} học liệu</strong>
+            {sortable && <span className="text-sm muted">Kéo để đổi thứ tự trình chiếu</span>}
+          </div>
+        )}
         {error.text && !error.section && <Notice>{error.text}</Notice>}
         {full && editable && <p className="muted text-sm">Mục đã đủ {MAX_PER_SECTION} học liệu; gỡ bớt để thêm.</p>}
         {busy === section.key && <p role="status">Đang lưu học liệu…</p>}
@@ -242,15 +249,20 @@ export function ActivityResourcesModal({
                       </span>
                     </div>
                     <span className="row gap-1">
-                      {editable ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Eye}
+                        aria-expanded={preview?.id === r.id}
+                        aria-label={`${preview?.id === r.id ? 'Ẩn xem' : 'Xem'} ${nameOf(r)}`}
+                        onClick={() => setPreview(preview?.id === r.id ? null : r)}
+                      >
+                        {preview?.id === r.id ? 'Ẩn xem' : 'Xem'}
+                      </Button>
+                      {editable && (
                         <RowMenu
                           label={`Thao tác với ${nameOf(r)}`}
                           items={[
-                            {
-                              label: preview?.id === r.id ? 'Ẩn xem' : 'Xem',
-                              icon: Eye,
-                              onClick: () => setPreview(preview?.id === r.id ? null : r),
-                            },
                             mine(r) && {
                               label: 'Đổi tên',
                               icon: Pencil,
@@ -260,17 +272,6 @@ export function ActivityResourcesModal({
                             { label: 'Gỡ khỏi mục', icon: Trash2, danger: true, disabled: !!busy, onClick: () => setRemove(r) },
                           ].filter(Boolean)}
                         />
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Eye}
-                          aria-expanded={preview?.id === r.id}
-                          aria-label={`Xem ${nameOf(r)}`}
-                          onClick={() => setPreview(preview?.id === r.id ? null : r)}
-                        >
-                          {preview?.id === r.id ? 'Ẩn xem' : 'Xem'}
-                        </Button>
                       )}
                     </span>
                   </SortableRow>
@@ -279,7 +280,10 @@ export function ActivityResourcesModal({
             </ul>
           </SortableList>
         ) : (
-          <p className="muted text-sm">Chưa có học liệu.</p>
+          <EmptyState
+            title="Chưa có học liệu"
+            desc={editable ? 'Chọn “Thêm học liệu” ở đầu hoạt động để gắn tệp hoặc đường dẫn.' : 'Hoạt động này chưa có tệp hoặc đường dẫn.'}
+          />
         )}
         {preview && bound.some((r) => r.id === preview.id) && <LearningResourceViewer user={user} docKey={docKey} resource={preview} />}
       </section>

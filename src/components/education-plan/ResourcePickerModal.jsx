@@ -2,12 +2,13 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FilterChips } from '@/components/ui/FilterChips';
 import { LABELS } from '@/components/ui/labels';
-import { Eye, Upload } from '@/components/ui/icons';
+import { Eye, Images, Link2, Upload } from '@/components/ui/icons';
 import { FileInput } from '@/components/form/FileInput';
 import { useUnsavedMark } from '@/hooks/useLeaveGuard';
 import { EmptyState, Modal, Notice } from './eduUi';
 import { FilterSelect } from './planUi';
 import { LearningResourceViewer } from './LearningResourceViewer';
+import { LessonMediaHints } from './LessonMediaHints';
 import { ResourceLinkForm } from './ResourceLinkForm';
 import { resourceLibraryService as library } from '@/services/education-plan/resourceLibraryService';
 import { AGE_GROUPS, rangeOptionId } from '@/models/education-plan/educationPlanConstants';
@@ -28,15 +29,30 @@ const themeLabel = (t) => (t.schoolYearName ? `${t.name} · ${t.schoolYearName}`
 
 /**
  * Hộp "+ Thêm học liệu" của một mục hoạt động (BE:EDU-82/83/87, spec 901): kho của tôi (BE xếp Cùng MT → Cùng chủ đề → mới
- * nhất, mọi năm), tìm, lọc chủ đề đã dạy (luôn cùng nhóm tuổi của lớp); ô "Cách thêm" chọn Gợi ý / Tất cả / Tải lên / Dán link. Học liệu đã gắn vào mục ghi "Đã gắn".
+ * nhất, mọi năm), tìm, lọc chủ đề đã dạy (luôn cùng nhóm tuổi của lớp); Gợi ý từ kho và Tất cả chỉ lọc trong kho. Học liệu đã gắn vào mục ghi "Đã gắn".
  * context: { docKey, activityKey, ageGroupId, themeId, themeName, goalIds }; room = số học liệu mục còn nhận.
  * onUpload(file, title) — title = tên người dùng đặt khi khác tên tệp (bỏ đuôi), null khi giữ nguyên; onAddLink({ url, title }) / onAttach(ids) trả true khi xong ⇒ đóng hộp.
  */
-export function ResourcePickerModal({ user, context, sectionLabel, room, busy, error, onClose, onAttach, onUpload, onAddLink }) {
+export function ResourcePickerModal(props) {
+  const { context, sectionLabel, hints, onClose } = props;
+  // Trước lần lưu đầu tiên vẫn cho sao chép gợi ý, chưa có mã hồ sơ để gắn tệp.
+  if (!context.docKey) {
+    return (
+      <Modal width={700} title={`Thêm học liệu · ${sectionLabel}`} onClose={onClose}>
+        <LessonMediaHints hints={hints} sectionLabel={sectionLabel} />
+        <Notice tone="info">Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.</Notice>
+      </Modal>
+    );
+  }
+  return <SavedResourcePicker {...props} />;
+}
+
+function SavedResourcePicker({ user, context, sectionLabel, hints, room, busy, error, onClose, onAttach, onUpload, onAddLink }) {
   const id = useId();
-  // Tiền 30/11/2026: mọi lựa chọn của hộp gom vào một ô chọn "Cách thêm"
+  const [source, setSource] = useState('LIBRARY');
+  const [linkOpened, setLinkOpened] = useState(false);
   const [mode, setMode] = useState('SUGGEST');
-  const fromLibrary = mode === 'SUGGEST' || mode === 'ALL';
+  const fromLibrary = source === 'LIBRARY';
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   // Mặc định cùng nhóm tuổi của lớp; học liệu không ghi nhóm tuổi luôn hiện (BE lọc)
@@ -122,7 +138,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
     ].join(', ');
 
   const filePicker = (
-    <div className="row gap-2 row--wrap">
+    <div className="ga-resource-upload">
       <label className="btn btn--sm btn--outline-primary" htmlFor={`${id}-file`} aria-disabled={busy || room < 1 || undefined}>
         <Upload size={15} aria-hidden /> Chọn tệp
       </label>
@@ -214,43 +230,58 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
       {busy && <p role="status">Đang lưu học liệu…</p>}
       {error && <Notice>{error}</Notice>}
       {room < 1 && <Notice>Mục đã đủ {MAX_PER_SECTION} học liệu; gỡ bớt rồi mới thêm.</Notice>}
-      {picked.size > room && <Notice>Mục chỉ còn nhận {room} học liệu; bỏ chọn bớt.</Notice>}
-      <div className="filter-bar ga-resource-picker__bar">
-        <FilterSelect
-          label="Cách thêm"
-          value={mode}
-          onChange={(v) => {
-            setMode(v);
-            setPending(null);
-          }}
-          options={[
-            { value: 'SUGGEST', label: 'Gợi ý từ kho của tôi' },
-            { value: 'ALL', label: 'Tất cả học liệu trong kho của tôi' },
-            ...(room > 0
-              ? [
-                  { value: 'UPLOAD', label: 'Tải tệp lên' },
-                  { value: 'LINK', label: 'Dán link YouTube, Google Drive' },
-                ]
-              : []),
-          ]}
-        />
-        {fromLibrary && (
-          <>
-            <div className="field">
-              <label className="field__label" htmlFor={`${id}-q`}>
-                Tìm theo tên
-              </label>
-              <TextField id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-            <FilterSelect
-              label="Chủ đề đã dạy"
-              value={theme}
-              onChange={setTheme}
-              options={[{ value: '', label: 'Mọi chủ đề' }, ...themes.map((t) => ({ value: themeKey(t), label: themeLabel(t) }))]}
-            />
-          </>
-        )}
+      <LessonMediaHints hints={hints} sectionLabel={sectionLabel} />
+      <div role="group" aria-label="Cách thêm" className="ga-resource-sources">
+        {[
+          ['LIBRARY', 'Kho học liệu', Images],
+          ['UPLOAD', 'Tải lên', Upload],
+          ['LINK', 'Dán link', Link2],
+        ].map(([key, title, Icon]) => (
+          <Button
+            key={key}
+            variant={source === key ? 'outline-primary' : 'ghost'}
+            icon={Icon}
+            aria-pressed={source === key}
+            disabled={busy || (key !== 'LIBRARY' && !room)}
+            onClick={() => {
+              if (key === 'LINK') setLinkOpened(true);
+              setSource(key);
+            }}
+          >
+            {title}
+          </Button>
+        ))}
       </div>
+      {fromLibrary && picked.size > room && <Notice>Mục chỉ còn nhận {room} học liệu; bỏ chọn bớt.</Notice>}
+      {fromLibrary && (
+        <div className="filter-bar ga-resource-picker__bar">
+          <FilterSelect
+            label="Hiển thị"
+            value={mode}
+            onChange={(value) => {
+              setMode(value);
+              setPreview(null);
+              setPicked(new Set());
+            }}
+            options={[
+              { value: 'SUGGEST', label: 'Gợi ý từ kho của tôi' },
+              { value: 'ALL', label: 'Tất cả học liệu trong kho của tôi' },
+            ]}
+          />
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-q`}>
+              Tìm theo tên
+            </label>
+            <TextField id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <FilterSelect
+            label="Chủ đề đã dạy"
+            value={theme}
+            onChange={setTheme}
+            options={[{ value: '', label: 'Mọi chủ đề' }, ...themes.map((t) => ({ value: themeKey(t), label: themeLabel(t) }))]}
+          />
+        </div>
+      )}
       {fromLibrary && (
         <>
           <FilterChips
@@ -265,7 +296,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
           {!loading && !loadError && !filtered && rows.length === 0 ? (
             <EmptyState
               title="Kho của bạn chưa có học liệu"
-              desc='Chọn "Tải tệp lên" hoặc "Dán link" ở ô Cách thêm: học liệu được gắn vào mục này và tự vào kho để dùng lại.'
+              desc='Chọn “Tải lên” hoặc “Dán link” để thêm học liệu vào hoạt động và lưu vào kho.'
             />
           ) : (
             !loading &&
@@ -273,7 +304,7 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
             shown.length === 0 && (
               <p className="muted" role="status">
                 {mode === 'SUGGEST' && rows.length
-                  ? 'Chưa có học liệu cùng MT hoặc cùng chủ đề với mục này. Chọn "Tất cả học liệu trong kho của tôi" ở ô Cách thêm.'
+                  ? 'Chưa có học liệu cùng MT hoặc cùng chủ đề với mục này. Chọn "Tất cả học liệu trong kho của tôi" ở ô Hiển thị.'
                   : 'Không có học liệu khớp bộ lọc. Bỏ bớt bộ lọc ở trên.'}
               </p>
             )
@@ -329,8 +360,12 @@ export function ResourcePickerModal({ user, context, sectionLabel, room, busy, e
           )}
         </>
       )}
-      {mode === 'UPLOAD' && (pending ? uploadForm : filePicker)}
-      {mode === 'LINK' && <ResourceLinkForm busy={busy} onSubmit={(v) => done(() => onAddLink(v))} />}
+      {source === 'UPLOAD' && (pending ? uploadForm : filePicker)}
+      {linkOpened && (
+        <div hidden={source !== 'LINK'}>
+          <ResourceLinkForm busy={busy} onSubmit={(v) => done(() => onAddLink(v))} />
+        </div>
+      )}
     </Modal>
   );
 }
