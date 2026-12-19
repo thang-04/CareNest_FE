@@ -910,7 +910,7 @@ export function DayTab({
                       scope="colgroup"
                       colSpan={cols}
                       ref={focusSection === s.key ? target : null}
-                      tabIndex={focusSection === s.key ? -1 : undefined}
+                      tabIndex={-1}
                       className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
                     >
                       <div className="ga-goal-table__pad">

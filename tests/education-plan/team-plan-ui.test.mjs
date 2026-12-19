@@ -181,6 +181,8 @@ test('day activity errors mark only empty sections and show no duplicate summary
     index: 0, draft, emptySections, editable: false,
   }));
   const html = render(['goc', 'chieu']);
+  // Sau khi đã cuộn tới lỗi và xóa yêu cầu chuyển mục, tiêu đề vẫn phải giữ được focus.
+  assert.equal((html.match(/<th[^>]*scope="colgroup"[^>]*tabindex="-1"/gi) || []).length, 4);
   assert.equal((html.match(/ga-day-section--empty/g) || []).length, 2);
   assert.equal((html.match(/Chưa có nội dung/g) || []).length, 2);
   assert.doesNotMatch(render([]), /ga-day-section--empty|Chưa có nội dung/);
