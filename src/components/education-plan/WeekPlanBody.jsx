@@ -521,12 +521,15 @@ export function WeekTab({
 /** Ô chữ kèm lỗi chữ đỏ khi vượt giới hạn độ dài (spec 005 FR-023). */
 function LimitedCell({ value, max = TEXT_MAX, ai, ...props }) {
   const over = (value || '').length > max;
+  const cell = <Cell value={value} {...props} />;
   return (
     <>
-      <Cell value={value} {...props} />
-      {props.editable && ai && (
-        <DayCellAi ai={ai} label={props.label} value={value} max={max} onChange={props.onChange} />
-      )}
+      {props.editable && ai ? (
+        <div className="ga-act-cell">
+          {cell}
+          <DayCellAi ai={ai} label={props.label} value={value} max={max} onChange={props.onChange} />
+        </div>
+      ) : cell}
       {over && (
         <p className="field__error ga-goal-table__pad">
           Tối đa {max} ký tự (đang {value.length}).

@@ -13,6 +13,10 @@ const server = await createServer({
     name: 'lesson-static-rows',
     enforce: 'pre',
     load(id) {
+      if (id.endsWith('/components/ui/Modal.jsx')) return `
+        export const Modal = ({ open, title, children, footer }) => open ?
+          <div role="dialog"><h2>{title}</h2>{children}<footer>{footer}</footer></div> : null;
+      `;
       if (id.endsWith('/components/ui/Sortable.jsx')) return `
         export const SortableList = ({children}) => children;
         export const SortableRow = ({children}) => <tr>{children}</tr>;
@@ -27,24 +31,31 @@ after(async () => {
 });
 const { ActivityScope, ActivityPreview } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
 const { LessonEditForm } = await server.ssrLoadModule('/src/components/education-plan/DayCellAi.jsx');
+const { AiClassContentModal } = await server.ssrLoadModule('/src/components/education-plan/AiClassContentModal.jsx');
 
 const editForm = (props = {}) => renderToStaticMarkup(createElement(LessonEditForm, {
   label: '1. Hoạt động học – hoạt động của cô dòng 1', topic: 'Vẽ nhà',
   selection: { text: 'Cô hỏi trẻ', start: 3, end: 6 }, prompt: '', onClose() {}, ...props,
 }));
 
-test('Sửa bằng AI phân biệt vùng chọn với cả ô, có bộ đếm và khóa tạo khi thiếu yêu cầu', () => {
+test('Sửa bằng AI dùng hộp chủ đề, chỉ nêu phạm vi và khóa tạo khi thiếu yêu cầu', () => {
   const html = editForm();
-  assert.match(html, /Đoạn đã chọn/);
-  assert.match(html, />hỏi</);
-  assert.doesNotMatch(html, /Cô hỏi trẻ/);
-  assert.match(html, /0\/500/);
+  assert.match(html, /AI viết lại nội dung/);
+  assert.match(html, /Phạm vi: Hoạt động học – hoạt động của cô dòng 1, đoạn đã chọn/);
+  assert.doesNotMatch(html, /hỏi|Vẽ nhà|không bắt buộc/);
+  assert.match(html, /rows="4"/);
   assert.match(html, /btn--primary[^>]*disabled/);
-  assert.match(html, /aria-label="Đóng"/);
   const whole = editForm({ prompt: 'Gọn', selection: { text: 'Cô hỏi trẻ', start: 0, end: 10 } });
-  assert.match(whole, /Nội dung cả ô/);
-  assert.match(whole, /3\/500/);
+  assert.match(whole, /cả ô/);
+  assert.doesNotMatch(whole, /Cô hỏi trẻ/);
   assert.doesNotMatch(whole, /btn--primary[^>]*disabled/);
+});
+
+test('Kế hoạch chủ đề vẫn cho tạo nội dung mà không cần nhập yêu cầu', () => {
+  const html = renderToStaticMarkup(createElement(AiClassContentModal, { scopeLabel: 'MT1' }));
+  assert.match(html, /Yêu cầu cho AI \(không bắt buộc\)/);
+  assert.match(html, /Tạo nội dung/);
+  assert.doesNotMatch(html, /btn--primary[^>]*disabled/);
 });
 
 test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô đã đổi', () => {
@@ -63,6 +74,7 @@ test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học
   draft.grid.hoc.days[0].topic = 'Vẽ nhà';
   const render = (props) => renderToStaticMarkup(createElement(DayTab, { draft, index: 0, editable: true, ...props }));
   const html = render({});
+  assert.match(html, /ga-act-cell__foot"><button[^>]*class="icon-btn"[^>]*aria-label="Sửa bằng AI/);
   assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của cô dòng 1/);
   assert.doesNotMatch(html, /Sửa bằng AI – 2. Hoạt động ngoài trời/);
   assert.doesNotMatch(render({ offLabel: 'Nghỉ' }), /Sửa bằng AI/);

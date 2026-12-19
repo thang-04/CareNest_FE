@@ -23,35 +23,44 @@ export function AiClassContentModal({
   title = 'AI viết lại nội dung',
   note = 'Nội dung AI sẽ thay nội dung cũ trong phạm vi này; bấm ✗ để trả lại dòng cũ.',
   submitLabel = 'Tạo nội dung',
+  requestValue,
+  onRequestChange,
+  requestRequired = false,
+  submitDisabled = false,
+  footer,
+  children,
 }) {
-  const [situation, setSituation] = useState('');
+  const [localRequest, setLocalRequest] = useState('');
+  const situation = requestValue ?? localRequest;
   return (
     <Modal
       open
       title={title}
       onClose={onClose}
-      footer={
+      footer={footer ?? (
         <>
           <Button onClick={onClose}>Hủy</Button>
-          <Button variant="primary" icon={Sparkles} loading={busy} onClick={() => onSubmit(situation.trim())}>
+          <Button variant="primary" icon={Sparkles} loading={busy}
+            disabled={submitDisabled || (requestRequired && !situation.trim())} onClick={() => onSubmit(situation.trim())}>
             {submitLabel}
           </Button>
         </>
-      }
+      )}
     >
       <div className="stack">
         <p className="muted text-sm">
           Phạm vi: {scopeLabel}. {note}
         </p>
         <TextAreaField
-          label="Yêu cầu cho AI (không bắt buộc)"
+          label={requestRequired ? 'Yêu cầu cho AI' : 'Yêu cầu cho AI (không bắt buộc)'}
           placeholder="Vd. lớp chỉ có ít khối gỗ; viết ngắn gọn hơn; thêm trò chơi vận động"
           hint="Không ghi tên trẻ."
           rows={4}
           maxLength={SITUATION_MAX}
           value={situation}
-          onChange={(e) => setSituation(e.target.value)}
+          onChange={(e) => (onRequestChange ?? setLocalRequest)(e.target.value)}
         />
+        {children}
         {lostCards.length > 0 && (
           <Notice>
             <span>Giữ bản AI thì các thẻ hoạt động sau bị xóa:</span>
