@@ -2,13 +2,13 @@ import { cardsOf, dayGoalsOf } from '@/models/education-plan/classPlan';
 import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
 import { EDU_ERROR_CODE } from '@/models/education-plan/educationPlanConstants';
 
-// EDU-79/80: chỉ tuần trong hồ sơ ngày đã có hiệu lực mới thay tuần của học kỳ.
-export function missingYearLabels({ semesterNo, domains, rows, source, dayPlans, classId, planId }) {
-  if (Number(semesterNo) !== 2) return [];
+// EDU-79/80: dùng bản nháp của chủ đề đang gửi, các chủ đề khác chỉ lấy tuần đã có hiệu lực.
+export function missingYearLabels({ semesterNo, domains, rows, source, dayPlans, classId, planId, draftThemeId }) {
+  if (draftThemeId == null && Number(semesterNo) !== 2) return [];
   const remaining = goalLabelsById(domains);
   const effective = new Map(dayPlans
     .filter((d) => String(d.classId) === String(classId) && String(d.yearPlanId) === String(planId)
-      && d.effectiveWeek === 'dossier' && d.week)
+      && d.week && (d.effectiveWeek === 'dossier' || (draftThemeId != null && String(d.themeId) === String(draftThemeId))))
     .map((d) => [d.weekStart, d.week]));
   for (const row of rows) {
     if (row.type !== 'week') continue;

@@ -46,11 +46,7 @@ export function dayPlanTabPath(classId, start, params, planId, tab, day) {
   return classPlanVersionPath(`/education/day-plans/${classId}?${query}${hash}`, planId);
 }
 
-export function MissingCount({ count }) {
-  return count > 0 ? <span className="ga-missing-count" aria-label={`Thiếu ${count} mục`}>{count}</span> : null;
-}
-
-export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo, params, missingByWeek = {} }) {
+export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo, params }) {
   const { yearPlan, canComposeClassDocs, superseded } = ctx;
   const canOpenUnstarted = canComposeClassDocs && !superseded;
   const savedWeeks = savedKeys(plans, classId, yearPlan.id, 'weekStart');
@@ -58,7 +54,6 @@ export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo, params, 
     .filter((item) => String(item.theme.id) === String(week.theme.id))
     .map((item, index) => ({
       id: item.start,
-      missing: missingByWeek[item.start],
       label: `Tuần ${index + 1}`,
       status: statusOf(savedWeeks.has(item.start)),
       saved: savedWeeks.has(item.start),
@@ -92,20 +87,18 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
       <div className="ga-class-plan-picker__choices">
         {options.map((item) => {
           const active = item.id === currentId;
-          const warning = item.missing ? `, thiếu ${item.missing} mục` : '';
           return (
             <Button
               key={item.id}
               // Tiền 07/12/2026: không ghi chữ trạng thái; đã có kế hoạch có dấu tích xanh, chưa soạn không dấu, đang mở nền xanh dương nhạt
               className={`ga-class-plan-picker__choice${item.saved ? ' ga-class-plan-picker__choice--saved' : ''}`}
               aria-current={active ? 'true' : undefined}
-              aria-label={`${item.label}${item.status ? `: ${item.status}` : ''}${warning}${active ? ', đang mở' : ''}`}
-              title={item.status ? `${item.label} · ${item.status}${warning}` : item.label}
+              aria-label={`${item.label}${item.status ? `: ${item.status}` : ''}${active ? ', đang mở' : ''}`}
+              title={item.status ? `${item.label} · ${item.status}` : item.label}
               onClick={() => go(item.id)}
             >
               {item.saved && <CircleCheck size={16} className="ga-class-plan-picker__check" aria-hidden />}
               <span className="fw-600 ga-class-plan-picker__label">{item.label}</span>
-              <MissingCount count={item.missing} />
             </Button>
           );
         })}
@@ -116,7 +109,7 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
           value={currentId}
           options={options.map((item) => ({
             value: item.id,
-            label: item.missing ? `${item.label} · Thiếu ${item.missing} mục` : item.status ? `${item.label} · ${item.status}` : item.label,
+            label: item.status ? `${item.label} · ${item.status}` : item.label,
           }))}
           onChange={(event) => go(event.target.value)}
         />

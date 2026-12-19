@@ -1,6 +1,19 @@
 // EDU-80 (Tiền 19/12/2026): gói học kỳ chỉ gửi duyệt khi mọi MT của từng chủ đề đã được xếp vào ít nhất một ngày.
 // Gom MT chưa được xếp theo chủ đề để báo "chủ đề nào còn MT nào".
 
+/** Hai luồng gửi dùng cùng thứ tự kiểm tra. Không kiểm lại khi người duyệt xử lý hồ sơ. */
+export function beforePlanReview(action, principalPublish, { missing, unplaced, checkYear, report }) {
+  if (action !== 'submit' && !(principalPublish && action === 'approve')) return true;
+  if (missing) report('missing', missing);
+  else if (unplaced.length) report('theme', unplaced);
+  else {
+    const year = checkYear();
+    if (!year.length) return true;
+    report('year', year);
+  }
+  return false;
+}
+
 /** Chi tiết lỗi 7396 của BE khi gửi gói học kỳ ([{ themeId, themeName, goalId, label }]) → [{ themeId, name, labels }]. */
 export function unplacedFromErrorDetails(details) {
   const byTheme = new Map();

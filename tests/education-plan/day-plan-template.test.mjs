@@ -109,6 +109,7 @@ test('EDU-112: 48 mục thiếu trong ba tuần cập nhật ngay khi nhập, x�
   const draft = structuredClone(docs[0]);
   const read = () => cp.daySectionProgress(weeks, [...docs, week()], draft);
   const initial = read();
+  assert.deepEqual(initial.first, { date: '2026-12-28', section: 'ngoai_troi' });
   assert.deepEqual(initial.byWeek, { '2026-12-28': 12, '2027-01-04': 17, '2027-01-11': 19 });
   assert.deepEqual([initial.total, initial.weekCount], [48, 3]);
   assert.equal(initial.byDate['2027-01-01'], undefined);
@@ -116,6 +117,7 @@ test('EDU-112: 48 mục thiếu trong ba tuần cập nhật ngay khi nhập, x�
   first.rows[0].teacher = 'Quan sát';
   assert.deepEqual(read().byDate['2026-12-28'], ['goc', 'chieu']);
   assert.equal(read().total, 47);
+  assert.deepEqual(read().first, { date: '2026-12-28', section: 'goc' });
   first.rows[0].teacher = '  ';
   assert.equal(read().total, 48);
   for (const day of draft.days) for (const section of Object.values(day.sections)) section.aims = 'Có';

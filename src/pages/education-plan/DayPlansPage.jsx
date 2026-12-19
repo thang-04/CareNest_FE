@@ -45,9 +45,9 @@ export default function DayPlansPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [issue, setIssue] = useState(null);
-  const reportIssue = (error, yearPlan, themeId) => {
+  const reportIssue = (error, yearPlan, themeId, deferNavigation = false) => {
     const dossierKey = `${classId}/${yearPlan.id}/${themeId}`;
-    const target = Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
+    const target = !deferNavigation && Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
       ? firstMissingActivity(
           yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId),
           error.details?.details,
@@ -113,7 +113,7 @@ function DayPlansWeek({ classId, params, issue, reportIssue, onFocused }) {
       submissionIssue={issue?.dossierKey === dossierKey ? issue.error : null}
       focusTarget={issue?.dossierKey === dossierKey ? issue.target : null}
       onFocused={onFocused}
-      onSubmissionIssue={(error) => reportIssue(error, ctx.yearPlan, week.theme.id)}
+      onSubmissionIssue={(error, defer) => reportIssue(error, ctx.yearPlan, week.theme.id, defer)}
     />
   );
 }

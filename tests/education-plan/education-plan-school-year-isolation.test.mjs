@@ -379,6 +379,15 @@ test('EDU-112: gửi thiếu mở đúng tuần và chỉ chuyển đến mục 
   detail().onFocused();
   assert.equal(detail().focusTarget, null);
   assert.equal(detail().submissionIssue, error);
+  // Tuần đang sửa chưa lưu: chỉ báo vị trí. Chọn lỗi sau khi qua guard mới chuyển tuần.
+  const earlier = { errorCode: 7390, details: { details: [{ date: '2026-12-28', section: 'hoc' }] } };
+  assert.equal(detail().onSubmissionIssue(earlier, true), false);
+  assert.equal(detail().weekStart, '2027-01-04');
+  assert.equal(detail().focusTarget, null);
+  assert.equal(detail().submissionIssue, earlier);
+  assert.equal(detail().onSubmissionIssue(earlier), true);
+  assert.equal(detail().weekStart, '2026-12-28');
+  assert.deepEqual(detail().focusTarget, { weekStart: '2026-12-28', index: 0, section: 'hoc' });
   assert.equal(detail().onSubmissionIssue({ errorCode: 409 }), false);
   assert.equal(detail().focusTarget, null);
   detail().onSubmissionIssue(null);

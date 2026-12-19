@@ -26,6 +26,9 @@ test('chỉ lấy tuần ngày đã có hiệu lực đúng lớp, phiên bản 
   const day = { classId: 6, yearPlanId: 66, effectiveWeek: 'dossier', weekStart: start, week: edited };
   const check = (d) => missingYearLabels({ ...input, dayPlans: [d] });
   assert.deepEqual(check(day), []);
+  const draft = { ...day, themeId: 10, effectiveWeek: 'semester' };
+  assert.deepEqual(missingYearLabels({ ...input, draftThemeId: '10', dayPlans: [draft] }), []);
+  assert.deepEqual(missingYearLabels({ ...input, draftThemeId: '11', dayPlans: [draft] }), missingYearLabels(input));
   for (const patch of [{ classId: 7 }, { yearPlanId: 2 }, { effectiveWeek: 'semester' }]) {
     assert.deepEqual(check({ ...day, ...patch }), missingYearLabels(input));
   }

@@ -173,6 +173,16 @@ test('semester theme picker shows the active subject and limits choices to the o
   assert.doesNotMatch(readOnly, /Bé đến trường/);
 });
 
+test('day detail reuses the review error summary above its tabs', async () => {
+  const { WeekPlanInner } = await server.ssrLoadModule('/src/pages/education-plan/WeekPlanPage.jsx');
+  const { PlanErrorSummary } = await server.ssrLoadModule('/src/components/education-plan/reviewUi.jsx');
+  assert.equal(typeof WeekPlanInner, 'function');
+  const html = renderToStaticMarkup(React.createElement(PlanErrorSummary, null, 'Thứ 2 · Hoạt động góc'));
+  assert.match(html, /ga-plan-error-summary field__error/);
+  assert.match(html, /role="alert"/);
+  assert.match(html, /Thứ 2 · Hoạt động góc/);
+});
+
 test('day activity errors mark only empty sections and show no duplicate summary', async () => {
   const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
   const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
@@ -183,7 +193,7 @@ test('day activity errors mark only empty sections and show no duplicate summary
   const html = render(['goc', 'chieu']);
   // Sau khi đã cuộn tới lỗi và xóa yêu cầu chuyển mục, tiêu đề vẫn phải giữ được focus.
   assert.equal((html.match(/<th[^>]*scope="colgroup"[^>]*tabindex="-1"/gi) || []).length, 4);
-  assert.equal((html.match(/ga-day-section--empty/g) || []).length, 2);
+  assert.doesNotMatch(html, /ga-day-section--empty/);
   assert.equal((html.match(/Chưa có nội dung/g) || []).length, 2);
   assert.doesNotMatch(render([]), /ga-day-section--empty|Chưa có nội dung/);
 });
@@ -235,13 +245,7 @@ test('day plan picker switches among weeks of the current theme and retains the 
 
   assert.ok(day.indexOf('Bảng phủ MT') > day.indexOf('Tuần 3'));
   assert.doesNotMatch(day, /Bảng phủ MT:|Bảng phủ MT ·|undefined/);
-  const withErrors = renderToStaticMarkup(React.createElement(DayWeekPicker, {
-    ...dayProps, missingByWeek: { '2026-09-07': 12, '2026-09-21': 3 },
-  }));
-  assert.match(withErrors, /Tuần 1: Chưa soạn, thiếu 12 mục, đang mở/);
-  assert.match(withErrors, /Tuần 3 · Thiếu 3 mục/);
-  assert.equal((withErrors.match(/ga-missing-count/g) || []).length, 2);
-  assert.doesNotMatch(day, /ga-missing-count/);
+  assert.doesNotMatch(day, /ga-missing-count|thiếu \d+ mục/i);
   const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
   const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
   assert.match(readOnly, /Tuần 3 · Đã có kế hoạch/);

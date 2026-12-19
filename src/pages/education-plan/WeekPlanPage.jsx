@@ -6,17 +6,19 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
-import { DayWeekPicker, MissingCount, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
+import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { beforePlanReview } from '@/models/education-plan/semesterPlacement.mjs';
+import { missingYearLabels } from '@/models/education-plan/yearPlacement.mjs';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
-import { ActionsMenu, RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
+import { ActionsMenu, PlanErrorSummary, RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { goalLabelsById, labelOfGoal, numberGoals } from '@/models/education-plan/goalTable';
 import { LoadingState } from '@/components/ui/States';
@@ -28,7 +30,9 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import {
+  DAY_SECTIONS,
   daySectionProgress,
+  firstMissingActivity,
   WEEKDAY_LABELS,
   branchNumber,
   cardText,
@@ -387,7 +391,6 @@ export function WeekPlanInner({
       weeks={weeks}
       plans={dayPlans}
       params={dayParams}
-      missingByWeek={progress?.byWeek}
       onGo={guard.leave}
     />
   ) : (
@@ -458,7 +461,8 @@ export function WeekPlanInner({
   const lastReviewStep = dossier?.review?.roles?.at(-1) === dossier?.review?.waitingRole;
   const details = Array.isArray(submissionIssue?.details?.details) ? submissionIssue.details.details : [];
   const goalErr = details.filter((item) => item?.goalNo != null);
-  const showSummary = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && progress?.total > 0;
+  const firstEmpty = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && progress?.first;
+  const missingLocation = firstEmpty && firstMissingActivity(themeWeeks, [firstEmpty]);
   const missingWeekReason = {
     [EDU_ERROR_CODE.BRANCH_WEEKS_UNNAMED]: { label: 'Thiếu tên chủ đề nhánh', missing: (start) => !branch?.names?.[start]?.trim() },
     [EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING]: {
@@ -561,7 +565,8 @@ export function WeekPlanInner({
     week: coverageOf(goals, cards, [{ start: week.start, offDays: week.offDays, doc: draft }]),
     theme: coverageOf(
       goals,
-      cards,
+      [...cards, ...dayDocs.filter((d) => d.weekStart !== weekStart && d.themeId === week.theme.id &&
+        (canComposeClassDocs || d.effectiveWeek === 'dossier')).flatMap((d) => d.week?.cards || [])],
       weeks.filter((w) => w.theme.id === week.theme.id).map((w) => ({ start: w.start, offDays: w.offDays, doc: docOfWeek(w) })),
     ),
   };
@@ -676,7 +681,47 @@ export function WeekPlanInner({
     tabs[nextTab].focus({ preventScroll: true });
   };
 
-  // Tên chủ đề nhánh + tab: trang ngày đặt chung thẻ với hàng lọc, Kế hoạch tuần là tab đầu rồi tới Thứ 2–6 (Tiền 12/11/2026)
+  // EDU-80: chỉ hồ sơ của chủ đề bắt đầu muộn nhất kiểm độ phủ cả năm.
+  const checkYear = () => {
+    if (yearPlan.themes.some((t) => t.start > week.theme.start)) return [];
+    const inPlan = (x) => x.classId === classId && x.yearPlanId === yearPlan.id;
+    return missingYearLabels({
+      domains: yearPlan.domains, rows: weeks, classId, planId: yearPlan.id,
+      draftThemeId: week.theme.id,
+      dayPlans: [...dayDocs.filter((d) => d.weekStart !== weekStart), {
+        classId, yearPlanId: yearPlan.id, themeId: week.theme.id, weekStart,
+        week: { ...draft, cards: draft.dossierCards || [] },
+      }],
+      source: {
+        theme: (id) => classThemePlans.find((d) => inPlan(d) && d.themeId === id),
+        week: (start) => weekPlans.find((d) => inPlan(d) && d.weekStart === start),
+      },
+    });
+  };
+  const reportEmpty = (item, defer = false) => onSubmissionIssue({
+    errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY,
+    details: { details: [item] },
+  }, defer);
+  const beforeSend = (action) => beforePlanReview(action, dossierReview.principalPublish, {
+    missing: progress?.first,
+    unplaced: summary.theme.missing,
+    checkYear,
+    report: (kind, value) => {
+      if (kind === 'missing') {
+        const target = firstMissingActivity(themeWeeks, [value]);
+        // Chỉ chuyển tuần qua guard khi người dùng chọn vị trí lỗi, tránh mất bản đang nhập.
+        reportEmpty(value, saver.unsaved && target?.weekStart !== weekStart);
+      } else {
+        onSubmissionIssue({ placement: kind });
+      }
+    },
+  });
+  const yearIssues = submissionIssue?.placement === 'year' ? checkYear() : [];
+  const openMissing = () => {
+    const focus = () => reportEmpty(firstEmpty);
+    if (missingLocation.weekStart === weekStart) focus();
+    else guard.leave(focus);
+  };
   const weekHead = (
     <>
       {/* Tên chủ đề nhánh nằm chung thẻ với tab tuần / ngày (Tiền 04/11) */}
@@ -692,10 +737,27 @@ export function WeekPlanInner({
           {weekNote && <div className="ga-week-hero__meta">Ghi chú tuần: {weekNote}</div>}
         </div>
       </div>
-      {showSummary && (
-        <p className="field__error" role="alert">
-          Còn {progress.total} mục chưa có nội dung trong {progress.weekCount} tuần.
-        </p>
+      {missingLocation && (
+        <PlanErrorSummary>
+          Chưa gửi duyệt được.{' '}
+          <button type="button" className="link-btn" onClick={openMissing}>
+            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]} {ddmm(firstEmpty.date)} ·{' '}
+            {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
+          </button>{' '}
+          chưa có nội dung.
+        </PlanErrorSummary>
+      )}
+      {submissionIssue?.blocked && <PlanErrorSummary>{submissionIssue.blocked}</PlanErrorSummary>}
+      {yearIssues.length > 0 && (
+        <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>
+      )}
+      {((submissionIssue?.placement === 'theme' && summary.theme.missing.length > 0) || goalErr.length > 0) && (
+        <PlanErrorSummary>
+          MT chưa được xếp vào ngày nào:{' '}
+          <GoalLinks goals={goalErr.length ? goalErr.map((g) => goals.find((x) => String(x.id) === String(g.goalId)) || {
+            id: g.goalId, label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
+          }) : summary.theme.missing} />
+        </PlanErrorSummary>
       )}
       {(days || !split) && (
         <div className="tabs ga-class-tabs" role="tablist" aria-label="Kế hoạch tuần và ngày" onKeyDown={moveTab}>
@@ -731,7 +793,6 @@ export function WeekPlanInner({
                 {ddmm(d.date)}
                 {week?.offDays?.[i] ? ' · Nghỉ' : ''}
               </span>
-              <MissingCount count={progress?.byDate[d.date]?.length} />
             </button>
           ))}
         </div>
@@ -827,6 +888,8 @@ export function WeekPlanInner({
                 <ReviewActions
                   name={`kế hoạch giáo dục ngày ${week.theme.name}`}
                   sendTo={dossierReview.sendTo}
+                  beforeOpen={beforeSend}
+                  onSendBlocked={(blocked) => onSubmissionIssue({ blocked })}
                   sendLabel="Gửi duyệt"
                   can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
                   approveLabel={dossierReview.approveLabel}
@@ -906,20 +969,6 @@ export function WeekPlanInner({
       )}
       {/* Mỗi phần lớn là một thẻ thu gọn được, như các trang khác của kế hoạch giáo dục (Tiền 11/11/2026) */}
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
-        {days && goalErr.length > 0 && (
-          <p className="text-danger text-sm text-right" role="alert">
-            MT chưa được xếp vào ngày nào:{' '}
-            <GoalLinks
-              goals={goalErr.map(
-                (g) =>
-                  goals.find((x) => String(x.id) === String(g.goalId)) || {
-                    id: g.goalId,
-                    label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
-                  },
-              )}
-            />
-          </p>
-        )}
         {day < 0 && dayPage ? (
           // Kế hoạch tuần làm căn cứ soạn giáo án ngày, chỉ xem (spec 004 FR-010); chưa duyệt vẫn soạn được ngày (Q1)
           <>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
+import { beforePlanReview, placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
 
 test('lỗi 7396 của gói học kỳ: gom MT chưa được xếp theo từng chủ đề, giữ thứ tự', () => {
   const groups = unplacedFromErrorDetails([
@@ -38,4 +38,17 @@ test('kiểm tùy chỉnh MT chưa lưu đúng chủ đề, kể cả khi ID tr�
   assert.equal(source.theme(10), draft);
   assert.equal(source.theme(20), 'chủ đề đã lưu');
   assert.equal(source.week('2026-12-14'), 'tuần đã lưu');
+});
+
+test('Gửi ngày và học kỳ chặn trước modal theo thứ tự nội dung, MT chủ đề, MT năm', () => {
+  const calls = [];
+  const args = { missing: { date: '2026-12-28', section: 'goc' }, unplaced: ['MT1'],
+    checkYear: () => ['MT2'], report: (kind, value) => calls.push([kind, value]) };
+  assert.equal(beforePlanReview('approve', false, args), true);
+  assert.equal(beforePlanReview('reject', true, args), true);
+  assert.equal(beforePlanReview('submit', false, args), false);
+  assert.equal(beforePlanReview('approve', true, { ...args, missing: null }), false);
+  assert.equal(beforePlanReview('submit', false, { ...args, missing: null, unplaced: [] }), false);
+  assert.equal(beforePlanReview('submit', false, { ...args, missing: null, unplaced: [], checkYear: () => [] }), true);
+  assert.deepEqual(calls, [['missing', args.missing], ['theme', ['MT1']], ['year', ['MT2']]]);
 });

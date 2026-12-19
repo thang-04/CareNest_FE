@@ -307,16 +307,18 @@ export function daySectionProgress(weeks, docs, draft) {
   if (draft) byStart.set(draft.weekStart, draft);
   const byWeek = {};
   const byDate = {};
+  let first = null;
   let total = 0;
   for (const week of weeks) {
     const doc = byStart.get(week.start);
     const missing = emptyDaySections([doc?.days?.length ? doc : emptyWeekPlan({ weekStart: week.start })], [week]);
     if (!missing.length) continue;
+    first ??= missing[0];
     total += missing.length;
     byWeek[week.start] = missing.length;
     for (const { date, section } of missing) (byDate[date] ||= []).push(section);
   }
-  return { byWeek, byDate, total, weekCount: Object.keys(byWeek).length };
+  return { first, byWeek, byDate, total, weekCount: Object.keys(byWeek).length };
 }
 
 /** Lỗi từ máy chủ đã được sắp theo ngày. Chỉ mở mục thuộc đúng chủ đề, không nhảy sang ngày nghỉ. */

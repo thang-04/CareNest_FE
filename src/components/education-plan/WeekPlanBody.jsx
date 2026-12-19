@@ -894,7 +894,7 @@ export function DayTab({
             return (
               <table
                 key={s.key}
-                className={`table ga-plan-table ga-goal-table${emptySections.includes(s.key) ? ' ga-day-section--empty' : ''}`}
+                className="table ga-plan-table ga-goal-table"
                 onMouseDown={focusCell}
               >
                 <colgroup>

@@ -6,7 +6,7 @@ import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { DataTable } from '@/components/ui/DataTable';
 import { Card, Notice } from '@/components/education-plan/eduUi';
 import { docReview } from '@/components/education-plan/planUi';
-import { ReviewActions } from '@/components/education-plan/reviewUi';
+import { PlanErrorSummary, ReviewActions } from '@/components/education-plan/reviewUi';
 import { RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { usePolling } from '@/hooks/usePolling';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
@@ -15,7 +15,7 @@ import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
 import { missingYearLabels, yearErrorLabels } from '@/models/education-plan/yearPlacement.mjs';
-import { placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
+import { beforePlanReview, placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
 import { coverageOf, ddmm, normalizeTheme, themeBranchGroups, themeGoalBlocks, yearWeeks } from '@/models/education-plan/classPlan';
 
 const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch chủ đề', week: 'kế hoạch tuần' };
@@ -195,24 +195,18 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           approveLabel={review.approveLabel}
           approveAction={review.approveAction}
           beforeOpen={(next) => {
-            const sending = next === 'submit' || (review.principalPublish && next === 'approve');
-            if (!sending) return true;
             setUnplaced(null);
             setYearIssue(null);
-            if (!saver.unsaved && allMissing.length) {
-              setReported({ id: pkg.id });
-              return false;
-            }
-            // EDU-80: còn MT chưa được xếp vào ngày nào ⇒ không mở hộp gửi, báo theo chủ đề
-            if (unplacedByTheme.length) {
-              setUnplaced({ id: pkg.id });
-              return false;
-            }
-            if (checkYear().length) {
-              setYearIssue({ id: pkg.id });
-              return false;
-            }
-            return true;
+            return beforePlanReview(next, review.principalPublish, {
+              missing: !saver.unsaved && allMissing.length,
+              unplaced: unplacedByTheme,
+              checkYear,
+              report: (kind) => {
+                if (kind === 'missing') setReported({ id: pkg.id });
+                if (kind === 'theme') setUnplaced({ id: pkg.id });
+                if (kind === 'year') setYearIssue({ id: pkg.id });
+              },
+            });
           }}
           showSend={
             !review.principalPublish &&
@@ -261,9 +255,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         )}
         {items.length > 0 && (
           <Card title={`Tiến độ học kỳ ${pkg.semesterNo} · ${themes.length} chủ đề`} className="mb-16">
-            <p className="ga-plan-error-summary field__error" role="alert">
-              Chưa gửi duyệt được: còn thiếu {allMissing.length} mục.
-            </p>
+            <PlanErrorSummary>Chưa gửi duyệt được: còn thiếu {allMissing.length} mục.</PlanErrorSummary>
             <DataTable
               className="ga-plan-table ga-class-plan-table"
               rowKey="key"

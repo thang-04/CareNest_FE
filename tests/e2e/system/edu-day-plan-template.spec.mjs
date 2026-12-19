@@ -150,7 +150,7 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   expect((await saved).status()).toBe(200);
 });
 
-test('ST-005-03 gửi thiếu hoạt động ⇒ tóm tắt và mở đúng mục trống đầu tiên', async ({ page }) => {
+test('ST-005-03 gửi thiếu hoạt động ⇒ báo vị trí và mở đúng mục trống đầu tiên', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
   const docs = (await classDocsOf(U.tl, DOCS)).data;
   const dossier = docs.themeDossiers.find((d) => String(d.classId) === String(cls.id) && String(d.themeId) === String(week.themeId));
@@ -204,12 +204,25 @@ test('ST-005-03 gửi thiếu hoạt động ⇒ tóm tắt và mở đúng mụ
   expect(sectionIndex).toBeGreaterThanOrEqual(0);
   const [, month, day] = first.date.split('-');
   await expect(page.getByRole('tab', { selected: true })).toContainText(`${day}/${month}`);
-  await expect(page.getByRole('alert').filter({ hasText: `Còn ${body.data.details.length} mục chưa có nội dung trong` })).toBeVisible();
+  const issue = page.getByRole('alert').filter({ hasText: 'Chưa gửi duyệt được' });
+  await expect(issue).toContainText(`${day}/${month}`);
   await expect(page.getByText(/Tiến độ chủ đề:|Bấm vào từng mục để mở đúng tuần/)).toHaveCount(0);
   const section = page.locator('.ga-day-activity-tables table').nth(sectionIndex);
   await expect(section).toContainText('Chưa có nội dung');
   await expect(section.locator('th[scope=colgroup]')).toBeInViewport();
   await expect(section.locator('th[scope=colgroup]')).toBeFocused();
+  await expect(page.locator('.ga-missing-count, .ga-day-section--empty')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible();
+  const submits = [];
+  page.on('request', (r) => {
+    if (r.url().includes(DOCS + '/dossier/') && r.url().endsWith('/actions')) submits.push(r.url());
+  });
+  await clickAction(page, 'Gửi duyệt');
+  await expect(issue).toContainText(day + '/' + month);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(section.locator('th[scope=colgroup]')).toBeFocused();
+  expect(submits).toEqual([]);
 });
 
 test('ST-005-04 xuất file ở trang Giáo án ngày: một file cả tuần theo mẫu, không còn ô điều chỉnh', async ({ page }) => {
