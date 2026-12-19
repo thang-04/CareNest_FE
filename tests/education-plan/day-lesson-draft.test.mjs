@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { dayDraftFromWeek, emptyWeekPlan, emptyRow, removePart } from '@/models/education-plan/classPlan';
+import { applyLessonChanges, generateLessons, mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek } from '../../src/models/education-plan/dayLessonDraft.mjs';
+
+function fixture() {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  const goals = [{ id: '3', no: 3, text: 'Trẻ bật xa', contents: ['Bật qua suối'] }];
+  const cards = [{ id: 'a', name: 'Bật xa', goalIds: ['3'] }];
+  draft.picks = { 'hoc.0': [{ cardId: 'a' }] };
+  draft.grid.hoc.days[0] = { subject: 'Vận động', topic: 'Bật xa' };
+  draft.grid.hoc.days[1].topic = 'Chạy';
+  draft.grid.hoc.days[2].topic = 'Ngày nghỉ';
+  const context = { ageGroup: '4 tuổi', theme: 'Bé', branch: 'Cơ thể', offDays: [null, null, 'Nghỉ'],
+    contentsOf: (g) => g.contents.join(' ') };
+  return { draft, goals, cards, context, index: 0, key: 'hoc', detail: 'short', fillOnly: true };
+}
+
+test('AI ngày lấy đúng ngữ cảnh, bỏ ngày nghỉ và giới hạn 10 bước', () => {
+  const input = fixture();
+  const sec = input.draft.days[0].sections.hoc;
+  sec.rows = Array.from({ length: 12 }, () => emptyRow());
+  sec.prep = 'Bóng';
+  const req = lessonInput({ ...input, situation: 'Cần hỗ trợ', request: 'a'.repeat(600) });
+  assert.equal(req.classId, '12');
+  assert.equal(req.request.length, 500);
+  assert.deepEqual(req.goals, ['Trẻ bật xa']);
+  assert.equal(req.steps.length, 10);
+  assert.equal(req.day.contents, 'Bật qua suối');
+  assert.equal(req.day.otherActivities, 'Chạy');
+  assert.equal(req.day.existing, 'Bóng');
+  assert.equal(req.day.situation, 'Cần hỗ trợ');
+  assert.equal(req.day.fillOnly, true);
+  assert.equal(lessonChanges(input.draft.days[0], 'hoc', { rows: Array(12).fill({ child: 'Bật' }) }, true).length, 10);
+});
+
+test('AI ngày chỉ lấy một lần, không đổi bản sạch, ngày khác hoặc phần đã xóa', () => {
+  const { draft, cards, goals } = fixture();
+  const original = structuredClone(draft);
+  const source = dayDraftFromWeek(draft, 0, goals, cards);
+  const day = seedDayFromWeek(draft.days[0], source);
+  assert.deepEqual(draft, original);
+  assert.match(day.sections.hoc.aims, /Trẻ bật xa/);
+  assert.match(day.sections.hoc.rows[1].teacher, /Bật xa/);
+  day.sections.hoc.aims = '';
+  day.sections.hoc.rows[1].teacher = '';
+  assert.equal(seedDayFromWeek(day, source), null);
+  day.sections.hoc = removePart(removePart(day.sections.hoc, 'rows'), 'prep');
+  assert.deepEqual(lessonChanges(day, 'hoc', { prep: 'Bóng', rows: [{ teacher: 'Cô' }] }, false), []);
+  assert.equal(seedDayFromWeek(day, source), null);
+});
+
+test('AI ngày chỉ bổ sung ô trống, giữ từng ô và bảo vệ nội dung nhập tay', () => {
+  const { draft, goals, cards } = fixture();
+  const day = seedDayFromWeek(draft.days[0], dayDraftFromWeek(draft, 0, goals, cards));
+  const sec = day.sections.hoc;
+  sec.prep = 'Cô nhập';
+  const result = { aims: 'Mới', prep: 'Khác', rows: [{ teacher: '**Cô**', child: 'Trẻ' }, { teacher: 'Chi tiết' }] };
+  const changes = lessonChanges(day, 'hoc', result, true);
+  assert.deepEqual(changes.map((c) => c.field), ['teacher', 'child']);
+  assert.deepEqual(lessonChanges(day, 'hoc', result, false).map((c) => c.field), ['aims', 'teacher', 'child', 'teacher']);
+  applyLessonChanges(day, changes.slice(0, 1));
+  assert.equal(sec.rows[0].teacher, 'Cô');
+  assert.equal(sec.rows[0].child, '');
+  assert.equal(sec.prep, 'Cô nhập');
+});
+
+test('AI ngày bỏ phản hồi cho dòng bị đổi chỗ và ô vừa sửa khi chờ', () => {
+  const { draft } = fixture();
+  const day = draft.days[0];
+  const sec = day.sections.hoc;
+  const changes = lessonChanges(day, 'hoc', { aims: 'AI', rows: [{ teacher: 'AI' }] }, false);
+  sec.aims = 'Tự soạn';
+  sec.rows.reverse();
+  const before = structuredClone(draft);
+  applyLessonChanges(day, changes);
+  assert.deepEqual(draft, before);
+});
+
+test('AI ngày dừng thì bỏ phản hồi muộn và không gọi hoạt động tiếp theo', async () => {
+  let live = true;
+  let finish;
+  const calls = [];
+  const pending = generateLessons(['hoc', 'goc'], {
+    live: () => live, progress: () => {}, receive: () => assert.fail('Không nhận phản hồi muộn'),
+    suggest: (key) => {
+      calls.push(key);
+      return new Promise((resolve) => { finish = resolve; });
+    },
+  });
+  live = false;
+  finish({ changes: [] });
+  await pending;
+  assert.deepEqual(calls, ['hoc']);
+});
+
+test('AI ngày tiếp tục sau lỗi và viết lại riêng một hoạt động', async () => {
+  let results = {};
+  const progress = [];
+  const options = {
+    live: () => true, progress: (state) => progress.push(state?.key),
+    suggest: async (key) => {
+      if (key === 'hoc') throw new Error('Hết lượt');
+      return { changes: ['Góc'] };
+    },
+    receive: (key, result) => { results = mergeLessonResult(results, key, result); },
+  };
+  await generateLessons(['hoc', 'goc'], options);
+  assert.deepEqual(progress, ['hoc', 'goc', undefined]);
+  assert.equal(results.hoc.error, 'Hết lượt');
+  await generateLessons(['hoc'], { ...options, suggest: async () => ({ changes: ['Mới'] }) });
+  assert.deepEqual(results, { hoc: { changes: ['Mới'] }, goc: { changes: ['Góc'] } });
+  await generateLessons(['hoc'], options);
+  assert.deepEqual(results.hoc.changes, ['Mới']);
+});

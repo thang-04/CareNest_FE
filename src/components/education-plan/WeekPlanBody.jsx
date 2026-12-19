@@ -1,19 +1,15 @@
+import { DayAiComposer } from './DayAiComposer';
+import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Download, Plus, Sparkles, Trash2 } from '@/components/ui/icons';
+import { Copy, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { SortHandle, SortableList, SortableRow } from '@/components/ui/Sortable';
 import { moveItem } from '@/hooks/useSortableList';
-import { AiDraftTag } from '@/components/ui/AiDraftTag';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
-import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
-import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { Card } from '@/components/education-plan/eduUi';
 import { Cell, enterKey, focusCell, useCellFocus } from '@/components/education-plan/planUi';
 import {
   DAY_SECTIONS,
-  HOC_SUGGESTED_ROWS,
-  NGOAI_TROI_SUGGESTED_ROWS,
   NAME_MAX,
   PREP_TARGETS,
   TEXT_MAX,
@@ -34,8 +30,6 @@ import {
   droppedFromWeek,
   copyLessonSteps,
   emptyRow,
-  rowsFromDraft,
-  rowsSig,
   sectionHasContent,
   SECTION_PARTS,
   partsOff,
@@ -50,10 +44,8 @@ import {
   rowCell,
   weekRows,
 } from '@/models/education-plan/classPlan';
-import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { SelectField } from '@/components';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
-import { AiClassContentModal } from '@/components/education-plan/AiClassContentModal';
 
 /**
  * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán mục tiêu" mở hộp thẻ
@@ -550,7 +542,7 @@ const STEP_FIELDS = [
  * Các dòng Tiến hành của một mục trong bảng chung của phần I: dòng có tên tùy chọn, xóa/đổi thứ tự (FR-003, FR-004).
  * Thêm dòng như bảng kế hoạch năm học: gõ vào dòng trống luôn có ở cuối, hoặc Enter ở ô tên bước (Tiền 11/11/2026).
  */
-function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, aiCells = {}, onAiKeep, onAiDrop }) {
+function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart }) {
   // Dòng trống cuối giữ sẵn id: gõ vào thì thành dòng thật cùng id nên ô đang gõ không mất con trỏ
   const trailId = useRef(null);
   if (!trailId.current || rows.some((r) => r.id === trailId.current)) trailId.current = emptyRow().id;
@@ -629,17 +621,14 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 />
               </td>
               {STEP_FIELDS.map(([f, name]) => {
-                const aiKey = `${r.id}:${f}`;
-                const ai = editable && !r.trail && aiKey in aiCells;
                 return (
-                  <td key={f} className={ai ? 'ga-cell--ai' : editable ? 'ga-cell-editable' : ''}>
+                  <td key={f} className={editable ? 'ga-cell-editable' : ''}>
                     <LimitedCell
                       editable={editable}
                       value={r.trail ? '' : r[f]}
                       label={`${label} – ${name} ${r.trail ? 'dòng mới' : `dòng ${i + 1}`}`}
                       onChange={(v) => (r.trail ? addTrailing(f, v) : set(i, f, v))}
                     />
-                    {ai && <AiPick label={`${name} dòng ${i + 1}`} onKeep={() => onAiKeep(aiKey)} onDrop={() => onAiDrop(aiKey)} />}
                   </td>
                 );
               })}
@@ -668,6 +657,21 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
   );
 }
 
+export function DayTools({ editable, offLabel, draft, index, update, goals, cards, context, fromWeek, reuse }) {
+  if (!editable || offLabel) return null;
+  return (
+    <div className="row row--wrap row--middle gap-2">
+      <DayAiComposer draft={draft} index={index} update={update} goals={goals} cards={cards}
+        context={context} fromWeek={fromWeek} />
+      {reuse.length > 0 && !partsOff(draft.days[index].sections.hoc).includes('rows') && (
+        <Button size="sm" icon={Copy} onClick={() => update((x) => copyLessonSteps(x, index, reuse[0].rows))}>
+          Dùng lại bài đã soạn ({ddmm(reuse[0].date)})
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function DayTab({
   draft,
   index,
@@ -681,29 +685,10 @@ export function DayTab({
   emptySections = [],
   focusSection,
   onFocused,
-  unsaved = false,
-  notify = () => {},
+  context = {},
 }) {
-  // Mục đang chờ AI (key) hoặc null
-  const [aiBusy, setAiBusy] = useState(null);
-  const aiRun = useAiRun();
-  const cancelAi = () => {
-    aiRun.cancel();
-    setAiBusy(null);
-  };
-  // Mẩu RAG AI dùng khi gợi ý tiến trình (BE EDU-113); chỉ để cô xem, không lưu vào giáo án
-  const [aiRefs, setAiRefs] = useState([]);
-  // Ô tiến trình AI điền đang chờ ✓/✗ (Tiền 25/11/2026): chỉ ở màn hình; Lưu mà không bấm ⇒ giữ hết
-  const [aiCells, setAiCells] = useState({});
-  useEffect(() => {
-    if (!unsaved) {
-      setAiCells({});
-      setAiRefs([]);
-    }
-  }, [unsaved]);
   const [askDelete, setAskDelete] = useState(null);
   const d = draft.days[index];
-  const hoc = draft.grid.hoc?.days?.[index] || {};
   const dayGoalIds = dayGoalsOf(draft, cards)[index];
   const dayGoals = dayGoalIds.map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
   // MT trong ngày đổi / bị bỏ ở kế hoạch năm mới (BE:EDU-26): nêu bằng chữ, sửa ở ô của kế hoạch tuần
@@ -716,105 +701,22 @@ export function DayTab({
     if (filled) setAskDelete({ name: `phần ${name} của ${sec.label}`, run });
     else run();
   };
-  // Lấy từ kế hoạch tuần: điền ô trống và ô còn nguyên chữ của lần lấy trước (pulled); ô cô đã sửa giữ nguyên (FR-006)
   const fromWeek = dayDraftFromWeek(draft, index, goals, cards);
   const dropped = droppedFromWeek(d, fromWeek);
-  const pulled = d.pulled || {};
-  const fields = DAY_SECTIONS.flatMap((s) => {
-    const sec = d.sections[s.key];
-    const fw = fromWeek[s.key];
-    const rowsBlank = !(sec.rows || []).some((r) => r.teacher?.trim() || r.child?.trim() || r.note?.trim());
-    return [
-      ...['aims', 'prep'].map((f) => ({
-        key: `${s.key}.${f}`,
-        value: fw[f],
-        ok: !!fw[f] && (!sec[f]?.trim() || sec[f] === pulled[`${s.key}.${f}`]) && sec[f] !== fw[f],
-        set: (x) => (x.days[index].sections[s.key][f] = fw[f]),
-      })),
-      {
-        key: `${s.key}.rows`,
-        value: rowsSig(fw.rows),
-        ok: fw.rows.length > 0 && (rowsBlank || rowsSig(sec.rows) === pulled[`${s.key}.rows`]) && rowsSig(sec.rows) !== rowsSig(fw.rows),
-        set: (x) => (x.days[index].sections[s.key].rows = rowsFromDraft(fw.rows)),
-      },
-    ];
-  });
-  const fills = fields.filter((f) => f.ok);
-  const fillFromWeek = () =>
-    update((x) => {
-      fills.forEach((f) => f.set(x));
-      x.days[index].pulled = { ...pulled, ...Object.fromEntries(fills.map((f) => [f.key, f.value])) };
-      x.days[index].basis = Object.fromEntries(DAY_SECTIONS.map((s) => [s.key, fromWeek[s.key].cards]));
-      return x;
-    });
-  // AI gợi ý theo từng hoạt động (Tiền 25/11/2026): nút ở đầu mỗi mục; AI soạn đúng các bước (tên dòng) của mục, chỉ điền
-  // ô trống "Hoạt động của cô/trẻ", đánh dấu chờ ✓/✗
-  const DEFAULT_STEPS = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
-  const aiSteps = async (s, request = '') => {
-    const sec = d.sections[s.key];
-    const fw = fromWeek[s.key];
-    const named = (sec.rows || []).map((r) => r.title?.trim() || '');
-    const steps = named.some(Boolean) ? named : DEFAULT_STEPS[s.key] || ['Ổn định, gây hứng thú', 'Nội dung chính', 'Kết thúc'];
-    const lines = (t) =>
-      String(t || '')
-        .split('\n')
-        .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
-        .filter(Boolean);
-    const topics = s.key === 'hoc' ? lines(hoc.topic) : [fw.name, fw.main, fw.combined].filter(Boolean);
-    setAiBusy(s.key);
-    const live = aiRun.begin();
-    try {
-      const res = await suggestLessonSteps({
-        subject: s.key === 'hoc' ? hoc.subject || '' : '',
-        topics,
-        goals: (fw.goals || []).map((g) => g.text),
-        activity: s.label.replace(/^\d+\.\s*/, ''),
-        steps: steps.map((t, n) => t || `Bước ${n + 1}`),
-        ...(request ? { classId: draft.classId, request } : {}),
-      });
-      if (!live()) return;
-      setAiRefs(res?.refs || []);
-      const out = res?.rows?.length ? res.rows : [res?.a, res?.b, res?.c];
-      update((x) => {
-        const rows = x.days[index].sections[s.key].rows;
-        const filled = [];
-        out.forEach((step, n) => {
-          if (!step) return;
-          if (!rows[n]) rows.push(emptyRow(steps[n] || ''));
-          ['teacher', 'child'].forEach((f) => {
-            // Ô là chữ thường: bỏ dấu đậm Markdown (**…**) AI hay chèn
-            const v = step[f]?.replace(/\*\*/g, '');
-            if (v && !rows[n][f]?.trim()) {
-              rows[n][f] = v;
-              filled.push({ id: rows[n].id, f, v });
-            }
-          });
-        });
-        // Đánh dấu chờ ✓/✗ (gộp, chạy lại vẫn cùng kết quả)
-        setAiCells((cells) => ({ ...cells, ...Object.fromEntries(filled.map(({ id, f, v }) => [`${id}:${f}`, v])) }));
-        return x;
-      });
-      if (!(res?.rows?.length || res?.a)) notify('AI chưa có gợi ý cho hoạt động này, cô tự soạn hoặc thử lại sau', 'warn');
-    } catch (error) {
-      if (!live()) return;
-      // AI lỗi/hết lượt (AI-03): báo rõ, cô vẫn tự soạn được
-      notify(error?.message || 'Trợ lý AI đang không khả dụng, vui lòng thử lại sau', 'err');
-    } finally {
-      if (live()) setAiBusy(null);
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!editable || offLabel) {
+      seeded.current = false;
+      return;
     }
-  };
-  const keepAiCell = (key) => setAiCells(({ [key]: _, ...rest }) => rest);
-  // Bỏ: chỉ xóa ô cô chưa sửa lại sau khi AI điền
-  const dropAiCell = (key) => {
-    const [id, f] = key.split(':');
-    update((x) => {
-      const r = DAY_SECTIONS.flatMap((sec) => x.days[index].sections[sec.key].rows || []).find((y) => y.id === id);
-      if (r && r[f] === aiCells[key]) r[f] = '';
-      return x;
+    if (seeded.current) return;
+    seeded.current = true;
+    const next = seedDayFromWeek(d, fromWeek);
+    if (next) update((doc) => {
+      doc.days[index] = next;
+      return doc;
     });
-    keepAiCell(key);
-  };
-  const [stepsAsk, setStepsAsk] = useState(null);
+  }, [editable, offLabel, d, fromWeek, index, update]);
   const target = useRef(null);
   useLayoutEffect(() => {
     if (!focusSection || !target.current) return;
@@ -825,35 +727,11 @@ export function DayTab({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusSection, onFocused]);
-  // Lấy / dùng lại / AI gợi ý của ngày ở card "I. Kế hoạch giáo dục ngày" (Tiền 18/11/2026); ≤2 mục hiện thẳng nút
-  const toolsMenu = (
-    <ActionsMenu
-      items={[
-        { label: 'Lấy từ kế hoạch tuần', icon: Download, onClick: fillFromWeek, disabled: !fills.length },
-        ...(reuse.length > 0
-          ? [
-              {
-                label: `Dùng lại bài đã soạn (${ddmm(reuse[0].date)})`,
-                icon: Copy,
-                onClick: () => update((x) => copyLessonSteps(x, index, reuse[0].rows)),
-              },
-            ]
-          : []),
-      ]}
-    />
-  );
   return (
     <>
       <div className="section-title center">{longDay(d.date, index)}</div>
       {/* BE:EDU-41: ngày trùng đợt nghỉ không bắt buộc soạn */}
       {offLabel && <p className="text-sm text-warning center">Ngày nghỉ: {offLabel}</p>}
-      {Object.keys(aiCells).length > 0 && (
-        <div className="row row--wrap gap-2">
-          <AiDraftTag />
-          <span className="text-sm">Tiến trình giờ học do AI gợi ý: bấm ✓ giữ, ✗ bỏ ở từng ô; Lưu là giữ hết.</span>
-          {aiRefs.length > 0 && <RagRefLine refs={aiRefs} />}
-        </div>
-      )}
       {/* FR-024: MT trong ngày = hợp MT của các hoạt động xếp vào ngày (gồm ô cả tuần, bảng góc) */}
       {dayGoals.length > 0 && (
         <p className="text-sm">
@@ -868,23 +746,8 @@ export function DayTab({
         </p>
       ))}
       <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
-        {editable && <div className="row row--wrap row--middle gap-2">{toolsMenu}</div>}
-        {aiBusy && <AiWorkingOverlay lock onCancel={cancelAi} text="AI đang gợi ý tiến trình giờ học…" />}
-        {/* Mọi nút AI cho cô gõ thêm yêu cầu (không bắt buộc), Tiền 08/12/2026 */}
-        {stepsAsk && (
-          <AiClassContentModal
-            scopeLabel={stepsAsk.label.replace(/^\d+\.\s*/, '')}
-            title="AI gợi ý tiến trình"
-            note="AI chỉ điền ô Hoạt động của cô/trẻ còn trống; bấm ✓ giữ, ✗ bỏ ở từng ô."
-            submitLabel="Gợi ý"
-            onClose={() => setStepsAsk(null)}
-            onSubmit={(request) => {
-              const s = stepsAsk;
-              setStepsAsk(null);
-              aiSteps(s, request);
-            }}
-          />
-        )}
+        <DayTools editable={editable} offLabel={offLabel} draft={draft} index={index} update={update}
+          goals={goals} cards={cards} context={context} fromWeek={fromWeek} reuse={reuse} />
         <div className="table-wrap ga-day-activity-tables">
           {DAY_SECTIONS.map((s) => {
             const sec = d.sections[s.key];
@@ -919,18 +782,6 @@ export function DayTab({
                             {s.label}
                             {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
                           </span>
-                          {editable && (
-                            <Button
-                              variant="outline-primary"
-                              size="sm"
-                              icon={Sparkles}
-                              loading={aiBusy === s.key}
-                              disabled={!!aiBusy || aiRun.cooling}
-                              onClick={() => setStepsAsk(s)}
-                            >
-                              AI gợi ý
-                            </Button>
-                          )}
                         </div>
                         {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
                         {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
@@ -991,9 +842,6 @@ export function DayTab({
                       onChange={(rows) => setSec(s.key, 'rows', rows)}
                       onAskDelete={(name, run) => setAskDelete({ name, run })}
                       onRemovePart={() => dropPart(s, 'rows', 'c) Tiến hành')}
-                      aiCells={aiCells}
-                      onAiKeep={keepAiCell}
-                      onAiDrop={dropAiCell}
                     />
                   )}
                   {editable && off.length > 0 && (

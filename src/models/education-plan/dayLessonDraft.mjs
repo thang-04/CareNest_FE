@@ -1,0 +1,131 @@
+import {
+  DAY_SECTIONS, HOC_SUGGESTED_ROWS, NGOAI_TROI_SUGGESTED_ROWS, NAME_MAX, TEXT_MAX,
+  dayDraftFromWeek, emptyRow, markDayBasis, partsOff, prefillDayAims, rowsFromDraft, rowsSig,
+} from './classPlan.js';
+
+const defaults = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
+const text = (value, max = TEXT_MAX) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const joined = (values, max) => text(values.filter(Boolean).join('\n'), max);
+
+// Chỉ khởi tạo khung trống. Không khôi phục dòng cô đã xóa hoặc thay chữ sau lần lấy trước.
+export function seedDayFromWeek(day, source) {
+  const next = structuredClone(day);
+  let changed = prefillDayAims(next, source);
+  for (const { key } of DAY_SECTIONS) {
+    const section = next.sections[key];
+    const rows = source[key]?.rows;
+    if (!rows?.length || !section?.rows?.length || partsOff(section).includes('rows')) continue;
+    if (next.pulled?.[key + '.rows'] != null) continue;
+    const titles = defaults[key] || [''];
+    if (section.rows.length !== titles.length || section.rows.some((r, i) =>
+      r.teacher?.trim() || r.child?.trim() || r.note?.trim() || (r.title || '') !== titles[i])) continue;
+    if (rowsSig(section.rows) === rowsSig(rows)) continue;
+    section.rows = rowsFromDraft(rows);
+    next.pulled = { ...next.pulled, [key + '.rows']: rowsSig(section.rows) };
+    changed = true;
+  }
+  if (!changed) return null;
+  if (!next.basis) markDayBasis(next, source);
+  return next;
+}
+
+export function lessonInput({ draft, index, goals, cards, context, key, detail, situation, request, fillOnly }) {
+  const section = draft.days[index].sections[key];
+  const source = dayDraftFromWeek(draft, index, goals, cards)[key];
+  const rows = section.rows || [];
+  const other = draft.days.flatMap((_, i) => {
+    if (i === index || context.offDays?.[i]) return [];
+    const activity = dayDraftFromWeek(draft, i, goals, cards)[key];
+    return [activity.main || activity.name, activity.combined];
+  });
+  const steps = rows.map((r, i) => text(r.title, NAME_MAX) || 'Bước ' + (i + 1));
+  const topic = [source.main || source.name, source.combined].filter(Boolean);
+  return {
+    classId: draft.classId,
+    activity: DAY_SECTIONS.find((s) => s.key === key).label.replace(/^\d+\. /, ''),
+    subject: key === 'hoc' ? text(draft.grid.hoc?.days?.[index]?.subject, 200) : '',
+    topics: topic.flatMap((v) => v.split('\n')).slice(0, 10).map((v) => text(v, 500)),
+    goals: source.goals.slice(0, 30).map((g) => text(g.text, 500)),
+    steps: steps.length ? steps.slice(0, 10) : ['Mở đầu', 'Hoạt động chính', 'Kết thúc'],
+    request: text(request, 500),
+    day: {
+      ageGroup: text(context.ageGroup, 100), theme: text(context.theme, 200), branch: text(context.branch, 200),
+      detail, situation: text(situation, 500), fillOnly,
+      contents: joined(source.goals.map(context.contentsOf), 2000),
+      otherActivities: joined(other, 1500),
+      existing: joined([section.aims, section.prep, ...rows.map((r) =>
+        joined([r.title, r.teacher, r.child], 600))], 3000),
+    },
+  };
+}
+
+const labels = { aims: 'Mục đích, yêu cầu', prep: 'Chuẩn bị', title: 'Tên bước', teacher: 'Hoạt động của cô', child: 'Hoạt động của trẻ' };
+
+// Chỉ đề xuất phát triển nội dung tự lấy từ tuần khi cô chưa sửa. Chế độ bổ sung không thay cả phần này.
+export function lessonChanges(day, key, result, fillOnly) {
+  const section = day.sections[key];
+  const off = partsOff(section);
+  const changes = [];
+  const propose = (field, value, row, auto) => {
+    const current = (row == null ? section : section.rows[row])?.[field] || '';
+    const next = text(value, field === 'title' ? NAME_MAX : TEXT_MAX).replace(/\*\*/g, '').trim();
+    if (!next || next === current || (current.trim() && (fillOnly || !auto))) return;
+    changes.push({
+      id: [key, row, field].join(':'), key, row, field, current, next,
+      rowId: row == null ? null : section.rows[row]?.id,
+      label: (row == null ? '' : 'Bước ' + (row + 1) + ' · ') + labels[field],
+    });
+  };
+  for (const field of ['aims', 'prep']) {
+    if (!off.includes(field)) propose(field, result[field], null, section[field] === day.pulled?.[key + '.' + field]);
+  }
+  if (!off.includes('rows')) {
+    const autoRows = day.pulled?.[key + '.rows'] === rowsSig(section.rows);
+    (result.rows || []).slice(0, Math.min(10, section.rows.length || 3)).forEach((step, i) => {
+      if (!step) return;
+      propose('title', step.title, i, false);
+      propose('teacher', step.teacher, i, autoRows);
+      propose('child', step.child, i, false);
+    });
+  }
+  return changes;
+}
+
+// Kiểm tra lại ô đích lúc áp dụng, kể cả khi có thay đổi trong khi chờ phản hồi.
+export function applyLessonChanges(day, changes) {
+  const originalRows = new Map();
+  for (const change of changes) {
+    const { key, field, row, rowId, current, next } = change;
+    const section = day.sections[key];
+    if (partsOff(section).includes(row == null ? field : 'rows')) continue;
+    if (row != null) {
+      if (!originalRows.has(key)) originalRows.set(key, section.rows.map((r) => r.id));
+      const ids = originalRows.get(key);
+      if (rowId ? ids[row] !== rowId : ids.length > 0) continue;
+    }
+    if (row != null) while (section.rows.length <= row) section.rows.push(emptyRow());
+    const target = row == null ? section : section.rows[row];
+    if ((target[field] || '') === current) target[field] = next;
+  }
+}
+
+// Mỗi hoạt động là một lượt riêng. Dừng thì bỏ phản hồi đang chờ và không gửi lượt kế tiếp.
+export async function generateLessons(keys, { live, progress, suggest, receive }) {
+  for (const [done, key] of keys.entries()) {
+    if (!live()) return;
+    progress({ done, total: keys.length, key });
+    let result;
+    try {
+      result = await suggest(key);
+    } catch (err) {
+      result = { error: err?.message || 'Không tạo được gợi ý. Bạn có thể thử lại hoặc tự soạn.' };
+    }
+    if (!live()) return;
+    receive(key, result);
+  }
+  if (live()) progress(null);
+}
+
+export function mergeLessonResult(results, key, result) {
+  return { ...results, [key]: result.error ? { ...results[key], ...result } : result };
+}

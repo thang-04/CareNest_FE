@@ -3338,3 +3338,54 @@ html:has(.ga-page) {
     text-align: left;
   }
 }
+
+.ga-day-ai__scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.ga-day-ai__scope legend {
+  font-weight: var(--fw-semibold);
+  margin-bottom: var(--space-2);
+}
+.ga-day-ai__option,
+.ga-day-ai__result {
+  display: flex;
+  gap: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.ga-day-ai__result {
+  flex-direction: column;
+}
+.ga-day-ai__option {
+  cursor: pointer;
+  align-items: flex-start;
+  min-height: var(--input-height);
+}
+.ga-day-ai__option:has(:checked) {
+  background: var(--color-primary-soft);
+}
+.ga-day-ai__option > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ga-day-ai__text {
+  white-space: pre-wrap;
+}
+.ga-day-ai__progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--color-primary);
+  margin-top: var(--space-2);
+}
+.ga-day-ai .modal__footer {
+  flex-wrap: wrap;
+}

@@ -28,7 +28,7 @@ import { useDocEditMode } from '@/hooks/education-plan/useDocEditMode';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
-import { EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import {
   DAY_SECTIONS,
   daySectionProgress,
@@ -47,12 +47,10 @@ import {
   emptyWeekPlan,
   isEditableStatus,
   lessonReuseFor,
-  markDayBasis,
   normalizeDay,
   normalizeTheme,
   themeCoverage,
   normalizeWeek,
-  prefillDayAims,
   rowCell,
   semesterChoices,
   themeActivities,
@@ -146,7 +144,6 @@ export function WeekPlanInner({
   // BE:EDU-96: khung Kiểm tra tiêu chí gửi duyệt
   const [cardFor, setCardFor] = useState(null);
   const [cardEdit, setCardEdit] = useState(null);
-  // Chỗ DayTab đặt menu "Lấy / gợi ý nội dung" ở trái hàng nút
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
   const weekEditableRef = useRef({ editable: false }).current;
   const ctx = useClassPlanContext(classId);
@@ -293,25 +290,6 @@ export function WeekPlanInner({
     normalized.days = (normalized.days || []).map(normalizeDay);
     // FR-011, FR-025: bản xem phải khớp dữ liệu gửi duyệt. MT tự điền khi soạn là thay đổi cần lưu.
     saver.markClean(normalized);
-    if (days && contentEditable && editMode) {
-      normalized.days = structuredClone(normalized.days);
-      const themeDoc = themeDocOf();
-      const gs = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks).flatMap(
-        (b) => b.goals,
-      );
-      const cs = cardsOf(
-        themeDoc,
-        { cards: normalized.dossierCards },
-        gs.map((g) => g.id),
-      );
-      normalized.days.forEach((d, i) => {
-        const fw = dayDraftFromWeek(normalized, i, gs, cs);
-        if (prefillDayAims(d, fw)) {
-          if (!d.basis) markDayBasis(d, fw);
-          setDirty(true);
-        }
-      });
-    }
     setDraft(normalized);
     // dirty: lưu xong phải nạp lại bản đã lưu để mang số phiên bản mới, nếu không lần lưu kế tiếp bị từ chối (409)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -325,8 +303,6 @@ export function WeekPlanInner({
     week?.start,
     classId,
     dirty,
-    editMode,
-    contentEditable,
   ]);
 
   if (ctx.loading) return <LoadingState />;
@@ -1022,6 +998,14 @@ export function WeekPlanInner({
           />
         ) : (
           <DayTab
+            key={draft.days[day].date}
+            context={{
+              ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',
+              theme: week.theme.name,
+              branch: branchName,
+              offDays: week.offDays,
+              contentsOf: (g) => themeRowOf(themeDoc, g).contents,
+            }}
             draft={draft}
             index={day}
             editable={dayEditable(day)}
@@ -1034,8 +1018,6 @@ export function WeekPlanInner({
             onFocused={onFocused}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
             offLabel={week?.offDays?.[day] || null}
-            unsaved={saver.unsaved}
-            notify={toast}
           />
         )}
       </div>

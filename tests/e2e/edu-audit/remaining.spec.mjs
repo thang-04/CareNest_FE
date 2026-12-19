@@ -903,12 +903,12 @@ test('S50 DK-03 XF-01 CT-15 bản trước thiếu lịch vẫn đọc và tải
 })
 test('S51 NG-05 NG-07 NG-04 lấy từ tuần giữ nội dung gõ tay sau lưu',async({page})=>{
  const x=await findDoc(dd),days=structuredClone(x.days)
- for(const [i,day] of days.slice(0,2).entries()){day.sections.hoc.prep='QA132 tay '+i;day.sections.hoc.aims=''}
+ for(const [i,day] of days.slice(0,2).entries()){day.sections.hoc.prep='QA132 tay '+i;day.sections.hoc.aims='';day.prefilled=(day.prefilled||[]).filter(k=>k!=='hoc')}
  ok(await saveDoc(x,{days}))
  try{await lessonPage(page,t);await clickAction(page,'Chỉnh sửa')
  for(const label of [/Thứ 2/,/Thứ 3/]){
  await page.getByRole('tab',{name:label}).click()
- const fill=by(page,/Lấy từ kế hoạch tuần/);await expect(fill).toBeEnabled();await fill.click()
+ await expect(by(page,/Lấy từ kế hoạch tuần/)).toHaveCount(0);await expect(by(page,/AI soạn giáo án/)).toBeEnabled()
  }
  await page.keyboard.press('Control+s')
  await expect.poll(async()=> (await findDoc(dd)).days.slice(0,2).filter(day=>day.sections.hoc.aims).length).toBe(2)

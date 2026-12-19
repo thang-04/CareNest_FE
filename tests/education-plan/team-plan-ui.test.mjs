@@ -318,3 +318,18 @@ test('team plan review highlights the content and theme cells and uses the norma
     ...tableProps, reviewItems: resolved, canEditContents: true, canAssignContents: true, onKeepSourceTicks() {},
   })), /Giữ dấu tích hiện tại/);
 });
+
+test('AI ngày chỉ hiện khi sửa ngày học và giữ nút dùng lại bài', async () => {
+  const { DayTools } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  const render = (editable, offLabel) => renderToStaticMarkup(React.createElement(DayTools, {
+    draft, index: 0, editable, offLabel, reuse: [{ date: '2026-12-21', rows: [] }],
+  }));
+  const html = render(true);
+  assert.match(html, /AI soạn giáo án/);
+  assert.match(html, /Dùng lại bài đã soạn/);
+  assert.doesNotMatch(html, /Lấy từ kế hoạch tuần|AI gợi ý/);
+  assert.doesNotMatch(render(false), /AI soạn giáo án/);
+  assert.doesNotMatch(render(true, 'Nghỉ lễ'), /AI soạn giáo án/);
+});
