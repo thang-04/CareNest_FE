@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Copy, DoorOpen, Pencil, Plus, RotateCcw, Search, Shapes, Trash2, UserCheck } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -54,6 +54,9 @@ export function ClassListSection({
     if (changed) onChanged?.();
   };
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  // Danh sách trẻ lọc sẵn theo lớp (bộ lọc classId nằm trên URL của /children)
+  const openChildren = (c) => navigate(`/children?classId=${encodeURIComponent(c.id)}`);
   const q = params.get('q') || '';
   const group = params.get('group') || '';
   const status = params.get('status') || '';
@@ -385,14 +388,19 @@ export function ClassListSection({
                           <div className="sc-ccard__fill-row">
                             {c.plannedCount != null ? (
                               // Năm sắp diễn ra: trẻ đã xếp lớp chưa chuyển vào lớp cho tới khi kích hoạt năm học
-                              <span className="text-sm" title="Trẻ chuyển vào lớp khi kích hoạt năm học">
+                              <Button
+                                variant="link"
+                                className="text-sm"
+                                title="Trẻ chuyển vào lớp khi kích hoạt năm học. Bấm để xem danh sách trẻ của lớp"
+                                onClick={() => openChildren(c)}
+                              >
                                 <span className="fw-600">{c.childCount}</span> trẻ · <span className="fw-600">{c.plannedCount}</span> dự
                                 kiến xếp / {c.capacity}
-                              </span>
+                              </Button>
                             ) : (
-                              <span className="text-sm">
+                              <Button variant="link" className="text-sm" title="Xem danh sách trẻ của lớp" onClick={() => openChildren(c)}>
                                 <span className="fw-600">{c.childCount}</span> / {c.capacity} trẻ
-                              </span>
+                              </Button>
                             )}
                             <ClassFillBadge status={c.fill || CLASS_FILL.OPEN} />
                           </div>
