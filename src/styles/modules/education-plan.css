@@ -1486,7 +1486,7 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 .ga-suggest-context,
 .ga-suggest-state {
   padding: var(--space-3);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
   color: var(--text-2);
 }
 .ga-suggest-context:empty {
@@ -3536,6 +3536,56 @@ html:has(.ga-page) {
 }
 .ga-day-ai__result > .chip {
   margin: 0 0 var(--space-2);
+}
+.ga-compare-summary {
+  padding-block: var(--space-2);
+}
+.ga-compare-summary label {
+  margin-inline-start: auto;
+  cursor: pointer;
+}
+.ga-compare, .ga-compare-side, .ga-compare-columns {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+.ga-compare-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+}
+.ga-compare-side {
+  align-content: start;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.ga-compare-text {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+.ga-compare-tag {
+  justify-self: start;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.ga-compare-add {
+  color: var(--color-success-fg);
+  background: var(--color-success-bg);
+}
+.ga-compare-edit {
+  color: var(--color-warning-fg);
+  background: var(--color-warning-bg);
+}
+.ga-compare-remove {
+  color: var(--color-danger-fg);
+  background: var(--color-danger-bg);
+}
+.ga-compare ins {
+  text-underline-offset: 3px;
 }
 .ga-day-ai__change {
   padding: var(--space-3) var(--space-2);

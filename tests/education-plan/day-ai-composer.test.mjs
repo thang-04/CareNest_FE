@@ -77,6 +77,9 @@ test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô �
   const props = { prompt: 'Thêm câu hỏi', replacement: 'đặt câu hỏi cho' };
   const html = editForm(props);
   assert.match(html, /Gợi ý của AI/);
+  assert.match(html, /Hiện tại.*hỏi.*Đề xuất AI/s);
+  assert.doesNotMatch(html, /Cô hỏi trẻ/);
+  assert.match(editForm({ replacement: 'hỏi' }), /Không đổi.*btn--primary[^>]*disabled/s);
   assert.match(html, /Bỏ.*Thử lại.*Áp dụng/s);
   assert.equal(html.match(/btn--primary/g).length, 1);
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
@@ -164,4 +167,18 @@ test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng p
   assert.equal(html.match(/checked=""/g).length, 1);
   assert.match(html, /Viết lại Hoạt động góc/);
   assert.match(html, /Áp dụng cả tuần/);
+});
+
+test('AI ngày đánh dấu đúng từ thay, xem riêng khác biệt và phân biệt bản thử lại', () => {
+  const props = {
+    activity: 'hoc', skipped: new Set(),
+    result: { changes: [
+      { id: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
+    ] },
+  };
+  const render = (onlyChanges) => renderToStaticMarkup(createElement(ActivityPreview, { ...props, onlyChanges }));
+  assert.match(render(false), /Giỏ lá <del class="ga-compare-remove">xanh<\/del>/);
+  assert.match(render(false), /Giỏ lá <ins class="ga-compare-edit">vàng<\/ins>/);
+  assert.match(render(true), /Gợi ý lần trước.*đỏ/s);
+  assert.doesNotMatch(render(true), /Giỏ lá/);
 });

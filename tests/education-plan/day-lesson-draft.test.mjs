@@ -152,11 +152,16 @@ test('AI ngày chỉ bổ sung ô trống, giữ từng ô và bảo vệ nội 
   const result = { aims: 'Mới', prep: 'Khác', rows: [{ teacher: '**Cô**', child: 'Trẻ' }, { teacher: 'Chi tiết' }] };
   const changes = lessonChanges(day, 'hoc', result, true);
   assert.deepEqual(changes.map((c) => c.field), ['teacher', 'child']);
-  assert.deepEqual(lessonChanges(day, 'hoc', result, false).map((c) => c.field), ['aims', 'teacher', 'child', 'teacher']);
+  const proposals = lessonChanges(day, 'hoc', result, false);
+  assert.deepEqual(proposals.map((c) => c.field), ['aims', 'prep', 'teacher', 'child', 'teacher']);
+  const prep = proposals.find((c) => c.field === 'prep');
+  assert.equal(prep.current, 'Cô nhập');
   applyLessonChanges(day, changes.slice(0, 1));
   assert.equal(sec.rows[0].teacher, 'Cô');
   assert.equal(sec.rows[0].child, '');
   assert.equal(sec.prep, 'Cô nhập');
+  applyLessonChanges(day, [prep]);
+  assert.equal(sec.prep, 'Khác');
 });
 
 test('AI ngày bỏ phản hồi cho dòng bị đổi chỗ và ô vừa sửa khi chờ', () => {

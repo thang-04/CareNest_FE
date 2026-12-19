@@ -26,6 +26,7 @@ export function AiClassContentModal({
   requestValue,
   onRequestChange,
   submitDisabled = false,
+  size,
   footer,
   children,
 }) {
@@ -35,6 +36,7 @@ export function AiClassContentModal({
     <Modal
       open
       title={title}
+      size={size}
       onClose={onClose}
       footer={footer ?? (
         <>

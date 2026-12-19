@@ -83,15 +83,15 @@ export function lessonInput({ draft, index, goals, cards, context, key, detail, 
 
 const labels = { aims: 'Mục đích, yêu cầu', prep: 'Chuẩn bị', title: 'Tên bước', teacher: 'Hoạt động của cô', child: 'Hoạt động của trẻ' };
 
-// Chỉ đề xuất phát triển nội dung tự lấy từ tuần khi cô chưa sửa. Chế độ bổ sung không thay cả phần này.
-export function lessonChanges(day, key, result, fillOnly) {
+// Chỉ ngày đang xem được duyệt sửa ô có chữ. Các ngày khác bảo vệ phần đã chỉnh riêng.
+export function lessonChanges(day, key, result, fillOnly, { otherDay = false } = {}) {
   const section = day.sections[key];
   const off = partsOff(section);
   const changes = [];
   const propose = (field, value, row, auto) => {
     const current = (row == null ? section : section.rows[row])?.[field] || '';
     const next = text(value, field === 'title' ? NAME_MAX : TEXT_MAX).replace(/\*\*/g, '').trim();
-    if (!next || next === current || (current.trim() && (fillOnly || !auto))) return;
+    if (!next || next === current || (current.trim() && (fillOnly || (otherDay && !auto)))) return;
     changes.push({
       id: [key, row, field].join(':'), key, row, field, current, next,
       rowId: row == null ? null : section.rows[row]?.id,
@@ -105,7 +105,7 @@ export function lessonChanges(day, key, result, fillOnly) {
     const autoRows = day.pulled?.[key + '.rows'] === rowsSig(section.rows);
     (result.rows || []).slice(0, Math.min(10, section.rows.length || 3)).forEach((step, i) => {
       if (!step) return;
-      propose('title', step.title, i, false);
+      propose('title', step.title, i, autoRows);
       propose('teacher', step.teacher, i, autoRows);
       propose('child', step.child, i, false);
     });
@@ -141,6 +141,7 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
   if (offDays?.[index]) return;
   const source = dayDraftFromWeek(doc, index, goals, cards);
   const current = weeklyLessons(doc, source);
+  const oldTitles = Object.fromEntries(Object.keys(shared).map((key) => [key, day.sections[key].rows.map((r) => r.title)]));
   const applied = applyLessonChanges(day, items);
   for (const [key, signature] of Object.entries(shared)) {
     if (current[key] !== signature) continue;
@@ -157,11 +158,10 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
       if (i !== index) {
         const seeded = seedDayFromWeek(other, dayDraftFromWeek(doc, i, goals, cards), key);
         const target = seeded || other;
-        const changes = lessonChanges(target, key, result, fillOnly).filter(({ row }) => {
+        const changes = lessonChanges(target, key, result, fillOnly, { otherDay: true }).filter(({ row }) => {
           if (row == null) return true;
           const dest = target.sections[key].rows[row];
-          const original = day.sections[key].rows[row];
-          return dest && (dest.title === original.title || (!dest.title && result.rows[row]?.title));
+          return dest && (dest.title === oldTitles[key][row] || (!dest.title && result.rows[row]?.title));
         });
         if (!applyLessonChanges(target, changes).length) return;
         doc.days[i] = target;

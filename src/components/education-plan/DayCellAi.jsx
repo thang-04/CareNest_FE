@@ -6,6 +6,7 @@ import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { lessonEditContext, lessonEditPreview, lessonSelection } from '@/models/education-plan/dayLessonEdit.mjs';
 import { suggestLessonEdit } from '@/services/education-plan/educationPlanService';
 import { AiClassContentModal } from './AiClassContentModal';
+import { AiChangeSummary, AiComparison } from './AiComparison';
 
 export function DayCellAi({ ai, label, value, max, onChange }) {
   const [selection, setSelection] = useState(null);
@@ -74,8 +75,11 @@ export function LessonEditForm({
   label, selection, prompt, replacement, error, cooling, onPrompt, onClose, onGenerate, onApply,
 }) {
   const partial = selection.start !== 0 || selection.end !== selection.text.length;
+  const current = selection.text.slice(selection.start, selection.end);
+  const [onlyChanges, setOnlyChanges] = useState(false);
   return (
     <AiClassContentModal
+      size={replacement ? 'lg' : undefined}
       scopeLabel={label.replace(/^\d+\. /, '') + (partial ? ', đoạn đã chọn' : ', cả ô')}
       note="Chỉ thay đổi khi bạn bấm Áp dụng."
       requestValue={prompt}
@@ -88,14 +92,17 @@ export function LessonEditForm({
         <>
           <Button onClick={onClose}>Bỏ</Button>
           <Button variant="outline-primary" icon={RefreshCw} disabled={cooling} onClick={onGenerate}>Thử lại</Button>
-          <Button variant="primary" disabled={!!error} onClick={onApply}>Áp dụng</Button>
+          <Button variant="primary" disabled={!!error || replacement === current} onClick={onApply}>Áp dụng</Button>
         </>
       ) : undefined}
     >
       {replacement && (
         <div role="status">
           <strong>Gợi ý của AI</strong>
-          <div className="ga-day-ai__text">{replacement}</div>
+          {current && current !== replacement && (
+            <AiChangeSummary changes={[{ current, next: replacement }]} onlyChanges={onlyChanges} onFilter={setOnlyChanges} />
+          )}
+          <AiComparison current={current} next={replacement} onlyChanges={onlyChanges} />
         </div>
       )}
       {error && <p className="field__error" role="alert">{error}</p>}
