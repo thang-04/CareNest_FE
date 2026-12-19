@@ -17,3 +17,20 @@ test('lớp chỉ xem lịch sử: khoảng mặc định về ngày cuối còn
 test('lớp chỉ xem lịch sử: "Đến ngày" không chọn quá ngày cuối còn quyền đọc', () => {
   assert.match(page, /max=\{lastReadable \|\| today\}/);
 });
+
+const { summaryRangeInYear } = await import('@/utils/attendance/attendanceValidation');
+const year = { startDate: '2026-09-01', endDate: '2027-05-31' };
+
+test('báo cáo chỉ lấy phần giao với năm học ở cả hai đầu', () => {
+  const range = { from: '2026-08-01', to: '2026-12-14' };
+  assert.deepEqual(summaryRangeInYear(range, year), { from: year.startDate, to: range.to });
+  assert.deepEqual(summaryRangeInYear({ from: year.startDate, to: '2027-06-10' }, year), { from: year.startDate, to: year.endDate });
+  assert.deepEqual(summaryRangeInYear(range, null), range);
+});
+
+test('không truy vấn khoảng ngoài năm học, giữ ngày sát biên', () => {
+  assert.equal(summaryRangeInYear({ from: '2026-08-01', to: '2026-08-31' }, year), null);
+  assert.equal(summaryRangeInYear({ from: '2027-06-01', to: '2027-06-02' }, year), null);
+  const day = { from: year.startDate, to: year.startDate };
+  assert.deepEqual(summaryRangeInYear(day, year), day);
+});

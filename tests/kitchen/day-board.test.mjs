@@ -56,7 +56,7 @@ test('AC-3 NUT-11, P-38: kho khô đã trừ n thực phẩm, link lịch sử n
   assert.match(withOpen.detail, /2 phần thiếu chờ bổ sung/);
   // Còn thiếu từ ngày cũ thì không báo xanh "xong"
   assert.equal(withOpen.tone, 'orange');
-  assert.equal(withOpen.actions[0].to, '/kitchen/stock-history?campusId=1');
+  assert.equal(withOpen.actions[0].to, '/kitchen/stock-shortfalls?campusId=1');
 });
 
 test('P-38: trừ kho sau xác nhận suất từng lỗi ⇒ báo chưa trừ, nút đồng bộ kho kèm link lịch sử', () => {
@@ -194,7 +194,7 @@ test('lưu mẫu: chờ duyệt kèm số việc và link hàng chờ, đã duy�
   const sample = (over, date = DATE) => rowOf(buildDayBoardRows(campus(over), { date }), 'foodSample');
   const pending = sample({ foodSampleStatus: 'PENDING_APPROVAL', foodSamplePendingCount: 3 });
   assert.deepEqual([pending.tone, pending.status], ['purple', '3 chờ duyệt']);
-  assert.deepEqual(pending.actions, [{ label: 'Duyệt lưu mẫu', to: '/kitchen/food-samples?campusId=1&status=pending' }]);
+  assert.deepEqual(pending.actions, [{ label: 'Duyệt lưu mẫu', to: '/kitchen/food-samples?campusId=1&status=pending&to=2026-11-03&from=2026-11-03' }]);
   const upToDate = sample({ foodSampleStatus: 'UP_TO_DATE' });
   assert.deepEqual([upToDate.tone, upToDate.status], ['green', 'Đã duyệt hết']);
   assert.equal(upToDate.actions[0].to, '/kitchen/food-samples?campusId=1&to=2026-11-03&from=2026-11-03');

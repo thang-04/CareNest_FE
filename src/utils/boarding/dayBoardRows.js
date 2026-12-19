@@ -85,9 +85,10 @@ const dryStockRow = (campus) => {
   // Đã trừ đủ hôm nay nhưng còn phần thiếu từ ngày cũ chưa bù: không báo xanh "xong"
   const tone = stock.status === 'DEDUCTED' && stock.openShortfallCount > 0 ? 'orange' : baseTone;
   const shortfall = stock.status === 'SHORTFALL';
-  const link = shortfall
-    ? { label: 'Phần thiếu', to: withQuery('/kitchen/stock-shortfalls', { campusId: campus.campusId }) }
-    : { label: 'Lịch sử nhập/trừ', to: withQuery('/kitchen/stock-history', { campusId: campus.campusId }) };
+  const link =
+    shortfall || stock.openShortfallCount > 0
+      ? { label: 'Phần thiếu', to: withQuery('/kitchen/stock-shortfalls', { campusId: campus.campusId }) }
+      : { label: 'Lịch sử nhập/trừ', to: withQuery('/kitchen/stock-history', { campusId: campus.campusId }) };
   // NUT-11: BE báo số thực phẩm khô sắp thiếu tới hết tuần sau; lượng cần nhập thêm xem ở bản dự trù
   const upcoming = stock.upcomingShortFoodCount > 0;
   const upcomingText = upcoming
@@ -147,7 +148,7 @@ const FOOD_SAMPLE_STATUS = {
 const foodSampleRow = (campus, date) => {
   const pending = campus.foodSampleStatus === 'PENDING_APPROVAL';
   const [tone, status, detail] = pending
-    ? ['purple', `${campus.foodSamplePendingCount ?? 0} chờ duyệt`, 'Bản lưu mẫu hoặc hủy mẫu của điểm trường đang chờ duyệt (mọi ngày).']
+    ? ['purple', `${campus.foodSamplePendingCount ?? 0} chờ duyệt`, 'Mẫu lấy trong ngày đã chọn đang chờ duyệt lưu hoặc hủy.']
     : FOOD_SAMPLE_STATUS[campus.foodSampleStatus] || [...UNKNOWN, ''];
   return {
     key: 'foodSample',
@@ -160,7 +161,9 @@ const foodSampleRow = (campus, date) => {
         label: pending ? 'Duyệt lưu mẫu' : 'Sổ lưu mẫu',
         to: withQuery('/kitchen/food-samples', {
           campusId: campus.campusId,
-          ...(pending ? { status: 'pending' } : { to: date, from: date }),
+          ...(pending ? { status: 'pending' } : {}),
+          to: date,
+          from: date,
         }),
       },
     ],
