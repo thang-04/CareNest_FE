@@ -1,5 +1,6 @@
 // G94-180/CHD-14 (BE:docs/business/BUSINESS_RULES.md): ngày bắt đầu đi học, ngày vào lớp, ngày chuyển lớp phải là
 // ngày học. Ở UI chỉ để chọn ngày mặc định và báo lỗi sớm; BE kiểm lại và trả lỗi theo ô. Ngày dạng 'YYYY-MM-DD'.
+import { CHILD_STATUS } from '@/models/School';
 import { addDays, formatDate, isIsoDate } from '@/utils/format';
 
 const ddmmyyyy = formatDate;
@@ -86,6 +87,13 @@ export const earliestPlacementDate = (child, today) =>
 
 /** Lớp hiển thị chưa bắt đầu (trẻ mới tiếp nhận / mới xếp vào lớp từ ngày tương lai). */
 export const isNotStarted = (child) => !!child?.nextClass && child.nextClass.classId === child.classId;
+
+/**
+ * Trẻ "Chờ nhập học": đã có lớp nhưng chưa tới ngày vào lớp đầu tiên. Năm mới kích hoạt trước ngày bắt đầu thì lớp của học
+ * sinh cũ cũng chưa bắt đầu ⇒ trẻ đi học từ trước `yearStart` (ngày bắt đầu năm của lớp) vẫn là Đang học.
+ */
+export const isAwaitingStart = (child, yearStart) =>
+  child?.status === CHILD_STATUS.ACTIVE && isNotStarted(child) && !(yearStart && child.startDate && child.startDate < yearStart);
 
 /** Đang có lịch chuyển sang lớp khác (trẻ vẫn ở lớp hiện tại tới hết ngày trước `nextClass.from`). */
 export const hasScheduledTransfer = (child) => !!child?.nextClass && child.nextClass.classId !== child.classId;
