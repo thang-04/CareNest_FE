@@ -62,5 +62,5 @@ test('Day activity titles wrap while resource buttons stay together on laptops',
   assert.match(css, /\.ga-day-activity-title \{[^}]*overflow-wrap: anywhere/);
   assert.match(css, /@media \(min-width: 768px\) \{\s*\.ga-day-activity-header \{[^}]*minmax\(0, 1fr\) max-content/);
   assert.match(css, /\.ga-day-activity-header \.ga-resource-actions \{[^}]*flex-wrap: nowrap/);
-  assert.match(css, /\.ga-day-activity-header \.ga-resource-actions \.btn \{[^}]*white-space: nowrap/);
+  assert.match(css, /\.ga-day-activity-header \.ga-resource-actions \.ga-resource-action \{[^}]*white-space: nowrap/);
 });

@@ -168,6 +168,8 @@ test('EDU-95: gợi ý chỉ hiện trong Thêm học liệu, không hiện tron
   const html = render(hints);
   assert.match(html, /Gợi ý học liệu – Hoạt động học.*Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh/s);
   assert.match(html, /Kho học liệu.*Tải lên.*Dán link.*Gợi ý từ kho của tôi/s);
+  assert.equal(html.match(/\bga-resource-source\b/g).length, 3);
+  assert.equal(html.match(/\bga-resource-action\b/g).length, 3);
   assert.doesNotMatch(render(), /ga-day-ai__media/);
   assert.doesNotMatch(render({ imagePrompt: 'Vẽ lá', videoQuery: ' ' }), /Từ khóa tìm/);
 });
@@ -239,6 +241,7 @@ test('EDU-81/86: quản lý tại đầu từng hoạt động không cần AI, 
   }));
   const html = render(true);
   assert.match(html, /Xem học liệu cho mục Hoạt động học.*Thêm học liệu cho mục Hoạt động học.*Mục đích/s);
+  assert.equal(html.match(/\bga-resource-action\b/g).length, 2 * Object.keys(draft.days[0].sections).length);
   assert.equal(html.match(/aria-label="Thêm học liệu cho mục/g).length, Object.keys(draft.days[0].sections).length);
   assert.doesNotMatch(html, /Học liệu theo mục hoạt động|Gợi ý học liệu|ga-media-unbound/);
   assert.match(render(false), /Xem học liệu cho mục Hoạt động học/);

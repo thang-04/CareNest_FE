@@ -33,6 +33,7 @@ export function LessonMediaHints({ hints, sectionLabel }) {
         </strong>
         {items.map(([key, title, Icon]) => (
           <Button
+            className="ga-resource-action"
             key={key}
             icon={Icon}
             size="sm"

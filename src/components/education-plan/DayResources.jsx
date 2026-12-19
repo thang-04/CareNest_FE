@@ -101,6 +101,7 @@ export function DayResources({ children, enabled, mediaHints, user, docKey, date
     return (
       <div className="row row--middle row--wrap gap-2 ga-resource-actions">
         <Button
+          className="ga-resource-action"
           variant="outline-primary"
           size="sm"
           icon={Eye}
@@ -112,6 +113,7 @@ export function DayResources({ children, enabled, mediaHints, user, docKey, date
         </Button>
         {editable && (
           <Button
+            className="ga-resource-action"
             variant="primary"
             size="sm"
             icon={Plus}
@@ -258,6 +260,7 @@ export function ActivityResourcesModal({
                     </div>
                     <span className="row gap-1">
                       <Button
+                        className="ga-resource-action"
                         variant="ghost"
                         size="sm"
                         icon={Eye}

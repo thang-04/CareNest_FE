@@ -890,7 +890,7 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
-.ga-resource-sources .btn {
+.ga-resource-sources .ga-resource-source {
   min-height: 44px;
   white-space: normal;
   padding-inline: var(--space-2);
@@ -927,14 +927,14 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   .ga-resource-picker__bar {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ga-resource-sources .btn {
+  .ga-resource-sources .ga-resource-source {
     flex-direction: column;
     font-size: var(--fs-sm);
     padding: var(--space-2) var(--space-1);
   }
-  .ga-resource-actions .btn,
-  .ga-day-ai__media .btn,
-  .ga-media-unbound .btn {
+  .ga-resource-actions .ga-resource-action,
+  .ga-day-ai__media .ga-resource-action,
+  .ga-media-unbound .ga-resource-action {
     min-height: 44px;
   }
 }
@@ -3274,7 +3274,7 @@ html:has(.ga-page) {
   .ga-day-activity-header .ga-resource-actions {
     flex-wrap: nowrap;
   }
-  .ga-day-activity-header .ga-resource-actions .btn {
+  .ga-day-activity-header .ga-resource-actions .ga-resource-action {
     white-space: nowrap;
   }
 }

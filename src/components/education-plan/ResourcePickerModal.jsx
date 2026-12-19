@@ -238,6 +238,7 @@ function SavedResourcePicker({ user, context, sectionLabel, hints, room, busy, e
           ['LINK', 'Dán link', Link2],
         ].map(([key, title, Icon]) => (
           <Button
+            className="ga-resource-source"
             key={key}
             variant={source === key ? 'outline-primary' : 'ghost'}
             icon={Icon}
