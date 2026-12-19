@@ -141,22 +141,28 @@ test('AI ngày hiển thị đủ bốn thẻ, số đã chọn, mục khóa và
   assert.match(html, /Vẽ ngôi nhà/);
 });
 
-test('Gợi ý học liệu chỉ để sao chép, không tính vào phần giữ của hoạt động', () => {
-  const render = (mediaHints) => renderToStaticMarkup(createElement(ActivityPreview, {
-    activity: 'ngoai_troi', skipped: new Set(), result: { changes: [], mediaHints },
+test('Gợi ý học liệu ở đúng bảng hoạt động, không ở hộp xem trước', () => {
+  const mediaHints = { videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh', imagePrompt: 'Vẽ hai giỏ lá' };
+  const modal = renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', skipped: new Set(), result: { changes: [], mediaHints },
   }));
-  const html = render({
-    videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh và lá vàng',
-    imagePrompt: 'Vẽ hai giỏ lá đặt cạnh nhau trong sân trường.',
-  });
-  assert.match(html, /Giữ 0\/0/);
-  assert.match(html, /Bé phân loại lá/);
-  assert.match(html, /Lá xanh và lá vàng/);
-  assert.match(html, /Vẽ hai giỏ lá/);
-  assert.equal(html.match(/aria-label="Sao chép/g).length, 3);
-  assert.doesNotMatch(html, /type="checkbox"|<img |<a /);
-  assert.doesNotMatch(render(), /Gợi ý học liệu/);
-  assert.doesNotMatch(render({ imagePrompt: 'Vẽ lá', videoQuery: ' ' }), /Từ khóa tìm/);
+  assert.doesNotMatch(modal, /Gợi ý học liệu|Bé phân loại lá/);
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.days[0].mediaHints = { hoc: mediaHints };
+  const render = (props) => renderToStaticMarkup(createElement(DayTab, {
+    draft, index: 0, editable: true, onAddResource: () => {}, ...props,
+  }));
+  const html = render({});
+  assert.match(html, /Gợi ý học liệu – 1. Hoạt động học/);
+  assert.match(html, /Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh.*Thêm học liệu/s);
+  assert.equal(html.match(/ga-day-ai__media/g).length, 1);
+  assert.doesNotMatch(render({ index: 1 }), /Gợi ý học liệu/);
+  assert.doesNotMatch(render({ editable: false }), /Gợi ý học liệu/);
+  const reopened = render({ editable: false, showMediaHints: true });
+  assert.match(reopened, /Gợi ý học liệu/);
+  assert.doesNotMatch(reopened, /Thêm học liệu/);
+  draft.days[0].mediaHints.hoc = { imagePrompt: 'Vẽ lá', videoQuery: ' ' };
+  assert.doesNotMatch(render({}), /Từ khóa tìm/);
 });
 
 test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng phần giữ', () => {

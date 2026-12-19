@@ -82,7 +82,7 @@ test('AI-D1 đối chiếu hai cột, viết lại, giữ từng ô, lưu và đ
   expect(prompts[0]).toContain('đề xuất sửa nội dung hiện có');
   const change = modal.locator('.ga-day-ai__change').filter({ hasText: 'Chuẩn bị' });
   await expect(change.locator('.ga-compare-text')).toHaveText(['Giỏ lá xanh', 'Giỏ lá vàng']);
-  await expect(modal.getByText('Gợi ý học liệu')).toBeVisible();
+  await expect(modal.getByText('Gợi ý học liệu')).toHaveCount(0);
   response = () => lesson('đỏ');
   await button(modal, 'Viết lại Hoạt động học').click();
   await expect(change.locator('.ga-compare-text')).toHaveText(['Giỏ lá xanh', 'Giỏ lá đỏ']);
@@ -95,6 +95,12 @@ test('AI-D1 đối chiếu hai cột, viết lại, giữ từng ô, lưu và đ
   await page.keyboard.press('Control+s');
   await expect.poll(async () => (await savedDay()).days[0].sections.hoc.prep).toBe('Giỏ lá đỏ');
   const saved = (await savedDay()).days[0].sections.hoc;
+  expect((await savedDay()).days[0].mediaHints.hoc.imagePrompt).toBe('Vẽ giỏ lá.');
+  const hints = page.getByRole('region', { name: /Gợi ý học liệu – 1. Hoạt động học/ });
+  await hints.getByRole('button', { name: 'Prompt tạo ảnh' }).click();
+  await expect(hints).toContainText('Vẽ giỏ lá.');
+  await hints.getByRole('button', { name: 'Thêm học liệu' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Thêm học liệu · Hoạt động học');
   expect(saved.aims).not.toContain('Phân loại theo màu');
   expect(JSON.stringify(saved)).not.toMatch(/Gợi ý lần trước|Vẽ giỏ lá|Dùng lá vàng|ga-compare/);
 });

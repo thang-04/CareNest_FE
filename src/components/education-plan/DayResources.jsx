@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useId, useRef, useState } from 'react';
 import { Card, Modal, Notice } from './eduUi';
 import { Button } from '@/components/ui/Button';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -31,7 +31,7 @@ const sectionName = (section) => section.label.replace(/^\d+\.\s*/, '');
  * tagsOf(sectionKey) ⇒ { themeId, themeName, goalIds } gửi kèm khi tải lên / dán link / gắn (nhãn tự thêm, BE:EDU-87);
  * ageGroupId để kho lọc mặc định cùng nhóm tuổi.
  */
-export function DayResources({ user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
+export function DayResources({ pickerRef, user, docKey, date, editable, ageGroupId = null, tagsOf = () => ({}) }) {
   const [items, setItems] = useState([]);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState('');
@@ -60,6 +60,16 @@ export function DayResources({ user, docKey, date, editable, ageGroupId = null, 
       alive = false;
     };
   }, [user, docKey, version]);
+  useImperativeHandle(pickerRef, () => ({
+    open(section) {
+      if (!editable || busy) return;
+      if (!docKey) return toast('Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.', 'warn');
+      if (resourcesOf(items, date, section.key).length >= MAX_PER_SECTION)
+        return toast('Mục đã đủ học liệu. Hãy gỡ bớt trước khi thêm.', 'warn');
+      setFolded(false);
+      setPickFor(section);
+    },
+  }));
   if (!docKey) return <Notice tone="info">Lưu kế hoạch giáo dục ngày trước khi gắn học liệu.</Notice>;
   const run = async (section, fn) => {
     setBusy(section);

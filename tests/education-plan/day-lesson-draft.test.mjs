@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayDraftFromWeek, emptyWeekPlan, emptyRow, removePart } from '@/models/education-plan/classPlan';
+import { dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
 import {
   alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
   mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weeklyLessons,
@@ -228,4 +228,31 @@ test('AI ngày tiếp tục sau lỗi và viết lại riêng một hoạt độ
   assert.deepEqual(results, { hoc: { changes: ['Mới'] }, goc: { changes: ['Góc'] } });
   await generateLessons(['hoc'], options);
   assert.deepEqual(results.hoc.changes, ['Mới']);
+});
+
+test('EDU-83: chỉ lưu gợi ý cho mục được áp dụng, giữ đúng ngày sau khi mở lại', () => {
+  const { draft, result, options } = sharedFixture();
+  const hints = { imageQuery: 'Giỏ lá', videoQuery: 'Nhặt lá', imagePrompt: 'Vẽ lá xanh' };
+  options.results = {
+    goc: { mediaHints: { ...hints, extra: 'không lưu' } },
+    hoc: { mediaHints: { videoQuery: 'Đã bỏ' } },
+  };
+  const changes = lessonChanges(draft.days[3], 'goc', result, false);
+  applyLessonSelection(draft, 3, changes, options);
+  const reopened = JSON.parse(JSON.stringify(draft)).days.map(normalizeDay);
+  for (const i of [0, 1, 3, 4]) assert.deepEqual(reopened[i].mediaHints, { goc: hints });
+  assert.equal(reopened[2].mediaHints, undefined);
+  assert.notEqual(draft.days[0].mediaHints.goc, draft.days[3].mediaHints.goc);
+});
+
+test('EDU-83: bỏ qua ô đã thay đổi, không thay gợi ý cũ khi không áp dụng', () => {
+  const { draft, options } = sharedFixture();
+  const day = draft.days[3];
+  day.mediaHints = { hoc: { imageQuery: 'Cũ' } };
+  const changes = lessonChanges(day, 'hoc', { prep: 'Đề xuất mới' }, false);
+  day.sections.hoc.prep = 'Tự sửa';
+  applyLessonSelection(draft, 3, changes, { ...options, results: { hoc: { mediaHints: { imageQuery: 'Mới' } } } });
+  assert.deepEqual(day.mediaHints, { hoc: { imageQuery: 'Cũ' } });
+  applyLessonSelection(draft, 3, lessonChanges(day, 'hoc', { prep: 'Khác' }, false), options);
+  assert.equal(day.mediaHints, undefined);
 });

@@ -136,13 +136,28 @@ export function applyLessonChanges(day, changes) {
   return applied;
 }
 
-export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared }) {
+export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared, results = {} }) {
   const day = doc.days[index];
   if (offDays?.[index]) return;
   const source = dayDraftFromWeek(doc, index, goals, cards);
   const current = weeklyLessons(doc, source);
   const oldTitles = Object.fromEntries(Object.keys(shared).map((key) => [key, day.sections[key].rows.map((r) => r.title)]));
+  // EDU-95/83: gợi ý thuộc ngày và hoạt động thực sự nhận nội dung, không lưu cả phản hồi AI.
+  const saveHints = (target, key) => {
+    const hints = results[key]?.mediaHints;
+    const values = {};
+    for (const field of ['videoQuery', 'imageQuery', 'imagePrompt']) {
+      const text = hints?.[field];
+      if (typeof text === 'string' && text.trim()) values[field] = text.trim();
+    }
+    if (Object.keys(values).length) target.mediaHints = { ...target.mediaHints, [key]: values };
+    else if (target.mediaHints?.[key]) {
+      delete target.mediaHints[key];
+      if (!Object.keys(target.mediaHints).length) delete target.mediaHints;
+    }
+  };
   const applied = applyLessonChanges(day, items);
+  for (const key of new Set(applied.map((item) => item.key))) saveHints(day, key);
   for (const [key, signature] of Object.entries(shared)) {
     if (current[key] !== signature) continue;
     // Chỉ chuyển các ô đã Giữ, không sao chép chữ cô nhập hoặc id dòng của ngày gốc.
@@ -164,6 +179,7 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
           return dest && (dest.title === oldTitles[key][row] || (!dest.title && result.rows[row]?.title));
         });
         if (!applyLessonChanges(target, changes).length) return;
+        saveHints(target, key);
         doc.days[i] = target;
       }
       const saved = doc.days[i];

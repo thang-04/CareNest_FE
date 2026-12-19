@@ -1,3 +1,4 @@
+import { LessonMediaHints } from './LessonMediaHints';
 import { DayAiComposer } from './DayAiComposer';
 import { DayCellAi } from './DayCellAi';
 import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
@@ -708,6 +709,8 @@ export function DayTab({
   reuse = [],
   flagOf = () => null,
   offLabel = null,
+  showMediaHints = editable,
+  onAddResource,
   emptySections = [],
   focusSection,
   onFocused,
@@ -890,6 +893,13 @@ export function DayTab({
                       onAskDelete={(name, run) => setAskDelete({ name, run })}
                       onRemovePart={() => dropPart(s, 'rows', 'c) Tiến hành')}
                     />
+                  )}
+                  {showMediaHints && !offLabel && d.mediaHints?.[s.key] && (
+                    <tr>
+                      <td colSpan={cols}>
+                        <LessonMediaHints hints={d.mediaHints[s.key]} section={s} onAdd={editable ? onAddResource : undefined} />
+                      </td>
+                    </tr>
                   )}
                   {editable && off.length > 0 && (
                     <tr>

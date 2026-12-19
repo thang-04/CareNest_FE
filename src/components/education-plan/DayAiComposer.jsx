@@ -9,10 +9,7 @@ import {
   BookOpen,
   CalendarDays,
   CalendarRange,
-  Check,
   ChevronDown,
-  Copy,
-  Images,
   RefreshCw,
   Shapes,
   Sparkles,
@@ -133,7 +130,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     update((doc) => {
       const target = doc.days[index];
       if (target?.date === day.date) {
-        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared });
+        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared, results });
       }
       return doc;
     });
@@ -291,58 +288,6 @@ export function ActivityScope({ day, shared, fromWeek, selected, available, setC
   );
 }
 
-const hintLabels = [
-  ['videoQuery', 'Từ khóa tìm video'],
-  ['imageQuery', 'Từ khóa tìm ảnh'],
-  ['imagePrompt', 'Prompt tạo ảnh'],
-];
-
-function MediaHints({ hints }) {
-  const [feedback, setFeedback] = useState(null);
-  const items = hintLabels.filter(([key]) => hints?.[key]?.trim());
-  if (!items.length) return null;
-  const copy = async (key) => {
-    try {
-      await navigator.clipboard.writeText(hints[key]);
-      setFeedback({ key, copied: true });
-    } catch {
-      setFeedback({ key, copied: false });
-    }
-  };
-  return (
-    <section className="ga-day-ai__media" aria-label="Gợi ý học liệu">
-      <strong className="row row--middle gap-2">
-        <Images size={18} aria-hidden="true" />
-        Gợi ý học liệu
-      </strong>
-      {items.map(([key, title]) => {
-        const active = feedback?.key === key;
-        const copied = active && feedback.copied;
-        return (
-          <div className="ga-day-ai__hint" key={key}>
-            <div>
-              <div className="text-sm muted">{title}</div>
-              <div className="ga-day-ai__text">{hints[key]}</div>
-              {active && (
-                <span className="text-sm" role="status">
-                  {copied ? 'Đã sao chép' : 'Hãy bôi đen và sao chép thủ công.'}
-                </span>
-              )}
-            </div>
-            <Button
-              variant="icon"
-              icon={copied ? Check : Copy}
-              title="Sao chép"
-              aria-label={'Sao chép ' + title.toLowerCase()}
-              onClick={() => copy(key)}
-            />
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
 export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry }) {
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
@@ -383,7 +328,6 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
             </span>
           </label>
         ))}
-        <MediaHints hints={result.mediaHints} />
         {!!result.refs?.length && <RagRefLine refs={result.refs} />}
       </details>
       <Button

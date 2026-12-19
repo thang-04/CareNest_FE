@@ -145,6 +145,7 @@ export function WeekPlanInner({
   const [cardFor, setCardFor] = useState(null);
   const [cardEdit, setCardEdit] = useState(null);
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
+  const resourcePicker = useRef(null);
   const weekEditableRef = useRef({ editable: false }).current;
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -1019,6 +1020,8 @@ export function WeekPlanInner({
           />
         ) : (
           <DayTab
+            showMediaHints={contentEditable}
+            onAddResource={split ? (section) => resourcePicker.current?.open(section) : undefined}
             key={draft.days[day].date}
             context={{
               ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',
@@ -1045,6 +1048,7 @@ export function WeekPlanInner({
       {/* BE:EDU-81 — học liệu chỉ ở kế hoạch giáo dục ngày, theo từng mục của ngày đang mở */}
       {split && day >= 0 && (
         <DayResources
+          pickerRef={resourcePicker}
           user={user}
           docKey={savedDay?.id || null}
           date={draft.days[day].date}
