@@ -3256,6 +3256,28 @@ html:has(.ga-page) {
 .ga-day-activity-tables > .ga-plan-table + .ga-plan-table {
   border-top: 0;
 }
+.ga-day-activity-header {
+  display: grid;
+  align-items: start;
+  gap: var(--space-2);
+}
+.ga-day-activity-title {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .ga-day-activity-header {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: var(--space-4);
+  }
+  .ga-day-activity-header .ga-resource-actions {
+    flex-wrap: nowrap;
+  }
+  .ga-day-activity-header .ga-resource-actions .btn {
+    white-space: nowrap;
+  }
+}
 /* Hai cột hoạt động chia đều phần còn lại, kể cả khi có tay nắm và nút xóa. */
 .ga-day-activity-tables .ga-day-step {
   width: 20%;

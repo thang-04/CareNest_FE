@@ -54,3 +54,13 @@ test('SortableList places the accessible instructions and live region outside ta
   const sortable = await read('components/ui/Sortable.jsx');
   assert.match(sortable, /accessibility=\{\{[^}]*container: document\.body[^}]*screenReaderInstructions/);
 });
+
+test('Day activity titles wrap while resource buttons stay together on laptops', async () => {
+  const body = await read('components/education-plan/WeekPlanBody.jsx');
+  const css = await read('styles/modules/education-plan.css');
+  assert.match(body, /className="ga-day-activity-header">\s*<span className="ga-day-activity-title">[^<]+<\/span>\s*\{resourceActions/);
+  assert.match(css, /\.ga-day-activity-title \{[^}]*overflow-wrap: anywhere/);
+  assert.match(css, /@media \(min-width: 768px\) \{\s*\.ga-day-activity-header \{[^}]*minmax\(0, 1fr\) max-content/);
+  assert.match(css, /\.ga-day-activity-header \.ga-resource-actions \{[^}]*flex-wrap: nowrap/);
+  assert.match(css, /\.ga-day-activity-header \.ga-resource-actions \.btn \{[^}]*white-space: nowrap/);
+});

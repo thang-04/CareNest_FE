@@ -817,8 +817,8 @@ export function DayTab({
                       className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
                     >
                       <div className="ga-goal-table__pad">
-                        <div className="row row--between row--middle row--wrap gap-2">
-                          <span>
+                        <div className="ga-day-activity-header">
+                          <span className="ga-day-activity-title">
                             {s.label}
                             {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
                           </span>
