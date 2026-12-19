@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Checkbox } from '@/components/form/Checkbox';
+import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Sparkles } from '@/components/ui/icons';
@@ -100,7 +101,7 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
     });
     onClose();
   };
-  const footer = progress ? <Button onClick={stop}>Dừng soạn</Button> : preview ? (
+  const footer = progress ? null : preview ? (
     <>
       <Button onClick={onClose}>Bỏ tất cả</Button>
       <Button onClick={() => setPreview(false)}>Đổi tùy chọn</Button>
@@ -169,10 +170,18 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
           </div>
         )}
         {progress && (
-          <div role="status">
-            Đang soạn {progress.done + 1}/{progress.total} · {label(progress.key)}
-            <progress className="ga-day-ai__progress" max={progress.total} value={progress.done} />
-          </div>
+          <AiWorkingOverlay
+            lock
+            onCancel={stop}
+            text="AI đang soạn giáo án…"
+            steps={[
+              <span key={progress.key}>
+                {progress.done + 1}/{progress.total} · {label(progress.key)}
+                <progress className="ga-day-ai__progress" aria-label="Số hoạt động đã soạn"
+                  max={progress.total} value={progress.done} />
+              </span>,
+            ]}
+          />
         )}
         {preview && !progress && (
           <p className="muted text-sm" role="status">
