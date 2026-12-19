@@ -1,6 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Cake, Gender, IdCard, KeyRound, Lock, MapPin, Pencil, PencilLine, Save, ShieldCheck, X } from '@/components/ui/icons';
+import {
+  Briefcase,
+  Cake,
+  Gender,
+  IdCard,
+  KeyRound,
+  Lock,
+  MapPin,
+  Pencil,
+  PencilLine,
+  Phone,
+  Save,
+  ShieldCheck,
+  X,
+} from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Breadcrumb, ErrorState, FormField, LoadingState, Spinner } from '@/components';
@@ -201,6 +215,13 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <dl className="ac-dl">
+                  <div>
+                    <dt>
+                      <Phone size={14} /> Số điện thoại
+                    </dt>
+                    {/* SĐT do nhà trường quản lý, người dùng không tự sửa ở đây */}
+                    <dd>{profile.phone || empty}</dd>
+                  </div>
                   <div>
                     <dt>
                       <Cake size={14} /> Ngày sinh
