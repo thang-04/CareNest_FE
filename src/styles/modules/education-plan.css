@@ -3448,9 +3448,9 @@ html:has(.ga-page) {
   background: var(--color-surface);
 }
 .ga-day-ai__option:has(:disabled) {
-  background: var(--neutral-100);
-  border-color: var(--neutral-300);
-  color: var(--neutral-600);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
   cursor: not-allowed;
 }
 .ga-day-ai__option:has(:disabled) :is(.text-sm, .ga-day-ai__icon) {
@@ -3462,7 +3462,7 @@ html:has(.ga-page) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: var(--space-1);
   gap: var(--space-1);
-  background: var(--neutral-100);
+  background: var(--color-surface-muted);
   border-radius: var(--radius-lg);
 }
 .ga-day-ai__level label {

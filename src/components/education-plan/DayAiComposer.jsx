@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Checkbox } from '@/components/form/Checkbox';
 import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
 import { Button } from '@/components/ui/Button';
+import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
@@ -56,20 +57,7 @@ function DetailLevel({ value, onChange }) {
   return (
     <fieldset className="ga-day-ai__level">
       <legend>Mức độ chi tiết</legend>
-      <div>
-        {levels.map((level) => (
-          <label key={level.value}>
-            <input
-              type="radio"
-              name="lesson-detail"
-              checked={value === level.value}
-              value={level.value}
-              onChange={() => onChange(level.value)}
-            />
-            {level.label}
-          </label>
-        ))}
-      </div>
+      <RadioGroup name="lesson-detail" aria-label="Mức độ chi tiết" value={value} options={levels} onChange={onChange} />
     </fieldset>
   );
 }

@@ -898,10 +898,10 @@ export function WeekPlanInner({
       {missingLocation && (
         <PlanErrorSummary>
           Chưa gửi duyệt được.{' '}
-          <button type="button" className="link-btn" onClick={openMissing}>
+          <Button variant="link" onClick={openMissing}>
             Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]}{' '}
             {ddmm(firstEmpty.date)} · {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
-          </button>{' '}
+          </Button>{' '}
           chưa có nội dung.
         </PlanErrorSummary>
       )}

@@ -56,6 +56,13 @@ export function ResponsiveToolbar({ children, className = '', 'aria-label': labe
     const outside = (event) => {
       if (!root.current?.contains(event.target)) setOpen(false);
     };
+    const closeAfterAction = (event) => {
+      const action = event.target.closest?.('[data-close-toolbar]');
+      if (action && content.current?.contains(action)) {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
     const escape = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       // Hộp thoại/menu con tự xử lý Escape trước bảng lựa chọn ngoài.
@@ -64,10 +71,12 @@ export function ResponsiveToolbar({ children, className = '', 'aria-label': labe
       setOpen(false);
       trigger.current?.focus();
     };
+    document.addEventListener('click', closeAfterAction);
     document.addEventListener('mousedown', outside);
     document.addEventListener('focusin', outside);
     document.addEventListener('keydown', escape);
     return () => {
+      document.removeEventListener('click', closeAfterAction);
       document.removeEventListener('mousedown', outside);
       document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', escape);
@@ -104,12 +113,6 @@ export function ResponsiveToolbar({ children, className = '', 'aria-label': labe
       )}
       <div
         ref={content}
-        onClick={(event) => {
-          if (open && event.target.closest('[data-close-toolbar]')) {
-            setOpen(false);
-            trigger.current?.focus();
-          }
-        }}
         id={id}
         className="responsive-toolbar__content"
         data-open={open || undefined}
