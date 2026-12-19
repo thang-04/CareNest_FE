@@ -24,6 +24,7 @@ import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import ThemeGoalPickerModal from '@/components/education-plan/ThemeGoalPickerModal';
 import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
 import { AiClassContentModal } from '@/components/education-plan/AiClassContentModal';
+import { ThemeAiReview } from './ThemeAiReview';
 import {
   activityDrafts,
   activityTargets,
@@ -149,6 +150,8 @@ export function ThemePlanBody({
   const [ai, setAi] = useState({ busy: false, goalId: null, lineIndex: null });
   // Tiền 08/12/2026: mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI"; { goalId, lineIndex } | null
   const [activityAsk, setActivityAsk] = useState(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [replacedCards, setReplacedCards] = useState([]);
   const activityRun = useAiRun();
   const rewriteRun = useAiRun();
   const cancelActivities = () => {
@@ -185,6 +188,10 @@ export function ThemePlanBody({
       const next = drafts.map(({ ref, ...d }) => ({ ...newCard(d), ref }));
       // Không có gợi ý mới thì giữ nháp cũ
       const drop = next.length ? replaced : new Set();
+      if (next.length) {
+        setReplacedCards(now.cards.filter((c) => drop.has(c.id)));
+        setReviewOpen(true);
+      }
       if (next.length) now.setField('activities', [...now.cards.filter((c) => !drop.has(c.id)), ...next.map(({ ref: _ref, ...c }) => c)]);
       setAiPending((p) => ({
         ...Object.fromEntries(Object.entries(p).filter(([id]) => !drop.has(id))),
@@ -211,12 +218,14 @@ export function ThemePlanBody({
   const [rewrite, setRewrite] = useState({ scope: null, busy: false });
   // Một nút giữ hết gợi ý AI đang chờ (thẻ hoạt động đã nằm trong bảng, nội dung AI đã điền): chỉ bỏ trạng thái chờ ✓/✗
   const keepAllAi = () => {
+    setReviewOpen(false);
     setAiPending({});
     setContentPending({});
   };
   // Bỏ hết một lần: xóa thẻ AI nháp, khôi phục nội dung và thẻ cũ của các MT được AI viết lại (gộp để không ghi đè nhau)
   const [confirmDropAll, setConfirmDropAll] = useState(false);
   const dropAllAi = () => {
+    setReviewOpen(false);
     const result = dropAllPending(cards, goals, aiPending, contentPending);
     result.rows.forEach(({ goal, contents }) => setRow(goal, 'contents', contents));
     putCards(result.cards);
@@ -226,6 +235,7 @@ export function ThemePlanBody({
   // Đã lưu ⇒ giữ hết gợi ý đang chờ
   useEffect(() => {
     if (!unsaved) {
+      setReviewOpen(false);
       setAiPending({});
       setContentPending({});
     }
@@ -249,10 +259,19 @@ export function ThemePlanBody({
         requestGoals,
         current: Object.fromEntries(now.lines.map((g) => [g.id, { text: now.rowOf(g).contents, lines: g.lines }])),
         cards: now.cards,
+        cardPending: now.aiPending,
         matches: res?.matches,
       });
       now.lines.filter((g) => g.id in result.rows).forEach((g) => now.setRow(g, 'contents', result.rows[g.id]));
-      if (result.cards.length !== now.cards.length) now.setField('activities', result.cards);
+      if (result.cards.length !== now.cards.length) {
+        now.setField('activities', result.cards);
+        const remaining = new Set(result.cards.map((c) => String(c.id)));
+        setAiPending((p) => Object.fromEntries(Object.entries(p).filter(([id]) => remaining.has(id))));
+      }
+      if (result.changed) {
+        setReplacedCards([]);
+        setReviewOpen(true);
+      }
       setContentPending((p) => ({ ...p, ...result.pending }));
       if (!result.changed) notify('AI chưa có nội dung phù hợp để thay', 'warn');
       else if (result.skipped) notify('Mục tiêu đã sửa trong lúc chờ AI được giữ nguyên', 'warn');
@@ -268,9 +287,10 @@ export function ThemePlanBody({
     const entry = contentPending[g.id];
     setRow(g, 'contents', entry.before);
     if (entry.removed.length) putCards(restoreCards(cards, entry.removed));
+    setAiPending((p) => ({ ...p, ...entry.removedPending }));
     keepContent(g.id);
   };
-  latest.current = { lines: lineGoals(), rowOf, cards, setRow, setField };
+  latest.current = { lines: lineGoals(), rowOf, cards, setRow, setField, aiPending };
   // Trùng tên và loại giờ: chỉ cảnh báo (edge case)
   const dupes = cards.filter((c, i) => cards.findIndex((x) => x.slot === c.slot && x.name.trim() === c.name.trim()) !== i);
   // Mục I và II là hai thẻ riêng, mỗi thẻ thu gọn / mở được như các phần khác (Tiền 12/11/2026)
@@ -339,6 +359,11 @@ export function ThemePlanBody({
                 />
               )}
               {editable && pendingAiCount(aiPending, contentPending) > 0 && (
+                <Button size="sm" disabled={ai.busy || rewrite.busy} onClick={() => setReviewOpen(true)}>
+                  Đối chiếu gợi ý AI
+                </Button>
+              )}
+              {editable && pendingAiCount(aiPending, contentPending) > 0 && (
                 <Button variant="outline-primary" size="sm" icon={Check} disabled={ai.busy || rewrite.busy} onClick={keepAllAi}>
                   Giữ tất cả gợi ý AI ({pendingAiCount(aiPending, contentPending)})
                 </Button>
@@ -399,6 +424,12 @@ export function ThemePlanBody({
               }}
               onClose={() => setEditing(null)}
             />
+          )}
+          {editable && reviewOpen && !confirmDropAll && (
+            <ThemeAiReview goals={goals} cards={cards} rowOf={rowOf} aiPending={aiPending}
+              contentPending={contentPending} replaced={replacedCards} keepContent={keepContent} dropContent={dropContent}
+              settleAi={settleAi} dropAi={dropAi} onClose={() => setReviewOpen(false)}
+              onKeepAll={keepAllAi} onDropAll={() => setConfirmDropAll(true)} />
           )}
           <ConfirmationModal
             open={confirmDropAll}

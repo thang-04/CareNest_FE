@@ -31,6 +31,8 @@ after(async () => {
 });
 const { ActivityScope, ActivityPreview, DayAiDialog } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
 const { LessonEditForm } = await server.ssrLoadModule('/src/components/education-plan/DayCellAi.jsx');
+const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
+const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
 
 test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', async () => {
   const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
@@ -167,6 +169,31 @@ test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng p
   assert.equal(html.match(/checked=""/g).length, 1);
   assert.match(html, /Viết lại Hoạt động góc/);
   assert.match(html, /Áp dụng cả tuần/);
+});
+
+test('Đối chiếu kế hoạch chủ đề liệt kê đúng thêm, sửa, gỡ và cách giữ nháp', () => {
+  const html = renderToStaticMarkup(createElement(ThemeAiReview, {
+    goals: [{ id: 1, label: 'MT1' }], rowOf: () => ({ contents: '- Vẽ hoa' }),
+    contentPending: { 1: { before: '- Vẽ lá', removed: [{ id: 'x', name: 'In lá' }] } },
+    cards: [{ id: 'y', name: 'Chấm màu', goalIds: [1], contentRefs: ['1:0'] }],
+    aiPending: { y: null }, replaced: [],
+  }));
+  assert.match(html, /Thêm 1.*Sửa 1.*Xóa 1/s);
+  assert.match(html, /<del[^>]*>lá<\/del>.*<ins[^>]*>hoa<\/ins>/s);
+  assert.match(html, /sẽ bị gỡ.*<del[^>]*>In lá<\/del>.*<ins[^>]*>Chấm màu<\/ins>/s);
+  assert.match(html, /bấm Lưu.*gợi ý còn chờ/s);
+  assert.match(html, /Bỏ tất cả.*Giữ tất cả/s);
+});
+
+test('Đối chiếu kế hoạch tổ chỉ hiện dấu chọn cũ đúng chủ đề khi xem đầy đủ', () => {
+  const contents = [{ text: 'Đã chọn', themes: [1] }, { text: 'Khác', themes: ['2'] }, { text: 'Chưa chọn' }];
+  const plan = { domains: [{ rows: [{ contents }] }] };
+  const render = (onlyChanges) => renderToStaticMarkup(createElement(ThemeTickComparison, {
+    plan, group: { themeId: '1' }, onlyChanges,
+  }));
+  assert.match(render(false), /Giữ nguyên 1 dấu chọn hiện tại.*Đã chọn/s);
+  assert.doesNotMatch(render(false), /Khác|Chưa chọn/);
+  assert.equal(render(true), '');
 });
 
 test('AI ngày đánh dấu đúng từ thay, xem riêng khác biệt và phân biệt bản thử lại', () => {

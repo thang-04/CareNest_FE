@@ -24,7 +24,7 @@ export function cardsLostByRewrite(cards, requestGoals) {
  * current: { [goalId]: { text, lines } } là nội dung hiện tại của bảng.
  * Trả { rows: { [goalId]: text }, cards, pending: { [goalId]: { before, sources, refs, removed } }, changed, skipped }.
  */
-export function applyRewrite({ requestGoals, current, cards, matches }) {
+export function applyRewrite({ requestGoals, current, cards, matches, cardPending = {} }) {
   const rows = {};
   const pending = {};
   let nextCards = cards;
@@ -41,6 +41,7 @@ export function applyRewrite({ requestGoals, current, cards, matches }) {
       asked.lineIndex == null
         ? mine.map((m) => m.text.trim())
         : asked.lines.map((l, i) => (i === asked.lineIndex ? mine[0].text.trim() : l));
+    if (JSON.stringify(lines) === JSON.stringify(asked.lines)) continue;
     const refs = refsOf(asked.id, replacedIndexes(asked.lines, asked.lineIndex));
     const removed = nextCards.filter((c) => (c.contentRefs || []).some((r) => refs.has(r)));
     nextCards = nextCards.filter((c) => !removed.includes(c));
@@ -52,6 +53,7 @@ export function applyRewrite({ requestGoals, current, cards, matches }) {
       sources: [...new Set((asked.lineIndex == null ? mine : mine.slice(0, 1)).map((m) => m.source || 'AI'))],
       refs: mine.map((m) => m.ref).filter(Boolean),
       removed,
+      removedPending: Object.fromEntries(removed.filter((c) => c.id in cardPending).map((c) => [c.id, cardPending[c.id]])),
     };
   }
   return { rows, cards: nextCards, pending, changed: Object.keys(rows).length, skipped };
@@ -96,7 +98,7 @@ export function dropAllPending(cards, goals, cardPending = {}, contentPending = 
     const entry = contentPending[goal.id];
     if (!entry) continue;
     rows.push({ goal, contents: entry.before });
-    if (entry.removed?.length) next = restoreCards(next, entry.removed);
+    if (entry.removed?.length) next = restoreCards(next, entry.removed.filter((c) => !(c.id in (entry.removedPending || {}))));
   }
   return { cards: next, rows };
 }

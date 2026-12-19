@@ -39,6 +39,21 @@ test('EDU-115: phạm vi tất cả / mục tiêu / một dòng và thẻ sẽ m
   );
 });
 
+test('EDU-115: AI trả lại nội dung cũ không tạo khác biệt hoặc gỡ thẻ', () => {
+  const requestGoals = rewriteRequestGoals(goals, { goalId: '10', lineIndex: 1 });
+  const result = applyRewrite({ requestGoals, current, cards, matches: [{ goalId: 10, text: ' Vỗ tay ' }] });
+  assert.equal(result.changed, 0);
+  assert.deepEqual(result.cards, cards);
+  assert.deepEqual(result.pending, {});
+});
+
+test('EDU-115: bỏ tất cả chỉ khôi phục hoạt động đã có, không khôi phục gợi ý AI chờ duyệt', () => {
+  const requestGoals = rewriteRequestGoals(goals, { goalId: '10' });
+  const result = applyRewrite({ requestGoals, current, cards, matches: [{ goalId: 10, text: 'Hát nhóm' }], cardPending: { b: null } });
+  assert.deepEqual(result.pending['10'].removedPending, { b: null });
+  assert.deepEqual(dropAllPending(result.cards, goals, {}, result.pending).cards.map((c) => c.id).sort(), ['a', 'c', 'd']);
+});
+
 test('EDU-115: thay một dòng chỉ gỡ thẻ của dòng đó, ✗ trả lại cả thẻ', () => {
   const requestGoals = rewriteRequestGoals(goals, { goalId: '10', lineIndex: 1 });
   const result = applyRewrite({ requestGoals, current, cards, matches: [{ goalId: 10, text: 'Vỗ tay theo nhịp.', source: 'AI' }] });
