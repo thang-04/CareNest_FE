@@ -121,6 +121,24 @@ test('AI ngày hiển thị đủ bốn thẻ, số đã chọn, mục khóa và
   assert.match(html, /Vẽ ngôi nhà/);
 });
 
+test('Gợi ý học liệu chỉ để sao chép, không tính vào phần giữ của hoạt động', () => {
+  const render = (mediaHints) => renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'ngoai_troi', skipped: new Set(), result: { changes: [], mediaHints },
+  }));
+  const html = render({
+    videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh và lá vàng',
+    imagePrompt: 'Vẽ hai giỏ lá đặt cạnh nhau trong sân trường.',
+  });
+  assert.match(html, /Giữ 0\/0/);
+  assert.match(html, /Bé phân loại lá/);
+  assert.match(html, /Lá xanh và lá vàng/);
+  assert.match(html, /Vẽ hai giỏ lá/);
+  assert.equal(html.match(/aria-label="Sao chép/g).length, 3);
+  assert.doesNotMatch(html, /type="checkbox"|<img |<a /);
+  assert.doesNotMatch(render(), /Gợi ý học liệu/);
+  assert.doesNotMatch(render({ imagePrompt: 'Vẽ lá', videoQuery: ' ' }), /Từ khóa tìm/);
+});
+
 test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng phần giữ', () => {
   const html = renderToStaticMarkup(createElement(ActivityPreview, {
     activity: 'goc', shared: true, skipped: new Set(['prep']),

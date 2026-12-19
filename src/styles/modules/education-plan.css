@@ -3556,6 +3556,31 @@ html:has(.ga-page) {
   white-space: pre-wrap;
   line-height: 1.65;
 }
+.ga-day-ai__media {
+  margin-block: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+.ga-day-ai__media strong,
+.ga-day-ai__hint [role="status"] {
+  color: var(--color-primary-hover);
+}
+.ga-day-ai__hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.ga-day-ai__hint + .ga-day-ai__hint {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+.ga-day-ai__hint .icon-btn {
+  width: 44px;
+  height: 44px;
+}
 .ga-day-ai__progress {
   display: block;
   width: 100%;
