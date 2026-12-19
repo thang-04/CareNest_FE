@@ -518,6 +518,16 @@ export function WeekTab({
   );
 }
 
+// Chỉ mở rộng vùng bấm cho ô trống. Để trình duyệt tự đặt con trỏ khi bấm vào chữ.
+export function focusEmptyDayCell(event) {
+  const { target } = event;
+  if (event.button !== 0 || !target.matches('td.ga-cell-editable, .ga-act-cell, .ga-act-cell__foot')) return;
+  const input = target.closest('td.ga-cell-editable')?.querySelector('textarea.ga-cell-input');
+  if (!input || input.disabled || input.readOnly || input.value.trim()) return;
+  event.preventDefault();
+  input.focus();
+}
+
 /** Ô chữ kèm lỗi chữ đỏ khi vượt giới hạn độ dài (spec 005 FR-023). */
 function LimitedCell({ value, max = TEXT_MAX, ai, ...props }) {
   const over = (value || '').length > max;
@@ -770,7 +780,7 @@ export function DayTab({
               <table
                 key={s.key}
                 className="table ga-plan-table ga-goal-table"
-                onMouseDown={focusCell}
+                onMouseDown={focusEmptyDayCell}
               >
                 <colgroup>
                   <col className="ga-day-step" />

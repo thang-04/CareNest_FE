@@ -67,6 +67,30 @@ test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô �
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
 });
 
+test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặn chọn chữ hay bấm AI', async () => {
+  const { focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  function click(area, value, props = {}) {
+    const calls = [];
+    const input = { value, focus: () => calls.push('focus'), ...props };
+    const target = {
+      matches: (selectors) => selectors.split(', ').includes(area),
+      closest: () => ({ querySelector: () => input }),
+    };
+    focusEmptyDayCell({ target, button: 0, preventDefault: () => calls.push('prevent') });
+    return calls;
+  }
+  for (const area of ['td.ga-cell-editable', '.ga-act-cell', '.ga-act-cell__foot']) {
+    assert.deepEqual(click(area, ''), ['prevent', 'focus']);
+    assert.deepEqual(click(area, '  '), ['prevent', 'focus']);
+    assert.deepEqual(click(area, 'Cô kể chuyện'), []);
+    assert.deepEqual(click(area, '', { readOnly: true }), []);
+  }
+  for (const area of ['textarea.ga-cell-input', 'button', 'svg', 'path']) {
+    assert.deepEqual(click(area, ''), []);
+    assert.deepEqual(click(area, 'Cô kể chuyện'), []);
+  }
+});
+
 test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', async () => {
   const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
   const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
