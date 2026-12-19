@@ -46,7 +46,7 @@ function VersionLine({ kind, doc }) {
   const semester = kind === 'semester';
   const release = doc.release ?? (doc.status === 'APPROVED' ? doc.releases?.at(-1) : null);
   const version = doc.release?.version ?? doc.versionNo;
-  const sourceVersion = semester ? doc.yearPlanVersion : release?.semesterVersion ?? doc.semesterVersion;
+  const sourceVersion = semester ? doc.yearPlanVersion : (release?.semesterVersion ?? doc.semesterVersion);
   const sourceLabel = semester ? 'KHT' : 'KHCD';
   const source = sourceVersion != null ? `${sourceLabel} phiên bản ${sourceVersion}` : `Chưa xác định được ${sourceLabel}`;
   return (

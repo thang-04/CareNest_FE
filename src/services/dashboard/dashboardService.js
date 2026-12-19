@@ -106,17 +106,19 @@ export async function getPendingApprovals(user, { schoolYear, date }) {
   if (!canViewPendingApprovals(user)) return [];
   const types = APPROVAL_TYPES_BY_ROLE[user.role] || [];
   const ctx = {
-    plans: getReviewQueue(user, schoolYear).then((plans) => plans.map((g) => ({
-      id: g.id,
-      level: planLevel(g),
-      code: g.code,
-      title: g.title,
-      by: g.sentBy?.name || submitEntryOf(g)?.by || '—',
-      at: g.sentAt ?? g.sentBy?.at ?? null,
-      campusId: null,
-      statusLabel: 'Chờ duyệt',
-      to: planRoute(g) + '/' + g.id,
-    }))),
+    plans: getReviewQueue(user, schoolYear).then((plans) =>
+      plans.map((g) => ({
+        id: g.id,
+        level: planLevel(g),
+        code: g.code,
+        title: g.title,
+        by: g.sentBy?.name || submitEntryOf(g)?.by || '—',
+        at: g.sentAt ?? g.sentBy?.at ?? null,
+        campusId: null,
+        statusLabel: 'Chờ duyệt',
+        to: planRoute(g) + '/' + g.id,
+      })),
+    ),
     docs: classDocRows(user, schoolYear, ['semester', 'dossier']),
     schoolYear,
     date,

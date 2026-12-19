@@ -38,15 +38,16 @@ export function AiClassContentModal({
       title={title}
       size={size}
       onClose={onClose}
-      footer={footer ?? (
-        <>
-          <Button onClick={onClose}>Hủy</Button>
-          <Button variant="primary" icon={Sparkles} loading={busy}
-            disabled={submitDisabled} onClick={() => onSubmit(situation.trim())}>
-            {submitLabel}
-          </Button>
-        </>
-      )}
+      footer={
+        footer ?? (
+          <>
+            <Button onClick={onClose}>Hủy</Button>
+            <Button variant="primary" icon={Sparkles} loading={busy} disabled={submitDisabled} onClick={() => onSubmit(situation.trim())}>
+              {submitLabel}
+            </Button>
+          </>
+        )
+      }
     >
       <div className="stack">
         <p className="muted text-sm">

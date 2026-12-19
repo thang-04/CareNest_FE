@@ -57,7 +57,8 @@ function ThemePlanInner() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
   const coverageTab = query.get('tab') === 'coverage';
-  const { user, overdueView, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } = useEducationPlan();
+  const { user, overdueView, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } =
+    useEducationPlan();
   const [preview, setPreview] = useState(null);
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -383,7 +384,14 @@ function ThemePlanInner() {
           domainLabels={publishedDomainLabels(saved)}
           blocks={blocks}
           {...themeCoverage({
-            weeks, weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc: draft, blocks,
+            weeks,
+            weekPlans,
+            dayPlans,
+            classId,
+            yearPlanId: yearPlan.id,
+            canComposeClassDocs,
+            themeDoc: draft,
+            blocks,
           })}
           contentsOf={(g) => rowOf(g).contents}
           onOpen={(start, day) => guard.leave(planPath(`/education/class/${classId}/weeks/${start}#cov-day-${day}`))}

@@ -47,12 +47,13 @@ export default function DayPlansPage() {
   const [issue, setIssue] = useState(null);
   const reportIssue = (error, yearPlan, themeId, { openActivity = false } = {}) => {
     const dossierKey = `${classId}/${yearPlan.id}/${themeId}`;
-    const target = openActivity && Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
-      ? firstMissingActivity(
-          yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId),
-          error.details?.details,
-        )
-      : null;
+    const target =
+      openActivity && Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
+        ? firstMissingActivity(
+            yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId),
+            error.details?.details,
+          )
+        : null;
     setIssue(error ? { dossierKey, error, target } : null);
     if (!target) return false;
     const next = new URLSearchParams(params);
@@ -68,7 +69,7 @@ export default function DayPlansPage() {
       params={params}
       issue={issue}
       reportIssue={reportIssue}
-      onFocused={() => setIssue((prev) => prev?.target ? { ...prev, target: null } : prev)}
+      onFocused={() => setIssue((prev) => (prev?.target ? { ...prev, target: null } : prev))}
     />
   );
 }
@@ -217,7 +218,11 @@ function DayPlansList({ classId, reportIssue }) {
           const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
             version: dossier.version,
             onError: (err) => {
-              if (Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && reportIssue(err, yearPlan, t.id, { openActivity: true })) return true;
+              if (
+                Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY &&
+                reportIssue(err, yearPlan, t.id, { openActivity: true })
+              )
+                return true;
               setSendErr((m) => ({ ...m, [t.id]: (err.details?.details || []).filter(Boolean) }));
             },
           });

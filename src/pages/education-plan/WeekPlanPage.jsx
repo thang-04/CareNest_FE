@@ -360,15 +360,7 @@ export function WeekPlanInner({
   const showMissing = dayPage && canComposeClassDocs && !overdueView && canEditContent;
   const progress = showMissing ? daySectionProgress(themeWeeks, dayDocs, coverageTab ? null : draft) : null;
   const planPicker = dayPage ? (
-    <DayWeekPicker
-      ctx={ctx}
-      classId={classId}
-      week={week}
-      weeks={weeks}
-      plans={dayPlans}
-      params={dayParams}
-      onGo={guard.leave}
-    />
+    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={dayPlans} params={dayParams} onGo={guard.leave} />
   ) : (
     <SemesterThemePicker
       ctx={ctx}
@@ -394,15 +386,19 @@ export function WeekPlanInner({
         <CoverageTab
           {...themeCoverage({
             weeks: themeWeeks.map((item, index) => ({ ...item, no: index + 1 })),
-            weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc, blocks,
+            weekPlans,
+            dayPlans,
+            classId,
+            yearPlanId: yearPlan.id,
+            canComposeClassDocs,
+            themeDoc,
+            blocks,
           })}
           blocks={blocks}
           domainLabels={publishedDomainLabels(themeDoc)}
           contentsOf={(g) => themeRowOf(themeDoc, g).contents}
           canOpen={canOpen}
-          onOpen={(start, day) =>
-            guard.leave(dayPlanTabPath(classId, start, dayParams, ctx.superseded ? yearPlan.id : null, 'week', day))
-          }
+          onOpen={(start, day) => guard.leave(dayPlanTabPath(classId, start, dayParams, ctx.superseded ? yearPlan.id : null, 'week', day))}
         />
       </div>
     );
@@ -547,8 +543,12 @@ export function WeekPlanInner({
     week: coverageOf(goals, cards, [{ start: week.start, offDays: week.offDays, doc: draft }]),
     theme: coverageOf(
       goals,
-      [...cards, ...dayDocs.filter((d) => d.weekStart !== weekStart && d.themeId === week.theme.id &&
-        (canComposeClassDocs || d.effectiveWeek === 'dossier')).flatMap((d) => d.week?.cards || [])],
+      [
+        ...cards,
+        ...dayDocs
+          .filter((d) => d.weekStart !== weekStart && d.themeId === week.theme.id && (canComposeClassDocs || d.effectiveWeek === 'dossier'))
+          .flatMap((d) => d.week?.cards || []),
+      ],
       weeks.filter((w) => w.theme.id === week.theme.id).map((w) => ({ start: w.start, offDays: w.offDays, doc: docOfWeek(w) })),
     ),
   };
@@ -667,33 +667,47 @@ export function WeekPlanInner({
     if (yearPlan.themes.some((t) => t.start > week.theme.start)) return [];
     const inPlan = (x) => x.classId === classId && x.yearPlanId === yearPlan.id;
     return missingYearLabels({
-      domains: yearPlan.domains, rows: weeks, classId, planId: yearPlan.id,
+      domains: yearPlan.domains,
+      rows: weeks,
+      classId,
+      planId: yearPlan.id,
       draftThemeId: week.theme.id,
-      dayPlans: [...dayDocs.filter((d) => d.weekStart !== weekStart), {
-        classId, yearPlanId: yearPlan.id, themeId: week.theme.id, weekStart,
-        week: { ...draft, cards: draft.dossierCards || [] },
-      }],
+      dayPlans: [
+        ...dayDocs.filter((d) => d.weekStart !== weekStart),
+        {
+          classId,
+          yearPlanId: yearPlan.id,
+          themeId: week.theme.id,
+          weekStart,
+          week: { ...draft, cards: draft.dossierCards || [] },
+        },
+      ],
       source: {
         theme: (id) => classThemePlans.find((d) => inPlan(d) && d.themeId === id),
         week: (start) => weekPlans.find((d) => inPlan(d) && d.weekStart === start),
       },
     });
   };
-  const beforeSend = (action) => beforePlanReview(action, dossierReview.principalPublish, {
-    missing: progress?.first,
-    unplaced: summary.theme.missing,
-    checkYear,
-    report: (kind) => {
-      if (kind === 'missing') onSubmissionIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY });
-      else onSubmissionIssue({ placement: kind });
-    },
-  });
+  const beforeSend = (action) =>
+    beforePlanReview(action, dossierReview.principalPublish, {
+      missing: progress?.first,
+      unplaced: summary.theme.missing,
+      checkYear,
+      report: (kind) => {
+        if (kind === 'missing') onSubmissionIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY });
+        else onSubmissionIssue({ placement: kind });
+      },
+    });
   const yearIssues = submissionIssue?.placement === 'year' ? checkYear() : [];
   const openMissing = () => {
-    const focus = () => onSubmissionIssue({
-      ...submissionIssue,
-      details: { details: [firstEmpty] },
-    }, { openActivity: true });
+    const focus = () =>
+      onSubmissionIssue(
+        {
+          ...submissionIssue,
+          details: { details: [firstEmpty] },
+        },
+        { openActivity: true },
+      );
     if (missingLocation.weekStart === weekStart) focus();
     else guard.leave(focus);
   };
@@ -885,8 +899,8 @@ export function WeekPlanInner({
         <PlanErrorSummary>
           Chưa gửi duyệt được.{' '}
           <button type="button" className="link-btn" onClick={openMissing}>
-            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]} {ddmm(firstEmpty.date)} ·{' '}
-            {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
+            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]}{' '}
+            {ddmm(firstEmpty.date)} · {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
           </button>{' '}
           chưa có nội dung.
         </PlanErrorSummary>
@@ -894,15 +908,23 @@ export function WeekPlanInner({
       {submissionIssue?.blocked && canSendDossier && !dossierReview.can.send && submissionIssue.reason === dossier.blockedReason && (
         <PlanErrorSummary>{submissionIssue.blocked}</PlanErrorSummary>
       )}
-      {yearIssues.length > 0 && (
-        <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>
-      )}
+      {yearIssues.length > 0 && <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>}
       {((submissionIssue?.placement === 'theme' && summary.theme.missing.length > 0) || goalErr.length > 0) && (
         <PlanErrorSummary>
           MT chưa được xếp vào ngày nào:{' '}
-          <GoalLinks goals={goalErr.length ? goalErr.map((g) => goals.find((x) => String(x.id) === String(g.goalId)) || {
-            id: g.goalId, label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
-          }) : summary.theme.missing} />
+          <GoalLinks
+            goals={
+              goalErr.length
+                ? goalErr.map(
+                    (g) =>
+                      goals.find((x) => String(x.id) === String(g.goalId)) || {
+                        id: g.goalId,
+                        label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
+                      },
+                  )
+                : summary.theme.missing
+            }
+          />
         </PlanErrorSummary>
       )}
       {dayPage && missingWeeks.length > 0 && (

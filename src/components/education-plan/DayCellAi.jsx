@@ -16,11 +16,25 @@ export function DayCellAi({ ai, label, value, max, onChange }) {
   };
   return (
     <div className="ga-act-cell__foot">
-      <Button variant="icon" icon={Sparkles} title="Viết lại bằng AI" aria-haspopup="dialog"
-        aria-label={'Sửa bằng AI – ' + label} onMouseDown={(event) => event.preventDefault()} onClick={open} />
+      <Button
+        variant="icon"
+        icon={Sparkles}
+        title="Viết lại bằng AI"
+        aria-haspopup="dialog"
+        aria-label={'Sửa bằng AI – ' + label}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={open}
+      />
       {selection && (
-        <EditPanel selection={selection} ai={ai} label={label} value={value} max={max}
-          onChange={onChange} close={() => setSelection(null)} />
+        <EditPanel
+          selection={selection}
+          ai={ai}
+          label={label}
+          value={value}
+          max={max}
+          onChange={onChange}
+          close={() => setSelection(null)}
+        />
       )}
     </div>
   );
@@ -49,7 +63,11 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
     setError('');
     try {
       const result = await suggestLessonEdit({
-        classId: ai.classId, field: ai.field, context, ...selection, request: prompt.trim(),
+        classId: ai.classId,
+        field: ai.field,
+        context,
+        ...selection,
+        request: prompt.trim(),
       });
       if (live()) {
         if (!result?.replacement?.trim()) setError('AI chưa trả về nội dung. Hãy thử lại.');
@@ -61,25 +79,56 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
       if (live()) setBusy(false);
     }
   };
-  if (busy) return (
-    <AiWorkingOverlay lock text="AI đang tạo gợi ý…" onCancel={() => { run.cancel(); setBusy(false); }} />
-  );
+  if (busy)
+    return (
+      <AiWorkingOverlay
+        lock
+        text="AI đang tạo gợi ý…"
+        onCancel={() => {
+          run.cancel();
+          setBusy(false);
+        }}
+      />
+    );
   return (
-    <LessonEditForm label={label} selection={selection} prompt={prompt} replacement={replacement} previous={previous}
-      error={error || preview?.error} cooling={run.cooling}
+    <LessonEditForm
+      label={label}
+      selection={selection}
+      prompt={prompt}
+      replacement={replacement}
+      previous={previous}
+      error={error || preview?.error}
+      cooling={run.cooling}
       onPrompt={(text) => {
         if (replacement) setPrevious(replacement);
         setPrompt(text);
         setError('');
         setReplacement('');
       }}
-      onClose={close} onGenerate={generate}
-      onApply={() => { if (preview?.next) { onChange(preview.next); close(); } }} />
+      onClose={close}
+      onGenerate={generate}
+      onApply={() => {
+        if (preview?.next) {
+          onChange(preview.next);
+          close();
+        }
+      }}
+    />
   );
 }
 
 export function LessonEditForm({
-  label, selection, prompt, replacement, previous, error, cooling, onPrompt, onClose, onGenerate, onApply,
+  label,
+  selection,
+  prompt,
+  replacement,
+  previous,
+  error,
+  cooling,
+  onPrompt,
+  onClose,
+  onGenerate,
+  onApply,
 }) {
   const partial = selection.start !== 0 || selection.end !== selection.text.length;
   const current = selection.text.slice(selection.start, selection.end);
@@ -95,13 +144,19 @@ export function LessonEditForm({
       submitLabel={error ? 'Thử lại' : 'Tạo gợi ý'}
       onSubmit={onGenerate}
       onClose={onClose}
-      footer={replacement ? (
-        <>
-          <Button onClick={onClose}>Bỏ</Button>
-          <Button variant="outline-primary" icon={RefreshCw} disabled={cooling} onClick={onGenerate}>Thử lại</Button>
-          <Button variant="primary" disabled={!!error || replacement === current} onClick={onApply}>Áp dụng</Button>
-        </>
-      ) : undefined}
+      footer={
+        replacement ? (
+          <>
+            <Button onClick={onClose}>Bỏ</Button>
+            <Button variant="outline-primary" icon={RefreshCw} disabled={cooling} onClick={onGenerate}>
+              Thử lại
+            </Button>
+            <Button variant="primary" disabled={!!error || replacement === current} onClick={onApply}>
+              Áp dụng
+            </Button>
+          </>
+        ) : undefined
+      }
     >
       {replacement && (
         <div role="status">
@@ -118,7 +173,11 @@ export function LessonEditForm({
           )}
         </div>
       )}
-      {error && <p className="field__error" role="alert">{error}</p>}
+      {error && (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      )}
     </AiClassContentModal>
   );
 }

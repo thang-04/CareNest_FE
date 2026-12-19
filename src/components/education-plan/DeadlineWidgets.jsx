@@ -29,7 +29,15 @@ export function BlockedNotice({ doc, author }) {
 }
 
 /** Dùng chung cho danh sách Kế hoạch quá hạn và trang chi tiết. */
-export function ExtendDeadlineModal({ title = 'Mở hạn', confirmLabel = 'Mở hạn', fromDetail = false, extensionBefore, error, onClose, onConfirm }) {
+export function ExtendDeadlineModal({
+  title = 'Mở hạn',
+  confirmLabel = 'Mở hạn',
+  fromDetail = false,
+  extensionBefore,
+  error,
+  onClose,
+  onConfirm,
+}) {
   const [note, setNote] = useState('');
   const [deadline, setDeadline] = useState('');
   const [tried, setTried] = useState(false);

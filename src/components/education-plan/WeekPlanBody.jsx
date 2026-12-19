@@ -292,7 +292,9 @@ export function WeekTab({
     rawUpdate((d) => linkTypedActivities(fn(d), activities, (day) => (typeof day === 'number' ? dayEditable(day) : editable)));
   const byCardId = new Map(cards.map((card) => [card.id, card]));
   const goalsOfPick = (p) => {
-    const linked = resolveGoals(p, byCardId).map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
+    const linked = resolveGoals(p, byCardId)
+      .map((id) => goals.find((g) => String(g.id) === id))
+      .filter(Boolean);
     return activityGoalLinks(linked, [byCardId.get(p.cardId ?? p.id) ?? p], contentsOf);
   };
   // Bảng phủ MT mở tuần kèm #cov-day-n: cuộn tới đúng cột ngày (FR-023)
@@ -543,7 +545,9 @@ function LimitedCell({ value, max = TEXT_MAX, ai, ...props }) {
           {cell}
           <DayCellAi ai={ai} label={props.label} value={value} max={max} onChange={props.onChange} />
         </div>
-      ) : cell}
+      ) : (
+        cell
+      )}
       {over && (
         <p className="field__error ga-goal-table__pad">
           Tối đa {max} ký tự (đang {value.length}).
@@ -684,8 +688,7 @@ export function DayTools({ editable, offLabel, draft, index, update, goals, card
   if (!editable || offLabel) return null;
   return (
     <div className="row row--wrap row--middle gap-2">
-      <DayAiComposer draft={draft} index={index} update={update} goals={goals} cards={cards}
-        context={context} fromWeek={fromWeek} />
+      <DayAiComposer draft={draft} index={index} update={update} goals={goals} cards={cards} context={context} fromWeek={fromWeek} />
       {reuse.length > 0 && !partsOff(draft.days[index].sections.hoc).includes('rows') && (
         <Button size="sm" icon={Copy} onClick={() => update((x) => copyLessonSteps(x, index, reuse[0].rows))}>
           Dùng lại bài đã soạn ({ddmm(reuse[0].date)})
@@ -737,10 +740,11 @@ export function DayTab({
     if (seeded.current) return;
     seeded.current = true;
     const next = seedDayFromWeek(d, fromWeek);
-    if (next) update((doc) => {
-      doc.days[index] = next;
-      return doc;
-    });
+    if (next)
+      update((doc) => {
+        doc.days[index] = next;
+        return doc;
+      });
   }, [editable, offLabel, d, fromWeek, index, update]);
   const target = useRef(null);
   useLayoutEffect(() => {
@@ -771,23 +775,30 @@ export function DayTab({
         </p>
       ))}
       <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
-        <DayTools editable={editable} offLabel={offLabel} draft={draft} index={index} update={update}
-          goals={goals} cards={cards} context={context} fromWeek={fromWeek} reuse={reuse} />
+        <DayTools
+          editable={editable}
+          offLabel={offLabel}
+          draft={draft}
+          index={index}
+          update={update}
+          goals={goals}
+          cards={cards}
+          context={context}
+          fromWeek={fromWeek}
+          reuse={reuse}
+        />
         <div className="table-wrap ga-day-activity-tables">
           {DAY_SECTIONS.map((s) => {
             const sec = d.sections[s.key];
             const fw = fromWeek[s.key];
-            const ai = editable && !offLabel && fw.rows.length > 0
-              ? { classId: draft.classId, context, source: fw, section: sec, activity: s.label }
-              : null;
+            const ai =
+              editable && !offLabel && fw.rows.length > 0
+                ? { classId: draft.classId, context, source: fw, section: sec, activity: s.label }
+                : null;
             const cols = editable ? 5 : 4;
             const off = partsOff(sec);
             return (
-              <table
-                key={s.key}
-                className="table ga-plan-table ga-goal-table"
-                onMouseDown={focusEmptyDayCell}
-              >
+              <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusEmptyDayCell}>
                 <colgroup>
                   <col className="ga-day-step" />
                   <col />
@@ -817,7 +828,13 @@ export function DayTab({
                         {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
                         {fw.goals.length > 0 && (
                           <div className="ga-cell-text">
-                            <GoalLinks goals={activityGoalLinks(fw.goals, fw.cards.map((id) => byCardId.get(id)), context.contentsOf)} />
+                            <GoalLinks
+                              goals={activityGoalLinks(
+                                fw.goals,
+                                fw.cards.map((id) => byCardId.get(id)),
+                                context.contentsOf,
+                              )}
+                            />
                           </div>
                         )}
                         {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}

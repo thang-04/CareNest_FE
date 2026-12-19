@@ -3435,7 +3435,7 @@ html:has(.ga-page) {
   height: auto;
   margin-top: var(--space-1);
 }
-.ga-day-ai input[type="checkbox"] {
+.ga-day-ai input[type='checkbox'] {
   flex: none;
   margin-top: var(--space-1);
   accent-color: var(--color-primary);
@@ -3553,7 +3553,9 @@ html:has(.ga-page) {
   margin-inline-start: auto;
   cursor: pointer;
 }
-.ga-compare, .ga-compare-side, .ga-compare-columns {
+.ga-compare,
+.ga-compare-side,
+.ga-compare-columns {
   display: grid;
   min-width: 0;
   gap: var(--space-2);
@@ -3618,7 +3620,7 @@ html:has(.ga-page) {
   background: var(--color-surface-muted);
 }
 .ga-day-ai__media strong,
-.ga-day-ai__hint [role="status"] {
+.ga-day-ai__hint [role='status'] {
   color: var(--color-primary-hover);
 }
 .ga-day-ai__hint {

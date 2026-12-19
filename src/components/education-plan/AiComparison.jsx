@@ -12,9 +12,14 @@ export function AiChangeSummary({ changes, onlyChanges, onFilter }) {
   }
   return (
     <div className="ga-compare-summary row row--middle row--wrap gap-2">
-      {Object.entries(counts).map(([kind, count]) => count > 0 && (
-        <span key={kind} className={'ga-compare-tag ga-compare-' + kind}>{labels[kind]} {count}</span>
-      ))}
+      {Object.entries(counts).map(
+        ([kind, count]) =>
+          count > 0 && (
+            <span key={kind} className={'ga-compare-tag ga-compare-' + kind}>
+              {labels[kind]} {count}
+            </span>
+          ),
+      )}
       {onFilter && (
         <label className="row row--middle gap-2 text-sm">
           <Checkbox checked={onlyChanges} onChange={(e) => onFilter(e.target.checked)} />
@@ -32,12 +37,23 @@ export function AiComparison({ current = '', next = '', onlyChanges, beforeLabel
     <span className="ga-compare-side">
       <span className="muted text-sm">{label}</span>
       <span className="ga-compare-text">
-        {onlyChanges && !parts.some((part) => part.kind !== 'same' && part[key]) ? '—' : parts.map((part, i) => {
-          if (!part[key]) return null;
-          if (part.kind === 'same') return onlyChanges && kind !== 'same' && part[key].trim() ? ' … ' : part[key];
-          if (key === 'current') return <del className="ga-compare-remove" key={i}>{part.current}</del>;
-          return <ins key={i} className={'ga-compare-' + part.kind}>{part.next}</ins>;
-        })}
+        {onlyChanges && !parts.some((part) => part.kind !== 'same' && part[key])
+          ? '—'
+          : parts.map((part, i) => {
+              if (!part[key]) return null;
+              if (part.kind === 'same') return onlyChanges && kind !== 'same' && part[key].trim() ? ' … ' : part[key];
+              if (key === 'current')
+                return (
+                  <del className="ga-compare-remove" key={i}>
+                    {part.current}
+                  </del>
+                );
+              return (
+                <ins key={i} className={'ga-compare-' + part.kind}>
+                  {part.next}
+                </ins>
+              );
+            })}
       </span>
     </span>
   );

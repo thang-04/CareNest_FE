@@ -17,7 +17,7 @@ import { getAllClassDocSummaries } from '@/services/education-plan/educationPlan
 import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
 import { EduStatusBadge } from '@/components/education-plan/eduUi';
 import { educationSchoolYears, sameSchoolYearId } from '@/models/education-plan/schoolYearScope.mjs';
-import { educationAlerts, principalTotals } from '@/services/dashboard/educationDashboard';
+import { educationAlerts, principalTotals } from '@/services/education-plan/educationDashboard';
 import { ALERT_KIND_LABEL, classPlanTarget } from '@/models/education-plan/dashboardAlerts.mjs';
 import { getDailyAssessment, getEvaluations } from '@/services/assessment/assessmentService';
 import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
@@ -123,7 +123,10 @@ export function EduPlanAlertsWidget({ classId, to = '/education/theme-plans' }) 
           <li key={r.key}>
             <Link className="db-edu-plan" to={r.to}>
               <span className="db-edu-plan__heading">
-                <strong>{r.className && <>{r.className} · </>}{r.title}</strong>
+                <strong>
+                  {r.className && <>{r.className} · </>}
+                  {r.title}
+                </strong>
                 <ChevronRight size={16} aria-hidden="true" />
               </span>
               <span className="db-edu-plan__kind">{ALERT_KIND_LABEL[r.kind]}</span>
@@ -255,7 +258,10 @@ export function ClassTodayPanel({ aside = null }) {
                   to: lessons.length === 1 ? classPlanTarget(lessons[0]) : '/education/day-plans',
                   icon: BookOpenCheck,
                   title: 'Kế hoạch giáo dục ngày của lớp',
-                  meta: metaOf(lessonsQ, lessons.length ? `Nháp hoặc trả lại · ${lessonsWaiting} đang chờ duyệt` : 'Xem kế hoạch đã ban hành'),
+                  meta: metaOf(
+                    lessonsQ,
+                    lessons.length ? `Nháp hoặc trả lại · ${lessonsWaiting} đang chờ duyệt` : 'Xem kế hoạch đã ban hành',
+                  ),
                   end: lessons.length || lessonsQ.loading ? endOf(lessonsQ, lessonsToFix) : null,
                 },
                 {

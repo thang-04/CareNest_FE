@@ -391,8 +391,7 @@ export function EducationPlanProvider({
                 })
               )?.extensionRequest
             : (await service.requestGoalExtension(target.id, { note }))?.result;
-          if (isActive())
-            toast(result === 'ALREADY_SENT' ? alreadySent : 'Đã gửi đề nghị mở hạn tới Hiệu trưởng');
+          if (isActive()) toast(result === 'ALREADY_SENT' ? alreadySent : 'Đã gửi đề nghị mở hạn tới Hiệu trưởng');
           return result;
         } catch (err) {
           if (isActive()) toastApi.error(err, checkOnly ? 'Không kiểm tra được đề nghị mở hạn' : 'Không gửi được đề nghị');

@@ -426,10 +426,21 @@ export function ThemePlanBody({
             />
           )}
           {editable && reviewOpen && !confirmDropAll && (
-            <ThemeAiReview goals={goals} cards={cards} rowOf={rowOf} aiPending={aiPending}
-              contentPending={contentPending} replaced={replacedCards} keepContent={keepContent} dropContent={dropContent}
-              settleAi={settleAi} dropAi={dropAi} onClose={() => setReviewOpen(false)}
-              onKeepAll={keepAllAi} onDropAll={() => setConfirmDropAll(true)} />
+            <ThemeAiReview
+              goals={goals}
+              cards={cards}
+              rowOf={rowOf}
+              aiPending={aiPending}
+              contentPending={contentPending}
+              replaced={replacedCards}
+              keepContent={keepContent}
+              dropContent={dropContent}
+              settleAi={settleAi}
+              dropAi={dropAi}
+              onClose={() => setReviewOpen(false)}
+              onKeepAll={keepAllAi}
+              onDropAll={() => setConfirmDropAll(true)}
+            />
           )}
           <ConfirmationModal
             open={confirmDropAll}

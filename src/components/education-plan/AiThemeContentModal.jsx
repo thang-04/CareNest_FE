@@ -18,7 +18,11 @@ export function ThemeTickComparison({ plan, group, onlyChanges }) {
   return (
     <details className="muted text-sm">
       <summary>Giữ nguyên {existing.length} dấu chọn hiện tại</summary>
-      <ul>{existing.map((text, i) => <li key={i}>{text}</li>)}</ul>
+      <ul>
+        {existing.map((text, i) => (
+          <li key={i}>{text}</li>
+        ))}
+      </ul>
     </details>
   );
 }
@@ -184,8 +188,11 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
         )}
         {lines.length > 0 && (
           <div>
-            <AiChangeSummary changes={lines.flatMap((l) => l.ids.map(() => ({ next: l.text })))}
-              onlyChanges={onlyChanges} onFilter={setOnlyChanges} />
+            <AiChangeSummary
+              changes={lines.flatMap((l) => l.ids.map(() => ({ next: l.text })))}
+              onlyChanges={onlyChanges}
+              onFilter={setOnlyChanges}
+            />
             <label className="row row--middle gap-2 text-sm">
               <Checkbox checked={lines.every((l) => picked.has(l.key))} onChange={() => toggle(lines.map((l) => l.key))} />
               Chọn tất cả dấu AI đề xuất

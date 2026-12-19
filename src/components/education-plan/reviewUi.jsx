@@ -185,11 +185,7 @@ export function ReviewActions({
         />
       )}
       {!reviewMenu && can.reject && (
-        <button
-          type="button"
-          className={btn('btn--outline-danger')}
-          onClick={() => open('reject')}
-        >
+        <button type="button" className={btn('btn--outline-danger')} onClick={() => open('reject')}>
           <Undo2 size={16} aria-hidden /> Trả lại
         </button>
       )}
@@ -341,5 +337,9 @@ export function AiPick({ label, onKeep, onDrop }) {
 }
 
 export function PlanErrorSummary({ children }) {
-  return <div className="ga-plan-error-summary field__error" role="alert" tabIndex={-1}>{children}</div>;
+  return (
+    <div className="ga-plan-error-summary field__error" role="alert" tabIndex={-1}>
+      {children}
+    </div>
+  );
 }

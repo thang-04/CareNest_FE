@@ -363,9 +363,11 @@ export const educationPlanApi = {
   },
   // BE:EDU-109 (10) — nhắn Hiệu trưởng mở hạn; trả { result: 'SENT' | 'ALREADY_SENT' }
   extensionRequestedToday: ({ kind, docKey, id }) =>
-    axiosClient.get(kind
-      ? `/education-plans/class-docs/${kind}/${encodeURIComponent(docKey)}/extension-request`
-      : `${GOALS}/${serverId(id) ?? id}/extension-request`),
+    axiosClient.get(
+      kind
+        ? `/education-plans/class-docs/${kind}/${encodeURIComponent(docKey)}/extension-request`
+        : `${GOALS}/${serverId(id) ?? id}/extension-request`,
+    ),
   requestGoalExtension: (id, body) => axiosClient.post(`${GOALS}/${serverId(id) ?? id}/extension-request`, body),
   getGoalChanges: (id, fromId) =>
     axiosClient.get(`${GOALS}/${serverId(id) ?? id}/changes`, { params: fromId ? { fromPlanId: serverId(fromId) ?? fromId } : {} }),
