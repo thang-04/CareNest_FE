@@ -3372,6 +3372,15 @@ html:has(.ga-page) {
 .ga-day-ai__option:has(:checked) {
   background: var(--color-primary-soft);
 }
+.ga-day-ai__scope .ga-day-ai__option:has(input:disabled) {
+  background: var(--neutral-100);
+  border-color: var(--neutral-300);
+  color: var(--neutral-600);
+  cursor: not-allowed;
+}
+.ga-day-ai__scope .ga-day-ai__option:has(input:disabled) .muted {
+  color: inherit;
+}
 .ga-day-ai__option > span {
   display: grid;
   gap: var(--space-1);
