@@ -50,6 +50,7 @@ test('bấm gửi thiếu MT năm trả false trước modal, hiện lỗi tại
     'import React from ' + JSON.stringify(import.meta.resolve('react')) + ';',
     'export const ctx = { weekPlans: [], classThemePlans: [], dayPlans: [] };',
     'const useEducationPlan = () => ctx, usePolling = () => {}, docReview = () => ({can:{}});',
+    'const PlanErrorSummary = ({children}) => <div role="alert">{children}</div>;',
     'const ReviewActions = () => null, ConfirmationModal = () => null, Notice = ({children}) => <div role="alert">{children}</div>;',
     'let idx=0; const state=[]; export const reset=()=>{idx=0};',
     'const useState = (v) => { const i=idx++; return [state[i] ?? v, next=>{state[i]=next}]; };',
@@ -63,7 +64,16 @@ test('bấm gửi thiếu MT năm trả false trước modal, hiện lỗi tại
     classId: '6', saver: {}, weekStart: start,
   };
   const render = () => { ui.reset(); return ui.useSemesterProgress(props); };
-  const open = () => render().actions.props.children.find((c) => c?.props?.beforeOpen).props.beforeOpen('submit');
+  const actions = () => render().actions.props.children.find((c) => c?.props?.beforeOpen).props;
+  const open = () => actions().beforeOpen('submit');
+  props.pkg.blockedReason = 'DEADLINE_PASSED';
+  assert.doesNotMatch(renderToStaticMarkup(render().progress), /quá hạn/);
+  actions().onSendBlocked(actions().sendDisabledReason);
+  const blocked = renderToStaticMarkup(render().progress);
+  assert.match(blocked, /quá hạn/);
+  assert.equal((blocked.match(/role="alert"/g) || []).length, 1);
+  props.pkg.blockedReason = null;
+  assert.doesNotMatch(renderToStaticMarkup(render().progress), /quá hạn/);
   assert.equal(open(), false);
   assert.match(renderToStaticMarkup(render().progress), /Năm học còn mục tiêu chưa được xếp: MT51, MT61, MT71, MT81, MT91/);
   props.draft = { picks: { ...week.picks, 'hoc.2': [{ goalIds: missing }] } };

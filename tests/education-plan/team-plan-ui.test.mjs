@@ -1,5 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -173,7 +174,16 @@ test('semester theme picker shows the active subject and limits choices to the o
   assert.doesNotMatch(readOnly, /Bé đến trường/);
 });
 
-test('day detail reuses the review error summary above its tabs', async () => {
+test('EDU-112: lỗi gửi nằm sau tab chủ đề, tuần và ngày, trước nội dung soạn', async () => {
+  const page = (name) => readFile(new URL('../../src/pages/education-plan/' + name + '.jsx', import.meta.url), 'utf8');
+  const week = await page('WeekPlanPage');
+  const theme = await page('ClassThemePlanPage');
+  assert.match(theme, /<ThemeBranchTabs[\s\S]*?<\/div>\s*\{semesterProgress.progress\}[\s\S]*?<ThemePlanBody/);
+  assert.match(week, /dayFilter\(weekHead\)[\s\S]*?themeWeekTabs[\s\S]*?<\/div>\s*\{semesterProgress.progress\}[\s\S]*?\{missingLocation &&[\s\S]*?<DayTab/);
+  assert.doesNotMatch(week.slice(week.indexOf('const weekHead ='), week.indexOf('{semesterProgress.progress}')), /<PlanErrorSummary/);
+});
+
+test('day detail reuses the review error summary below its tabs', async () => {
   const { WeekPlanInner } = await server.ssrLoadModule('/src/pages/education-plan/WeekPlanPage.jsx');
   const { PlanErrorSummary } = await server.ssrLoadModule('/src/components/education-plan/reviewUi.jsx');
   assert.equal(typeof WeekPlanInner, 'function');

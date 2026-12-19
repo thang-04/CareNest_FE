@@ -15,7 +15,7 @@ import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
 import { BLOCKED_TEXT } from '@/models/education-plan/deadline.mjs';
 import { missingYearLabels, yearErrorLabels } from '@/models/education-plan/yearPlacement.mjs';
-import { beforePlanReview, placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
+import { beforePlanReview, placementSources, remainingSemesterParts, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
 import { coverageOf, ddmm, normalizeTheme, themeBranchGroups, themeGoalBlocks, yearWeeks } from '@/models/education-plan/classPlan';
 
 const MISSING_LABEL = { branch: 'tên chủ đề nhánh', theme: 'kế hoạch chủ đề', week: 'kế hoạch tuần' };
@@ -29,13 +29,15 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [blocked, setBlocked] = useState(null);
   const [reported, setReported] = useState(null);
   // EDU-80: MT chưa được xếp vào ngày nào, báo theo chủ đề; { id } (Web tự tính) | { groups } (BE trả 7396)
   const [unplaced, setUnplaced] = useState(null);
   const [yearIssue, setYearIssue] = useState(null);
   // EDU-112: a colleague may fill the gaps on another page. Never replace a local edit.
   const checked = !!pkg && reported?.id === pkg.id;
-  const allMissing = pkg && pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
+  const reportedParts = pkg && pkg.status !== 'APPROVED' ? (reported?.snapshot === pkg ? reported.items : pkg.missing || []) : [];
+  const allMissing = remainingSemesterParts(reportedParts, { draft, themeId, weekStart });
   usePolling(() => refreshClassDocs().catch(() => {}), {
     enabled: checked && allMissing.length > 0 && !editMode && !saver.unsaved && !saver.saving,
   });
@@ -71,6 +73,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           details.some((item) => item?.themeId && MISSING_LABEL[item.kind])
         ) {
           setReported({ id: pkg.id, snapshot: pkg, items: details });
+          return true;
         }
         const groups = unplacedFromErrorDetails(details);
         if (sending && groups.length) {
@@ -80,6 +83,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
       },
     });
     if (out) {
+      setBlocked(null);
       setYearIssue(null);
       setReported(null);
       setUnplaced(null);
@@ -194,11 +198,19 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
           can={review.can}
           approveLabel={review.approveLabel}
           approveAction={review.approveAction}
+          onSendBlocked={(message) => {
+            setReported(null);
+            setUnplaced(null);
+            setYearIssue(null);
+            setBlocked({ id: pkg.id, reason: pkg.blockedReason, message });
+          }}
           beforeOpen={(next) => {
+            setBlocked(null);
+            setReported(null);
             setUnplaced(null);
             setYearIssue(null);
             return beforePlanReview(next, review.principalPublish, {
-              missing: !saver.unsaved && allMissing.length,
+              missing: allMissing.length,
               unplaced: unplacedByTheme,
               checkYear,
               report: (kind) => {
@@ -231,16 +243,15 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
         {pkg.timeLocked && pkg.status === 'APPROVED' && canComposeClassDocs && (
           <Notice tone="info">Học kỳ đã bắt đầu, không điều chỉnh được nữa.</Notice>
         )}
+        {blocked && blocked.id === pkg.id && blocked.reason === pkg.blockedReason && !review.can.send && pkg.status === 'DRAFT' && (
+          <PlanErrorSummary>{blocked.message}</PlanErrorSummary>
+        )}
         {yearLabels.length > 0 && (
-          <Notice>
-            <p className="ga-plan-error-summary field__error" tabIndex={-1}>
-              Năm học còn mục tiêu chưa được xếp: {yearLabels.join(', ')}.
-            </p>
-          </Notice>
+          <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearLabels.join(', ')}.</PlanErrorSummary>
         )}
         {unplacedGroups.length > 0 && (
-          <Notice>
-            <p className="ga-plan-error-summary" role="alert" tabIndex={-1}>Chưa gửi duyệt được học kỳ {pkg.semesterNo}: còn mục tiêu chưa được xếp vào ngày nào.</p>
+          <PlanErrorSummary>
+            Chưa gửi duyệt được học kỳ {pkg.semesterNo}: còn mục tiêu chưa được xếp vào ngày nào.
             <ul>
               {unplacedGroups.map((g) => (
                 <li key={g.themeId}>
@@ -251,7 +262,7 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
                 </li>
               ))}
             </ul>
-          </Notice>
+          </PlanErrorSummary>
         )}
         {items.length > 0 && (
           <Card title={`Tiến độ học kỳ ${pkg.semesterNo} · ${themes.length} chủ đề`} className="mb-16">

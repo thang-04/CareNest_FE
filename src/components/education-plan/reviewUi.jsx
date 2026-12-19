@@ -341,5 +341,5 @@ export function AiPick({ label, onKeep, onDrop }) {
 }
 
 export function PlanErrorSummary({ children }) {
-  return <p className="ga-plan-error-summary field__error" role="alert" tabIndex={-1}>{children}</p>;
+  return <div className="ga-plan-error-summary field__error" role="alert" tabIndex={-1}>{children}</div>;
 }

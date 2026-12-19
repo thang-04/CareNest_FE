@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beforePlanReview, placementSources, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
+import { beforePlanReview, placementSources, remainingSemesterParts, unplacedFromErrorDetails } from '@/models/education-plan/semesterPlacement.mjs';
 
 test('lỗi 7396 của gói học kỳ: gom MT chưa được xếp theo từng chủ đề, giữ thứ tự', () => {
   const groups = unplacedFromErrorDetails([
@@ -51,4 +51,18 @@ test('Gửi ngày và học kỳ chặn trước modal theo thứ tự nội dun
   assert.equal(beforePlanReview('submit', false, { ...args, missing: null, unplaced: [] }), false);
   assert.equal(beforePlanReview('submit', false, { ...args, missing: null, unplaced: [], checkYear: () => [] }), true);
   assert.deepEqual(calls, [['missing', args.missing], ['theme', ['MT1']], ['year', ['MT2']]]);
+});
+
+test('EDU-112: bản nháp chỉ bù đúng tài liệu đang soạn, giữ lỗi tên nhánh và tuần khác', () => {
+  const theme = { kind: 'theme', themeId: '10' };
+  const week = { kind: 'week', themeId: '10', weekStart: '2027-01-04' };
+  const branch = { ...week, kind: 'branch' };
+  const later = { ...week, weekStart: '2027-01-11' };
+  const other = { kind: 'theme', themeId: '11' };
+  const parts = [theme, week, branch, later, other];
+  const editing = { draft: {}, themeId: 10 };
+  assert.deepEqual(remainingSemesterParts(parts, { ...editing, draft: null }), parts);
+  assert.deepEqual(remainingSemesterParts(parts, editing), [week, branch, later, other]);
+  assert.deepEqual(remainingSemesterParts(parts, { ...editing, weekStart: week.weekStart }), [theme, branch, later, other]);
+  assert.deepEqual(remainingSemesterParts([week], { ...editing, weekStart: week.weekStart }), []);
 });

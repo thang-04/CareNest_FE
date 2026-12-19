@@ -1,6 +1,6 @@
 # Danh sách phiên bản kế hoạch giáo dục chủ đề và ngày
 
-Tiền chốt 19/12/2026 (EDU-112, Spec 005 FR-007a) — Chi tiết kế hoạch giáo dục ngày chỉ hiện chữ đỏ “Chưa có nội dung” tại hoạt động trống khi soạn, cập nhật ngay khi nhập hoặc xóa, bỏ qua ngày nghỉ. Không hiện số đếm hoặc viền đỏ. Gửi duyệt dùng chung bước kiểm tra và thông báo lỗi với kế hoạch chủ đề. Nếu phát hiện lỗi, báo ngay phía trên các tab thứ, chỉ rõ vị trí thiếu, mở mục đầu tiên khi không làm mất thay đổi chưa lưu và không mở hộp xác nhận gửi. Giữ nguyên trang danh sách, lưu nháp và điều kiện gửi.
+Tiền chốt 19/12/2026 (EDU-112, Spec 005 FR-007a) — Chi tiết kế hoạch giáo dục ngày chỉ hiện chữ đỏ “Chưa có nội dung” tại hoạt động trống khi soạn, cập nhật ngay khi nhập hoặc xóa, bỏ qua ngày nghỉ. Không hiện số đếm hoặc viền đỏ. Gửi duyệt dùng chung bước kiểm tra và thông báo lỗi với kế hoạch chủ đề. Ở chi tiết kế hoạch chủ đề, tuần và ngày, lỗi gửi duyệt và lý do bị chặn gửi hiển thị ngay dưới các tab, trước nội dung soạn, ngoài thanh thao tác cố định. Mỗi lỗi chỉ báo một lần, không mở hộp xác nhận gửi khi phát hiện lỗi. Kế hoạch ngày chỉ rõ vị trí thiếu và mở mục đầu tiên khi không làm mất thay đổi chưa lưu. Giữ nguyên trang danh sách, lưu nháp và điều kiện gửi.
 
 Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 

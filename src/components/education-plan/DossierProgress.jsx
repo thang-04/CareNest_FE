@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Circle } from '@/components/ui/icons';
 import { DataTable } from '@/components/ui/DataTable';
+import { PlanErrorSummary } from '@/components/education-plan/reviewUi';
 import { Card } from '@/components/education-plan/eduUi';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
@@ -32,11 +33,7 @@ export function DossierProgress({ classId, themeId, weekStart, missingWeeks, mis
   return (
     <Card title={`Tiến độ chủ đề: ${weeks[0].theme.name}`} className="mb-16">
       <div className="stack">
-        {missingWeeks.length > 0 && (
-          <p className="ga-plan-error-summary field__error" role="alert">
-            Chưa gửi duyệt được. Kiểm tra {missingWeeks.length} tuần còn thiếu trong bảng bên dưới.
-          </p>
-        )}
+        <PlanErrorSummary>Chưa gửi duyệt được. Kiểm tra {missingWeeks.length} tuần còn thiếu trong bảng bên dưới.</PlanErrorSummary>
         <DataTable
           className="ga-plan-table ga-class-plan-table"
           rowKey="key"

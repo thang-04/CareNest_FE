@@ -737,28 +737,6 @@ export function WeekPlanInner({
           {weekNote && <div className="ga-week-hero__meta">Ghi chú tuần: {weekNote}</div>}
         </div>
       </div>
-      {missingLocation && (
-        <PlanErrorSummary>
-          Chưa gửi duyệt được.{' '}
-          <button type="button" className="link-btn" onClick={openMissing}>
-            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]} {ddmm(firstEmpty.date)} ·{' '}
-            {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
-          </button>{' '}
-          chưa có nội dung.
-        </PlanErrorSummary>
-      )}
-      {submissionIssue?.blocked && <PlanErrorSummary>{submissionIssue.blocked}</PlanErrorSummary>}
-      {yearIssues.length > 0 && (
-        <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>
-      )}
-      {((submissionIssue?.placement === 'theme' && summary.theme.missing.length > 0) || goalErr.length > 0) && (
-        <PlanErrorSummary>
-          MT chưa được xếp vào ngày nào:{' '}
-          <GoalLinks goals={goalErr.length ? goalErr.map((g) => goals.find((x) => String(x.id) === String(g.goalId)) || {
-            id: g.goalId, label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
-          }) : summary.theme.missing} />
-        </PlanErrorSummary>
-      )}
       {(days || !split) && (
         <div className="tabs ga-class-tabs" role="tablist" aria-label="Kế hoạch tuần và ngày" onKeyDown={moveTab}>
           {showWeekTab && (
@@ -889,7 +867,7 @@ export function WeekPlanInner({
                   name={`kế hoạch giáo dục ngày ${week.theme.name}`}
                   sendTo={dossierReview.sendTo}
                   beforeOpen={beforeSend}
-                  onSendBlocked={(blocked) => onSubmissionIssue({ blocked })}
+                  onSendBlocked={(blocked) => onSubmissionIssue({ blocked, reason: dossier.blockedReason })}
                   sendLabel="Gửi duyệt"
                   can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
                   approveLabel={dossierReview.approveLabel}
@@ -928,6 +906,30 @@ export function WeekPlanInner({
         {/* Thanh thao tác như màn Kế hoạch năm học: nút cỡ nhỏ viền xanh, nhóm lưu/xuất bên phải (Tiền 05/11) */}
       </div>
       {semesterProgress.progress}
+      {missingLocation && (
+        <PlanErrorSummary>
+          Chưa gửi duyệt được.{' '}
+          <button type="button" className="link-btn" onClick={openMissing}>
+            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]} {ddmm(firstEmpty.date)} ·{' '}
+            {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
+          </button>{' '}
+          chưa có nội dung.
+        </PlanErrorSummary>
+      )}
+      {submissionIssue?.blocked && canSendDossier && !dossierReview.can.send && submissionIssue.reason === dossier.blockedReason && (
+        <PlanErrorSummary>{submissionIssue.blocked}</PlanErrorSummary>
+      )}
+      {yearIssues.length > 0 && (
+        <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>
+      )}
+      {((submissionIssue?.placement === 'theme' && summary.theme.missing.length > 0) || goalErr.length > 0) && (
+        <PlanErrorSummary>
+          MT chưa được xếp vào ngày nào:{' '}
+          <GoalLinks goals={goalErr.length ? goalErr.map((g) => goals.find((x) => String(x.id) === String(g.goalId)) || {
+            id: g.goalId, label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
+          }) : summary.theme.missing} />
+        </PlanErrorSummary>
+      )}
       {dayPage && missingWeeks.length > 0 && (
         <DossierProgress
           classId={classId}

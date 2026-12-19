@@ -33,3 +33,13 @@ export function placementSources({ themeId, weekStart, draft, docOfTheme, docOfW
     week: (start) => (draft && weekStart && start === weekStart ? draft : docOfWeek(start)),
   };
 }
+
+// Lưu và gửi chỉ bổ sung tài liệu đang soạn, không bổ sung tên nhánh hoặc các tuần khác.
+export function remainingSemesterParts(missing, { draft, themeId, weekStart }) {
+  if (!draft) return missing;
+  return missing.filter((part) => {
+    if (String(part.themeId) !== String(themeId)) return true;
+    if (!weekStart) return part.kind !== 'theme';
+    return part.kind !== 'week' || part.weekStart !== weekStart;
+  });
+}
