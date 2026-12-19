@@ -5,6 +5,42 @@ import { test } from 'node:test';
 const cp = await import('@/models/education-plan/classPlan');
 const { themeFileHtml } = await import('@/utils/education-plan/classPlanDoc');
 
+test('EDU-78: tích thêm MT chọn mọi dòng có chữ, bỏ MT không đổi lựa chọn của MT khác', () => {
+  const first = { goalIds: ['12'], contentRefs: ['12:1'] };
+  const goal = { id: 1 };
+  const contents = () => '- Nhảy\n\n- Bật xa';
+  const added = cp.toggleCardGoal(first, goal, contents);
+  assert.deepEqual(added, { goalIds: ['12', '1'], contentRefs: ['12:1', '1:0', '1:1'] });
+  assert.deepEqual(cp.toggleCardGoal(added, goal, contents), first);
+  assert.deepEqual(cp.toggleCardGoal(first, goal, () => ''), { goalIds: ['12', '1'], contentRefs: ['12:1'] });
+});
+
+test('EDU-78: mã xanh giữ MT và ẩn nội dung nếu thẻ không tích dòng nào', () => {
+  const goal = { id: 1, no: 5, text: 'Bật xa', contents: ['Nội dung năm'] };
+  const card = { goalIds: ['1'], contentRefs: [] };
+  const [link] = cp.activityGoalLinks([goal], [card], () => 'Nội dung chủ đề');
+  assert.deepEqual(link, { ...goal, label: 'MT5', contents: [] });
+  assert.deepEqual(goal.contents, ['Nội dung năm']);
+});
+
+test('EDU-78: mã xanh lọc đúng dòng chủ đề theo thẻ, gộp đúng mục và ngày, không lặp', () => {
+  const goal = { id: '1', no: 1, contents: ['Cũ'] };
+  const contents = () => '- Dòng A\n\n- Dòng B\n- Dòng C';
+  const cards = [
+    { id: 'a', goalIds: ['1'], contentRefs: ['1:1'] },
+    { id: 'b', goalIds: ['1'], contentRefs: ['1:0', '1:1'] },
+    { id: 'c', goalIds: ['1'], contentRefs: ['1:2'] },
+  ];
+  const doc = cp.emptyWeekPlan({ classId: '12', weekStart: '2026-12-28' });
+  doc.picks = { 'hoc.0': [{ cardId: 'a' }], 'goc.all': [{ cardId: 'b' }], 'hoc.1': [{ cardId: 'c' }] };
+  const day = cp.teachingDayPicks(doc, 0).map((p) => cards.find((c) => c.id === p.cardId));
+  const section = cp.dayDraftFromWeek(doc, 0, [goal], cards).hoc;
+  const linked = (selected) => cp.activityGoalLinks([goal], selected, contents)[0].contents;
+  assert.deepEqual(linked([cards[0]]), ['Dòng B']);
+  assert.deepEqual(linked(cards.filter((c) => section.cards.includes(c.id))), ['Dòng B']);
+  assert.deepEqual(linked(day), ['Dòng A', 'Dòng B']);
+});
+
 test('EDU-21/111: xuất chủ đề có tuần chưa có bảng, giữ tuần đã soạn và không in ghi chú nhánh', () => {
   const weeks = [
     { no: 1, start: '2027-01-18', end: '2027-01-22' },

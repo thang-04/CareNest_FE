@@ -28,6 +28,8 @@ import {
   cellKey,
   dayDraftFromWeek,
   dayGoalsOf,
+  activityGoalLinks,
+  teachingDayPicks,
   droppedFromWeek,
   copyLessonSteps,
   emptyRow,
@@ -91,7 +93,7 @@ function ActivityCell({
     if (!goals.length) return null;
     return (
       <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
-        <GoalLinks goals={goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+        <GoalLinks goals={goals} />
       </span>
     );
   };
@@ -279,6 +281,7 @@ export function WeekTab({
   prevWeek = null,
   summary = null,
   goals = [],
+  contentsOf,
   flagOf = () => null,
   onCreateCard = null,
   onEditCard = null,
@@ -287,10 +290,11 @@ export function WeekTab({
   // Mỗi lần sửa bảng tuần: ô gõ tay trùng tên thẻ của kế hoạch chủ đề thì tự nhớ thẻ (một thẻ xếp được nhiều ô — FR-009)
   const update = (fn) =>
     rawUpdate((d) => linkTypedActivities(fn(d), activities, (day) => (typeof day === 'number' ? dayEditable(day) : editable)));
-  const goalsOfPick = (p) =>
-    resolveGoals(p, cards)
-      .map((id) => goals.find((g) => String(g.id) === id))
-      .filter(Boolean);
+  const byCardId = new Map(cards.map((card) => [card.id, card]));
+  const goalsOfPick = (p) => {
+    const linked = resolveGoals(p, byCardId).map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
+    return activityGoalLinks(linked, [byCardId.get(p.cardId ?? p.id) ?? p], contentsOf);
+  };
   // Bảng phủ MT mở tuần kèm #cov-day-n: cuộn tới đúng cột ngày (FR-023)
   useEffect(() => {
     const id = window.location.hash.slice(1);
@@ -710,6 +714,8 @@ export function DayTab({
   const d = draft.days[index];
   const dayGoalIds = dayGoalsOf(draft, cards)[index];
   const dayGoals = dayGoalIds.map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
+  const byCardId = new Map(cards.map((card) => [card.id, card]));
+  const dayCards = teachingDayPicks(draft, index).map((p) => byCardId.get(p.cardId ?? p.id) ?? p);
   // MT trong ngày đổi / bị bỏ ở kế hoạch năm mới (BE:EDU-26): nêu bằng chữ, sửa ở ô của kế hoạch tuần
   const dayFlags = [...new Set(dayGoalIds)].map((id) => flagOf(id)).filter(Boolean);
   const setSec = (key, field, v) => update((x) => ((x.days[index].sections[key][field] = v), x));
@@ -756,7 +762,7 @@ export function DayTab({
         <p className="text-sm">
           MT trong ngày: {/* Chữ xanh, cách nhau dấu phẩy như Bảng phủ MT (Tiền 13/11/2026) */}
           {/* Bấm mã MT xem chi tiết như kế hoạch tuần (Tiền 08/12/2026) */}
-          <GoalLinks goals={dayGoals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+          <GoalLinks goals={activityGoalLinks(dayGoals, dayCards, context.contentsOf)} />
         </p>
       )}
       {dayFlags.map((f) => (
@@ -811,7 +817,7 @@ export function DayTab({
                         {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
                         {fw.goals.length > 0 && (
                           <div className="ga-cell-text">
-                            <GoalLinks goals={fw.goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+                            <GoalLinks goals={activityGoalLinks(fw.goals, fw.cards.map((id) => byCardId.get(id)), context.contentsOf)} />
                           </div>
                         )}
                         {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}

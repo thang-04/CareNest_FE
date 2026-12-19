@@ -648,6 +648,30 @@ export const contentLinesOf = (text) =>
     .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
     .filter(Boolean);
 
+// EDU-78: chỉ mặc định chọn hết khi thêm MT, không suy ngược MT từ số dòng đã tích.
+export function toggleCardGoal({ goalIds, contentRefs }, goal, contentsOf) {
+  const id = String(goal.id);
+  const remove = goalIds.includes(id);
+  const other = contentRefs.filter((ref) => !ref.startsWith(id + ':'));
+  return {
+    goalIds: remove ? goalIds.filter((item) => item !== id) : [...goalIds, id],
+    contentRefs: remove ? other : [...other, ...contentLinesOf(contentsOf(goal)).map((_, i) => id + ':' + i)],
+  };
+}
+
+// Chỉ thu hẹp nội dung ở link xem thẻ. MT dùng để đánh giá, soạn bài và tính độ phủ không đổi.
+export function activityGoalLinks(goals, selectedCards, contentsOf) {
+  const refs = new Set(selectedCards.flatMap((card) => card?.contentRefs || []));
+  return goals.map((g) => {
+    const lines = contentLinesOf(contentsOf ? contentsOf(g) : g.contents?.join('\n'));
+    return {
+      ...g,
+      label: g.label ?? `MT${g.no}`,
+      contents: lines.filter((_, i) => refs.has(`${g.id}:${i}`)),
+    };
+  });
+}
+
 /**
  * BE:EDU-114 (Tiền 08/12/2026): hàng của ô Nội dung khi kẻ bảng theo dòng. `index` = chỉ số dòng có chữ (khớp contentRefs
  * "goalId:i"), null với dòng trống. Đang soạn thì giữ dòng trống đang gõ dở và luôn có một dòng trống cuối để gõ thêm.

@@ -970,6 +970,7 @@ export function WeekPlanInner({
                 activities={activities}
                 cards={cards}
                 goals={goals}
+                contentsOf={(g) => themeRowOf(themeDoc, g).contents}
                 summary={summary}
                 changedCells={changedCells}
                 onCreateCard={weekEditableRef.editable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
@@ -989,6 +990,7 @@ export function WeekPlanInner({
             prevWeek={prevWeekDoc}
             summary={summary}
             goals={goals}
+            contentsOf={(g) => themeRowOf(themeDoc, g).contents}
             onCreateCard={sharedEditable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
             onEditCard={sharedEditable ? editCard : null}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
