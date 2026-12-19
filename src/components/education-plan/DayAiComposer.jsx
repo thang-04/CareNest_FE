@@ -62,10 +62,6 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
     setProgress(null);
     if (!Object.keys(results).length) setPreview(false);
   };
-  const close = () => {
-    if (progress) stop();
-    else onClose();
-  };
   const generate = async (keys, retry = false) => {
     if (run.cooling || progress || !keys.length) return;
     const live = run.begin();
@@ -101,7 +97,22 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
     });
     onClose();
   };
-  const footer = progress ? null : preview ? (
+  if (progress) return (
+    <AiWorkingOverlay
+      lock
+      onCancel={stop}
+      text="AI đang soạn giáo án…"
+      steps={[
+        <span key={progress.key}>
+          {progress.done + 1}/{progress.total} · {label(progress.key)}
+          <progress className="ga-day-ai__progress" aria-label="Số hoạt động đã soạn"
+            max={progress.total} value={progress.done} />
+        </span>,
+      ]}
+    />
+  );
+
+  const footer = preview ? (
     <>
       <Button onClick={onClose}>Bỏ tất cả</Button>
       <Button onClick={() => setPreview(false)}>Đổi tùy chọn</Button>
@@ -120,7 +131,7 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
   );
 
   return (
-    <Modal open title="AI soạn giáo án" size="lg" className="ga-day-ai" closeOnBackdrop={false} onClose={close} footer={footer}>
+    <Modal open title="AI soạn giáo án" size="lg" className="ga-day-ai" closeOnBackdrop={false} onClose={onClose} footer={footer}>
       <div className="stack">
         <div>
           <strong>{longDay(day.date, index)}</strong>
@@ -159,31 +170,15 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
             </label>
           </>
         )}
-        {!progress && (
-          <div className="stack">
-            <SelectField label="Mức độ chi tiết" options={levels} value={detail} onChange={(e) => setDetail(e.target.value)} />
-            <TextAreaField label="Tình hình của trẻ trong lớp (tùy chọn)" rows={2} maxLength={500} value={situation}
-              onChange={(e) => setSituation(e.target.value)} placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu, thích làm việc theo nhóm nhỏ."
-              hint="Chỉ mô tả chung, không ghi tên hoặc thông tin riêng của trẻ. Nội dung này không lưu vào giáo án." />
-            <TextAreaField label="Yêu cầu thêm (tùy chọn)" rows={2} maxLength={500} value={request}
-              onChange={(e) => setRequest(e.target.value)} placeholder="Ví dụ: Tận dụng lá cây có sẵn, thêm câu hỏi gợi mở." />
-          </div>
-        )}
-        {progress && (
-          <AiWorkingOverlay
-            lock
-            onCancel={stop}
-            text="AI đang soạn giáo án…"
-            steps={[
-              <span key={progress.key}>
-                {progress.done + 1}/{progress.total} · {label(progress.key)}
-                <progress className="ga-day-ai__progress" aria-label="Số hoạt động đã soạn"
-                  max={progress.total} value={progress.done} />
-              </span>,
-            ]}
-          />
-        )}
-        {preview && !progress && (
+        <div className="stack">
+          <SelectField label="Mức độ chi tiết" options={levels} value={detail} onChange={(e) => setDetail(e.target.value)} />
+          <TextAreaField label="Tình hình của trẻ trong lớp (tùy chọn)" rows={2} maxLength={500} value={situation}
+            onChange={(e) => setSituation(e.target.value)} placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu, thích làm việc theo nhóm nhỏ."
+            hint="Chỉ mô tả chung, không ghi tên hoặc thông tin riêng của trẻ. Nội dung này không lưu vào giáo án." />
+          <TextAreaField label="Yêu cầu thêm (tùy chọn)" rows={2} maxLength={500} value={request}
+            onChange={(e) => setRequest(e.target.value)} placeholder="Ví dụ: Tận dụng lá cây có sẵn, thêm câu hỏi gợi mở." />
+        </div>
+        {preview && (
           <p className="muted text-sm" role="status">
             Bản xem trước chưa được lưu. Bỏ chọn những phần không muốn dùng. Đổi yêu cầu ở trên rồi bấm Viết lại để tạo lại riêng một hoạt động.
           </p>
@@ -195,14 +190,14 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
             <section className="ga-day-ai__result" key={key}>
               <div className="row row--wrap row--between row--middle gap-2">
                 <strong>{label(key)}</strong>
-                <Button size="sm" variant="outline-primary" disabled={!!progress || run.cooling}
+                <Button size="sm" variant="outline-primary" disabled={run.cooling}
                   aria-label={'Viết lại ' + label(key)} onClick={() => generate([key], true)}>Viết lại</Button>
               </div>
               {result.error && <p className="field__error" role="alert">{result.error}</p>}
               {!result.error && !result.changes?.length && <p className="muted text-sm">Không có nội dung mới để bổ sung.</p>}
               {result.changes?.map((item) => (
                 <label key={item.id} className="ga-day-ai__option">
-                  <Checkbox disabled={!!progress} checked={!skipped.has(item.id)} onChange={() => setSkipped((prev) => {
+                  <Checkbox checked={!skipped.has(item.id)} onChange={() => setSkipped((prev) => {
                     const next = new Set(prev);
                     if (next.has(item.id)) next.delete(item.id);
                     else next.add(item.id);
