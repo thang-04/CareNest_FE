@@ -5,7 +5,7 @@ import { BLOCKED_TEXT, dayKeyOf, deadlineLabel, dossierKey, isOverdueDoc, semest
 // BE spec 003 FR-006: nhãn hạn hiển thị đúng trạng thái BE tính (không tự tính ở FE)
 test('nhãn theo deadlineState', () => {
   const base = { deadline: '2026-11-16', daysLeft: 5 };
-  assert.deepEqual(deadlineLabel({ ...base, deadlineState: 'NEAR' }), { tone: 'orange', label: 'Hạn: Gần đến hạn · còn 5 ngày (16/11)' });
+  assert.deepEqual(deadlineLabel({ ...base, deadlineState: 'NEAR' }), { tone: 'orange', label: 'Hạn: 16/11 · Còn 5 ngày' });
   assert.equal(deadlineLabel({ ...base, deadlineState: 'OVERDUE' }).tone, 'red');
   assert.equal(deadlineLabel({ ...base, deadlineState: 'ON_TIME' }).label, 'Hạn: Đúng hạn');
   assert.equal(deadlineLabel({ ...base, deadlineState: 'NORMAL' }).label, 'Hạn: 16/11');
@@ -21,7 +21,7 @@ test('ban hành sau hạn: không nhãn', () => {
 test('mở hạn: nhãn dùng hạn mới', () => {
   assert.equal(
     deadlineLabel({ deadline: '2026-11-16', extendedTo: '2026-11-20', daysLeft: 2, deadlineState: 'NEAR' }).label,
-    'Hạn: Gần đến hạn · còn 2 ngày (20/11)',
+    'Hạn: 20/11 · Còn 2 ngày',
   );
 });
 
@@ -54,4 +54,11 @@ test('isOverdueDoc: chưa ban hành và quá hạn, kể cả Chờ duyệt', ()
   assert.equal(isOverdueDoc({ status: 'APPROVED', deadlineState: 'OVERDUE' }), false);
   assert.equal(isOverdueDoc({ status: 'REVIEW', deadlineState: 'NEAR' }), false);
   assert.equal(isOverdueDoc(undefined), false);
+});
+
+test('mọi trang dùng nhãn ngắn với hạn mở gần nhất, kể cả khi thiếu số ngày', () => {
+  const doc = { deadline: '2026-09-01', extendedTo: '2026-12-21', deadlineState: 'NEAR', daysLeft: 2 };
+  assert.deepEqual(deadlineLabel(doc, '2026-12-19'), { tone: 'orange', label: 'Hạn: 21/12 · Còn 2 ngày' });
+  assert.equal(deadlineLabel({ ...doc, daysLeft: null }, '2026-12-19').label, 'Hạn: 21/12 · Gần đến hạn');
+  assert.equal(deadlineLabel(doc, '2026-12-21').tone, 'red');
 });

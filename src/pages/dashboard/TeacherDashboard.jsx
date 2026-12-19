@@ -8,7 +8,7 @@ const SHORTCUTS = [
   { to: '/attendance', label: 'Điểm danh & báo ăn', icon: ClipboardCheck },
   { to: '/assessment/daily', label: 'Đánh giá hằng ngày', icon: Star },
   { to: '/pickup', label: 'Đón trẻ', icon: Baby },
-  { to: '/education/theme-plans', label: 'Kế hoạch tuần', icon: BookOpenCheck },
+  { to: '/education/theme-plans', label: 'Kế hoạch giáo dục chủ đề', icon: BookOpenCheck },
 ];
 
 /** #12 Trang chủ Giáo viên — phương án A (plan 2026-11-13-home-day-rhythm): lối tắt → lớp hôm nay → tiến độ 5 bước → cần chú ý. */

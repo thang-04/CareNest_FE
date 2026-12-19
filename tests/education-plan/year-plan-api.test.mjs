@@ -129,6 +129,12 @@ test('BE → UI: id thành chuỗi, mã nhóm tuổi, năm học có gạch dài
   assert.equal(goal.themes[0].start, '2026-09-07');
 });
 
+test('EDU-112: KHT nhận đúng phiên bản KHNH nguồn', () => {
+  const goal = toUiGoal({ ...detail(), curriculumSourceVersion: 2, versionNo: 3 }, refs);
+  assert.equal(goal.curriculumSourceVersion, 2);
+  assert.equal(goal.versionNo, 3);
+});
+
 test('BE → UI: người soạn cuối (EDU-21)', () => {
   const goal = toUiGoal({ ...detail(), lastAuthor: { userId: 9, name: 'Người soạn cuối', at: null } }, refs);
   assert.equal(goal.lastAuthor.name, 'Người soạn cuối');
@@ -660,4 +666,16 @@ test('Kế hoạch quá hạn: hồ sơ lớp mở bằng view=OVERDUE kèm lớ
   assert.equal(read.params.view, 'OVERDUE');
   assert.equal(read.params.classId, 9);
   assert.equal(read.params.schoolYearId, 5);
+});
+
+test('EDU-109: kiểm tra đề nghị bằng GET đúng hồ sơ, không gửi yêu cầu mở hạn', async (t) => {
+  const get = t.mock.method(axiosClient, 'get', async () => false);
+  for (const [target, path] of [
+    [{ id: '41' }, 'goals/41'],
+    [{ kind: 'semester', docKey: 'sp_6_66_1' }, 'class-docs/semester/sp_6_66_1'],
+    [{ kind: 'dossier', docKey: 'ds_6_31' }, 'class-docs/dossier/ds_6_31'],
+  ]) {
+    assert.equal(await educationPlanApi.extensionRequestedToday(target), false);
+    assert.equal(get.mock.calls.at(-1).arguments[0], '/education-plans/' + path + '/extension-request');
+  }
 });

@@ -45,6 +45,7 @@ export function ActionsMenu({ items, className = 'btn btn--sm btn--outline-prima
  * - sendTo: người duyệt đầu tiên (vd. "Phó HT"); approveLabel: "Duyệt" hoặc "Ban hành"; approveAction: action gửi
  *   onAct khi bấm nút duyệt (vd. "principal_publish" khi HT ban hành thẳng, BE EDU-110 (8)).
  * - can: { send, reject, approve }; sendBlocked: lý do chưa gửi được (vd. còn thay đổi chưa lưu) để khóa nút.
+ * - onSendBlocked(reason): hiển thị lý do ngay trên trang thay cho hộp thông báo.
  * - beforeOpen(action): trả false để không mở hộp (vd. kiểm tra form, nhắc thiếu dữ liệu).
  * - notes: câu giải thích thêm trong hộp theo action; onAct(action, note, savedDoc) trả kết quả (null khi lỗi thì hộp giữ lại).
  * - unsaved + onSave (Tiền 05/11): nút Gửi / Ban hành / Duyệt luôn bấm được; còn thay đổi chưa lưu thì hộp báo và nút xác
@@ -52,7 +53,7 @@ export function ActionsMenu({ items, className = 'btn btn--sm btn--outline-prima
  *   (sendBlocked, không có quyền) thì bấm vẫn được nhưng chỉ hiện thông báo lý do, không mờ nút.
  * - menu (Tiền 14/11/2026): gom gửi duyệt vào một nút "Thao tác" mở danh sách; menu.before/after là các mục khác của
  *   trang (dạng mục RowMenu) đứng trước/sau theo trình tự thao tác. Trả lại / Duyệt luôn là nút riêng (Tiền 18/11/2026).
- * - iconOnly (Tiền 06/12/2026): nút Trả lại / Duyệt chỉ hiện biểu tượng (dòng bảng trang Duyệt); chữ ở title, aria-label.
+ * - reviewMenu: gom thao tác duyệt trên dòng vào menu ⋯ (EDU-93).
  */
 export function ReviewActions({
   name,
@@ -65,6 +66,7 @@ export function ReviewActions({
   showSend = false,
   sendDisabledReason,
   beforeOpen,
+  onSendBlocked,
   notes = {},
   onAct,
   size = 'btn--sm',
@@ -72,7 +74,7 @@ export function ReviewActions({
   unsaved = false,
   onSave,
   menu = null,
-  iconOnly = false,
+  reviewMenu = false,
 }) {
   const [action, setAction] = useState(null);
   const [blocked, setBlocked] = useState(null);
@@ -80,18 +82,23 @@ export function ReviewActions({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actError, setActError] = useState('');
+  const scrollToError = () => {
+    requestAnimationFrame(() => {
+      // DayTab tự mở và focus đúng hoạt động, không chuyển focus ngược về thông báo.
+      if (document.querySelector('th.ga-plan-error-summary')) return;
+      const errEl =
+        document.querySelector('.ga-plan-error-summary') ||
+        document.querySelector('.alert--danger') ||
+        document.querySelector('[role="alert"]') ||
+        document.querySelector('.field__error') ||
+        document.querySelector('[aria-invalid="true"]');
+      errEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      errEl?.focus?.({ preventScroll: true });
+    });
+  };
   const open = async (next) => {
     if (beforeOpen && (await beforeOpen(next)) === false) {
-      requestAnimationFrame(() => {
-        const errEl =
-          document.querySelector('.ga-plan-error-summary') ||
-          document.querySelector('.alert--danger') ||
-          document.querySelector('[role="alert"]') ||
-          document.querySelector('.field__error') ||
-          document.querySelector('[aria-invalid="true"]');
-        errEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        errEl?.focus?.({ preventScroll: true });
-      });
+      scrollToError();
       return;
     }
     setNote('');
@@ -105,18 +112,6 @@ export function ReviewActions({
     if (action === 'reject' && !note.trim()) return;
     setBusy(true);
     let savedDoc = null;
-    const scrollToError = () => {
-      requestAnimationFrame(() => {
-        const errEl =
-          document.querySelector('.ga-plan-error-summary') ||
-          document.querySelector('.alert--danger') ||
-          document.querySelector('[role="alert"]') ||
-          document.querySelector('.field__error') ||
-          document.querySelector('[aria-invalid="true"]');
-        errEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        errEl?.focus?.({ preventScroll: true });
-      });
-    };
     try {
       if (unsaved && onSave && action !== 'reject') {
         const res = await onSave();
@@ -153,7 +148,12 @@ export function ReviewActions({
   // Nhãn nút xác nhận: còn thay đổi chưa lưu thì "Lưu và …" (nhãn đã có chữ Lưu thì giữ)
   const withSave = (label) => (unsaved && !/^lưu/i.test(label) ? `Lưu và ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label);
 
-  const sendClick = () => (sendReason ? setBlocked(sendReason) : open('submit'));
+  const sendClick = () => {
+    if (!sendReason) return open('submit');
+    if (!onSendBlocked) return setBlocked(sendReason);
+    onSendBlocked(sendReason);
+    scrollToError();
+  };
   const menuItems = menu && [
     ...(menu.before || []),
     ...(can.send || showSend ? [{ label: sendLabel, icon: Send, onClick: sendClick }] : []),
@@ -169,33 +169,34 @@ export function ReviewActions({
           className={btn(variant)}
           title={sendReason || undefined}
           aria-description={sendReason || undefined}
+          data-close-toolbar={onSendBlocked ? true : undefined}
           onClick={sendClick}
         >
           <Send size={16} aria-hidden /> {sendLabel}
         </button>
       )}
-      {can.reject && (
-        <button
-          type="button"
-          className={btn('btn--outline-danger')}
-          title={iconOnly ? titles.reject : undefined}
-          aria-label={iconOnly ? titles.reject : undefined}
-          onClick={() => open('reject')}
-        >
-          <Undo2 size={16} aria-hidden />
-          {!iconOnly && ' Trả lại'}
+      {reviewMenu && (can.approve || can.reject) && (
+        <RowMenu
+          label={`Thao tác với ${name}`}
+          items={[
+            ...(can.approve ? [{ label: approveLabel, icon: Check, onClick: () => open('approve') }] : []),
+            ...(can.reject ? [{ label: 'Trả lại', icon: Undo2, danger: true, onClick: () => open('reject') }] : []),
+          ]}
+        />
+      )}
+      {!reviewMenu && can.reject && (
+        <button type="button" className={btn('btn--outline-danger')} onClick={() => open('reject')}>
+          <Undo2 size={16} aria-hidden /> Trả lại
         </button>
       )}
-      {can.approve && (
+      {!reviewMenu && can.approve && (
         <button
           type="button"
           className={btn(variant)}
-          title={iconOnly ? titles.approve : undefined}
-          aria-label={iconOnly ? titles.approve : undefined}
+          data-close-toolbar={onSendBlocked ? true : undefined}
           onClick={() => open('approve')}
         >
-          <Check size={16} aria-hidden />
-          {!iconOnly && ` ${approveLabel}`}
+          <Check size={16} aria-hidden /> {approveLabel}
         </button>
       )}
       {action && (
@@ -331,6 +332,14 @@ export function AiPick({ label, onKeep, onDrop }) {
         aria-label={`Bỏ gợi ý AI – ${label}`}
         onClick={onDrop}
       />
+    </div>
+  );
+}
+
+export function PlanErrorSummary({ children }) {
+  return (
+    <div className="ga-plan-error-summary field__error" role="alert" tabIndex={-1}>
+      {children}
     </div>
   );
 }

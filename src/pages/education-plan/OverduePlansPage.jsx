@@ -1,10 +1,12 @@
 import { Button, SelectField } from '@/components';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { clickableRowProps } from '@/utils/clickableRow';
+import { RowMenu } from '@/components/ui/RowMenu';
 import { Card, EduStatusBadge, EmptyState, PageHead, YearPlanStatusBadge, fmtDate, fmtDateTime } from '@/components/education-plan/eduUi';
 import { ExtendDeadlineModal } from '@/components/education-plan/DeadlineWidgets';
 import { FilterMore } from '@/components/ui/FilterMore';
-import { Eye } from '@/components/ui/icons';
+import { Unlock } from '@/components/ui/icons';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { usePolling } from '@/hooks/usePolling';
 import { useAsync } from '@/hooks/useAsync';
@@ -40,6 +42,7 @@ export default function OverduePlansPage() {
 }
 
 function OverduePlansForYear({ schoolYearId }) {
+  const navigate = useNavigate();
   const id = useId();
   const { user, classes, actOnClassDoc, unlockGoal } = useEducationPlan();
   // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
@@ -267,14 +270,22 @@ function OverduePlansForYear({ schoolYearId }) {
                     <th>{overdueTab ? 'Hạn' : 'Đã mở hạn tới'}</th>
                     {!overdueTab && <th>Người mở · lý do</th>}
                     <th className="center">Trạng thái</th>
-                    <th className="cell--actions">Thao tác</th>
+                    {overdueTab && <th className="cell--actions">Thao tác</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((r) => (
-                    <tr key={r.key}>
+                    <tr
+                      key={r.key}
+                      className="row-click"
+                      data-doc-key={r.docKey}
+                      {...clickableRowProps((e) => {
+                        if (!e.currentTarget.contains(e.target) || e.target.closest('.cell--actions, [data-select-row]')) return;
+                        navigate(viewPathOf(r));
+                      })}
+                    >
                       {overdueTab && (
-                        <td className="center">
+                        <td className="center" data-select-row>
                           <input
                             type="checkbox"
                             aria-label={`Chọn ${r.title}`}
@@ -286,7 +297,7 @@ function OverduePlansForYear({ schoolYearId }) {
                       <td>{r.className}</td>
                       <td>{OVERDUE_KIND_LABEL[r.kind]}</td>
                       <td>
-                        <div className="fw-600">
+                        <div className="ga-cell-title">
                           {r.title}
                           {(r.planId ? Number(r.doc.versionNo) > 1 : r.doc.everReleased) && (
                             <span className="text-muted"> · Bản điều chỉnh</span>
@@ -309,18 +320,14 @@ function OverduePlansForYear({ schoolYearId }) {
                           <EduStatusBadge status={r.status} doc={r.doc} />
                         )}
                       </td>
-                      <td className="cell--actions">
-                        <div className="row gap-2">
-                          <Link className="btn btn--sm btn--outline-primary" data-testid="overdue-plans-view" to={viewPathOf(r)}>
-                            <Eye size={16} aria-hidden /> Xem
-                          </Link>
-                          {overdueTab && (
-                            <button type="button" className="btn btn--sm btn--outline-primary" onClick={() => setTarget([r])}>
-                              Mở hạn
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                      {overdueTab && (
+                        <td className="cell--actions">
+                          <RowMenu
+                            label={`Thao tác với ${r.title}`}
+                            items={[{ label: 'Mở hạn', icon: Unlock, onClick: () => setTarget([r]) }]}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, RotateCcw } from '@/components/ui/icons';
 import { ROLES } from '@/models/User';
+import { RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { AGE_GROUPS, EDU_STATUS, allGoalItems, ageRangeKey, ageRangeOptions } from '@/models/education-plan/educationPlanConstants';
 import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
@@ -54,7 +55,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   const annual = planLevel === 'SCHOOL_YEAR';
   const basePath = planRoute({ planLevel });
   const pageLabel = annual ? 'Kế hoạch năm học' : 'Kế hoạch giáo dục tổ';
-  const { schoolYearId, yearOption, role, user, eduConfig } = useEducationPlan();
+  const { schoolYearId, yearOption, role, user, eduConfig, requestExtension } = useEducationPlan();
   // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
   const { groups: yearGroups } = useYearAgeGroups(yearOption?.id);
   const navigate = useNavigate();
@@ -96,6 +97,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
   const fetched = list.data?.items || [];
   const oldRows = oldView ? fetched.filter(replaced) : [];
   const rows = oldView ? pageSlice(oldRows, page, PAGE_SIZE) : fetched;
+  const showRequests = rows.some((g) => g.timeLock?.canRequestExtension);
   const total = oldView ? oldRows.length : list.data?.totalElements || 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   useEffect(() => {
@@ -216,6 +218,7 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                   <th>Ngày gửi</th>
                   <th className="min-w-200">Người soạn</th>
                   <th className="center">Trạng thái</th>
+                  {showRequests && <th className="cell--actions">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -223,11 +226,17 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                   <tr
                     key={g.id}
                     className="row-click"
-                    {...clickableRowProps(() => navigate(`${basePath}/${g.id}`, { state: { backTo: basePath } }))}
+                    {...clickableRowProps((e) => {
+                      if (e?.currentTarget && (!e.currentTarget.contains(e.target) || e.target.closest('.cell--actions'))) return;
+                      navigate(`${basePath}/${g.id}`, { state: { backTo: basePath } });
+                    })}
                   >
                     <td>
                       <div className="ga-cell-title">{g.title}</div>
-                      {annual && <div className="text-xs text-primary">Phiên bản {versionOf(g)}</div>}
+                      <div className="text-xs text-primary nowrap">
+                        {!annual && g.curriculumSourceVersion != null && `KHNH phiên bản ${g.curriculumSourceVersion} · `}
+                        {annual ? 'Phiên bản' : 'KHT phiên bản'} {versionOf(g)}
+                      </div>
                     </td>
                     <td>{ageName(g.ageGroupId)}</td>
                     {annual && (
@@ -243,6 +252,16 @@ export default function GoalListPage({ planLevel = 'TEAM' }) {
                     <td className="center">
                       <YearPlanStatusBadge doc={g} status={replaced(g) ? 'REPLACED' : g.status} />
                     </td>
+                    {showRequests && (
+                      <td className="cell--actions">
+                        {g.timeLock?.canRequestExtension && (
+                          <RequestExtensionAction
+                            title={`Đề nghị mở hạn: ${g.title}`}
+                            onRequest={(note, options) => requestExtension({ id: g.id }, note, options)}
+                          />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

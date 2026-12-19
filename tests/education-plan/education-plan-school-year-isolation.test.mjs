@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { transformWithOxc } from 'vite';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { classPlanVersionPath, classTeamPlanSelection } from '../../src/models/education-plan/planVersions.mjs';
 import { educationSchoolYears, previousSchoolYears } from '../../src/models/education-plan/schoolYearScope.mjs';
 
@@ -148,9 +149,11 @@ export const state = {
 };
 export let loadCurrent;
 const actor = { id:'principal', role:'PRINCIPAL', fullName:'Hiệu trưởng thử' };
-const useAuth = () => ({user: actor}), useToast = () => ({success:()=>{}});
+const useAuth = () => ({user: actor}), useToast = () => ({success:message=>state.toast=message,error:()=>state.failed=true});
 const useSchoolYear = () => ({schoolYear:state.year, schoolYears:state.years, setSchoolYear:() => {}});
 const service = {
+  extensionRequestedToday: async target => state.check(target),
+  requestGoalExtension: async (id, body) => state.send(id, body),
   saveClassDoc: async (_, doc) => doc,
   actOnClassDoc: async (_, id) => ({id, status:'REVIEW'}),
   saveGoal: async (item) => item,
@@ -351,8 +354,94 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
   assert.ok(!multi.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
 });
 
+test('EDU-112: gửi thiếu giữ nguyên tuần, chỉ chọn liên kết lỗi mới mở hoạt động', async () => {
+  const app = await compileComponent('../../src/pages/education-plan/DayPlansPage.jsx', hookStubs + `
+    import { yearWeeks, firstMissingActivity } from '@/models/education-plan/classPlan';
+    const EDU_ERROR_CODE = { DAY_PLAN_SECTION_EMPTY: 7390 };
+    export const plan = { id: 'p', themes: [{ id: 't', start: '2026-12-28', end: '2027-01-15' }] };
+    export const state = { params: new URLSearchParams('plan=p') };
+    const useParams = () => ({ classId: 'c' }), useSearchParams = () => [state.params];
+    const useNavigate = () => ({ search }) => { state.params = new URLSearchParams(search); };
+    const useEducationPlan = () => ({}), useClassPlanContext = () => ({ cls: {}, yearPlan: plan });
+    const WeekPlanInner = 'week', todayIso = () => '2026-12-28';
+  `);
+  const parent = app.componentState();
+  const page = () => app.render(app.default, parent);
+  const detail = () => {
+    const node = page();
+    return app.render(node.type, app.componentState(), node.props).props;
+  };
+  const error = { errorCode: 7390, details: { details: [{ date: '2027-01-06', section: 'goc' }] } };
+  assert.equal(page().props.reportIssue(error, app.plan, 't', { openActivity: true }), true);
+  assert.equal(app.state.params.get('plan'), 'p');
+  assert.equal(detail().weekStart, '2027-01-04');
+  assert.deepEqual(detail().focusTarget, { weekStart: '2027-01-04', index: 2, section: 'goc' });
+  detail().onFocused();
+  assert.equal(detail().focusTarget, null);
+  assert.equal(detail().submissionIssue, error);
+  // Gửi ở trang chi tiết luôn giữ nguyên tuần và tab, cả khi không có thay đổi chưa lưu.
+  app.state.params.set('tab', 'week');
+  assert.equal(detail().onSubmissionIssue(error), false);
+  assert.equal(detail().focusTarget, null);
+  assert.equal(app.state.params.get('tab'), 'week');
+  const earlier = { errorCode: 7390, details: { details: [{ date: '2026-12-28', section: 'hoc' }] } };
+  assert.equal(detail().onSubmissionIssue(earlier), false);
+  assert.equal(detail().weekStart, '2027-01-04');
+  assert.equal(detail().focusTarget, null);
+  assert.equal(detail().submissionIssue, earlier);
+  assert.equal(app.state.params.get('tab'), 'week');
+  assert.equal(detail().onSubmissionIssue(earlier, { openActivity: true }), true);
+  assert.equal(app.state.params.has('tab'), false);
+  assert.equal(detail().weekStart, '2026-12-28');
+  assert.deepEqual(detail().focusTarget, { weekStart: '2026-12-28', index: 0, section: 'hoc' });
+  assert.equal(detail().onSubmissionIssue({ errorCode: 409 }), false);
+  assert.equal(detail().focusTarget, null);
+  detail().onSubmissionIssue(null);
+  assert.equal(detail().submissionIssue, null);
+});
+
+test('EDU-109: chỉ mở hạn từ chi tiết được bỏ lý do, luôn cần hạn mới', async () => {
+  const app = await compileComponent('../../src/components/education-plan/DeadlineWidgets.jsx', hookStubs + `
+    const Button='button', Modal='dialog', Field='field', DateInput='date-input';
+    const todayIso=()=> '2026-12-19', addDays=(date,n)=>n>0?'2026-12-20':'2026-12-30';
+    const isIsoDate=(date)=>!!date, formatDate=(date)=>date;
+  `);
+  const sent = [];
+  const action = app.componentState();
+  const renderAction = () => app.render(app.ExtendDeadlineAction, action, {
+    canExtend: true, extensionBefore: '2026-12-31', onExtend: (input) => sent.push(input),
+  });
+  descendants(renderAction()).find((node) => node.type === 'button').props.onClick();
+  const detail = descendants(renderAction()).find((node) => node.type === app.ExtendDeadlineModal);
+  for (const props of [{ extensionBefore: '2026-12-31', onConfirm: (input) => sent.push(input) }, detail.props]) {
+    const state = app.componentState();
+    const render = () => app.render(app.ExtendDeadlineModal, state, props);
+    const field = () => descendants(render()).find((node) => node.props.htmlFor === 'extend-note').props;
+    const submit = () => descendants(render().props.footer).find((node) => node.props.className === 'btn btn--primary').props.onClick();
+    const before = sent.length;
+    await submit();
+    assert.equal(sent.length, before);
+    descendants(render()).find((node) => node.type === 'date-input').props.onChange('2026-12-22');
+    await submit();
+    if (props === detail.props) {
+      assert.equal(field().required, false);
+      assert.equal(field().error, undefined);
+      assert.deepEqual(sent.at(-1), { note: '', deadline: '2026-12-22', fromDetail: true });
+    } else {
+      assert.equal(sent.length, before);
+      assert.equal(field().required, true);
+      assert.equal(field().error, 'Vui lòng ghi lý do');
+      field().children.props.onChange({ target: { value: '  Bổ sung  ' } });
+      await submit();
+      assert.deepEqual(sent.at(-1), { note: 'Bổ sung', deadline: '2026-12-22' });
+    }
+  }
+});
+
 test('R-01 mở hạn hàng loạt giữ đúng đích khi đổi năm và không ghi kết quả vào năm mới', async () => {
   const app = await compileComponent('../../src/pages/education-plan/OverduePlansPage.jsx', hookStubs + `
+import { clickableRowProps } from ${JSON.stringify(import.meta.resolve('../../src/utils/clickableRow.js'))};
+const useNavigate=()=>to=>state.destination=to;
 import { earliestExtensionBefore, overdueRows, filterOverdue, OVERDUE_DEADLINE_LABEL, OVERDUE_KIND_LABEL } from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/overdue.mjs'))};
 export const state = {schoolYearId:5, user:{id:'principal'}, goals:[], classes:[], semesterPackages:[], themeDossiers:[], loading:false};
 const useEducationPlan=()=>state, useGoalDetails=()=>{}, usePolling=()=>{};
@@ -360,8 +449,8 @@ const useSearchParams=()=>[new URLSearchParams(), ()=>{}];
 const useAsync=()=>{ const items=overdueRows({yearPlans:state.goals,today:'2098-10-19'}); return {data:{rows:{items,totalElements:items.length},overdueCount:items.length,extendedCount:0,semesters:[]},reload:state.reload}; };
 const todayIso=()=> '2098-10-19';
 const ageRangeOptions=()=>[], sameAgeRange=(a,b)=>a===b, planRoute=()=>'/education/goals';
-const Button='button', SelectField='select', Link='a', Card='section', PageHead='header', FilterMore='aside';
-const EduStatusBadge='span', YearPlanStatusBadge='span', EmptyState='p', Eye='i', ErrorState='p', LoadingState='p';
+const Button='button', SelectField='select', RowMenu='row-menu', Unlock='i', Card='section', PageHead='header', FilterMore='aside';
+const EduStatusBadge='span', YearPlanStatusBadge='span', EmptyState='p', ErrorState='p', LoadingState='p';
 const ExtendDeadlineModal='test-modal', fmtDate=(x)=>x, fmtDateTime=fmtDate;
 const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,page*size);
 `);
@@ -376,6 +465,21 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   const scopedA = wrapper();
   const stateA = app.componentState();
   const renderA = () => app.render(scopedA.type, stateA, scopedA.props);
+  const menu = descendants(renderA()).filter((node) => node.type === 'row-menu')[1];
+  assert.deepEqual(menu.props.items.map((item) => item.label), ['Mở hạn']);
+  const row = descendants(renderA()).filter((n) => n.type === 'tr' && n.props.onClick)[1];
+  const currentTarget = { contains: (node) => !node.portal, closest: () => null };
+  for (const cell of ['.cell--actions', '[data-select-row]']) {
+    row.props.onClick({ currentTarget, target: { closest: (selector) => selector.includes(cell) } });
+  }
+  row.props.onClick({ currentTarget, target: { portal: true } });
+  assert.equal(app.state.destination, undefined);
+  row.props.onClick({ currentTarget, target: currentTarget });
+  assert.equal(app.state.destination, '/education/goals/A-2?overdue=1');
+  menu.props.items[0].onClick();
+  const single = descendants(renderA()).find((node) => node.type === 'test-modal');
+  assert.match(single.props.title, /A-2/);
+  single.props.onClose();
   descendants(renderA()).find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange();
   descendants(renderA()).find((node) => node.props['data-testid'] === 'overdue-plans-extend-selected').props.onClick();
   const modal = descendants(renderA()).find((node) => node.type === 'test-modal');
@@ -397,14 +501,22 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
   assert.deepEqual(attempted, ['A-1', 'A-2']);
   assert.equal(stateA.writes, writesWhenSwitched);
   const next = descendants(renderB());
+  next.find((n) => n.props.id?.endsWith('-deadline-status')).props.onChange({ target: { value: 'extended' } });
+  const extended = descendants(renderB());
+  assert.ok(!extended.some((n) => n.type === 'row-menu' || n.props.className === 'cell--actions'));
+  const extendedRow = extended.find((n) => n.type === 'tr' && n.props.onKeyDown);
+  for (const key of ['Enter', ' ']) {
+    app.state.destination = null;
+    extendedRow.props.onKeyDown({ key, currentTarget, target: currentTarget, preventDefault() {} });
+    assert.equal(app.state.destination, '/education/goals/B-1?overdue=1');
+  }
   assert.ok(next.every((node) => node.type !== 'test-modal'));
   assert.ok(next.filter((node) => node.type === 'input' && node.props.type === 'checkbox').every((node) => !node.props.checked));
   assert.ok(next.some((node) => React.Children.toArray(node.props.children).includes('B-1')));
   assert.equal(app.state.reloads, 0);
 });
 
-test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
-  const app = await compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
+const compileClassDocList = () => compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
 import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
@@ -412,11 +524,18 @@ const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{}
 const sameAgeRange=(a,b)=>String(a)===String(b), ageRangeOptions=()=>[];
 const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
 const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
-const getClassDocSummaries=(_y,_u,query)=>state.requests.push(query);
-const useAsync=(load,_deps,options)=>{if(options.enabled) load(); return {data:null};};
+const getClassDocSummaries=(_y,_u,query)=>{
+  state.requests.push(query);
+  const items=(state.docs || []).filter(d=>!query.currentOnly || !d.superseded);
+  return {items, totalElements:items.length};
+};
+const useAsync=(load,_deps,options)=>({data:options.enabled ? load() : null});
 const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='section', EmptyState='div', LoadingState='div',
   ErrorState='div', Pagination='div', Checkbox='input', DataTable='table', Link='a', EduStatusBadge='span', DeadlineBadge='span', fmtDate=(d)=>d;
 `);
+
+test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, chỉ lấy lớp của nhóm được giao (EDU-98 ngoại lệ Tổ trưởng)', async () => {
+  const app = await compileClassDocList();
   const nodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
   assert.deepEqual(app.state.requests.at(-1).classIds, ['c1']);
   assert.ok(nodes.some((n) => n.type === 'filter-text' && n.props.label === 'Nhóm tuổi' && n.props.value === 'Mẫu giáo 4-5 tuổi'));
@@ -428,4 +547,81 @@ const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='
   const vpNodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
   assert.ok(vpNodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
   assert.deepEqual(app.state.requests.at(-1).classIds, []);
+});
+
+test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ nguồn và lọc bản cũ', async () => {
+  const app = await compileClassDocList();
+  app.state.classes[0].name = 'Lớp Chồi 1';
+  const base = { classId:'c1', semesterNo:1, themeIds:[1,2], status:'APPROVED', yearPlanVersion:2 };
+  app.state.docs = [
+    { ...base, id:'old', yearPlanVersion:1, superseded:true, status:'DRAFT' },
+    { ...base, id:'new', releases:[{id:1, version:1}] },
+    { ...base, id:'second', semesterNo:2, releases:[{id:2, version:1},{id:3, version:2}] },
+  ];
+  const state = app.componentState();
+  const render = (kind='semester') => descendants(app.render(app.default, state, { kind }));
+  const labels = (nodes) => {
+    const { rows, columns } = nodes.find(n=>n.type==='table').props;
+    return rows.map(d=>renderToStaticMarkup(columns[0].render(d)).replaceAll('</div><div>', '\n').replace(/<[^>]+>/g, ''));
+  };
+  const nodes = render();
+  const filter = nodes.find(n=>n.props.label==='Phiên bản');
+  assert.equal(filter.props.value, 'current');
+  assert.equal(labels(nodes).length, 2);
+  assert.match(labels(nodes)[0], /KHT phiên bản 2 · KHCD phiên bản 1$/);
+  filter.props.onChange('all');
+  const all = labels(render());
+  assert.equal(all.length, 4);
+  assert.doesNotMatch(all.join(" "), /Hiện hành|Bản cũ/);
+  assert.match(all[0], /KHT phiên bản 1 · KHCD phiên bản 1$/);
+  assert.match(all[2], /KHT phiên bản 2 · KHCD phiên bản 2$/);
+  assert.match(all[3], /KHT phiên bản 2 · KHCD phiên bản 1$/);
+  filter.props.onChange('old');
+  assert.deepEqual(labels(render()), [all[0], all[3]]);
+  app.state.docs = [{
+    ...base, id:'ds', superseded:true, yearPlanVersion:7, semesterVersion:3,
+    releases:[{ id:11, version:1, semesterVersion:1 }, { id:12, version:2, semesterVersion:2 }],
+  }];
+  const daily = labels(render('dossier'));
+  assert.match(daily[0], /KHCD phiên bản 2 · KH ngày phiên bản 2$/);
+  assert.match(daily[1], /KHCD phiên bản 1 · KH ngày phiên bản 1$/);
+  assert.doesNotMatch(daily.join(' '), /Bản cũ|Hiện hành|Nháp/);
+  app.state.docs[0].status = 'DRAFT';
+  assert.match(labels(render('dossier'))[0], /KHCD phiên bản 3 · KH ngày phiên bản 3$/);
+  app.state.docs[0].semesterVersion = 1;
+  assert.match(labels(render('dossier'))[0], /KHCD phiên bản 1 · KH ngày phiên bản 3$/);
+  delete app.state.docs[0].semesterVersion;
+  assert.match(labels(render('dossier'))[0], /Chưa xác định được KHCD · KH ngày phiên bản 3$/);
+});
+
+test('EDU-109: kiểm tra trước khi mở hộp, đã gửi thì báo ngay, lỗi không tự gửi', async () => {
+  const provider = await compileProvider();
+  const { requestExtension } = provider.render(provider.EducationPlanProvider, provider.componentState(), {}).props.value;
+  const ui = await compileComponent('../../src/components/education-plan/DeadlineWidgets.jsx', hookStubs + `
+const Button='button', Modal='dialog', TextAreaField='textarea';
+`);
+  const state = ui.componentState();
+  const target = { id: '41' };
+  let sent = 0;
+  provider.state.check = doc => { assert.equal(doc, target); return true; };
+  provider.state.send = () => { sent++; return { result:'SENT' }; };
+  const render = () => descendants(ui.render(ui.RequestExtensionAction, state, {
+    title: 'Đề nghị mở hạn', onRequest: (note, options) => requestExtension(target, note, options),
+  }));
+  const click = () => render().find(n => n.type === 'button').props.onClick();
+  const modal = () => render().find(n => n.type === 'dialog');
+  await click();
+  assert.equal(modal(), undefined);
+  assert.match(provider.state.toast, /Hôm nay đã gửi đề nghị/);
+  provider.state.check = () => { throw Error('Mất mạng'); };
+  await click();
+  assert.equal(provider.state.failed, true);
+  assert.equal(modal(), undefined);
+  provider.state.check = () => false;
+  await click();
+  assert.ok(modal());
+  assert.equal(sent, 0);
+  await descendants(modal().props.footer).find(n => n.props.children === 'Gửi đề nghị').props.onClick();
+  assert.equal(sent, 1);
+  assert.equal(modal(), undefined);
 });

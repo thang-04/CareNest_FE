@@ -301,7 +301,39 @@ export function emptyDaySections(docs, weeks = []) {
   );
 }
 
-/** Mục có nội dung ở bất kỳ ô nào; tên dòng không tính (FR-007a). */
+/** FR-007a: chỉ nhận các tuần của chủ đề đang mở. Bản đang nhập thay bản lưu cùng tuần. */
+export function daySectionProgress(weeks, docs, draft) {
+  const byStart = new Map(docs.map((doc) => [doc.weekStart, doc]));
+  if (draft) byStart.set(draft.weekStart, draft);
+  const byWeek = {};
+  const byDate = {};
+  let first = null;
+  let total = 0;
+  for (const week of weeks) {
+    const doc = byStart.get(week.start);
+    const missing = emptyDaySections([doc?.days?.length ? doc : emptyWeekPlan({ weekStart: week.start })], [week]);
+    if (!missing.length) continue;
+    first ??= missing[0];
+    total += missing.length;
+    byWeek[week.start] = missing.length;
+    for (const { date, section } of missing) (byDate[date] ||= []).push(section);
+  }
+  return { first, byWeek, byDate, total, weekCount: Object.keys(byWeek).length };
+}
+
+/** Lỗi từ máy chủ đã được sắp theo ngày. Chỉ mở mục thuộc đúng chủ đề, không nhảy sang ngày nghỉ. */
+export function firstMissingActivity(weeks, details) {
+  if (!Array.isArray(details)) return null;
+  for (const item of details) {
+    if (!item?.date || !DAY_SECTIONS.some((s) => s.key === item.section)) continue;
+    const week = weeks.find((w) => w.start <= item.date && item.date <= w.end);
+    if (!week) continue;
+    const index = [0, 1, 2, 3, 4].find((i) => addDays(week.start, i) === item.date);
+    if (index != null && !week.offDays?.[index]) return { weekStart: week.start, index, section: item.section };
+  }
+  return null;
+}
+
 /** Phần a/b/c của một mục mà cô đã tự xóa (Tiền 11/11/2026): 'aims' | 'prep' | 'rows'; thêm lại được. */
 export const SECTION_PARTS = [
   { key: 'aims', label: 'a) Mục đích, yêu cầu' },
@@ -616,6 +648,30 @@ export const contentLinesOf = (text) =>
     .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
     .filter(Boolean);
 
+// EDU-78: chỉ mặc định chọn hết khi thêm MT, không suy ngược MT từ số dòng đã tích.
+export function toggleCardGoal({ goalIds, contentRefs }, goal, contentsOf) {
+  const id = String(goal.id);
+  const remove = goalIds.includes(id);
+  const other = contentRefs.filter((ref) => !ref.startsWith(id + ':'));
+  return {
+    goalIds: remove ? goalIds.filter((item) => item !== id) : [...goalIds, id],
+    contentRefs: remove ? other : [...other, ...contentLinesOf(contentsOf(goal)).map((_, i) => id + ':' + i)],
+  };
+}
+
+// Chỉ thu hẹp nội dung ở link xem thẻ. MT dùng để đánh giá, soạn bài và tính độ phủ không đổi.
+export function activityGoalLinks(goals, selectedCards, contentsOf) {
+  const refs = new Set(selectedCards.flatMap((card) => card?.contentRefs || []));
+  return goals.map((g) => {
+    const lines = contentLinesOf(contentsOf ? contentsOf(g) : g.contents?.join('\n'));
+    return {
+      ...g,
+      label: g.label ?? `MT${g.no}`,
+      contents: lines.filter((_, i) => refs.has(`${g.id}:${i}`)),
+    };
+  });
+}
+
 /**
  * BE:EDU-114 (Tiền 08/12/2026): hàng của ô Nội dung khi kẻ bảng theo dòng. `index` = chỉ số dòng có chữ (khớp contentRefs
  * "goalId:i"), null với dòng trống. Đang soạn thì giữ dòng trống đang gõ dở và luôn có một dòng trống cuối để gõ thêm.
@@ -660,6 +716,12 @@ export function remapContentRefs(cards, goalId, before, after) {
     return { ...c, contentRefs: out };
   });
   return changed ? next : cards;
+}
+
+/** Đánh dấu thẻ giúp xếp thêm ít nhất một MT còn thiếu của cả chủ đề. */
+export function activityIdsWithMissingGoals(activities, missing = []) {
+  const ids = new Set(missing.map((g) => String(g.id)));
+  return new Set(activities.filter((a) => a.goalIds?.some((id) => ids.has(String(id)))).map((a) => a.id));
 }
 
 /** Gợi ý cho một dòng của kế hoạch tuần (FR-019): thẻ đúng loại giờ trước, các thẻ khác (cả "chưa rõ") ở nhóm "Khác". */
@@ -850,6 +912,15 @@ export function cellLinesOf(text, editable) {
   return [...lines, ''];
 }
 
+export const EMPTY_LINE_HINT = '+ Nhập hoạt động';
+
+/**
+ * Chữ gợi ý của dòng k trong ô kế hoạch tuần: chỉ dòng cuối (dòng trống để gõ) có. Dòng đầu dùng gợi ý riêng của ô; ô không có
+ * gợi ý riêng vẫn hiện "+ Nhập hoạt động" để dòng trống nhìn thấy và bấm được (không thu còn vài ký tự).
+ */
+export const cellLineHint = (lineCount, k, placeholder) =>
+  k !== lineCount - 1 ? undefined : k === 0 ? placeholder || EMPTY_LINE_HINT : '+ Thêm dòng';
+
 /** Ghi lại dòng thứ k (theo cellLinesOf đang soạn); value có xuống dòng (dán nhiều dòng) thì thành nhiều dòng. */
 export function setCellLine(lines, k, value) {
   const next = lines
@@ -917,6 +988,25 @@ export function linkTypedActivities(doc, activities, canEditCell = () => true) {
 
 /** Hoạt động đã xếp (cả ô ngày và ô gộp cả tuần) của một giáo án tuần (Set id). */
 export const pickedIdsOf = (doc) => new Set(activeCells(doc).flatMap(({ list }) => list.map((p) => p.id)));
+
+/** Dùng chung cho hai bảng phủ. Các tuần đầu vào thuộc một chủ đề. */
+export function themeCoverage({ weeks, weekPlans, dayPlans, classId, yearPlanId, canComposeClassDocs, themeDoc, blocks }) {
+  // FR-023: người soạn thấy bản lưu mới nhất (kể cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (BE effectiveWeek)
+  const coverageWeeks = weeks.map((w) => {
+    const wp = weekPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlanId && x.weekStart === w.start) || null;
+    const dp = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlanId && x.weekStart === w.start) || null;
+    const edited = !!dp?.week && (canComposeClassDocs || dp.effectiveWeek === 'dossier');
+    return { start: w.start, no: w.no, offDays: w.offDays, doc: edited ? { ...wp, ...dp.week } : wp, edited };
+  });
+  const coverageCards = [
+    ...normalizeTheme(
+      themeDoc,
+      blocks.flatMap((b) => b.goals.map((g) => g.id)),
+    ),
+    ...coverageWeeks.flatMap((w) => (w.edited ? w.doc.cards || [] : [])),
+  ];
+  return { weeks: coverageWeeks, cards: coverageCards };
+}
 
 /**
  * Bảng phủ MT × tuần (FR-013, FR-022, FR-023): weeks = [{ start, offDays, doc }] với doc là bản tuần đang xem (nháp của người

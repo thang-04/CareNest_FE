@@ -1,5 +1,15 @@
 # Đối chiếu kế hoạch giáo dục ngày 14/12/2026
 
+## Đối chiếu gợi ý AI trên hồ sơ giáo dục (20/12/2026)
+
+`ai-compare.spec.mjs` dùng bản sao riêng `eduqa_compare_…` từ dữ liệu QA 19/12. Cần teacher1 phụ trách lớp 6, kế hoạch tổ 66 đã duyệt và có thể tạo phiên bản, học kỳ 2 cho phép điều chỉnh, chủ đề 39 có hoạt động gắn dòng và giáo án 18/01/2027 cho phép sửa. Bộ test có lưu dữ liệu. Chỉ dùng bản sao có thể hủy.
+
+Áp dụng cấu hình local và kiểm tra JDBC bên dưới. Trước khi khởi động BE thử nghiệm, đặt `CARENEST_AI_ENABLED=true`, trỏ cả `AI_GROQ_BASE_URL` và `CARENEST_AI_BASE_URL` tới `http://127.0.0.1:19187/v1`, dùng giá trị giả cho model và khóa của cả hai, tắt embedding và tác vụ gửi tin. Playwright mở máy chủ giả lập phản hồi AI tại cổng này. Đăng nhập, tạo phiên bản, xử lý prompt, kiểm quyền và lưu hồ sơ đi qua dịch vụ local thật.
+
+Chạy riêng từ thư mục FE bằng `node node_modules/@playwright/test/cli.js test --config tests/e2e/edu-audit/playwright.config.mjs ai-compare.spec.mjs --workers=1`. AI-D1 đến AI-D6 kiểm tra giáo án ngày, AI-C1 đến AI-C3 kiểm tra kế hoạch chủ đề, AI-T1 kiểm tra kế hoạch tổ. Kết quả chỉ xác nhận hành vi đối chiếu với phản hồi được định trước.
+
+## Môi trường kiểm thử chung
+
 Bộ kiểm thử riêng, ngoài các project mặc định. Có thao tác xóa, tạo phân công, đổi lịch năm và ban hành. Chỉ dùng trên bản sao PostgreSQL có thể hủy, backend local trỏ đúng bản sao này, Keycloak dev local và các tác vụ gửi tin tắt. Không trỏ tới dữ liệu đang dùng. Kiểm tra JDBC của tiến trình backend trước khi chạy vì việc thấy một kết nối JDBC trong PostgreSQL không xác định được tiến trình nào đang kết nối.
 
 Dữ liệu gốc cần lớp Chồi 1 ID 6, chủ đề 13, nhánh bp_6_2 ngày 18/01/2027 một tuần và nhánh liền sau, giáo án nháp, năm 2027-2028 chưa lập kế hoạch nhóm thử nghiệm. Dùng đồng hồ trước ngày 18/01/2027. Chạy từ CareNest_FE. Đặt E2E_DEV_PASSWORD qua môi trường bảo mật. Đặt E2E_BE_URL cho API local, E2E_PG_CONTAINER và E2E_PG_DB cho DB tạm tên eduqa_… rồi xác nhận E2E_COVERAGE_CLONE bằng đúng tên DB tạm đó. Cần cổng 5191 trống.

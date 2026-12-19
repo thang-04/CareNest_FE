@@ -362,6 +362,12 @@ export const educationPlanApi = {
     return toUiGoal(await axiosClient.post(`${GOALS}/${serverId(id) ?? id}/unlock`, body), refs);
   },
   // BE:EDU-109 (10) — nhắn Hiệu trưởng mở hạn; trả { result: 'SENT' | 'ALREADY_SENT' }
+  extensionRequestedToday: ({ kind, docKey, id }) =>
+    axiosClient.get(
+      kind
+        ? `/education-plans/class-docs/${kind}/${encodeURIComponent(docKey)}/extension-request`
+        : `${GOALS}/${serverId(id) ?? id}/extension-request`,
+    ),
   requestGoalExtension: (id, body) => axiosClient.post(`${GOALS}/${serverId(id) ?? id}/extension-request`, body),
   getGoalChanges: (id, fromId) =>
     axiosClient.get(`${GOALS}/${serverId(id) ?? id}/changes`, { params: fromId ? { fromPlanId: serverId(fromId) ?? fromId } : {} }),
@@ -469,6 +475,7 @@ export const educationPlanApi = {
     return axiosClient.post(`/education-plans/class-docs/${kind}/${id}/actions`, body, { headers });
   },
   suggestLessonSteps: (input) => axiosClient.post('/education-plans/ai/lesson-steps', input),
+  suggestLessonEdit: (input) => axiosClient.post('/education-plans/ai/lesson-edit', input),
   // BE:EDU-95 — gợi ý thẻ hoạt động cho MT chưa có hoạt động
   suggestActivityCards: (input) => axiosClient.post('/education-plans/ai/activities', input),
   // BE:EDU-96 — tiêu chí gửi duyệt đạt / chưa đạt (khung Kiểm tra)

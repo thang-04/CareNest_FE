@@ -62,6 +62,12 @@ export function groupMatches(form, matches) {
 export const reviewLines = (groups) =>
   (groups || []).flatMap((g) => g.sources.flatMap((s) => s.lines.map((l) => ({ ...l, themeId: g.themeId }))));
 
+export function existingThemeTicks(plan, themeId) {
+  return contentsOf(plan?.domains)
+    .filter((c) => c.text?.trim() && (c.themes || []).map(String).includes(String(themeId)))
+    .map((c) => c.text.trim());
+}
+
 /** "Đang ở N chủ đề" của một câu nội dung: tick đang có (mọi id cùng câu) + dòng đang chọn trong màn kết quả. */
 export function themeCount(form, text, groups, picked) {
   const k = textKey(text);

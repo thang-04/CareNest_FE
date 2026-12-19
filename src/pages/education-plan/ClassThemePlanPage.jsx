@@ -24,6 +24,7 @@ import {
   goalsWithoutTheme,
   isEditableStatus,
   normalizeTheme,
+  themeCoverage,
   themeNumber,
   themeGoalBlocks,
   yearWeeks,
@@ -56,7 +57,8 @@ function ThemePlanInner() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
   const coverageTab = query.get('tab') === 'coverage';
-  const { user, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } = useEducationPlan();
+  const { user, overdueView, classThemePlans, branchPlans, weekPlans, dayPlans, semesterPackages, saveClassDoc, toast, staff } =
+    useEducationPlan();
   const [preview, setPreview] = useState(null);
   const ctx = useClassPlanContext(classId);
   const { cls, yearPlan, canComposeClassDocs } = ctx;
@@ -123,6 +125,7 @@ function ThemePlanInner() {
 
   const semesterProgress = useSemesterProgress({
     ctx,
+    draft: saver.unsaved ? draft : null,
     pkg: semester,
     classId,
     themeId,
@@ -244,20 +247,6 @@ function ThemePlanInner() {
     const day = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === start);
     return weekDoc && day ? { ...weekDoc, days: day.days, dayGoals: day.dayGoals } : weekDoc;
   };
-  // FR-023: người soạn thấy bản lưu mới nhất (kể cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (BE effectiveWeek)
-  const coverageWeeks = weeks.map((w) => {
-    const wp = weekPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === w.start) || null;
-    const dp = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === w.start) || null;
-    const edited = !!dp?.week && (canComposeClassDocs || dp.effectiveWeek === 'dossier');
-    return { start: w.start, no: w.no, offDays: w.offDays, doc: edited ? { ...wp, ...dp.week } : wp, edited };
-  });
-  const coverageCards = [
-    ...normalizeTheme(
-      draft,
-      blocks.flatMap((b) => b.goals.map((g) => g.id)),
-    ),
-    ...coverageWeeks.flatMap((w) => (w.edited ? w.doc.cards || [] : [])),
-  ];
   const exportArgs = {
     themeDoc: draft,
     issuedDoc: holder,
@@ -294,50 +283,52 @@ function ThemePlanInner() {
                 <DeadlineBadge doc={semester} />
               </>
             )}
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
           </div>
-          <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {canWrite && !editMode && (
-              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                {saved ? 'Chỉnh sửa' : 'Soạn'}
-              </Button>
-            )}
-            {editable && (
-              <>
-                <p className="muted text-sm ga-year-save-status" aria-live="polite">
-                  {saver.label}
-                </p>
-                <VersionHistory
-                  drafts={saver.drafts}
-                  saved={saver.cleanDoc()}
-                  current={draft}
-                  unsaved={saver.unsaved}
-                  linesOf={docLines}
-                  onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
-                />
-                {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
-                <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
-                  <X size={16} aria-hidden /> Hủy
+          {!overdueView && (
+            <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+              {canWrite && !editMode && (
+                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+                  {saved ? 'Chỉnh sửa' : 'Soạn'}
                 </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={saver.save}
-                  disabled={saver.saving || (!saver.unsaved && !saver.error)}
-                  title="Lưu (Ctrl+S)"
-                >
-                  <Save size={16} aria-hidden /> Lưu
+              )}
+              {editable && (
+                <>
+                  <p className="muted text-sm ga-year-save-status" aria-live="polite">
+                    {saver.label}
+                  </p>
+                  <VersionHistory
+                    drafts={saver.drafts}
+                    saved={saver.cleanDoc()}
+                    current={draft}
+                    unsaved={saver.unsaved}
+                    linesOf={docLines}
+                    onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
+                  />
+                  {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
+                  <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
+                    <X size={16} aria-hidden /> Hủy
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={saver.save}
+                    disabled={saver.saving || (!saver.unsaved && !saver.error)}
+                    title="Lưu (Ctrl+S)"
+                  >
+                    <Save size={16} aria-hidden /> Lưu
+                  </Button>
+                </>
+              )}
+              {semesterProgress.actions}
+              {saved?.permissions?.canExport === true && (
+                <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
+                  Xuất file
                 </Button>
-              </>
-            )}
-            {semesterProgress.actions}
-            {saved?.permissions?.canExport === true && (
-              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(themeFile(exportArgs))}>
-                Xuất file
-              </Button>
-            )}
-            {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
-          </div>
+              )}
+              {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
+            </div>
+          )}
         </ResponsiveToolbar>
         <SemesterThemePicker ctx={ctx} semester={semester} classId={classId} themeId={themeId} plans={classThemePlans} onGo={guard.leave} />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}
@@ -392,8 +383,16 @@ function ThemePlanInner() {
         <CoverageTab
           domainLabels={publishedDomainLabels(saved)}
           blocks={blocks}
-          cards={coverageCards}
-          weeks={coverageWeeks}
+          {...themeCoverage({
+            weeks,
+            weekPlans,
+            dayPlans,
+            classId,
+            yearPlanId: yearPlan.id,
+            canComposeClassDocs,
+            themeDoc: draft,
+            blocks,
+          })}
           contentsOf={(g) => rowOf(g).contents}
           onOpen={(start, day) => guard.leave(planPath(`/education/class/${classId}/weeks/${start}#cov-day-${day}`))}
         />

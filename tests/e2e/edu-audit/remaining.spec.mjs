@@ -903,12 +903,12 @@ test('S50 DK-03 XF-01 CT-15 bản trước thiếu lịch vẫn đọc và tải
 })
 test('S51 NG-05 NG-07 NG-04 lấy từ tuần giữ nội dung gõ tay sau lưu',async({page})=>{
  const x=await findDoc(dd),days=structuredClone(x.days)
- for(const [i,day] of days.slice(0,2).entries()){day.sections.hoc.prep='QA132 tay '+i;day.sections.hoc.aims=''}
+ for(const [i,day] of days.slice(0,2).entries()){day.sections.hoc.prep='QA132 tay '+i;day.sections.hoc.aims='';day.prefilled=(day.prefilled||[]).filter(k=>k!=='hoc')}
  ok(await saveDoc(x,{days}))
  try{await lessonPage(page,t);await clickAction(page,'Chỉnh sửa')
  for(const label of [/Thứ 2/,/Thứ 3/]){
  await page.getByRole('tab',{name:label}).click()
- const fill=by(page,/Lấy từ kế hoạch tuần/);await expect(fill).toBeEnabled();await fill.click()
+ await expect(by(page,/Lấy từ kế hoạch tuần/)).toHaveCount(0);await expect(by(page,/AI soạn giáo án/)).toBeEnabled()
  }
  await page.keyboard.press('Control+s')
  await expect.poll(async()=> (await findDoc(dd)).days.slice(0,2).filter(day=>day.sections.hoc.aims).length).toBe(2)
@@ -1148,8 +1148,8 @@ test('S67 NH-03 NH-06 NH-07 NH-08 NH-09 chọn toàn bộ nguồn Bộ, hủy x�
 })
 test('S68 PH-09 PH-10 PH-13 lọc lớp, kỳ, loại ở danh sách và đi tới chi tiết',async({page})=>{
  await login(page,h);await spaGo(page,'/education/overdue');await settle(page)
- const main=page.locator('main'),link=page.getByTestId('overdue-plans-view').first()
- await expect(link).toBeVisible()
+ const main=page.locator('main'),row=main.locator('tbody tr.row-click').first()
+ await expect(row).toBeVisible()
  for(const field of ['age','class','kind','hk']){
  if(field==='kind')await main.locator('summary').first().click()
  const box=main.locator('select[id$="-'+field+'"]')
@@ -1157,8 +1157,13 @@ test('S68 PH-09 PH-10 PH-13 lọc lớp, kỳ, loại ở danh sách và đi t�
  const vals=await box.locator('option').allTextContents();proof([field,vals.slice(0,8)])
  if(vals.length>1 && await box.isEnabled()){await box.selectOption({index:field==='age'?5:1});await settle(page);if(field!=='age')await box.selectOption({index:0});await settle(page)}
  }}
- await main.locator('summary').first().click();await main.locator('select').filter({has:page.locator('option',{hasText:'Mẫu giáo 4–5'})}).first().selectOption({index:0});await settle(page);const path=await link.getAttribute('href');proof(path);await link.click();await settle(page)
- const target=new URL(path,page.url()),actual=new URL(page.url());for(const [key,value] of target.searchParams)expect(actual.searchParams.get(key)).toBe(value);expect(actual.pathname).toContain('/class/'+target.pathname.split('/').at(-1)+'/themes/');await expect(page.locator('main')).not.toContainText(/không có quyền|không tìm thấy/i)
+ await main.locator('summary').first().click();await main.locator('select').filter({has:page.locator('option',{hasText:'Mẫu giáo 4–5'})}).first().selectOption({index:0});await settle(page);
+ const docKey=await row.getAttribute('data-doc-key')
+ await row.locator('.ga-cell-title').click();await settle(page)
+ const actual=new URL(page.url());proof(actual.pathname)
+ expect(actual.searchParams.get('overdue')).toBe('1')
+ if(docKey)expect(actual.searchParams.get('deadlineDoc')).toBe(docKey)
+ await expect(page.locator('main')).not.toContainText(/không có quyền|không tìm thấy/i)
 })
 test('S69 NH-08 NH-09 chọn nguồn từng phần, kiểm lịch và hủy',async({page})=>{
  const src=await annualPage(page)

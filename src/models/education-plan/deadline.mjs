@@ -43,11 +43,10 @@ export function deadlineLabel(doc, today) {
     return { tone: 'red', label: `Hạn: Quá hạn (${due})` };
   }
   switch (doc.deadlineState) {
-    case 'NEAR':
-      return {
-        tone: 'orange',
-        label: doc.daysLeft == null ? `Hạn: Gần đến hạn (${due})` : `Hạn: Gần đến hạn · còn ${doc.daysLeft} ngày (${due})`,
-      };
+    case 'NEAR': {
+      const left = doc.daysLeft == null ? 'Gần đến hạn' : `Còn ${doc.daysLeft} ngày`;
+      return { tone: 'orange', label: `Hạn: ${due} · ${left}` };
+    }
     case 'OVERDUE':
       return { tone: 'red', label: `Hạn: Quá hạn (${due})` };
     case 'ON_TIME':

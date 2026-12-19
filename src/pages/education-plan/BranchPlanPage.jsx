@@ -9,6 +9,7 @@ import {
   removeBranch,
   resizeBranch,
   seedTeamBranchTemplates,
+  startedBranchKeys,
   teachingWeeks,
   updateWeek,
 } from '@/models/education-plan/branchCalendar.mjs';
@@ -37,6 +38,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
+import { deadlineToday } from '@/models/education-plan/deadline.mjs';
 import { usePolling } from '@/hooks/usePolling';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
@@ -240,6 +242,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   const [importContext, setImportContext] = useState(null);
   const [editing, setEditing] = useState(false);
   const [pendingDates, setPendingDates] = useState({});
+  const [today, setToday] = useState(deadlineToday);
+  usePolling(() => setToday(deadlineToday()), { interval: 15000 });
   const { cls, classes, yearPlan: sourcePlan, teachers, canComposeClassDocs } = ctx;
   const yearPlan = sourcePlan;
   const saved = yearPlan ? branchPlans.find((b) => b.classId === classId && b.yearPlanId === yearPlan.id) || null : null;
@@ -370,20 +374,27 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
       packageOf(themeId)?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.APPROVED
     );
   };
-  const canDropBranch = (themeId) => !themeLocked(themeId);
   const confirmRemove = (branch, weekCount) =>
     setConfirm({
       danger: true,
       title: 'Xóa chủ đề nhánh',
       message: `Xóa chủ đề nhánh "${branch.name?.trim() || 'chưa đặt tên'}" (${weekCount} tuần)? Kế hoạch tuần và giáo án ngày đã soạn của ${weekCount > 1 ? 'các tuần' : 'tuần'} này sẽ bị xóa khi bấm Lưu.`,
       confirmLabel: 'Xóa',
-      run: () => flagEdit((d) => removeBranch(d, yearPlan, branch.key)),
+      run: () => {
+        // Có thể đã sang ngày mới trong lúc hộp xác nhận đang mở.
+        if (startedBranchKeys(saved, deadlineToday()).has(branch.key)) {
+          toast('Chủ đề nhánh đã bắt đầu, không thể xóa', 'warn');
+          return;
+        }
+        flagEdit((d) => removeBranch(d, yearPlan, branch.key));
+      },
     });
   const dateIssue = calendarDurationIssue(draft, yearPlan);
   const branchForWeek = (row) =>
     draft.branches.find(
       (branch) => String(branch.themeId) === String(row.theme.id) && row.start >= branch.startDate && row.start <= branch.endDate,
     );
+  const started = startedBranchKeys(saved, today);
   const allRows = branchDisplayRows(yearPlan, draft);
   const displayRows = allRows.filter(inSemester);
   const set = (field, key, value) => {
@@ -414,7 +425,9 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     if (!enterKey(e)) return;
     e.preventDefault();
     if (!e.target.value.trim()) return;
-    const next = displayRows.slice(i + 1).find((row) => row.type === 'week');
+    const next = displayRows
+      .slice(i + 1)
+      .find((row) => row.type === 'week' && !themeLocked(row.theme.id) && !started.has(branchForWeek(row)?.key));
     if (next) setFocusId(`branch-name-${next.start}`);
   };
   const rejectAi = (week) => {
@@ -702,6 +715,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                       </td>
                     );
                     const branch = r.type === 'week' && branchForWeek(r);
+                    const branchEditable = rowEditable && !started.has(branch?.key);
                     const firstBranchWeek = branch && branchWeeks(branch, yearPlan, draft)[0]?.start === r.start;
                     const schedule = draft.themeSchedules.find((item) => String(item.themeId) === String(r.theme.id));
                     const dateRange = branch || pendingDates[r.start] || {};
@@ -724,10 +738,10 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                       <tr key={r.start}>
                         {monthCell}
                         {themeCell}
-                        <td className={rowEditable ? (pending[r.start] ? 'ga-cell--ai' : 'ga-cell-editable') : lockedCell}>
+                        <td className={branchEditable ? (pending[r.start] ? 'ga-cell--ai' : 'ga-cell-editable') : lockedCell}>
                           <div className="ga-goal-line__text">
                             <Cell
-                              editable={rowEditable}
+                              editable={branchEditable}
                               value={draft.names[r.start]}
                               label={`Chủ đề nhánh tuần ${r.no}`}
                               placeholder="Nhập tên chủ đề nhánh"
@@ -735,8 +749,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               data-focus={`branch-name-${r.start}`}
                               onKeyDown={nameKeys(i)}
                             />
-                            {/* BE:EDU-100 — xóa nhánh (kể cả nhánh kế thừa) khi kế hoạch giáo dục chủ đề của học kỳ chưa duyệt */}
-                            {rowEditable && branch && firstBranchWeek && canDropBranch(r.theme.id) && (
+                            {branchEditable && branch && firstBranchWeek && (
                               <Button
                                 variant="icon"
                                 className="icon-btn--danger"
@@ -747,7 +760,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               />
                             )}
                             {/* Tên nhập từ file: giữ (✓) hoặc bỏ (✗) ngay cạnh ô */}
-                            {rowEditable && pending[r.start] && (
+                            {branchEditable && pending[r.start] && (
                               <>
                                 <button
                                   type="button"
@@ -772,10 +785,10 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                           </div>
                         </td>
                         <td
-                          className={`ga-branch-plan-table__week-cell${rowEditable ? ' ga-cell-editable' : editable ? ' cell--fixed' : ''}`}
+                          className={`ga-branch-plan-table__week-cell${branchEditable ? ' ga-cell-editable' : editable ? ' cell--fixed' : ''}`}
                         >
                           <div className="ga-goal-table__pad">
-                            {rowEditable && (firstBranchWeek || !branch) ? (
+                            {branchEditable && (firstBranchWeek || !branch) ? (
                               <div className="ga-branch-template-dates ga-branch-date-range ga-branch-week-dates">
                                 <DatePickerCell
                                   compact

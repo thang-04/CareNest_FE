@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useMatch, useSearchParams } from 'react-router-dom';
 import { EducationPlanProvider, useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
-import { ExtendDeadlineAction } from '@/components/education-plan/DeadlineWidgets';
+import { EduStatusBadge } from '@/components/education-plan/eduUi';
+import { DeadlineBadge, ExtendDeadlineAction } from '@/components/education-plan/DeadlineWidgets';
 import { overdueClassTarget } from '@/models/education-plan/overdue.mjs';
 import '@/styles/modules/education-plan.css';
 
@@ -85,7 +86,8 @@ export default function EducationPlanLayout() {
         {overdueView ? (
           <>
             {askedOverdue && deadlineKind && <OverdueClassDeadline kind={deadlineKind} classId={classId} params={params} />}
-            <fieldset disabled className="ga-overdue-fieldset">
+            {/* Trang ngày khóa phần soạn trong WeekPlanInner, giữ các tab xem hồ sơ hoạt động. */}
+            <fieldset disabled={!(dayPlans && (params.get('week') || params.get('theme')))} className="ga-overdue-fieldset">
               <Outlet />
             </fieldset>
           </>
@@ -109,21 +111,29 @@ function OverdueClassDeadline({ kind, classId, params }) {
   if (!doc) return null;
 
   return (
-    <div className="ga-overdue-detail-actions">
-      <ExtendDeadlineAction
-        key={JSON.stringify([user.id, schoolYearId, kind, classId, doc.yearPlanId, doc.id])}
-        title={kind === 'semester' ? `Mở hạn: Kế hoạch giáo dục chủ đề học kỳ ${doc.semesterNo}` : 'Mở hạn: Kế hoạch giáo dục ngày'}
-        canExtend={doc.canExtend}
-        extensionBefore={doc.extensionBefore}
-        onExtend={async ({ note, deadline }) => {
-          let failure;
-          const saved = await actOnClassDoc(kind, doc.id, { action: 'extend', note, deadline }, user, {
-            version: doc.version,
-            onError: (err) => (failure = err),
-          });
-          if (!saved) throw failure || new Error('Không mở hạn được');
-        }}
-      />
+    <div className="ga-sticky-head ga-overdue-detail-actions">
+      <div className="ga-year-toolbar" role="group" aria-label="Thao tác kế hoạch quá hạn">
+        <div className="ga-year-toolbar__group">
+          <EduStatusBadge status={doc.status} doc={doc} />
+          <DeadlineBadge doc={doc} />
+        </div>
+        <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+          <ExtendDeadlineAction
+            key={JSON.stringify([user.id, schoolYearId, kind, classId, doc.yearPlanId, doc.id])}
+            title={kind === 'semester' ? `Mở hạn: Kế hoạch giáo dục chủ đề học kỳ ${doc.semesterNo}` : 'Mở hạn: Kế hoạch giáo dục ngày'}
+            canExtend={doc.canExtend}
+            extensionBefore={doc.extensionBefore}
+            onExtend={async (input) => {
+              let failure;
+              const saved = await actOnClassDoc(kind, doc.id, { action: 'extend', ...input }, user, {
+                version: doc.version,
+                onError: (err) => (failure = err),
+              });
+              if (!saved) throw failure || new Error('Không mở hạn được');
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 
 const PAGE_SIZE = 10;
+const isOldVersion = (doc) => doc.status === 'REPLACED' || doc.superseded;
 
 // BE EDU-112 (4)–(5): danh sách trước rồi mới vào chi tiết; mỗi dòng một hồ sơ (bản đang hiệu lực hoặc bản cũ của
 // kế hoạch tổ trước), kèm các lần ban hành. Người xem thấy gì do BE quyết định.
@@ -40,6 +41,20 @@ const KINDS = {
     to: (d) => `/education/day-plans/${d.classId}?theme=${d.themeId}&plan=${encodeURIComponent(d.yearPlanId)}`,
   },
 };
+
+function VersionLine({ kind, doc }) {
+  const semester = kind === 'semester';
+  const release = doc.release ?? (doc.status === 'APPROVED' ? doc.releases?.at(-1) : null);
+  const version = doc.release?.version ?? doc.versionNo;
+  const sourceVersion = semester ? doc.yearPlanVersion : (release?.semesterVersion ?? doc.semesterVersion);
+  const sourceLabel = semester ? 'KHT' : 'KHCD';
+  const source = sourceVersion != null ? `${sourceLabel} phiên bản ${sourceVersion}` : `Chưa xác định được ${sourceLabel}`;
+  return (
+    <div className="text-xs text-primary nowrap">
+      {source} · {semester ? 'KHCD' : 'KH ngày'} phiên bản {version}
+    </div>
+  );
+}
 
 export default function ClassDocListPage({ kind }) {
   const meta = KINDS[kind];
@@ -86,7 +101,7 @@ export default function ClassDocListPage({ kind }) {
     return out;
   });
   // Bản cũ: dòng đã thay thế và hồ sơ của kế hoạch tổ đã bị thay thế; lọc ở FE rồi tự cắt trang
-  const oldItems = oldView ? allItems.filter((r) => r.status === 'REPLACED' || r.superseded) : [];
+  const oldItems = oldView ? allItems.filter(isOldVersion) : [];
   const items = oldView ? pageSlice(oldItems, page, PAGE_SIZE) : allItems;
   const total = oldView ? oldItems.length : docs.data?.totalElements || 0;
   const classOf = (id) => classes.find((c) => c.id === id);
@@ -153,9 +168,7 @@ export default function ClassDocListPage({ kind }) {
                     <div className="ga-cell-title">
                       {classOf(d.classId)?.name || '—'} · {meta.what(d)}
                     </div>
-                    {/* Tiền 07/12/2026: bỏ dòng phiên bản tổ và các lần ban hành (xem ở trang chi tiết); chỉ đánh dấu bản cũ */}
-                    {d.superseded && <div className="ga-cell-sub">Bản cũ</div>}
-                    <div className="text-xs text-primary">Phiên bản {d.release ? d.release.version : d.versionNo}</div>
+                    <VersionLine kind={kind} doc={d} />
                   </>
                 ),
               },

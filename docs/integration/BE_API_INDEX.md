@@ -6,9 +6,9 @@ File sinh tự động từ `BE:docs/api/openapi.yaml`, không sửa tay. Sinh l
 - Path đã bỏ tiền tố `/api` (trùng baseURL của Web/App). File controller tính từ gốc repo `CareNest_BE`.
 - Request/response chi tiết: đọc method trong controller và DTO nó dùng; lỗi theo `BE:docs/contracts/ERROR_CONTRACT.md`.
 
-Nguồn: CareNest_BE docs/api/openapi.yaml tại commit b9523766 2026-12-10
+Nguồn: CareNest_BE docs/api/openapi.yaml tại commit 142c33a4 2026-12-20
 
-Tổng: 457 endpoint.
+Tổng: 465 endpoint.
 
 ```text
 GET /accounts · src/main/java/com/carenest/controller/account/AccountController.java#searchAccounts
@@ -228,6 +228,7 @@ GET /daily-health/overview · src/main/java/com/carenest/controller/attendance/D
 POST /education-plans/ai/activities · src/main/java/com/carenest/controller/eduplan/EduAiController.java#suggestActivities
 POST /education-plans/ai/class-contents · src/main/java/com/carenest/controller/eduplan/EduAiController.java#rewriteClassContents
 POST /education-plans/ai/feedback · src/main/java/com/carenest/controller/eduplan/EduAiController.java#logFeedback
+POST /education-plans/ai/lesson-edit · src/main/java/com/carenest/controller/eduplan/EduAiController.java#suggestLessonEdit
 POST /education-plans/ai/lesson-steps · src/main/java/com/carenest/controller/eduplan/EduAiController.java#suggestLessonSteps
 GET /education-plans/ai/rag/search · src/main/java/com/carenest/controller/eduplan/EduAiController.java#searchRag
 POST /education-plans/ai/team-plans/{planId}/theme-content-map · src/main/java/com/carenest/controller/eduplan/EduAiController.java#matchThemeContents
@@ -236,6 +237,7 @@ GET /education-plans/class-docs · src/main/java/com/carenest/controller/eduplan
 GET /education-plans/class-docs/{kind}/{docKey} · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#getClassDoc
 PUT /education-plans/class-docs/{kind}/{docKey} · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#saveClassDoc
 POST /education-plans/class-docs/{kind}/{docKey}/actions · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#actOnClassDoc
+GET /education-plans/class-docs/{kind}/{docKey}/extension-request · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#classDocExtensionRequestedToday
 POST /education-plans/class-docs/branch/calendar-preview · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#previewClassCalendar
 POST /education-plans/class-docs/branch/file-preview · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#previewBranchFile
 GET /education-plans/class-docs/context · src/main/java/com/carenest/controller/eduplan/EduClassDocController.java#getClassDocContext
@@ -265,6 +267,8 @@ GET /education-plans/goals/{planId} · src/main/java/com/carenest/controller/edu
 PUT /education-plans/goals/{planId} · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#updateYearPlan
 GET /education-plans/goals/{planId}/changes · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#getChanges
 POST /education-plans/goals/{planId}/editing-heartbeat · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#heartbeat
+GET /education-plans/goals/{planId}/extension-request · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#yearPlanExtensionRequestedToday
+POST /education-plans/goals/{planId}/extension-request · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#requestExtension
 POST /education-plans/goals/{planId}/finish-editing · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#finishEditing
 POST /education-plans/goals/{planId}/issue · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#issueYearPlan
 POST /education-plans/goals/{planId}/principal-publish · src/main/java/com/carenest/controller/eduplan/EduYearPlanController.java#publishByPrincipal
@@ -327,7 +331,11 @@ POST /meal-counts/adjustments · src/main/java/com/carenest/controller/meals/Mea
 GET /meal-counts/class · src/main/java/com/carenest/controller/meals/MealCountController.java#getClassMealCount
 POST /mobile/auth/login · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogin
 POST /mobile/auth/logout · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthLogout
+POST /mobile/auth/password/forgot · src/main/java/com/carenest/controller/account/MobileRecoveryController.java#mobileRecoveryForgot
+POST /mobile/auth/password/resend · src/main/java/com/carenest/controller/account/MobileRecoveryController.java#mobileRecoveryResend
+POST /mobile/auth/password/reset · src/main/java/com/carenest/controller/account/MobileRecoveryController.java#mobileRecoveryReset
 POST /mobile/auth/password/setup · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthSetupPassword
+POST /mobile/auth/password/verify · src/main/java/com/carenest/controller/account/MobileRecoveryController.java#mobileRecoveryVerify
 POST /mobile/auth/refresh · src/main/java/com/carenest/controller/account/MobileAuthController.java#mobileAuthRefresh
 GET /notification-rules · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#listRules
 PUT /notification-rules/{type} · src/main/java/com/carenest/controller/notification/NotificationRuleController.java#updateRule

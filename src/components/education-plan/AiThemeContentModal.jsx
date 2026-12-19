@@ -9,7 +9,23 @@ import { TextAreaField } from '@/components/form/Field';
 import { Checkbox } from '@/components/form/Checkbox';
 import { Notice } from '@/components/education-plan/eduUi';
 import { matchThemeContents } from '@/services/education-plan/educationPlanService';
-import { applyPicked, groupMatches, reviewLines, themeCount } from '@/models/education-plan/aiThemeContent.mjs';
+import { applyPicked, existingThemeTicks, groupMatches, reviewLines, themeCount } from '@/models/education-plan/aiThemeContent.mjs';
+import { AiChangeSummary } from './AiComparison';
+
+export function ThemeTickComparison({ plan, group, onlyChanges }) {
+  const existing = existingThemeTicks(plan, group.themeId);
+  if (onlyChanges || !existing.length) return null;
+  return (
+    <details className="muted text-sm">
+      <summary>Giữ nguyên {existing.length} dấu chọn hiện tại</summary>
+      <ul>
+        {existing.map((text, i) => (
+          <li key={i}>{text}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 const AI_OFF = 8001;
 const AI_TIMEOUT = 8002;
@@ -36,6 +52,7 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [picked, setPicked] = useState(new Set());
+  const [onlyChanges, setOnlyChanges] = useState(false);
   const themes = (plan?.themes || []).filter((t) => (t.name || t.abbr || '').trim());
   const branchNames = (themeId) =>
     (plan?.branchTemplates || [])
@@ -169,15 +186,29 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
             AI không tìm thấy nội dung nào chắc chắn thuộc chủ đề (hoặc đã tick hết). Bạn tick tay như thường.
           </p>
         )}
+        {lines.length > 0 && (
+          <div>
+            <AiChangeSummary
+              changes={lines.flatMap((l) => l.ids.map(() => ({ next: l.text })))}
+              onlyChanges={onlyChanges}
+              onFilter={setOnlyChanges}
+            />
+            <label className="row row--middle gap-2 text-sm">
+              <Checkbox checked={lines.every((l) => picked.has(l.key))} onChange={() => toggle(lines.map((l) => l.key))} />
+              Chọn tất cả dấu AI đề xuất
+            </label>
+          </div>
+        )}
         {groups.map((g) => {
           const groupKeys = g.sources.flatMap((s) => s.lines.map((l) => l.key));
           return (
-            <section key={g.themeId} className="stack" aria-label={`Chủ đề ${g.name}`}>
+            <section key={g.themeId} className="ga-compare-item" aria-label={`Chủ đề ${g.name}`}>
               <label className="row row--middle gap-2">
                 <Checkbox checked={groupKeys.every((k) => picked.has(k))} onChange={() => toggle(groupKeys)} />
                 <strong>{g.name}</strong>
                 <span className="muted text-sm">{groupKeys.length} nội dung</span>
               </label>
+              <ThemeTickComparison plan={plan} group={g} onlyChanges={onlyChanges} />
               {g.sources.map((s) => {
                 const keys = s.lines.map((l) => l.key);
                 return (
@@ -189,10 +220,13 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
                     <ul className="stack" aria-label={`Gợi ý theo "${s.from}"`}>
                       {s.lines.map((l) => (
                         <li key={l.key}>
-                          <label className="row row--middle gap-2 text-sm">
+                          <label className="row row--middle row--wrap gap-2 text-sm">
                             <Checkbox checked={picked.has(l.key)} onChange={() => toggle([l.key])} />
+                            <span className="ga-compare-tag ga-compare-add">Thêm {l.ids.length} dấu chọn</span>
                             <span>{l.text}</span>
-                            <span className="muted text-xs nowrap">đang ở {themeCount(plan, l.text, groups, picked)} chủ đề</span>
+                            <span className="muted text-xs nowrap">
+                              {themeCount(plan, l.text, [], new Set())} → {themeCount(plan, l.text, groups, picked)} chủ đề
+                            </span>
                           </label>
                         </li>
                       ))}

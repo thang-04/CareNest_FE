@@ -38,6 +38,7 @@ export const getGoalChanges = (id, fromId, user) => repo.getGoalChanges(id, from
 // Spec 004 Q5: Hiệu trưởng mở khóa kế hoạch năm/tổ đã khóa theo ngày bắt đầu năm học
 export const unlockGoal = (id, body) => repo.unlockGoal(id, body);
 // BE:EDU-109 (10): người soạn / người duyệt đang tới lượt nhắn Hiệu trưởng mở hạn kế hoạch năm học/tổ
+export const extensionRequestedToday = (target) => repo.extensionRequestedToday(target);
 export const requestGoalExtension = (id, body) => repo.requestGoalExtension(id, body);
 // Nhập file bảng mục tiêu (BE:EDU-46): bản xem trước, không lưu
 export const previewGoalFile = (file) => repo.previewGoalFile(file);
@@ -77,6 +78,7 @@ export const saveEduConfig = (cfg) => repo.saveEduConfig(cfg);
 
 // AI gợi ý tiến trình giờ học (nháp; giáo viên Giữ / Bỏ, sửa lại trước khi gửi duyệt)
 export const suggestLessonSteps = (input) => repo.suggestLessonSteps(input);
+export const suggestLessonEdit = (input) => repo.suggestLessonEdit(input);
 // AI gợi ý thẻ hoạt động cho MT (BE:EDU-95): BE chỉ trả MT, loại giờ có trong yêu cầu
 export const suggestActivityCards = (input) => repo.suggestActivityCards(input);
 // BE:EDU-96 — khung Kiểm tra cho người duyệt

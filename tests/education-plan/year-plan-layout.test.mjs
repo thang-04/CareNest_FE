@@ -15,7 +15,7 @@ import {branchScheduleIssue} from ${JSON.stringify(import.meta.resolve('../../sr
 import {previousSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 import {ageRangeKey} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/educationPlanConstants.js'))};
 const BranchTemplateEditor=()=>null;
-const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
+const matchGoalContents=async()=>({matches:[],failedDomains:[]}), requestGoalContents=async()=>null, useAiRun=()=>({}), DeadlineBadge=()=>null, RequestExtensionAction=()=> <button>Đề nghị mở hạn</button>, deadlineToday=()=>'2026-01-01', rememberShown=(s)=>s, shownFor=()=>undefined;
 import {BLOCKED_TEXT, planFormDeadline} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/deadline.mjs'))};
 const TeamSourceReview=()=>null;
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
@@ -121,7 +121,7 @@ import {sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/m
 const BranchTemplateEditor=()=>null;
 const TeamSourceReview=()=>null;
 const useParams=()=>({id:'test'}), useNavigate=()=>()=>{}, useLocation=()=>({state:null}), useSearchParams=()=>[new URLSearchParams(detailContext.search)];
-const DeadlineBadge=()=>null, ExtendDeadlineAction=({canExtend})=>canExtend ? <button>Mở hạn</button> : null;
+const DeadlineBadge=()=>null, RequestExtensionAction=()=> <button>Đề nghị mở hạn</button>, ExtendDeadlineAction=({canExtend})=>canExtend ? <button>Mở hạn</button> : null;
 const ROLE_LABELS={};
 const YearPlanSourceCard=({plan,source,children})=><section className="ga-plan-section--source" data-source-id={plan.curriculumSourcePlanId} data-source-title={source?.title}>{children}</section>;
 const ROLES={VICE_PRINCIPAL:'vp'}, AGE_GROUPS=[], DOMAINS=[], SCHOOL_SCOPE='Toàn trường', EDU_STATUS={DRAFT:'DRAFT',EDITING:'EDITING',APPROVED:'APPROVED'};
@@ -182,12 +182,41 @@ test('chi tiết năm và tổ mở từ Kế hoạch quá hạn chỉ hiện M�
       detailContext.requested = { ...before.goals[0], planLevel, timeLock: { canUnlock: true } };
       const render = () => renderToStaticMarkup(React.createElement(GoalDetailPage, { planLevel }));
       assert.match(render(), /<button>Mở hạn<\/button>/);
-      assert.doesNotMatch(render(), /\/edit|Xuất file/);
+      assert.doesNotMatch(render(), /\/edit|Xuất file|Gửi duyệt|Đề nghị mở hạn/);
       detailContext.requested = { ...detailContext.requested, timeLock: { canUnlock: false } };
       assert.doesNotMatch(render(), /<button>Mở hạn<\/button>/);
     }
   } finally {
     Object.assign(detailContext, before);
+  }
+});
+
+test('EDU-109: Mở hạn nằm bên phải cùng hàng trạng thái, ngoài vùng chỉ đọc của hồ sơ lớp', async () => {
+  const layout = await readFile(new URL('../../src/components/education-plan/EducationPlanLayout.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../src/styles/modules/education-plan.css', import.meta.url), 'utf8');
+  assert.match(layout, /<OverdueClassDeadline[^>]*\/>[\s\S]*?<fieldset disabled/);
+  assert.match(layout, /className="ga-year-toolbar"[\s\S]*?<DeadlineBadge[^>]*\/>\s*<\/div>\s*<div className="ga-year-toolbar__group ga-year-toolbar__group--end">\s*<ExtendDeadlineAction/);
+  assert.match(css, /\.ga-overdue-detail-actions \+ \.ga-overdue-fieldset \.ga-sticky-head > \.ga-year-toolbar \{\s*display: none/);
+});
+
+test('EDU-109: chi tiết chủ đề và ngày quá hạn giữ trạng thái và hạn, ẩn các nút soạn, gửi và xuất', async () => {
+  for (const page of ['ClassThemePlanPage', 'WeekPlanPage']) {
+    const source = await readFile(new URL('../../src/pages/education-plan/' + page + '.jsx', import.meta.url), 'utf8');
+    const toolbar = source.match(/<ResponsiveToolbar[\s\S]*?<\/ResponsiveToolbar>/)[0];
+    const { code } = await transformWithOxc(
+      `import React from ${JSON.stringify(import.meta.resolve('react'))};
+       const ResponsiveToolbar = ({children}) => <div>{children}</div>;
+       const headDoc = {}, semester = {}, dayPage = true, reviewTurn = true;
+       const EduStatusBadge = () => <span>Quá hạn</span>, DeadlineBadge = () => <span>21/12</span>;
+       const FoldAllButton = () => <button>Thu gọn</button>;
+       export default function Toolbar({overdueView}) { return (${toolbar}); }`,
+      page + '.jsx',
+      { lang: 'jsx', jsx: { runtime: 'classic' } },
+    );
+    const { default: Toolbar } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+    const html = renderToStaticMarkup(React.createElement(Toolbar, { overdueView: true }));
+    assert.match(html, /Quá hạn.*21\/12/);
+    assert.doesNotMatch(html, /<button|Gửi duyệt|Xuất file/);
   }
 });
 
@@ -202,7 +231,7 @@ test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt b�
         schoolYear: '2026 – 2027',
         ageGroupId: 'ag-5',
         permissions: { canEdit: true, canSubmit: false },
-        timeLock: { timeLocked: true, deadlineState: 'OVERDUE' },
+        timeLock: { timeLocked: true, deadlineState: 'OVERDUE', canRequestExtension: true },
       };
       Object.assign(formContext, { editId: draft.id, goals: [draft], dirty: true });
       detailContext.goals = [draft];
@@ -212,6 +241,7 @@ test('năm và tổ quá hạn vẫn cho soạn và lưu nháp, Gửi duyệt b�
       assert.doesNotMatch(form, /<button[^>]*disabled=""[^>]*title="Lưu \(Ctrl\+S\)"/);
       assert.match(detail, /\/edit"[^>]*> Chỉnh sửa<\/a>/);
       for (const html of [form, detail]) {
+        assert.match(html, /ga-year-toolbar__group--end"[\s\S]*?<button>Đề nghị mở hạn<\/button><button[^>]*>Gửi duyệt<\/button>/);
         assert.match(html, /data-can-send="false" title="Kế hoạch đã quá hạn[^"]*">Gửi duyệt<\/button>/);
       }
     }
@@ -449,4 +479,10 @@ test('link lỗi nêu tên mục tiêu nhảy tới ô tích chủ đề cùng h
   const section = { querySelector: () => null, querySelectorAll: () => [cell] };
   focusYearPlanIssue({ querySelector: () => section }, { section: 'goals', message: 'Mục tiêu "Mục tiêu A" cần chọn nội dung' });
   assert.deepEqual(events, ['scroll', 'focus']);
+});
+
+test('EDU-109: trang ngày đặt đề nghị mở hạn ở nhóm phải trước thao tác gửi duyệt', async () => {
+  const week = await readFile(new URL('../../src/pages/education-plan/WeekPlanPage.jsx', import.meta.url), 'utf8');
+  const toolbar = week.split('ga-year-toolbar__group--end')[1].split('</ResponsiveToolbar>')[0];
+  assert.match(toolbar, /dayPage && !dossier\?\.unreleased && dossier\?\.canRequestExtension[\s\S]*?<RequestExtensionAction[\s\S]*?canSendDossier &&/);
 });

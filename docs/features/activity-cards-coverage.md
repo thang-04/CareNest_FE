@@ -1,7 +1,15 @@
 # Thẻ hoạt động gắn MT, Bảng phủ MT, kế hoạch tuần theo kế hoạch giáo dục ngày
 
+- Tiền chốt 20/12/2026 (EDU-95, EDU-20, EDU-103, EDU-114, EDU-115, AI-04) — Đối chiếu bản hiện tại với đề xuất AI trước khi giữ ở các hồ sơ giáo dục có ô yêu cầu, kể cả khi để trống yêu cầu. Phân biệt phần thêm, sửa, bỏ bằng nhãn và màu, cho xem riêng thay đổi, giữ hoặc bỏ từng đề xuất hay cả nhóm. Kế hoạch tổ chỉ thêm dấu chọn. Kế hoạch chủ đề chỉ rõ cả hoạt động bị gỡ khi thay nội dung. Giáo án ngày cho đề xuất sửa cả ô đã có chữ khi soạn lại, kể cả sửa dòng hoặc đoạn chọn. Chế độ chỉ bổ sung vẫn giữ ô đã có chữ. Chỉ áp dụng phần giáo viên chọn, bảo vệ phần đã sửa riêng ở các ngày khác. Không lưu thêm lịch sử đối chiếu hoặc prompt.
+
+- Tiền chốt 20/12/2026 (EDU-78, EDU-115) — Trong hộp thẻ hoạt động ở kế hoạch chủ đề và tuần, khi tích thêm một mục tiêu thì chọn sẵn mọi dòng nội dung của mục tiêu đó. Bỏ mục tiêu thì bỏ các dòng tương ứng. Bỏ một phần hoặc tất cả nội dung vẫn giữ mục tiêu. Mở lại thẻ giữ đúng lựa chọn đã lưu. Nút + tại một dòng nội dung vẫn chỉ chọn sẵn dòng đó. Mã mục tiêu màu xanh của hoạt động chỉ hiện các dòng đã chọn trên thẻ, lấy theo nội dung chủ đề. Nếu không có dòng được chọn thì ẩn phần Nội dung. Khi xem theo mục hoặc ngày, gộp các dòng đã chọn trong phạm vi đó, không lặp.
+
+- Tiền chốt 19/12/2026 (EDU-20, EDU-95, AI-04) — Ngoại lệ cho ô đang sửa trong giáo án ngày. Khi đặt con trỏ hoặc bôi đen, giáo viên có thể chọn “Sửa bằng AI” ở mục đích, chuẩn bị, tên bước, hoạt động cô/trẻ và ghi chú. Yêu cầu cho AI là tùy chọn (Tiền 19/12/2026). Nếu bỏ trống, vẫn tạo gợi ý dựa trên ô, đoạn đã chọn, hoạt động hiện tại, nhóm tuổi, chủ đề, nhánh và mục tiêu. Kiểm tra người soạn của lớp và che tên trẻ. Cho Thử lại, Bỏ, Áp dụng. Chỉ khi Áp dụng mới thay đoạn đã chọn (hoặc cả ô nếu không chọn đoạn) trên ngày đang mở, kể cả hoạt động gộp tuần. Không tự lưu.
+- Tiền chốt 19/12/2026 (EDU-20, EDU-95) — Với hoạt động được gộp “Cả tuần giống nhau”, hiện “Soạn một lần, áp dụng cả tuần”. Khi giáo viên bấm Giữ, áp dụng các phần đã chọn của mục đích, chuẩn bị và tiến hành cho từng ngày học trong tuần, kể cả khi bắt đầu giữa tuần. Bỏ qua ngày nghỉ, giữ nội dung giáo viên đã sửa và phần đã tắt. Mỗi ngày sửa độc lập. Không tự gọi lại AI cho hoạt động đã áp dụng. Các hoạt động riêng từng ngày vẫn chỉ soạn ngày đang mở.
+- Tiền chốt 19/12/2026 (EDU-20, EDU-95, EDU-113, AI-04) — Giáo viên tự soạn tuần và chọn mục tiêu. Khi soạn ngày, tự lấy hoạt động và mục tiêu từ tuần thay nút Lấy từ kế hoạch tuần, giữ nội dung đã nhập, bỏ qua ngày nghỉ. AI soạn giáo án từ ngày đang mở, chọn cả ngày hoặc từng hoạt động, có chế độ bổ sung ô thiếu. Dùng nhóm tuổi, chủ đề, nhánh, hoạt động và mục tiêu đã chọn, nội dung giáo dục, hoạt động các ngày khác và tài liệu mẫu. Chọn mức chi tiết. Tiền chốt 20/12/2026 (EDU-95, AI-04) — Khi soạn hoặc viết lại giáo án ngày, dùng chung một ô “Yêu cầu cho AI (không bắt buộc)” để nhập tình hình chung của lớp và yêu cầu soạn, không ghi thông tin nhận dạng trẻ. Chỉ người soạn của lớp được gọi, che tên trẻ trước khi gửi AI. Xem tiến độ, hủy, xem trước mục đích, chuẩn bị, tên bước, hoạt động của cô và trẻ. Giữ/bỏ từng phần hoặc tất cả, viết lại từng hoạt động. Không tự ghi đè nội dung giáo viên, không tự lưu hoặc gửi duyệt. Giữ Dùng lại bài đã soạn và soạn tay khi AI lỗi.
+
 Nguồn: `BE:docs/business/BUSINESS_RULES.md` EDU-78, EDU-79, EDU-80; spec `specs/006-activity-cards-mt-map` (Tiền 12/11/2026).
-BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu lực (`effectiveWeek`) và chặn gửi (7396/7397); màn chỉ hiển thị.
+BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu lực (`effectiveWeek`) và chặn gửi (7396/7397); Web kiểm trước khi mở hộp gửi học kỳ.
 
 ## Kế hoạch chủ đề (`ClassThemePlanPage` → `ThemePlanBody`)
 
@@ -16,6 +24,7 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 ## Kế hoạch tuần (`WeekTab`)
 
+- Trong danh sách chọn hoạt động, thẻ còn ít nhất một MT chưa xếp trong cả chủ đề có chữ in đậm (700), màu xanh dương như liên kết MT. Khi xếp đủ, chữ trở lại màu và độ đậm bình thường. Bảng phủ MT giữ cảnh báo đỏ (Tiền 19/12/2026).
 - Ô hiện chip MT của từng lượt xếp ("MT3, MT23", theo thẻ). Gợi ý: thẻ đúng loại giờ trước, nhóm "Khác" sau; một thẻ xếp được
   nhiều ô, nhiều tuần. Thẻ dòng học tên "Môn: đề tài" điền Môn và Đề tài.
 - Ô gõ tay: chip đỏ "Chưa gắn MT" + nút "Gán mục tiêu" (đổi tên từ "Tạo thẻ từ hoạt động này", Tiền 14/11/2026). Trang Kế hoạch tuần: thẻ thêm vào kế hoạch chủ đề (lưu chủ đề
@@ -25,8 +34,10 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 ## Tab "Bảng phủ MT" (`CoverageTab`, `?tab=coverage` của trang kế hoạch chủ đề)
 
+Tiền chốt 19/12/2026 (EDU-78, EDU-79, EDU-112) — Trang Kế hoạch giáo dục ngày có tab Bảng phủ MT sau tuần cuối trong hàng Chuyển tuần, kể cả chủ đề một tuần. Màn hẹp chọn Bảng phủ MT trong ô Chọn tuần. Dùng chung bảng và bộ lọc của kế hoạch chủ đề cho tất cả tuần thuộc chủ đề đang mở. Người soạn xem bản tuần lưu mới nhất, người khác xem bản có hiệu lực. Bấm vào thứ trong bảng để mở tab Kế hoạch tuần ở trang ngày, đúng tuần và cột ngày trong phạm vi được xem. Giữ phiên bản và hỏi khi còn thay đổi chưa lưu.
+
 - Tab cuối hàng tab chung (sau tuần cuối). Hàng MT theo lĩnh vực, cột tuần, ô = các thứ đã dạy (bấm mở tuần, cuộn tới cột ngày),
-  cột "Lần". MT chưa dạy chữ đỏ + chip "chưa dạy"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa
+  cột "Lần". MT chưa được xếp chữ đỏ + chip "chưa được xếp"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa được xếp
   dạy / Nội dung chưa có hoạt động. Hàng cuối "Hoạt động chưa gắn MT".
 - Người soạn thấy bản lưu mới nhất (cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (`effectiveWeek`). Tuần
   dùng bản sửa theo hồ sơ có nhãn "đã sửa theo chủ đề".
@@ -35,14 +46,14 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 
 - Tab "Kế hoạch tuần" sửa được khi kế hoạch giáo dục chủ đề chứa chủ đề đã ban hành, kế hoạch giáo dục ngày còn sửa được và trước ngày bắt đầu chủ đề;
   ngoài khoảng đó chỉ xem. Lưu cùng nút Lưu của giáo án ngày (khóa `week` của `day`, chỉ khi khác bản theo kỳ).
-- Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
+- Ô khác bản theo kỳ có chữ "Khác bản theo kỳ". Tiền chốt 19/12/2026 (EDU-79) — Chỉ bỏ hai thông báo “Đã sửa theo chủ đề” và “Bản theo kỳ đã đổi” ở tab Kế hoạch tuần trong Kế hoạch giáo dục ngày. Giữ dấu khác biệt từng ô và nhãn trên bảng phủ mục tiêu.
 - Mỗi ngày: dòng "MT trong ngày" (chip MT); ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
-- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được dạy ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
+- Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được xếp vào ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).
 
 ## Kế hoạch giáo dục chủ đề (`ClassPlanPage`)
 
-- Hộp xác nhận gửi kế hoạch giáo dục chủ đề liệt kê MT chưa dạy ngày nào (chỉ cảnh báo); học kỳ cuối BE chặn 7397.
+- Gửi kế hoạch giáo dục chủ đề (gói học kỳ) còn MT chưa được xếp vào ngày nào (EDU-80, Tiền 19/12/2026): Web không mở hộp gửi, hiện thông báo theo từng chủ đề; BE chặn 7396. Học kỳ cuối còn thêm MT của năm chặn 7397.
 
 - Tiền 13/11/2026 (nhập nhanh thẻ hoạt động): đầu phần I hiện dòng đếm xám "N mục tiêu · M chưa có hoạt động". Thẻ mới tích sẵn mọi nội dung của MT đang đứng (bỏ tích được), mặc định loại giờ vừa dùng ở thẻ trước, Enter ở ô tên là lưu; lưu thiếu thông tin thì con trỏ tới ô lỗi đầu tiên. Ô tên tắt tự điền của trình duyệt (từng bị điền email đăng nhập).
 - **Tiền 25/11/2026 (AI điền thẳng vào bảng, đồng bộ 2 trang):** gợi ý AI không mở hộp riêng. Kế hoạch chủ đề: thẻ hoạt động AI thêm thẳng vào ô MT; giáo án ngày: AI điền thẳng ô "Hoạt động của cô/trẻ". Ô/thẻ AI có ✓ (giữ) / ✗ (bỏ) ở góc dưới bên phải (`AiPick`, reviewUi), ô tiến trình viền xanh (`ga-cell--ai` sẵn có). Đánh dấu chờ chỉ ở màn hình (không ghi vào kế hoạch/giáo án, bỏ `days[].aiSteps`); **Lưu = giữ hết** (lưu xong xóa đánh dấu). Tham khảo RAG hiện dưới thẻ chờ / cạnh nhãn AI của ngày.
@@ -71,3 +82,5 @@ BE quyết định kiểm thẻ, MT của lượt xếp, bản tuần hiệu l�
 - **Tiền 08/12/2026 (chốt lại, thay hai dòng trên về nhãn dưới ô):** ô kế hoạch tuần mỗi dòng một ô nhập (Enter chèn dòng, dòng trống cuối "+ Thêm dòng"); MT của dòng ở cuối dòng. Dòng chưa có MT ⇒ nút ngắn "Gán" mở ô chọn: thẻ cùng loại giờ / Khác (giữ chữ, lượt xếp nhớ `line`), "Gắn mục tiêu cho hoạt động đang chọn…" (sửa thẻ; thẻ không còn ⇒ tạo thẻ mới thay lượt cũ), "+ Tạo thẻ mới từ dòng này…". Không còn nhãn/nút "Chưa gắn MT", "Gán mục tiêu" dưới ô.
 - **Tiền 08/12/2026:** kế hoạch ngày bỏ thông báo "Có hoạt động chưa gắn MT" ở từng mục; gắn MT ở dòng của kế hoạch tuần ("Gán mục tiêu").
 - **Tiền 08/12/2026 (BE:EDU-95):** kế hoạch ngày: mã MT ("MT trong ngày" và dưới từng mục) bấm xem chi tiết MT. "Sửa theo yêu cầu (AI)" đã bỏ hẳn (Tiền 08/12/2026). Nút "AI gợi ý" của từng mục mở hộp "Yêu cầu cho AI" (không bắt buộc).
+
+Tiền 19/12/2026 — EDU-73/109/110: Trang chủ theo quyền thực tế, tách gói học kỳ và hồ sơ ngày. Với hồ sơ ngoài quyền soạn/duyệt, Hiệu trưởng chỉ thấy số tổng hợp và lối vào Kế hoạch quá hạn, PHT không thấy nháp ngoài quyền. Trang chủ không hiển thị thông báo MT chưa xếp hoặc đã xếp đủ. Vẫn hiện trạng thái hồ sơ, hạn và các mục khác còn thiếu. Kiểm tra MT khi gửi giữ nguyên EDU-80. EDU-80: Khi gửi HK2, nếu thiếu MT năm (7397), Web hiện ngay dòng đỏ “Năm học còn mục tiêu chưa được xếp: …” trước khi mở hộp gửi, không hiện thông báo nổi. Giữ thứ tự kiểm 7396 trước 7397.

@@ -65,6 +65,70 @@
   width: 55%;
 }
 
+/* Kế hoạch giáo dục: dành toàn bộ chiều rộng cột cho tên lớp và hạn. */
+.db-edu-plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.db-edu-plans li + li,
+.db-edu-plans__all {
+  border-top: 1px solid var(--color-border);
+}
+.db-edu-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  color: var(--color-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.db-edu-plans li:first-child .db-edu-plan {
+  padding-top: 0;
+}
+.db-edu-plan__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  text-wrap: pretty;
+}
+.db-edu-plan__heading svg,
+.db-edu-plan__kind {
+  color: var(--color-text-secondary);
+}
+.db-edu-plan__kind {
+  font-size: var(--fs-sm);
+}
+.db-edu-plan:is(:hover, :focus-visible) .db-edu-plan__heading,
+.db-edu-plan:is(:hover, :focus-visible) .db-edu-plan__heading svg {
+  color: var(--color-primary);
+}
+.db-edu-plan__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.db-edu-plan__status .chip {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: var(--space-2);
+}
+.db-edu-plan__status .chip svg {
+  flex: none;
+}
+.db-edu-plans__all {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
 /* Short lists of records / tasks */
 .db-list {
   list-style: none;

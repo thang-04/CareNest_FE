@@ -366,8 +366,9 @@ test('ST-003-08 Hiệu trưởng mở hạn kế hoạch giáo dục chủ đề
   await page.getByRole('combobox', { name: 'Học kỳ' }).selectOption('1');
   // Bảng Lọc thêm mở đè lên dòng đầu ⇒ đóng trước khi bấm
   await page.locator('summary').filter({ hasText: 'Lọc thêm' }).click();
-  const row = page.locator('tbody tr').filter({ has: page.locator(`a[href*="deadlineDoc=${pkg.id}"]`) });
-  await row.getByRole('button', { name: 'Mở hạn' }).click({ timeout: 30_000 });
+  const row = page.locator(`tbody tr[data-doc-key="${pkg.id}"]`);
+  await row.getByRole('button', { name: /^Thao tác với / }).click({ timeout: 30_000 });
+  await page.getByRole('menuitem', { name: 'Mở hạn', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Hạn mới').fill(typedDate(isoPlus(5)));
   await dialog.getByLabel('Lý do').fill(`[E2E] Mở hạn ${run}`);

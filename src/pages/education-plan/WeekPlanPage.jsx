@@ -5,17 +5,20 @@ import ActivityCardEditor from '@/components/education-plan/ActivityCardEditor';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
-import { DayWeekPicker, SemesterThemePicker } from '@/components/education-plan/ClassPlanPicker';
+import { CoverageTab } from '@/components/education-plan/CoverageTab';
+import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
-import { BlockedNotice, DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { beforePlanReview } from '@/models/education-plan/semesterPlacement.mjs';
+import { missingYearLabels } from '@/models/education-plan/yearPlacement.mjs';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
 import { useClassPlanContext } from '@/components/education-plan/planUi';
-import { ActionsMenu, RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
+import { ActionsMenu, PlanErrorSummary, RejectedNotice, ReviewActions, ReviewHistory } from '@/components/education-plan/reviewUi';
 import { themeRowOf } from '@/components/education-plan/ThemePlanBody';
 import { goalLabelsById, labelOfGoal, numberGoals } from '@/models/education-plan/goalTable';
 import { LoadingState } from '@/components/ui/States';
@@ -25,9 +28,11 @@ import { useDocEditMode } from '@/hooks/education-plan/useDocEditMode';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
-import { EDU_ERROR_CODE, EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
+import { AGE_GROUPS, EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import {
   DAY_SECTIONS,
+  daySectionProgress,
+  firstMissingActivity,
   WEEKDAY_LABELS,
   branchNumber,
   cardText,
@@ -42,13 +47,11 @@ import {
   emptyWeekPlan,
   isEditableStatus,
   lessonReuseFor,
-  markDayBasis,
   normalizeDay,
   normalizeTheme,
+  themeCoverage,
   normalizeWeek,
-  prefillDayAims,
   rowCell,
-  sectionHasContent,
   semesterChoices,
   themeActivities,
   themeGoalBlocks,
@@ -108,8 +111,11 @@ export function WeekPlanInner({
   classId: classIdProp,
   weekStart: weekStartProp,
   dayPage = false,
+  dayParams,
   submissionIssue,
   onSubmissionIssue,
+  focusTarget,
+  onFocused,
 }) {
   const tabId = useId();
   const params = useParams();
@@ -117,6 +123,7 @@ export function WeekPlanInner({
   const weekStart = weekStartProp ?? params.weekStart;
   const {
     user,
+    overdueView,
     weekPlans,
     dayPlans,
     branchPlans,
@@ -126,6 +133,7 @@ export function WeekPlanInner({
     yearOption,
     saveClassDoc,
     actOnClassDoc,
+    requestExtension,
     toast,
     staff,
     eduConfig,
@@ -136,7 +144,6 @@ export function WeekPlanInner({
   // BE:EDU-96: khung Kiểm tra tiêu chí gửi duyệt
   const [cardFor, setCardFor] = useState(null);
   const [cardEdit, setCardEdit] = useState(null);
-  // Chỗ DayTab đặt menu "Lấy / gợi ý nội dung" ở trái hàng nút
   // Tab tuần ở trang ngày đang sửa được theo kế hoạch giáo dục ngày (tính khi render, đọc lúc lưu)
   const weekEditableRef = useRef({ editable: false }).current;
   const ctx = useClassPlanContext(classId);
@@ -150,7 +157,7 @@ export function WeekPlanInner({
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:${dayPage ? 'day' : 'theme'}:${classId}`);
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
-  const [tab, setTab] = useState(days ? '0' : 'week');
+  const [tab, setTab] = useState(days && dayParams?.get('tab') !== 'week' ? '0' : 'week');
 
   const weeks = yearPlan ? yearWeeks(yearPlan).filter((w) => w.type === 'week') : [];
   const idx = weeks.findIndex((w) => w.start === weekStart);
@@ -158,16 +165,23 @@ export function WeekPlanInner({
   const semester = semesterPackages.find(
     (p) => p.classId === classId && p.yearPlanId === yearPlan?.id && (p.themeIds || []).map(String).includes(String(week?.theme.id)),
   );
+  const jump = focusTarget?.weekStart === weekStart ? focusTarget : null;
+  useEffect(() => {
+    if (jump) setTab(String(jump.index));
+  }, [jump]);
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('week', saved, ctx, weekPlans, { themeId: week?.theme.id, weekStart, weekNo: week?.no });
   // Nội dung sửa khi Nháp / Bị trả lại trên phiên bản hiện hành
-  const contentEditable =
+  const coverageTab = dayPage && dayParams?.get('tab') === 'coverage';
+  const canEditContent =
+    !overdueView &&
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
       : saved
         ? canComposeClassDocs && isEditableStatus(saved.status)
         : ctx.canCreate('week'));
+  const contentEditable = canEditContent && !coverageTab;
 
   // Lưu tay (nút Lưu, Ctrl+S); rời trang khi chưa lưu thì hỏi
   const saver = useManualSave({
@@ -211,6 +225,7 @@ export function WeekPlanInner({
 
   const semesterProgress = useSemesterProgress({
     ctx,
+    draft: saver.unsaved ? draft : null,
     pkg: dayPage ? null : semester,
     classId,
     themeId: week?.theme.id,
@@ -273,24 +288,9 @@ export function WeekPlanInner({
     // Bản soạn theo bố cục cũ hiện đúng ở mẫu mới, không mất chữ (FR-007, FR-013)
     const normalized = normalizeWeek(doc);
     normalized.days = (normalized.days || []).map(normalizeDay);
-    // FR-011, FR-025: ô a) còn trống được điền câu MT một lần (người soạn)
-    if (days && (saved?.permissions?.canEdit ?? canComposeClassDocs)) {
-      const themeDoc = themeDocOf();
-      const gs = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks).flatMap(
-        (b) => b.goals,
-      );
-      const cs = cardsOf(
-        themeDoc,
-        { cards: normalized.dossierCards },
-        gs.map((g) => g.id),
-      );
-      normalized.days.forEach((d, i) => {
-        const fw = dayDraftFromWeek(normalized, i, gs, cs);
-        if (prefillDayAims(d, fw) && !d.basis) markDayBasis(d, fw);
-      });
-    }
-    setDraft(normalized);
+    // FR-011, FR-025: bản xem phải khớp dữ liệu gửi duyệt. MT tự điền khi soạn là thay đổi cần lưu.
     saver.markClean(normalized);
+    setDraft(normalized);
     // dirty: lưu xong phải nạp lại bản đã lưu để mang số phiên bản mới, nếu không lần lưu kế tiếp bị từ chối (409)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -355,8 +355,12 @@ export function WeekPlanInner({
     dayPage && editable && !!dossier && dossier.blockedReason !== 'SEMESTER_NOT_RELEASED' && todayIso() < firstWeek.start;
   const weekApproved = savedWeek?.status === EDU_STATUS.APPROVED;
   const headDoc = dayPage ? dossier : semester;
+  const dayDocs = dayPage ? dayPlans.filter((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id) : [];
+  const themeWeeks = weeks.filter((item) => String(item.theme.id) === String(week.theme.id));
+  const showMissing = dayPage && canComposeClassDocs && !overdueView && canEditContent;
+  const progress = showMissing ? daySectionProgress(themeWeeks, dayDocs, coverageTab ? null : draft) : null;
   const planPicker = dayPage ? (
-    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={split ? dayPlans : weekPlans} onGo={guard.leave} />
+    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={dayPlans} params={dayParams} onGo={guard.leave} />
   ) : (
     <SemesterThemePicker
       ctx={ctx}
@@ -367,11 +371,55 @@ export function WeekPlanInner({
       onGo={guard.leave}
     />
   );
+  const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks);
+  if (coverageTab) {
+    const canOpen = (start) =>
+      (canComposeClassDocs && !ctx.superseded) ||
+      dayPlans.some((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id && doc.weekStart === start);
+    return (
+      <div className="page ga-page ga-class-editor">
+        <div className="ga-sticky-head">
+          <PageHead crumbs={crumbs} title={pageTitle} />
+          {planPicker}
+          <ThemeTitle yearPlan={yearPlan} theme={week.theme} />
+        </div>
+        <CoverageTab
+          {...themeCoverage({
+            weeks: themeWeeks.map((item, index) => ({ ...item, no: index + 1 })),
+            weekPlans,
+            dayPlans,
+            classId,
+            yearPlanId: yearPlan.id,
+            canComposeClassDocs,
+            themeDoc,
+            blocks,
+          })}
+          blocks={blocks}
+          domainLabels={publishedDomainLabels(themeDoc)}
+          contentsOf={(g) => themeRowOf(themeDoc, g).contents}
+          canOpen={canOpen}
+          onOpen={(start, day) => guard.leave(dayPlanTabPath(classId, start, dayParams, ctx.superseded ? yearPlan.id : null, 'week', day))}
+        />
+      </div>
+    );
+  }
   const dossierAct = async (action, note, savedDoc, extra) => {
     const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
       version: savedDoc?.dossierVersion ?? dossier.version,
       onError: (err) => {
-        if (action === 'submit' || action === 'principal_publish') onSubmissionIssue?.(err);
+        if (action === 'submit' || action === 'principal_publish') {
+          const code = Number(err.errorCode);
+          if (code === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY) {
+            // Máy chủ có thể phát hiện mục thiếu sau bước kiểm tra tại trang.
+            const serverMissing = err.details?.details?.find?.((item) => firstMissingActivity(themeWeeks, [item]));
+            onSubmissionIssue?.({ errorCode: code, serverMissing, version: savedDoc?.dossierVersion ?? dossier.version });
+            return !!(progress?.first || serverMissing);
+          }
+          onSubmissionIssue?.(err);
+          if (code === EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING)
+            return themeWeeks.some((w) => !dayDocs.some((doc) => doc.weekStart === w.start));
+          return Array.isArray(err.details?.details) && err.details.details.some((item) => item?.goalNo != null);
+        }
       },
     });
     if (out) onSubmissionIssue?.(null);
@@ -388,15 +436,11 @@ export function WeekPlanInner({
   const dossierReview = dayPage && dossier ? docReview('theme', dossier, ctx, user, eduConfig) : null;
   const canSendDossier = !!dossierReview && (dossierReview.can.send || (canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT));
   const lastReviewStep = dossier?.review?.roles?.at(-1) === dossier?.review?.waitingRole;
-  // Lỗi mục trống tự mất khi mục đó đã có nội dung
-  const dayDocs = dayPage ? dayPlans.filter((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id) : [];
   const details = Array.isArray(submissionIssue?.details?.details) ? submissionIssue.details.details : [];
   const goalErr = details.filter((item) => item?.goalNo != null);
-  const emptyNow = details.filter((item) => {
-    if (!item?.section || !item.date) return false;
-    const day = draft.days.find((d) => d.date === item.date) || dayDocs.flatMap((doc) => doc.days || []).find((d) => d.date === item.date);
-    return !sectionHasContent(day?.sections?.[item.section]);
-  });
+  const serverMissing = !saver.unsaved && submissionIssue?.version === dossier?.version && submissionIssue?.serverMissing;
+  const firstEmpty = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && (progress?.first || serverMissing);
+  const missingLocation = firstEmpty && firstMissingActivity(themeWeeks, [firstEmpty]);
   const missingWeekReason = {
     [EDU_ERROR_CODE.BRANCH_WEEKS_UNNAMED]: { label: 'Thiếu tên chủ đề nhánh', missing: (start) => !branch?.names?.[start]?.trim() },
     [EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING]: {
@@ -407,7 +451,6 @@ export function WeekPlanInner({
   const missingWeeks = missingWeekReason
     ? weeks.filter((item) => item.theme.id === week.theme.id && missingWeekReason.missing(item.start)).map((item) => item.start)
     : [];
-  const sectionLabel = (key) => DAY_SECTIONS.find((s) => s.key === key)?.label.replace(/^\d+\.\s*/, '') || key;
   // Trang chi tiết không có hàng lọc (chỉ trang danh sách có); chỉ giữ thẻ tên chủ đề và tab nếu có
   const dayFilter = (footer = null) => <ClassFilterBar filters={false} footer={footer} />;
   const dayPicker = dayFilter();
@@ -481,7 +524,6 @@ export function WeekPlanInner({
     setDirty(true);
   };
   // Gợi ý hoạt động = thẻ của kế hoạch chủ đề (+ thẻ bổ sung theo kế hoạch giáo dục ngày); MT của từng ngày giải theo thẻ (EDU-78)
-  const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks);
   const goals = blocks.flatMap((b) => b.goals);
   const dossierWeek = { cards: draft.dossierCards || [] };
   const activities = themeActivities(blocks, themeDoc, dossierWeek);
@@ -501,7 +543,12 @@ export function WeekPlanInner({
     week: coverageOf(goals, cards, [{ start: week.start, offDays: week.offDays, doc: draft }]),
     theme: coverageOf(
       goals,
-      cards,
+      [
+        ...cards,
+        ...dayDocs
+          .filter((d) => d.weekStart !== weekStart && d.themeId === week.theme.id && (canComposeClassDocs || d.effectiveWeek === 'dossier'))
+          .flatMap((d) => d.week?.cards || []),
+      ],
       weeks.filter((w) => w.theme.id === week.theme.id).map((w) => ({ start: w.start, offDays: w.offDays, doc: docOfWeek(w) })),
     ),
   };
@@ -555,10 +602,9 @@ export function WeekPlanInner({
     );
     await saveClassDoc('theme', { ...themeDoc, activities: list.map((c) => (c.id === card.id ? card : c)) });
   };
-  // FR-017: ô khác bản theo kỳ (người duyệt và người soạn đều thấy); R5: bản theo kỳ đã đổi sau khi bắt đầu sửa
+  // FR-017: người duyệt và người soạn đều thấy từng ô khác bản theo kỳ.
   const dayWeekNow = dayPage && savedDay?.week ? savedDay.week : null;
   const changedCells = dayPage && (dayWeekNow || weekEditableRef.editable) ? new Set(weekDiff(semesterView(), draft)) : null;
-  const baseChanged = !!dayWeekNow?.base && JSON.stringify(dayWeekNow.base) !== JSON.stringify(weekBaseOf(savedWeek));
   const prevWeekDoc = weeks[idx - 1]
     ? weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan.id && w.weekStart === weeks[idx - 1].start) || null
     : null;
@@ -616,7 +662,55 @@ export function WeekPlanInner({
     tabs[nextTab].focus({ preventScroll: true });
   };
 
-  // Tên chủ đề nhánh + tab: trang ngày đặt chung thẻ với hàng lọc, Kế hoạch tuần là tab đầu rồi tới Thứ 2–6 (Tiền 12/11/2026)
+  // EDU-80: chỉ hồ sơ của chủ đề bắt đầu muộn nhất kiểm độ phủ cả năm.
+  const checkYear = () => {
+    if (yearPlan.themes.some((t) => t.start > week.theme.start)) return [];
+    const inPlan = (x) => x.classId === classId && x.yearPlanId === yearPlan.id;
+    return missingYearLabels({
+      domains: yearPlan.domains,
+      rows: weeks,
+      classId,
+      planId: yearPlan.id,
+      draftThemeId: week.theme.id,
+      dayPlans: [
+        ...dayDocs.filter((d) => d.weekStart !== weekStart),
+        {
+          classId,
+          yearPlanId: yearPlan.id,
+          themeId: week.theme.id,
+          weekStart,
+          week: { ...draft, cards: draft.dossierCards || [] },
+        },
+      ],
+      source: {
+        theme: (id) => classThemePlans.find((d) => inPlan(d) && d.themeId === id),
+        week: (start) => weekPlans.find((d) => inPlan(d) && d.weekStart === start),
+      },
+    });
+  };
+  const beforeSend = (action) =>
+    beforePlanReview(action, dossierReview.principalPublish, {
+      missing: progress?.first,
+      unplaced: summary.theme.missing,
+      checkYear,
+      report: (kind) => {
+        if (kind === 'missing') onSubmissionIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY });
+        else onSubmissionIssue({ placement: kind });
+      },
+    });
+  const yearIssues = submissionIssue?.placement === 'year' ? checkYear() : [];
+  const openMissing = () => {
+    const focus = () =>
+      onSubmissionIssue(
+        {
+          ...submissionIssue,
+          details: { details: [firstEmpty] },
+        },
+        { openActivity: true },
+      );
+    if (missingLocation.weekStart === weekStart) focus();
+    else guard.leave(focus);
+  };
   const weekHead = (
     <>
       {/* Tên chủ đề nhánh nằm chung thẻ với tab tuần / ngày (Tiền 04/11) */}
@@ -686,93 +780,106 @@ export function WeekPlanInner({
                 <DeadlineBadge doc={headDoc} />
               </>
             )}
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
             {/* Lấy / gợi ý của ngày nằm trong card I của ngày (Tiền 18/11/2026) */}
             {/* Trả lại ở trái; Duyệt/Ban hành ở phải, luôn là nút riêng (Tiền 18/11/2026) */}
-            {dayPage && reviewTurn && (
+            {!overdueView && dayPage && reviewTurn && (
               <ReviewActions name={`kế hoạch giáo dục ngày ${week.theme.name}`} can={{ reject: dossierCan.reject }} onAct={dossierAct} />
             )}
           </div>
-          <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {dayPage && (
-              <>
-                {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
-                {dossier?.canDiscardRevision && (
-                  <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
-                    Xóa phiên bản điều chỉnh
-                  </Button>
-                )}
-                <ActionsMenu items={pageTools} />
-                {reviewTurn && (
-                  <ReviewActions
-                    name={`kế hoạch giáo dục ngày ${week.theme.name}`}
-                    approveLabel={lastReviewStep ? 'Ban hành' : 'Duyệt'}
-                    can={{ approve: dossierCan.approve }}
-                    onAct={dossierAct}
-                    variant="btn--outline-primary"
+          {!overdueView && (
+            <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
+              {dayPage && (
+                <>
+                  {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
+                  {dossier?.canDiscardRevision && (
+                    <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
+                      Xóa phiên bản điều chỉnh
+                    </Button>
+                  )}
+                  <ActionsMenu items={pageTools} />
+                  {reviewTurn && (
+                    <ReviewActions
+                      name={`kế hoạch giáo dục ngày ${week.theme.name}`}
+                      approveLabel={lastReviewStep ? 'Ban hành' : 'Duyệt'}
+                      can={{ approve: dossierCan.approve }}
+                      onAct={dossierAct}
+                      variant="btn--outline-primary"
+                    />
+                  )}
+                </>
+              )}
+              {contentEditable && !editMode && (
+                <Button variant="outline-primary" size="sm" icon={Pencil} data-close-toolbar onClick={() => setEditMode(true)}>
+                  {saved ? 'Chỉnh sửa' : 'Soạn'}
+                </Button>
+              )}
+              {editable && (
+                <>
+                  <p className="muted text-sm ga-year-save-status" aria-live="polite">
+                    {saver.label}
+                  </p>
+                  <VersionHistory
+                    drafts={saver.drafts}
+                    saved={saver.cleanDoc()}
+                    current={draft}
+                    unsaved={saver.unsaved}
+                    linesOf={docLines}
+                    onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
                   />
-                )}
-              </>
-            )}
-            {contentEditable && !editMode && (
-              <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                {saved ? 'Chỉnh sửa' : 'Soạn'}
-              </Button>
-            )}
-            {editable && (
-              <>
-                <p className="muted text-sm ga-year-save-status" aria-live="polite">
-                  {saver.label}
-                </p>
-                <VersionHistory
-                  drafts={saver.drafts}
-                  saved={saver.cleanDoc()}
-                  current={draft}
-                  unsaved={saver.unsaved}
-                  linesOf={docLines}
-                  onUse={(entry) => (entry ? saver.restoreDraft(entry) : saver.restoreSaved())}
+                  {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
+                  <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
+                    <X size={16} aria-hidden /> Hủy
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={saver.save}
+                    disabled={saver.saving || (!saver.unsaved && !saver.error)}
+                    title="Lưu (Ctrl+S)"
+                  >
+                    <Save size={16} aria-hidden /> Lưu
+                  </Button>
+                </>
+              )}
+              {dayPage && !dossier?.unreleased && dossier?.canRequestExtension && (
+                <RequestExtensionAction
+                  key={dossier.id}
+                  title={`Đề nghị mở hạn: Kế hoạch giáo dục ngày ${week.theme.name}`}
+                  onRequest={(note, options) =>
+                    requestExtension({ kind: 'dossier', docKey: dossier.id, version: dossier.version }, note, options)
+                  }
                 />
-                {/* Hủy về chế độ xem, còn thay đổi chưa lưu thì hỏi (Tiền 28/11/2026) */}
-                <Button variant="outline-primary" size="sm" disabled={saver.saving} onClick={() => guard.leave(stopEditing)}>
-                  <X size={16} aria-hidden /> Hủy
+              )}
+              {canSendDossier && (
+                <ReviewActions
+                  name={`kế hoạch giáo dục ngày ${week.theme.name}`}
+                  sendTo={dossierReview.sendTo}
+                  beforeOpen={beforeSend}
+                  onSendBlocked={(blocked) => onSubmissionIssue({ blocked, reason: dossier.blockedReason })}
+                  sendLabel="Gửi duyệt"
+                  can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
+                  approveLabel={dossierReview.approveLabel}
+                  approveAction={dossierReview.approveAction}
+                  showSend={!dossierReview.principalPublish && canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT}
+                  sendDisabledReason={BLOCKED_TEXT[dossier.blockedReason] || 'Chưa gửi được kế hoạch giáo dục ngày này'}
+                  unsaved={saver.unsaved}
+                  onSave={saver.save}
+                  onAct={dossierAct}
+                  variant="btn--outline-primary"
+                  menu={{}}
+                />
+              )}
+              {semesterProgress.actions}
+              {/* EDU-90: xuất file theo vai trò người tạo, BE trả cờ; luôn ở góc phải ngoài cùng (Tiền 18/11/2026) */}
+              {dayPage && saved?.permissions?.canExport !== false && (
+                <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(dayPlansFile(exportArgs))}>
+                  Xuất file
                 </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={saver.save}
-                  disabled={saver.saving || (!saver.unsaved && !saver.error)}
-                  title="Lưu (Ctrl+S)"
-                >
-                  <Save size={16} aria-hidden /> Lưu
-                </Button>
-              </>
-            )}
-            {canSendDossier && (
-              <ReviewActions
-                name={`kế hoạch giáo dục ngày ${week.theme.name}`}
-                sendTo={dossierReview.sendTo}
-                sendLabel="Gửi duyệt"
-                can={{ ...dossierReview.can, approve: dossierReview.principalPublish, reject: false }}
-                approveLabel={dossierReview.approveLabel}
-                approveAction={dossierReview.approveAction}
-                showSend={!dossierReview.principalPublish && canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT}
-                sendDisabledReason={BLOCKED_TEXT[dossier.blockedReason] || 'Chưa gửi được kế hoạch giáo dục ngày này'}
-                unsaved={saver.unsaved}
-                onSave={saver.save}
-                onAct={dossierAct}
-                variant="btn--outline-primary"
-                menu={{}}
-              />
-            )}
-            {semesterProgress.actions}
-            {/* EDU-90: xuất file theo vai trò người tạo, BE trả cờ; luôn ở góc phải ngoài cùng (Tiền 18/11/2026) */}
-            {dayPage && saved?.permissions?.canExport !== false && (
-              <Button variant="outline-primary" size="sm" icon={FileDown} onClick={() => setPreview(dayPlansFile(exportArgs))}>
-                Xuất file
-              </Button>
-            )}
-            {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
-          </div>
+              )}
+              {preview && <DocPreviewModal file={preview} onClose={() => setPreview(null)} />}
+            </div>
+          )}
         </ResponsiveToolbar>
         {planPicker}
         {dayPage && dayFilter(weekHead)}
@@ -788,15 +895,45 @@ export function WeekPlanInner({
         {/* Thanh thao tác như màn Kế hoạch năm học: nút cỡ nhỏ viền xanh, nhóm lưu/xuất bên phải (Tiền 05/11) */}
       </div>
       {semesterProgress.progress}
-      {dayPage && (emptyNow.length > 0 || missingWeeks.length > 0) && (
+      {missingLocation && (
+        <PlanErrorSummary>
+          Chưa gửi duyệt được.{' '}
+          <Button variant="link" onClick={openMissing}>
+            Tuần {themeWeeks.findIndex((w) => w.start === missingLocation.weekStart) + 1} · {WEEKDAY_LABELS[missingLocation.index]}{' '}
+            {ddmm(firstEmpty.date)} · {DAY_SECTIONS.find((s) => s.key === firstEmpty.section).label.replace(/^\d+\. /, '')}
+          </Button>{' '}
+          chưa có nội dung.
+        </PlanErrorSummary>
+      )}
+      {submissionIssue?.blocked && canSendDossier && !dossierReview.can.send && submissionIssue.reason === dossier.blockedReason && (
+        <PlanErrorSummary>{submissionIssue.blocked}</PlanErrorSummary>
+      )}
+      {yearIssues.length > 0 && <PlanErrorSummary>Năm học còn mục tiêu chưa được xếp: {yearIssues.join(', ')}.</PlanErrorSummary>}
+      {((submissionIssue?.placement === 'theme' && summary.theme.missing.length > 0) || goalErr.length > 0) && (
+        <PlanErrorSummary>
+          MT chưa được xếp vào ngày nào:{' '}
+          <GoalLinks
+            goals={
+              goalErr.length
+                ? goalErr.map(
+                    (g) =>
+                      goals.find((x) => String(x.id) === String(g.goalId)) || {
+                        id: g.goalId,
+                        label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
+                      },
+                  )
+                : summary.theme.missing
+            }
+          />
+        </PlanErrorSummary>
+      )}
+      {dayPage && missingWeeks.length > 0 && (
         <DossierProgress
           classId={classId}
           themeId={week.theme.id}
           weekStart={weekStart}
-          missing={emptyNow}
           missingWeeks={missingWeeks}
           missingWeekLabel={missingWeekReason?.label}
-          sectionLabel={sectionLabel}
         />
       )}
       {canComposeClassDocs && (
@@ -831,20 +968,6 @@ export function WeekPlanInner({
       )}
       {/* Mỗi phần lớn là một thẻ thu gọn được, như các trang khác của kế hoạch giáo dục (Tiền 11/11/2026) */}
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
-        {days && goalErr.length > 0 && (
-          <p className="text-danger text-sm text-right" role="alert">
-            MT chưa được dạy ngày nào:{' '}
-            <GoalLinks
-              goals={goalErr.map(
-                (g) =>
-                  goals.find((x) => String(x.id) === String(g.goalId)) || {
-                    id: g.goalId,
-                    label: labelOfGoal(goalLabelsById(yearPlan.domains), g.goalId, g.goalNo),
-                  },
-              )}
-            />
-          </p>
-        )}
         {day < 0 && dayPage ? (
           // Kế hoạch tuần làm căn cứ soạn giáo án ngày, chỉ xem (spec 004 FR-010); chưa duyệt vẫn soạn được ngày (Q1)
           <>
@@ -857,8 +980,6 @@ export function WeekPlanInner({
               !(dossier?.status === EDU_STATUS.DRAFT && dossier?.blockedReason === 'SEMESTER_NOT_RELEASED') && (
                 <Notice tone="info">Kế hoạch tuần chưa được duyệt.</Notice>
               )}
-            {changedCells?.size > 0 && <p className="text-sm text-warning">Đã sửa theo chủ đề</p>}
-            {baseChanged && <p className="text-sm text-warning">Bản theo kỳ đã đổi</p>}
             {(draft.dossierCards || []).length > 0 && (
               <p className="text-sm">Bổ sung theo kế hoạch giáo dục ngày: {draft.dossierCards.map((c) => cardText(c)).join('; ')}</p>
             )}
@@ -871,6 +992,7 @@ export function WeekPlanInner({
                 activities={activities}
                 cards={cards}
                 goals={goals}
+                contentsOf={(g) => themeRowOf(themeDoc, g).contents}
                 summary={summary}
                 changedCells={changedCells}
                 onCreateCard={weekEditableRef.editable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
@@ -890,12 +1012,21 @@ export function WeekPlanInner({
             prevWeek={prevWeekDoc}
             summary={summary}
             goals={goals}
+            contentsOf={(g) => themeRowOf(themeDoc, g).contents}
             onCreateCard={sharedEditable ? (r, d, text) => setCardFor({ r, day: d, text }) : null}
             onEditCard={sharedEditable ? editCard : null}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
           />
         ) : (
           <DayTab
+            key={draft.days[day].date}
+            context={{
+              ageGroup: AGE_GROUPS.find((g) => String(g.id) === String(cls.ageGroupId))?.name || '',
+              theme: week.theme.name,
+              branch: branchName,
+              offDays: week.offDays,
+              contentsOf: (g) => themeRowOf(themeDoc, g).contents,
+            }}
             draft={draft}
             index={day}
             editable={dayEditable(day)}
@@ -903,11 +1034,11 @@ export function WeekPlanInner({
             goals={goals}
             cards={cards}
             reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
-            emptySections={emptyNow.filter((e) => e.date === draft.days[day].date).map((e) => e.section)}
+            emptySections={progress?.byDate[draft.days[day].date]}
+            focusSection={jump?.index === day ? jump.section : null}
+            onFocused={onFocused}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
             offLabel={week?.offDays?.[day] || null}
-            unsaved={saver.unsaved}
-            notify={toast}
           />
         )}
       </div>

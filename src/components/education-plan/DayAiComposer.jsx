@@ -1,0 +1,409 @@
+import { useEffect, useRef, useState } from 'react';
+import { Checkbox } from '@/components/form/Checkbox';
+import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
+import { Button } from '@/components/ui/Button';
+import { RadioGroup } from '@/components/ui/RadioGroup';
+import { Modal } from '@/components/ui/Modal';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  Check,
+  ChevronDown,
+  Copy,
+  Images,
+  RefreshCw,
+  Shapes,
+  Sparkles,
+  Sun,
+  Sunset,
+} from '@/components/ui/icons';
+import { TextAreaField } from '@/components/form/Field';
+import { useAiRun } from '@/hooks/education-plan/useAiRun';
+import { DAY_SECTIONS, longDay } from '@/models/education-plan/classPlan';
+import {
+  alreadyApplied,
+  applyLessonSelection,
+  availableLessonKeys,
+  generateLessons,
+  lessonChanges,
+  lessonInput,
+  mergeLessonResult,
+  weeklyLessons,
+} from '@/models/education-plan/dayLessonDraft.mjs';
+import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
+import { RagRefLine } from './reviewUi';
+import { AiChangeSummary, AiComparison } from './AiComparison';
+
+const activityIcons = { hoc: BookOpen, ngoai_troi: Sun, goc: Shapes, chieu: Sunset };
+const label = (key) => DAY_SECTIONS.find((s) => s.key === key).label.replace(/^\d+\. /, '');
+const levels = [
+  { value: 'short', label: 'Ngắn gọn' },
+  { value: 'normal', label: 'Vừa đủ' },
+  { value: 'detailed', label: 'Chi tiết' },
+];
+
+function ActivityIcon({ activity }) {
+  const Icon = activityIcons[activity];
+  return (
+    <span className="ga-day-ai__icon" aria-hidden="true">
+      <Icon size={21} />
+    </span>
+  );
+}
+
+function DetailLevel({ value, onChange }) {
+  return (
+    <fieldset className="ga-day-ai__level">
+      <legend>Mức độ chi tiết</legend>
+      <RadioGroup name="lesson-detail" aria-label="Mức độ chi tiết" value={value} options={levels} onChange={onChange} />
+    </fieldset>
+  );
+}
+
+export function DayAiComposer(props) {
+  const [open, setOpen] = useState(false);
+  const { cooling } = useAiRun();
+  const available = availableLessonKeys(props.fromWeek);
+  if (!available.length) return null;
+  return (
+    <>
+      <Button variant="outline-primary" size="sm" icon={Sparkles} disabled={cooling} onClick={() => setOpen(true)}>
+        AI soạn giáo án
+      </Button>
+      {open && <DayAiDialog {...props} available={available} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, available, onClose }) {
+  const day = draft.days[index];
+  const shared = weeklyLessons(draft, fromWeek);
+  const [checkedKeys, setCheckedKeys] = useState(() => available.filter((key) => !alreadyApplied(day, key, shared)));
+  const selected = available.filter((key) => checkedKeys.includes(key));
+  const [detail, setDetail] = useState('normal');
+  const [fillOnly, setFillOnly] = useState(false);
+  const [request, setRequest] = useState('');
+  const [results, setResults] = useState({});
+  const [skipped, setSkipped] = useState(new Set());
+  const [progress, setProgress] = useState(null);
+  const [preview, setPreview] = useState(false);
+  const [onlyChanges, setOnlyChanges] = useState(false);
+  const run = useAiRun();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const stop = () => {
+    run.cancel();
+    setProgress(null);
+    if (!Object.keys(results).length) setPreview(false);
+  };
+  const generate = async (keys, retry = false) => {
+    if (run.cooling || progress || !keys.length) return;
+    const live = run.begin();
+    if (!retry) {
+      setResults({});
+      setSkipped(new Set());
+    }
+    setPreview(true);
+    await generateLessons(keys, {
+      live: () => mounted.current && live(),
+      progress: setProgress,
+      suggest: async (key) => {
+        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly });
+        const result = await suggestLessonSteps(input);
+        const previous = new Map(results[key]?.changes?.map((item) => [item.id, item.next]));
+        const changes = lessonChanges(day, key, result, fillOnly).map((item) => ({ ...item, previous: previous.get(item.id) }));
+        return { changes, refs: result.refs, mediaHints: result.mediaHints };
+      },
+      receive: (key, result) => {
+        setResults((prev) => mergeLessonResult(prev, key, result));
+        if (!result.error) setSkipped((prev) => new Set([...prev].filter((id) => !id.startsWith(key + ':'))));
+      },
+    });
+  };
+  const changes = selected.flatMap((key) => results[key]?.changes || []);
+  const chosen = changes.filter((item) => !skipped.has(item.id));
+  const apply = (items) => {
+    if (!items.length || progress) return;
+    update((doc) => {
+      const target = doc.days[index];
+      if (target?.date === day.date) {
+        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared });
+      }
+      return doc;
+    });
+    onClose();
+  };
+  if (progress)
+    return (
+      <AiWorkingOverlay
+        lock
+        onCancel={stop}
+        text="AI đang soạn giáo án…"
+        steps={[
+          <span key={progress.key}>
+            {progress.done + 1}/{progress.total} · {label(progress.key)}
+            <progress className="ga-day-ai__progress" aria-label="Số hoạt động đã soạn" max={progress.total} value={progress.done} />
+          </span>,
+        ]}
+      />
+    );
+
+  const footer = preview ? (
+    <>
+      <Button onClick={onClose}>Bỏ tất cả</Button>
+      <Button onClick={() => setPreview(false)}>Đổi tùy chọn</Button>
+      {skipped.size > 0 && <Button onClick={() => apply(changes)}>Giữ tất cả</Button>}
+      <Button variant="primary" disabled={!chosen.length} onClick={() => apply(chosen)}>
+        {skipped.size ? 'Giữ phần đã chọn' : 'Giữ tất cả'} ({chosen.length})
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button onClick={onClose}>Hủy</Button>
+      <Button variant="primary" icon={Sparkles} disabled={!selected.length || run.cooling} onClick={() => generate(selected)}>
+        {fillOnly ? 'Bổ sung phần thiếu' : selected.length ? `Soạn ${selected.length} hoạt động` : 'Soạn giáo án'}
+      </Button>
+    </>
+  );
+
+  return (
+    <Modal
+      open
+      title={preview ? 'Xem trước giáo án' : 'AI soạn giáo án'}
+      size="lg"
+      className="ga-day-ai"
+      closeOnBackdrop={false}
+      onClose={onClose}
+      footer={footer}
+    >
+      <div className="ga-day-ai__body" key={preview ? 'preview' : 'setup'}>
+        <div className="ga-day-ai__context">
+          <CalendarDays size={20} aria-hidden="true" />
+          <div>
+            <strong>{[longDay(day.date, index), context.ageGroup].filter(Boolean).join(' · ')}</strong>
+            <div className="text-sm">{[context.theme, context.branch].filter(Boolean).join(' · ')}</div>
+          </div>
+        </div>
+        {!preview && (
+          <>
+            <ActivityScope
+              day={day}
+              shared={shared}
+              fromWeek={fromWeek}
+              selected={selected}
+              available={available}
+              setCheckedKeys={setCheckedKeys}
+            />
+            {selected.some((key) => day.sections[key].rows.length > 10) && (
+              <p className="text-sm text-warning">AI chỉ gợi ý cho 10 bước đầu của mỗi hoạt động. Các bước sau được giữ nguyên.</p>
+            )}
+            <DetailLevel value={detail} onChange={setDetail} />
+            <label className="ga-day-ai__fill">
+              <Checkbox checked={fillOnly} onChange={(e) => setFillOnly(e.target.checked)} />
+              <span>
+                <strong>Chỉ bổ sung ô trống</strong>
+                <span className="muted text-sm">Nếu bỏ chọn, AI có thể đề xuất sửa cả ô đã có chữ. Bạn xem và chọn trước khi giữ.</span>
+              </span>
+            </label>
+          </>
+        )}
+        <details className="ga-day-ai__settings">
+          <summary tabIndex={0}>
+            {preview ? 'Tùy chỉnh khi viết lại' : 'Tùy chỉnh yêu cầu cho AI'}
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          {preview && <DetailLevel value={detail} onChange={setDetail} />}
+          <TextAreaField
+            label="Yêu cầu cho AI (không bắt buộc)"
+            rows={4}
+            maxLength={500}
+            value={request}
+            onChange={(e) => setRequest(e.target.value)}
+            placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở."
+          />
+        </details>
+        {preview && (
+          <p className="muted text-sm" role="status">
+            Bản nháp chưa lưu. Bỏ chọn phần bạn không muốn giữ hoặc viết lại từng hoạt động.
+          </p>
+        )}
+        {preview && changes.length > 0 && <AiChangeSummary changes={changes} onlyChanges={onlyChanges} onFilter={setOnlyChanges} />}
+        {preview &&
+          selected.map(
+            (key) =>
+              results[key] && (
+                <ActivityPreview
+                  key={key}
+                  activity={key}
+                  result={results[key]}
+                  shared={shared[key]}
+                  onlyChanges={onlyChanges}
+                  skipped={skipped}
+                  setSkipped={setSkipped}
+                  cooling={run.cooling}
+                  onRetry={() => generate([key], true)}
+                />
+              ),
+          )}
+      </div>
+    </Modal>
+  );
+}
+
+export function ActivityScope({ day, shared, fromWeek, selected, available, setCheckedKeys }) {
+  return (
+    <fieldset className="ga-day-ai__scope">
+      <legend>
+        Hoạt động cần soạn{' '}
+        <span aria-live="polite">
+          Đã chọn {selected.length}/{DAY_SECTIONS.length}
+        </span>
+      </legend>
+      {DAY_SECTIONS.map(({ key }) => (
+        <label key={key} className="ga-day-ai__option">
+          <ActivityIcon activity={key} />
+          <span className="ga-day-ai__copy">
+            <strong>{label(key)}</strong>
+            <span className="text-sm">{available.includes(key) ? fromWeek[key].main || fromWeek[key].name : 'Chưa có nội dung'}</span>
+            {shared[key] && (
+              <StatusBadge
+                tone={alreadyApplied(day, key, shared) ? 'green' : 'teal'}
+                icon={CalendarRange}
+                label={alreadyApplied(day, key, shared) ? 'Đã áp dụng cả tuần' : 'Soạn một lần, áp dụng cả tuần'}
+              />
+            )}
+          </span>
+          <Checkbox
+            disabled={!available.includes(key)}
+            checked={selected.includes(key)}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setCheckedKeys((prev) => available.filter((k) => (k === key ? checked : prev.includes(k))));
+            }}
+          />
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const hintLabels = [
+  ['videoQuery', 'Từ khóa tìm video'],
+  ['imageQuery', 'Từ khóa tìm ảnh'],
+  ['imagePrompt', 'Prompt tạo ảnh'],
+];
+
+function MediaHints({ hints }) {
+  const [feedback, setFeedback] = useState(null);
+  const items = hintLabels.filter(([key]) => hints?.[key]?.trim());
+  if (!items.length) return null;
+  const copy = async (key) => {
+    try {
+      await navigator.clipboard.writeText(hints[key]);
+      setFeedback({ key, copied: true });
+    } catch {
+      setFeedback({ key, copied: false });
+    }
+  };
+  return (
+    <section className="ga-day-ai__media" aria-label="Gợi ý học liệu">
+      <strong className="row row--middle gap-2">
+        <Images size={18} aria-hidden="true" />
+        Gợi ý học liệu
+      </strong>
+      {items.map(([key, title]) => {
+        const active = feedback?.key === key;
+        const copied = active && feedback.copied;
+        return (
+          <div className="ga-day-ai__hint" key={key}>
+            <div>
+              <div className="text-sm muted">{title}</div>
+              <div className="ga-day-ai__text">{hints[key]}</div>
+              {active && (
+                <span className="text-sm" role="status">
+                  {copied ? 'Đã sao chép' : 'Hãy bôi đen và sao chép thủ công.'}
+                </span>
+              )}
+            </div>
+            <Button
+              variant="icon"
+              icon={copied ? Check : Copy}
+              title="Sao chép"
+              aria-label={'Sao chép ' + title.toLowerCase()}
+              onClick={() => copy(key)}
+            />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry, onlyChanges }) {
+  const { changes = [] } = result;
+  const kept = changes.filter((item) => !skipped.has(item.id)).length;
+  return (
+    <section className="ga-day-ai__group">
+      <details className="ga-day-ai__result" open>
+        <summary tabIndex={0}>
+          <ActivityIcon activity={activity} />
+          <span>
+            <strong>{label(activity)}</strong>
+            <span className="text-sm">{result.error ? 'Có lỗi' : 'Giữ ' + kept + '/' + changes.length}</span>
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        {shared && <StatusBadge tone="teal" icon={CalendarRange} label="Áp dụng cả tuần" />}
+        {result.error && (
+          <p className="field__error" role="alert">
+            {result.error}
+          </p>
+        )}
+        {!result.error && !result.changes?.length && <p className="muted text-sm">Không có nội dung mới để bổ sung.</p>}
+        {result.changes?.map((item) => (
+          <label key={item.id} className="ga-day-ai__change">
+            <Checkbox
+              checked={!skipped.has(item.id)}
+              onChange={() =>
+                setSkipped((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(item.id)) next.delete(item.id);
+                  else next.add(item.id);
+                  return next;
+                })
+              }
+            />
+            <span>
+              <strong>{item.label}</strong>
+              <AiComparison current={item.current} next={item.next} onlyChanges={onlyChanges} />
+              {item.previous && item.previous !== item.next && (
+                <AiComparison current={item.previous} next={item.next} beforeLabel="Gợi ý lần trước" onlyChanges={onlyChanges} />
+              )}
+            </span>
+          </label>
+        ))}
+        <MediaHints hints={result.mediaHints} />
+        {!!result.refs?.length && <RagRefLine refs={result.refs} />}
+      </details>
+      <Button
+        className="ga-day-ai__retry"
+        size="sm"
+        icon={RefreshCw}
+        variant="outline-primary"
+        disabled={cooling}
+        aria-label={'Viết lại ' + label(activity)}
+        onClick={onRetry}
+      >
+        Viết lại
+      </Button>
+    </section>
+  );
+}

@@ -80,7 +80,7 @@ export default function VicePrincipalDashboard() {
         </div>
         <div className="db-board__aside">
           <ApprovalsWidget approvals={approvals} />
-          <EduPlanAlertsWidget deadlineOnly title="Kế hoạch giáo dục gần đến hạn, quá hạn" to="/education/plan-reviews" />
+          <EduPlanAlertsWidget to="/education/plan-reviews" />
           <Widget title="Việc của bạn" icon={ListChecks}>
             <ShortList
               rows={[

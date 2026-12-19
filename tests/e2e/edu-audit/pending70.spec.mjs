@@ -864,7 +864,7 @@ test('N48 DG-03 NG-08 NG-05 kết quả chấm qua bản điều chỉnh thật'
  week.base={grid:{},picks:{},unlinked:{},corners:[]}
  ok(await saveDoc(doc,{week}))
  await lessonPage(page,t);await page.getByRole('tab',{name:'Kế hoạch tuần'}).click();await settle(page)
- proof(['cảnh báo',(await page.locator('main').innerText()).includes('Bản theo kỳ đã đổi')])
+ await expect(page.locator('main')).not.toContainText(/Đã sửa theo chủ đề|Bản theo kỳ đã đổi/)
  const sent=await act(t,await findDoc(ds),'submit');proof([sent.status,sent.errorCode,sent.desc]);ok(sent)
  ok(await act(v,await queue(ds,v),'approve'))
  const after=ok(await sheet70(date,'2027-01-19')),checked=after.rows.find(x=>x.childId===42)

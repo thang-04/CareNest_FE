@@ -4,7 +4,7 @@ import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { FormField } from '@/components/form/FormField';
 import { Trash2 } from '@/components/ui/icons';
 import { enterKey } from '@/components/ui/TableCell';
-import { CARD_NAME_MAX, contentLinesOf, newCard, weekRows } from '@/models/education-plan/classPlan';
+import { CARD_NAME_MAX, contentLinesOf, newCard, toggleCardGoal, weekRows } from '@/models/education-plan/classPlan';
 import { Button, Checkbox, SelectField, TextField } from '@/components';
 
 /**
@@ -53,10 +53,10 @@ export default function ActivityCardEditor({
     goals: goalIds.length ? '' : 'Chọn ít nhất một MT',
   };
   const invalid = Object.values(errors).some(Boolean);
-  const toggleGoal = (id) => {
-    const on = goalIds.includes(id);
-    setGoalIds(on ? goalIds.filter((x) => x !== id) : [...goalIds, id]);
-    if (on) setRefs(refs.filter((r) => !r.startsWith(`${id}:`)));
+  const toggleGoal = (goal) => {
+    const next = toggleCardGoal({ goalIds, contentRefs: refs }, goal, contentsOf);
+    setGoalIds(next.goalIds);
+    setRefs(next.contentRefs);
   };
   const toggleRef = (ref) => setRefs(refs.includes(ref) ? refs.filter((r) => r !== ref) : [...refs, ref]);
   const save = () => {
@@ -148,7 +148,7 @@ export default function ActivityCardEditor({
               return (
                 <div key={id} className="stack">
                   <label className="checkbox">
-                    <Checkbox checked={on} onChange={() => toggleGoal(id)} />
+                    <Checkbox checked={on} onChange={() => toggleGoal(g)} />
                     <span>
                       <span className="ga-goal-code">{g.label ?? `MT${g.no}`}</span> {g.text}
                     </span>

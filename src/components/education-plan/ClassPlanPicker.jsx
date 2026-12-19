@@ -37,7 +37,16 @@ export function SemesterThemePicker({ ctx, semester, classId, themeId, plans, on
   );
 }
 
-export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo }) {
+export function dayPlanTabPath(classId, start, params, planId, tab, day) {
+  const query = new URLSearchParams(params);
+  query.set('week', start);
+  if (tab) query.set('tab', tab);
+  else query.delete('tab');
+  const hash = /^[0-4]$/.test(String(day)) ? `#cov-day-${day}` : '';
+  return classPlanVersionPath(`/education/day-plans/${classId}?${query}${hash}`, planId);
+}
+
+export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo, params }) {
   const { yearPlan, canComposeClassDocs, superseded } = ctx;
   const canOpenUnstarted = canComposeClassDocs && !superseded;
   const savedWeeks = savedKeys(plans, classId, yearPlan.id, 'weekStart');
@@ -51,13 +60,17 @@ export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo }) {
     }))
     .filter(({ id }) => id === week.start || savedWeeks.has(id) || canOpenUnstarted);
 
+  options.push({ id: 'coverage', label: 'Bảng phủ MT' });
   return (
     <ClassPlanPicker
       title="Chuyển tuần"
       label="Chọn tuần"
-      currentId={week.start}
+      currentId={params?.get('tab') === 'coverage' ? 'coverage' : week.start}
       options={options}
-      onSelect={(start) => onGo(classPlanVersionPath(`/education/day-plans/${classId}?week=${start}`, superseded ? yearPlan.id : null))}
+      onSelect={(id) => {
+        const coverage = id === 'coverage';
+        onGo(dayPlanTabPath(classId, coverage ? week.start : id, params, superseded ? yearPlan.id : null, coverage ? id : null));
+      }}
     />
   );
 }
@@ -80,8 +93,8 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
               // Tiền 07/12/2026: không ghi chữ trạng thái; đã có kế hoạch có dấu tích xanh, chưa soạn không dấu, đang mở nền xanh dương nhạt
               className={`ga-class-plan-picker__choice${item.saved ? ' ga-class-plan-picker__choice--saved' : ''}`}
               aria-current={active ? 'true' : undefined}
-              aria-label={`${item.label}: ${item.status}${active ? ', đang mở' : ''}`}
-              title={`${item.label} · ${item.status}`}
+              aria-label={`${item.label}${item.status ? `: ${item.status}` : ''}${active ? ', đang mở' : ''}`}
+              title={item.status ? `${item.label} · ${item.status}` : item.label}
               onClick={() => go(item.id)}
             >
               {item.saved && <CircleCheck size={16} className="ga-class-plan-picker__check" aria-hidden />}
@@ -94,7 +107,10 @@ function ClassPlanPicker({ title, label, currentId, options, onSelect }) {
         <SelectField
           label={label}
           value={currentId}
-          options={options.map((item) => ({ value: item.id, label: `${item.label} · ${item.status}` }))}
+          options={options.map((item) => ({
+            value: item.id,
+            label: item.status ? `${item.label} · ${item.status}` : item.label,
+          }))}
           onChange={(event) => go(event.target.value)}
         />
       </div>

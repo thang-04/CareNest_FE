@@ -150,7 +150,7 @@ test('ST-005-18 xóa tay phần a) và c) của mục Hoạt động chiều, l�
   expect((await saved).status()).toBe(200);
 });
 
-test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ chữ đỏ đầu bảng và tại mục, không chỉ thông báo nổi', async ({ page }) => {
+test('ST-005-03 gửi thiếu hoạt động ⇒ tập trung vào thông báo, bấm liên kết mới mở mục thiếu', async ({ page }) => {
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
   const docs = (await classDocsOf(U.tl, DOCS)).data;
   const dossier = docs.themeDossiers.find((d) => String(d.classId) === String(cls.id) && String(d.themeId) === String(week.themeId));
@@ -184,7 +184,7 @@ test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ ch�
     expect(res.status, res.desc).toBe(200);
     version = (await classDocsOf(U.tl, DOCS)).data.themeDossiers.find((d) => d.id === dossier.id).version;
   }
-  // Gửi duyệt kế hoạch giáo dục ngày chỉ ở đầu thẻ chủ đề trang danh sách Kế hoạch giáo dục ngày (Tiền 14/11/2026)
+  // Kiểm tra lối gửi duyệt từ thẻ chủ đề ở danh sách.
   await login(page, U.tl);
   await spaGo(page, `/education/day-plans/${cls.id}?hk=2`);
   const card = page
@@ -199,7 +199,37 @@ test('ST-005-03 gửi kế hoạch giáo dục ngày còn mục trống ⇒ ch�
   const body = await res.json();
   expect(body.errorCode).toBe(7390);
   expect(body.data.details[0]).toMatchObject({ date: expect.any(String), section: expect.any(String) });
-  await expect(card.getByRole('alert').filter({ hasText: /Còn \d+ mục chưa có nội dung/ })).toBeVisible();
+  const first = body.data.details[0];
+  const sectionIndex = ['hoc', 'ngoai_troi', 'goc', 'chieu'].indexOf(first.section);
+  expect(sectionIndex).toBeGreaterThanOrEqual(0);
+  const [, month, day] = first.date.split('-');
+  await expect(page.getByRole('tab', { selected: true })).toContainText(`${day}/${month}`);
+  const issue = page.getByRole('alert').filter({ hasText: 'Chưa gửi duyệt được' });
+  await expect(issue).toContainText(`${day}/${month}`);
+  await expect(page.getByText(/Tiến độ chủ đề:|Bấm vào từng mục để mở đúng tuần/)).toHaveCount(0);
+  const section = page.locator('.ga-day-activity-tables table').nth(sectionIndex);
+  await expect(section).toContainText('Chưa có nội dung');
+  await expect(section.locator('th[scope=colgroup]')).toBeInViewport();
+  await expect(section.locator('th[scope=colgroup]')).toBeFocused();
+  await expect(page.locator('.ga-missing-count, .ga-day-section--empty')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: /Thứ 2/ })).toBeVisible();
+  const weekTab = page.getByRole('tab', { name: 'Kế hoạch tuần' });
+  await weekTab.click();
+  const submits = [];
+  page.on('request', (r) => {
+    if (r.url().includes(DOCS + '/dossier/') && r.url().endsWith('/actions')) submits.push(r.url());
+  });
+  await clickAction(page, 'Gửi duyệt');
+  await expect(issue).toContainText(day + '/' + month);
+  await expect(issue).toBeFocused();
+  await expect(issue).toBeInViewport();
+  await expect(weekTab).toHaveAttribute('aria-selected', 'true');
+  await issue.getByRole('button').click();
+  await expect(page.getByRole('tab', { selected: true })).toContainText(day + '/' + month);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(section.locator('th[scope=colgroup]')).toBeFocused();
+  expect(submits).toEqual([]);
 });
 
 test('ST-005-04 xuất file ở trang Giáo án ngày: một file cả tuần theo mẫu, không còn ô điều chỉnh', async ({ page }) => {

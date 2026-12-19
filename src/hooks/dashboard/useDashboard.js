@@ -1,3 +1,4 @@
+import { usePolling } from '@/hooks/usePolling';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -29,6 +30,7 @@ export function usePendingApprovals() {
       enabled,
     },
   );
+  usePolling(() => reload({ silent: true }), { enabled: enabled && !loading });
   const groups = data || [];
   return {
     groups,

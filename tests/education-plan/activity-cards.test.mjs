@@ -5,6 +5,42 @@ import { test } from 'node:test';
 const cp = await import('@/models/education-plan/classPlan');
 const { themeFileHtml } = await import('@/utils/education-plan/classPlanDoc');
 
+test('EDU-78: tích thêm MT chọn mọi dòng có chữ, bỏ MT không đổi lựa chọn của MT khác', () => {
+  const first = { goalIds: ['12'], contentRefs: ['12:1'] };
+  const goal = { id: 1 };
+  const contents = () => '- Nhảy\n\n- Bật xa';
+  const added = cp.toggleCardGoal(first, goal, contents);
+  assert.deepEqual(added, { goalIds: ['12', '1'], contentRefs: ['12:1', '1:0', '1:1'] });
+  assert.deepEqual(cp.toggleCardGoal(added, goal, contents), first);
+  assert.deepEqual(cp.toggleCardGoal(first, goal, () => ''), { goalIds: ['12', '1'], contentRefs: ['12:1'] });
+});
+
+test('EDU-78: mã xanh giữ MT và ẩn nội dung nếu thẻ không tích dòng nào', () => {
+  const goal = { id: 1, no: 5, text: 'Bật xa', contents: ['Nội dung năm'] };
+  const card = { goalIds: ['1'], contentRefs: [] };
+  const [link] = cp.activityGoalLinks([goal], [card], () => 'Nội dung chủ đề');
+  assert.deepEqual(link, { ...goal, label: 'MT5', contents: [] });
+  assert.deepEqual(goal.contents, ['Nội dung năm']);
+});
+
+test('EDU-78: mã xanh lọc đúng dòng chủ đề theo thẻ, gộp đúng mục và ngày, không lặp', () => {
+  const goal = { id: '1', no: 1, contents: ['Cũ'] };
+  const contents = () => '- Dòng A\n\n- Dòng B\n- Dòng C';
+  const cards = [
+    { id: 'a', goalIds: ['1'], contentRefs: ['1:1'] },
+    { id: 'b', goalIds: ['1'], contentRefs: ['1:0', '1:1'] },
+    { id: 'c', goalIds: ['1'], contentRefs: ['1:2'] },
+  ];
+  const doc = cp.emptyWeekPlan({ classId: '12', weekStart: '2026-12-28' });
+  doc.picks = { 'hoc.0': [{ cardId: 'a' }], 'goc.all': [{ cardId: 'b' }], 'hoc.1': [{ cardId: 'c' }] };
+  const day = cp.teachingDayPicks(doc, 0).map((p) => cards.find((c) => c.id === p.cardId));
+  const section = cp.dayDraftFromWeek(doc, 0, [goal], cards).hoc;
+  const linked = (selected) => cp.activityGoalLinks([goal], selected, contents)[0].contents;
+  assert.deepEqual(linked([cards[0]]), ['Dòng B']);
+  assert.deepEqual(linked(cards.filter((c) => section.cards.includes(c.id))), ['Dòng B']);
+  assert.deepEqual(linked(day), ['Dòng A', 'Dòng B']);
+});
+
 test('EDU-21/111: xuất chủ đề có tuần chưa có bảng, giữ tuần đã soạn và không in ghi chú nhánh', () => {
   const weeks = [
     { no: 1, start: '2027-01-18', end: '2027-01-22' },
@@ -186,6 +222,29 @@ test('FR-009, FR-013, FR-022: bảng phủ đếm lượt dạy theo tuần/th�
   );
 });
 
+test('EDU-79: bảng phủ MT dùng tuần đã lưu cho người soạn và tuần hiệu lực cho người xem', () => {
+  const start = '2026-11-16';
+  const scope = { classId: 'a', yearPlanId: 'p' };
+  const original = { ...week(start), ...scope, picks: { 'hoc.0': [{ cardId: 'original' }] } };
+  const day = {
+    ...scope, weekStart: start, effectiveWeek: 'semester',
+    week: { picks: { 'hoc.2': [{ cardId: 'edited' }] }, cards: [{ id: 'edited', goalIds: ['23'] }] },
+  };
+  const view = (canComposeClassDocs) => {
+    const data = cp.themeCoverage({
+      ...scope, canComposeClassDocs, blocks, weeks: [{ start, no: 1, offDays: [] }, { start: '2026-11-23', no: 2, offDays: [] }],
+      themeDoc: { activities: [{ id: 'original', goalIds: ['3'] }] },
+      weekPlans: [original], dayPlans: [{ ...day, classId: 'b', week: {} }, { ...day, yearPlanId: 'old', week: {} }, day],
+    });
+    assert.equal(data.weeks[1].doc, null);
+    return cp.coverageOf(blocks[0].goals, data.cards, data.weeks).rows.map((r) => r.weeks[start] || []);
+  };
+  assert.deepEqual(view(false), [[0], []]);
+  assert.deepEqual(view(true), [[], [2]]);
+  day.effectiveWeek = 'dossier';
+  assert.deepEqual(view(false), [[], [2]]);
+});
+
 test('FR-017: weekDiff đánh dấu đúng ô khác bản theo kỳ', () => {
   const a = week();
   const b = structuredClone(a);
@@ -211,6 +270,18 @@ test('FR-025, FR-027: ô a) điền sẵn câu MT một lần khi trống; thẻ
   cp.markDayBasis(day, fw);
   doc.picks = {};
   assert.deepEqual(cp.droppedFromWeek(day, cp.dayDraftFromWeek(doc, 0, goals, cards)), ['hoc']);
+});
+
+test('ô tuần đánh dấu thẻ còn MT chưa xếp trong cả chủ đề, bỏ màu khi đã xếp đủ', () => {
+  const acts = [
+    { id: 'a', slots: ['hoc'], goalIds: ['3', '23'] },
+    { id: 'b', slots: ['goc'], goalIds: [23] },
+    { id: 'c', slots: ['hoc'], goalIds: ['3'] },
+    { id: 'd', slots: [], goalIds: [] },
+  ];
+  const list = cp.activitiesForRow(acts, 'hoc');
+  assert.deepEqual([...cp.activityIdsWithMissingGoals(list, [{ id: 23 }])], ['a', 'b']);
+  assert.equal(cp.activityIdsWithMissingGoals(list, []).size, 0);
 });
 
 test('FR-010, FR-019: gợi ý ô tuần — thẻ đúng loại giờ trước, thẻ khác và "chưa rõ" ở nhóm Khác', () => {

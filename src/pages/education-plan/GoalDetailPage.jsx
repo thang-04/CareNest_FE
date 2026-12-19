@@ -263,6 +263,8 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
     return saved;
   };
 
+  // Như kế hoạch ngày, giữ nút Mở hạn trực tiếp cả khi thanh thao tác hẹp.
+  const DetailToolbar = overdueView ? 'div' : ResponsiveToolbar;
   return (
     <div className={`page ga-page ga-goal-detail ga-year-page ga-class-editor${annual ? ' ga-annual-plan' : ' ga-team-plan'}`}>
       <div className="ga-sticky-head">
@@ -275,11 +277,11 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
           ]}
           title={g.title}
         />
-        <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label={`Thao tác ${pageLabel.toLowerCase()}`}>
+        <DetailToolbar className="ga-year-toolbar" role="group" aria-label={`Thao tác ${pageLabel.toLowerCase()}`}>
           <div className="ga-year-toolbar__group">
             <VersionBadge plan={g} goals={goals} />
             <DeadlineBadge doc={g.timeLock} />
-            <FoldAllButton />
+            {!overdueView && <FoldAllButton />}
             {canDelete && (
               <button className="btn btn--sm btn--outline-danger" onClick={() => setModal('delete')}>
                 <Trash2 size={16} aria-hidden /> {isRevision ? 'Xóa phiên bản điều chỉnh' : 'Xóa'}
@@ -292,12 +294,6 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
             )}
           </div>
           <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            {g.timeLock?.canRequestExtension && (
-              <RequestExtensionAction
-                title={`Đề nghị mở hạn: ${g.title}`}
-                onRequest={(note, onError) => requestExtension({ id: g.id }, note, { onError })}
-              />
-            )}
             {overdueView && (
               <ExtendDeadlineAction
                 key={JSON.stringify([user.id, schoolYearId, g.id])}
@@ -317,6 +313,12 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
               <Link className="btn btn--sm btn--outline-primary" to={`${basePath}/${g.id}/edit`} replace state={{ backTo: basePath }}>
                 <Pencil size={16} aria-hidden /> {pending ? 'Sửa trước khi duyệt' : 'Chỉnh sửa'}
               </Link>
+            )}
+            {!overdueView && g.timeLock?.canRequestExtension && (
+              <RequestExtensionAction
+                title={`Đề nghị mở hạn: ${g.title}`}
+                onRequest={(note, options) => requestExtension({ id: g.id }, note, options)}
+              />
             )}
             <ReviewActions
               name={pageLabel.toLowerCase()}
@@ -354,7 +356,7 @@ export default function GoalDetailPage({ planLevel = 'TEAM' }) {
               </button>
             )}
           </div>
-        </ResponsiveToolbar>
+        </DetailToolbar>
       </div>
 
       {['DRAFT', 'REJECTED'].includes(g.status) && (

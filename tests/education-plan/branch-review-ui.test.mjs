@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const source = await readFile(new URL('../../src/components/education-plan/reviewUi.jsx', import.meta.url), 'utf8');
 const isolated = source.replace(/^import .*;\r?\n/gm, '');
-const stubs = `import React, {useState} from 'react'; const Check = () => null, Send = () => null, Undo2 = () => null; const Card=()=>null, Field=()=>null, History=()=>null, Modal=()=>null, Notice=()=>null, fmtDateTime=()=>'';\n`;
+const stubs = `import React, {useState} from 'react'; const RowMenu=({label,items})=>React.createElement('button',{'aria-label':label},items.map(i=>i.label).join('|')); const Check = () => null, Send = () => null, Undo2 = () => null; const Card=()=>null, Field=()=>null, History=()=>null, Modal=()=>null, Notice=()=>null, fmtDateTime=()=>'';\n`;
 const { code } = await transformWithOxc(stubs + isolated, 'reviewUi.jsx', { lang: 'jsx', jsx: { runtime: 'classic' } });
 const { ReviewActions } = await import(
   `data:text/javascript;base64,${Buffer.from(code.replace('from "react"', `from ${JSON.stringify(import.meta.resolve('react'))}`)).toString('base64')}`
@@ -40,4 +40,12 @@ test('review action cho phép đồng bộ kiểu viền ở màn năm học, ca
 test('approveLabel tùy biến cho phép hiển thị Ban hành hoặc Duyệt theo vòng', () => {
   const html = render({ can: { approve: true }, approveLabel: 'Ban hành' });
   assert.match(html, /Ban hành/);
+});
+
+test('EDU-93: menu trên dòng chỉ chứa các thao tác được phép theo lượt', () => {
+  const menu = (can, approveLabel) => render({ reviewMenu: true, can, approveLabel });
+  assert.equal(menu({}), '');
+  assert.equal(menu({ approve: true, reject: true }), '<button aria-label="Thao tác với nhánh">Duyệt|Trả lại</button>');
+  assert.equal(menu({ approve: true }, 'Ban hành'), '<button aria-label="Thao tác với nhánh">Ban hành</button>');
+  assert.equal(menu({ reject: true }), '<button aria-label="Thao tác với nhánh">Trả lại</button>');
 });

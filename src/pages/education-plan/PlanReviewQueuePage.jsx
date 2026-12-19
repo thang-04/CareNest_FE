@@ -9,7 +9,7 @@ import { useYearAgeGroups } from '@/hooks/education-plan/useYearAgeGroups';
 import { withSelected } from '@/models/education-plan/yearAgeGroups.mjs';
 import { useAsync } from '@/hooks/useAsync';
 import { usePolling } from '@/hooks/usePolling';
-import { DeadlineBadge } from '@/components/education-plan/DeadlineWidgets';
+import { DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { actOnClassDoc, getClassDocSummaries, getReviewQueue, saveGoal } from '@/services/education-plan/educationPlanService';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { CLASS_DOC_LABELS } from '@/models/education-plan/classPlan';
@@ -34,7 +34,7 @@ import { isEduVicePrincipal } from '@/utils/education-plan/eduPermissions';
 const insideActions = (e) => !!e?.currentTarget && (!e.currentTarget.contains(e.target) || !!e.target.closest('.cell--actions'));
 
 export default function PlanReviewQueuePage() {
-  const { user, schoolYearId, classes, toast } = useEducationPlan();
+  const { user, schoolYearId, classes, toast, requestExtension } = useEducationPlan();
   const navigate = useNavigate();
   const filterId = useId();
   const [ageGroupId, setAgeGroupId] = useState('');
@@ -285,14 +285,26 @@ export default function PlanReviewQueuePage() {
                     </td>
                     {/* Bấm dòng (chuột, Enter) mở chi tiết; click trong ô nút và hộp xác nhận không mở dòng (insideActions) */}
                     <td className="cell--actions">
-                      {/* Nút Trả lại / Duyệt–Ban hành giống trang chi tiết, chỉ biểu tượng, cùng một hàng (Tiền 06/12/2026) */}
+                      {(it.kind === 'year' ? it.doc.timeLock : it.doc)?.canRequestExtension && (
+                        <RequestExtensionAction
+                          title={`Đề nghị mở hạn: ${it.what}`}
+                          onRequest={(note, options) =>
+                            requestExtension(
+                              it.kind === 'year'
+                                ? { id: it.doc.id }
+                                : { kind: it.kind === 'semester' ? 'semester' : 'dossier', docKey: it.doc.id, version: it.doc.version },
+                              note,
+                              options,
+                            )
+                          }
+                        />
+                      )}
                       {it.turn && (
                         <div className="row">
                           <ReviewActions
                             name={`${(it.label || CLASS_DOC_LABELS[it.kind] || '').toLowerCase()} ${it.cls !== '—' ? it.cls : ''}`.trim()}
                             approveLabel={approveLabelOf(it.doc)}
-                            variant="btn--outline-primary"
-                            iconOnly
+                            reviewMenu
                             can={canOf(it.doc)}
                             onAct={act(it)}
                           />

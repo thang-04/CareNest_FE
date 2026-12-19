@@ -65,3 +65,11 @@ test('empty week page keeps the shared theme title', async () => {
   assert.match(week, /<ThemeTitle yearPlan=\{yearPlan\} theme=\{week\.theme\} \/>\s*\{themeWeekTabs\}/);
   assert.doesNotMatch(week, /className="page ga-page">/);
 });
+
+test('EDU-111: ẩn nút xóa cùng lúc khóa tên và ngày, giữ quyền ghi chú riêng', async () => {
+  const page = await readFile(new URL('../../src/pages/education-plan/BranchPlanPage.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('const branchEditable = rowEditable && !started.has(branch?.key)'));
+  assert.ok(page.includes('{branchEditable && branch && firstBranchWeek && ('));
+  assert.ok(page.includes('startedBranchKeys(saved, deadlineToday()).has(branch.key)'));
+  assert.match(page, /editable=\{rowEditable\}\s+value=\{branch\.note\}/);
+});

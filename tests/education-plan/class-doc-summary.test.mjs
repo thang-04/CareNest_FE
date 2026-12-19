@@ -4,19 +4,27 @@ import { readFileSync } from 'node:fs';
 
 const { classDocSummary, mixedPage } = await import('@/models/education-plan/classDocSummary.mjs');
 
+test('EDU-112: bản gọn kế hoạch ngày giữ phiên bản nguồn theo từng lần ban hành', () => {
+  const releases = [{ id: 9, version: 1, semesterVersion: 2 }];
+  const doc = { kind: 'dossier', semesterVersion: 3, releases };
+  assert.deepEqual(classDocSummary(doc), doc);
+});
+
 test('edu-list-paging: bản gọn bỏ nội dung soạn, giữ quyền/trạng thái, lịch sử 5 mục cuối', () => {
   const doc = {
     id: 'sp_1_1',
     kind: 'semester',
     classId: '1',
     status: 'REVIEW',
-    permissions: { canApprove: true },
+    canRequestExtension: true,
+    permissions: { canApprove: false },
     names: { '2026-09-07': 'Nhánh' },
     grid: { a: 1 },
     history: Array.from({ length: 8 }, (_, i) => ({ at: i })),
   };
   const summary = classDocSummary(doc);
-  assert.deepEqual(Object.keys(summary).sort(), ['classId', 'history', 'id', 'kind', 'permissions', 'status']);
+  assert.equal(summary.canRequestExtension, true);
+  assert.deepEqual(Object.keys(summary).sort(), ['canRequestExtension', 'classId', 'history', 'id', 'kind', 'permissions', 'status']);
   assert.deepEqual(
     summary.history.map((h) => h.at),
     [3, 4, 5, 6, 7],

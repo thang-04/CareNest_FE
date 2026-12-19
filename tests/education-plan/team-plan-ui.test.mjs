@@ -1,5 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,7 +19,7 @@ after(async () => {
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
-const { DayWeekPicker, SemesterThemePicker } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
+const { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
 const domains = [
   {
@@ -173,6 +174,60 @@ test('semester theme picker shows the active subject and limits choices to the o
   assert.doesNotMatch(readOnly, /Bé đến trường/);
 });
 
+test('EDU-112: lỗi gửi nằm sau tab chủ đề, tuần và ngày, trước nội dung soạn', async () => {
+  const page = (name) => readFile(new URL('../../src/pages/education-plan/' + name + '.jsx', import.meta.url), 'utf8');
+  const week = await page('WeekPlanPage');
+  const theme = await page('ClassThemePlanPage');
+  assert.match(theme, /<ThemeBranchTabs[\s\S]*?<\/div>\s*\{semesterProgress.progress\}[\s\S]*?<ThemePlanBody/);
+  assert.match(week, /dayFilter\(weekHead\)[\s\S]*?themeWeekTabs[\s\S]*?<\/div>\s*\{semesterProgress.progress\}[\s\S]*?\{missingLocation &&[\s\S]*?<DayTab/);
+  assert.doesNotMatch(week.slice(week.indexOf('const weekHead ='), week.indexOf('{semesterProgress.progress}')), /<PlanErrorSummary/);
+});
+
+test('day detail reuses the review error summary below its tabs', async () => {
+  const { WeekPlanInner } = await server.ssrLoadModule('/src/pages/education-plan/WeekPlanPage.jsx');
+  const { PlanErrorSummary } = await server.ssrLoadModule('/src/components/education-plan/reviewUi.jsx');
+  assert.equal(typeof WeekPlanInner, 'function');
+  const html = renderToStaticMarkup(React.createElement(PlanErrorSummary, null, 'Thứ 2 · Hoạt động góc'));
+  assert.match(html, /ga-plan-error-summary field__error/);
+  assert.match(html, /role="alert"/);
+  assert.match(html, /Thứ 2 · Hoạt động góc/);
+});
+
+test('day activity errors mark only empty sections and show no duplicate summary', async () => {
+  const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  const render = (emptySections) => renderToStaticMarkup(React.createElement(DayTab, {
+    index: 0, draft, emptySections, editable: false,
+  }));
+  const html = render(['goc', 'chieu']);
+  // Sau khi đã cuộn tới lỗi và xóa yêu cầu chuyển mục, tiêu đề vẫn phải giữ được focus.
+  assert.equal((html.match(/<th[^>]*scope="colgroup"[^>]*tabindex="-1"/gi) || []).length, 4);
+  assert.doesNotMatch(html, /ga-day-section--empty/);
+  assert.equal((html.match(/Chưa có nội dung/g) || []).length, 2);
+  assert.doesNotMatch(render([]), /ga-day-section--empty|Chưa có nội dung/);
+});
+
+test('day coverage links only open weeks within the viewer scope', async () => {
+  const { CoverageTab } = await server.ssrLoadModule('/src/components/education-plan/CoverageTab.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const weeks = ['2026-09-07', '2026-09-14'].map((start, index) => ({
+    start, no: index + 1, offDays: [],
+    doc: { ...emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: start, themeId: 't' }),
+      picks: { 'hoc.0': [{ cardId: 'a' }] } },
+  }));
+  const html = renderToStaticMarkup(React.createElement(CoverageTab, {
+    blocks: [{ domain: 'physical', goals: [{ id: '3', no: 3, text: 'Bật xa', contents: [] }] }],
+    cards: [{ id: 'a', name: 'Bật xa', goalIds: ['3'] }], weeks, contentsOf: () => '',
+    canOpen: (start) => start === weeks[0].start,
+  }));
+  assert.match(html, /Bảng phủ mục tiêu/);
+  const links = html.match(/<button[^>]*aria-label="Mở tuần [12],[^>]*>/g);
+  assert.equal(links.length, 2);
+  assert.doesNotMatch(links[0], /disabled/);
+  assert.match(links[1], /disabled/);
+});
+
 test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
   const week = (themeId, start, end) => ({ theme: { id: themeId }, start, end });
   const current = week('current', '2026-09-07', '2026-09-11');
@@ -198,15 +253,30 @@ test('day plan picker switches among weeks of the current theme and retains the 
   assert.match(day, /Tuần 3 · Đã có kế hoạch/);
   assert.doesNotMatch(day, /Chuyển chủ đề|\d{2}\/\d{2}|→/);
 
+  assert.ok(day.indexOf('Bảng phủ MT') > day.indexOf('Tuần 3'));
+  assert.doesNotMatch(day, /Bảng phủ MT:|Bảng phủ MT ·|undefined/);
+  assert.doesNotMatch(day, /ga-missing-count|thiếu \d+ mục/i);
   const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
   const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
   assert.match(readOnly, /Tuần 3 · Đã có kế hoạch/);
   assert.doesNotMatch(readOnly, /Tuần 2/);
   DayWeekPicker(dayProps).props.onSelect('2026-09-14');
   DayWeekPicker(historical).props.onSelect('2026-09-21');
+  DayWeekPicker(historical).props.onSelect('coverage');
+  const params = new URLSearchParams('week=2026-09-07&tab=coverage&plan=plan&review=1');
+  const single = { ...historical, params, weeks: [current] };
+  const coverage = renderToStaticMarkup(React.createElement(DayWeekPicker, single));
+  assert.match(coverage, /aria-current="true" aria-label="Bảng phủ MT, đang mở"/);
+  assert.match(coverage, /Tuần 1/);
+  DayWeekPicker(single).props.onSelect(current.start);
+  assert.equal(dayPlanTabPath('class', '2026-09-21', params, 'plan', 'week', 0),
+    '/education/day-plans/class?week=2026-09-21&tab=week&plan=plan&review=1#cov-day-0');
+  assert.equal(params.get('tab'), 'coverage');
   assert.deepEqual(destinations, [
     '/education/day-plans/class?week=2026-09-14',
     '/education/day-plans/class?week=2026-09-21&plan=plan',
+    '/education/day-plans/class?week=2026-09-07&tab=coverage&plan=plan',
+    '/education/day-plans/class?week=2026-09-07&plan=plan&review=1',
   ]);
 });
 
@@ -247,4 +317,23 @@ test('team plan review highlights the content and theme cells and uses the norma
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalTable, {
     ...tableProps, reviewItems: resolved, canEditContents: true, canAssignContents: true, onKeepSourceTicks() {},
   })), /Giữ dấu tích hiện tại/);
+});
+
+test('AI ngày chỉ hiện khi sửa ngày học và giữ nút dùng lại bài', async () => {
+  const { DayTools } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  const render = (editable, offLabel) => renderToStaticMarkup(React.createElement(DayTools, {
+    draft, index: 0, editable, offLabel, fromWeek: dayDraftFromWeek(draft, 0), reuse: [{ date: '2026-12-21', rows: [] }],
+  }));
+  const empty = render(true);
+  assert.doesNotMatch(empty, /AI soạn giáo án/);
+  assert.match(empty, /Dùng lại bài đã soạn/);
+  draft.grid.hoc.days[0].topic = 'Phân loại lá';
+  const html = render(true);
+  assert.match(html, /AI soạn giáo án/);
+  assert.match(html, /Dùng lại bài đã soạn/);
+  assert.doesNotMatch(html, /Lấy từ kế hoạch tuần|AI gợi ý/);
+  assert.doesNotMatch(render(false), /AI soạn giáo án/);
+  assert.doesNotMatch(render(true, 'Nghỉ lễ'), /AI soạn giáo án/);
 });

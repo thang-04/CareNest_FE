@@ -13,7 +13,13 @@ Nguồn: Tiền yêu cầu ngày 13/11/2026. Tham chiếu nghiệp vụ: bản c
 - Lịch nhánh: kiểu Danh sách/Bảng; khi sửa vẫn dùng bảng nhập liệu hiện có. Học kỳ tiếp tục có lựa chọn Cả năm.
 - Kế hoạch giáo dục chủ đề và kế hoạch giáo dục ngày: chọn học kỳ bằng select, giữ số chủ đề trong nhãn lựa chọn và tham số URL `hk`.
 - Chi tiết kế hoạch chủ đề: select Kiểu hiển thị chọn Bảng/Dạng cây. Trang cha giữ lựa chọn và truyền xuống `ThemePlanBody`.
-- Bảng phủ MT: select “Lọc mục tiêu:” gồm Tất cả/MT chưa dạy/Nội dung chưa có hoạt động trên cùng card đầu trang; truyền lựa chọn xuống `CoverageTab`.
+- Bảng phủ MT: select “Lọc mục tiêu:” gồm Tất cả/MT chưa được xếp/Nội dung chưa có hoạt động trên cùng card đầu trang; truyền lựa chọn xuống `CoverageTab`.
 - Các tab chuyển tài liệu (kế hoạch chủ đề, bảng phủ MT, tuần/ngày) vẫn điều hướng theo route. Không đổi điều kiện duyệt, quyền, API hoặc dữ liệu lưu.
 
 Known pitfall: không lấy bản nháp đã lọc làm payload lưu; nối Enter vào mọi cột bảng góc. Xem [incident](../knowledge/incidents/FE-BUG-261113-corner-enter.md).
+
+- EDU-111 (Tiền 19/12/2026) — Từ ngày bắt đầu đã lưu của từng nhánh (tính cả ngày đó theo giờ Việt Nam), khóa tên, ngày bắt đầu và ngày kết thúc trên mọi tuần của nhánh, kể cả khi gói học kỳ đã ban hành. Giao diện và máy chủ cùng kiểm tra. Từ cùng ngày đó, ẩn nút Xóa và chặn xóa nhánh khi lưu. Quyền sửa ghi chú và thêm nhánh giữ nguyên. Vẫn áp dụng khóa theo trạng thái học kỳ và hồ sơ ngày.
+
+## Duyệt kế hoạch giáo dục
+
+Trang Duyệt (EDU-93, Tiền 19/12/2026) áp dụng cho kế hoạch năm, kế hoạch tổ, gói học kỳ và hồ sơ chủ đề. Bấm dòng để xem chi tiết. Chỉ người đúng lượt có menu ⋯ ở cột Thao tác thay hai nút trên dòng để chọn Duyệt (bước giữa) hoặc Ban hành (bước cuối) với hộp xác nhận và ghi chú tùy chọn, hoặc Trả lại với lý do bắt buộc. Giữ nguyên trang chi tiết và quyền do server quyết định.

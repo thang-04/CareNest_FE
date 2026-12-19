@@ -1,25 +1,24 @@
+import { DayAiComposer } from './DayAiComposer';
+import { DayCellAi } from './DayCellAi';
+import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Download, Plus, Sparkles, Trash2 } from '@/components/ui/icons';
+import { Copy, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { SortHandle, SortableList, SortableRow } from '@/components/ui/Sortable';
 import { moveItem } from '@/hooks/useSortableList';
-import { AiDraftTag } from '@/components/ui/AiDraftTag';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
-import { AiWorkingOverlay } from '@/components/ui/AiWorkingOverlay';
-import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { Card } from '@/components/education-plan/eduUi';
 import { Cell, enterKey, focusCell, useCellFocus } from '@/components/education-plan/planUi';
 import {
   DAY_SECTIONS,
-  HOC_SUGGESTED_ROWS,
-  NGOAI_TROI_SUGGESTED_ROWS,
   NAME_MAX,
   PREP_TARGETS,
   TEXT_MAX,
   WEEKDAY_LABELS,
   activitiesForRow,
+  activityIdsWithMissingGoals,
   activityBody,
+  cellLineHint,
   cellLinesOf,
   copyMergedRows,
   insertCellLine,
@@ -29,11 +28,11 @@ import {
   cellKey,
   dayDraftFromWeek,
   dayGoalsOf,
+  activityGoalLinks,
+  teachingDayPicks,
   droppedFromWeek,
   copyLessonSteps,
   emptyRow,
-  rowsFromDraft,
-  rowsSig,
   sectionHasContent,
   SECTION_PARTS,
   partsOff,
@@ -48,10 +47,8 @@ import {
   rowCell,
   weekRows,
 } from '@/models/education-plan/classPlan';
-import { ActionsMenu, AiPick, RagRefLine } from '@/components/education-plan/reviewUi';
 import { SelectField } from '@/components';
 import { GoalLinks } from '@/components/education-plan/GoalLinks';
-import { AiClassContentModal } from '@/components/education-plan/AiClassContentModal';
 
 /**
  * Ô của kế hoạch tuần (Tiền 08/12/2026): mỗi dòng một ô nhập, MT của dòng ở cuối dòng; dòng chưa có MT bấm "Gán mục tiêu" mở hộp thẻ
@@ -60,6 +57,7 @@ import { AiClassContentModal } from '@/components/education-plan/AiClassContentM
 function ActivityCell({
   editable,
   suggestions,
+  highlightedIds,
   picks,
   value,
   onChange,
@@ -95,7 +93,7 @@ function ActivityCell({
     if (!goals.length) return null;
     return (
       <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
-        <GoalLinks goals={goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+        <GoalLinks goals={goals} />
       </span>
     );
   };
@@ -113,8 +111,14 @@ function ActivityCell({
     onChange(insertCellLine(lines, k));
     setNextLine(k + 1);
   };
+  // Bấm vào khoảng trống của ô (không phải chữ, nút, ô chọn) thì đặt con trỏ vào dòng cuối để gõ
+  const focusLast = (e) => {
+    if (!editable || e.target.closest('input, textarea, select, button, a')) return;
+    e.preventDefault();
+    ref.current?.querySelector(`[data-line="${lines.length - 1}"]`)?.focus();
+  };
   return (
-    <div ref={ref} className="ga-act-cell">
+    <div ref={ref} className="ga-act-cell" onMouseDown={focusLast}>
       {head}
       {!editable && !lines.length && <Cell editable={false} value="" />}
       {lines.map((line, k) => {
@@ -128,9 +132,9 @@ function ActivityCell({
                 editable={editable}
                 value={line}
                 label={`${label}, dòng ${k + 1}`}
-                placeholder={k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : undefined}
+                placeholder={cellLineHint(lines.length, k, placeholder)}
                 data-line={k}
-                style={editable ? lineWidth(line, k === lines.length - 1 ? (k === 0 ? placeholder : '+ Thêm dòng') : '') : undefined}
+                style={editable ? lineWidth(line, cellLineHint(lines.length, k, placeholder)) : undefined}
                 onChange={(v) => onChange(setCellLine(lines, k, v))}
                 onKeyDown={(e) => enter(e, k)}
               />
@@ -176,7 +180,13 @@ function ActivityCell({
                 .map(([group, list]) => (
                   <optgroup key={group} label={group}>
                     {list.map((a) => (
-                      <option key={a.id} value={String(a.id)} disabled={pickedIds.has(a.id)} title={a.text}>
+                      <option
+                        key={a.id}
+                        value={String(a.id)}
+                        disabled={pickedIds.has(a.id)}
+                        className={highlightedIds.has(a.id) ? 'ga-act-pick__missing' : undefined}
+                        title={a.text}
+                      >
                         {pickedIds.has(a.id) ? '✓ ' : ''}
                         {a.goalLabels?.length ? a.goalLabels.join(', ') : 'Chưa gắn MT'} · {shortText(a.text)}
                       </option>
@@ -248,8 +258,11 @@ const shortText = (text) => {
 };
 
 /** Phần lớn của trang soạn: thẻ thu gọn được. */
-function Section({ title, children }) {
+function Section({ title, children, reveal }) {
   const [collapsed, setCollapsed] = useState(false);
+  useLayoutEffect(() => {
+    if (reveal) setCollapsed(false);
+  }, [reveal]);
   return (
     <Card title={title} bodyClass="card__body stack" collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)}>
       {children}
@@ -268,6 +281,7 @@ export function WeekTab({
   prevWeek = null,
   summary = null,
   goals = [],
+  contentsOf,
   flagOf = () => null,
   onCreateCard = null,
   onEditCard = null,
@@ -276,10 +290,13 @@ export function WeekTab({
   // Mỗi lần sửa bảng tuần: ô gõ tay trùng tên thẻ của kế hoạch chủ đề thì tự nhớ thẻ (một thẻ xếp được nhiều ô — FR-009)
   const update = (fn) =>
     rawUpdate((d) => linkTypedActivities(fn(d), activities, (day) => (typeof day === 'number' ? dayEditable(day) : editable)));
-  const goalsOfPick = (p) =>
-    resolveGoals(p, cards)
+  const byCardId = new Map(cards.map((card) => [card.id, card]));
+  const goalsOfPick = (p) => {
+    const linked = resolveGoals(p, byCardId)
       .map((id) => goals.find((g) => String(g.id) === id))
       .filter(Boolean);
+    return activityGoalLinks(linked, [byCardId.get(p.cardId ?? p.id) ?? p], contentsOf);
+  };
   // Bảng phủ MT mở tuần kèm #cov-day-n: cuộn tới đúng cột ngày (FR-023)
   useEffect(() => {
     const id = window.location.hash.slice(1);
@@ -309,7 +326,9 @@ export function WeekTab({
       return d;
     });
   // FR-009: một thẻ xếp được nhiều ô, nhiều tuần nên luôn gợi ý đủ thẻ
+  const highlightedIds = activityIdsWithMissingGoals(activities, summary?.theme?.missing);
   const cellProps = (r, day) => ({
+    highlightedIds,
     editable: typeof day === 'number' ? dayEditable(day) : editable,
     suggestions: activitiesForRow(activities, r.key),
     picks: draft.picks?.[cellKey(r.key, day)] || [],
@@ -505,12 +524,30 @@ export function WeekTab({
   );
 }
 
+// Chỉ mở rộng vùng bấm cho ô trống. Để trình duyệt tự đặt con trỏ khi bấm vào chữ.
+export function focusEmptyDayCell(event) {
+  const { target } = event;
+  if (event.button !== 0 || !target.matches('td.ga-cell-editable, .ga-act-cell, .ga-act-cell__foot')) return;
+  const input = target.closest('td.ga-cell-editable')?.querySelector('textarea.ga-cell-input');
+  if (!input || input.disabled || input.readOnly || input.value.trim()) return;
+  event.preventDefault();
+  input.focus();
+}
+
 /** Ô chữ kèm lỗi chữ đỏ khi vượt giới hạn độ dài (spec 005 FR-023). */
-function LimitedCell({ value, max = TEXT_MAX, ...props }) {
+function LimitedCell({ value, max = TEXT_MAX, ai, ...props }) {
   const over = (value || '').length > max;
+  const cell = <Cell value={value} {...props} />;
   return (
     <>
-      <Cell value={value} {...props} />
+      {props.editable && ai ? (
+        <div className="ga-act-cell">
+          {cell}
+          <DayCellAi ai={ai} label={props.label} value={value} max={max} onChange={props.onChange} />
+        </div>
+      ) : (
+        cell
+      )}
       {over && (
         <p className="field__error ga-goal-table__pad">
           Tối đa {max} ký tự (đang {value.length}).
@@ -530,7 +567,7 @@ const STEP_FIELDS = [
  * Các dòng Tiến hành của một mục trong bảng chung của phần I: dòng có tên tùy chọn, xóa/đổi thứ tự (FR-003, FR-004).
  * Thêm dòng như bảng kế hoạch năm học: gõ vào dòng trống luôn có ở cuối, hoặc Enter ở ô tên bước (Tiền 11/11/2026).
  */
-function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, aiCells = {}, onAiKeep, onAiDrop }) {
+function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, ai }) {
   // Dòng trống cuối giữ sẵn id: gõ vào thì thành dòng thật cùng id nên ô đang gõ không mất con trỏ
   const trailId = useRef(null);
   if (!trailId.current || rows.some((r) => r.id === trailId.current)) trailId.current = emptyRow().id;
@@ -600,6 +637,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 <LimitedCell
                   editable={editable}
                   max={NAME_MAX}
+                  ai={ai && { ...ai, field: 'title', rowIndex: i }}
                   value={r.trail ? '' : r.title}
                   label={r.trail ? `${label} – tên bước mới` : `${label} – tên bước ${i + 1}`}
                   placeholder={r.trail ? 'Tên bước mới' : 'Tên bước'}
@@ -609,17 +647,15 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 />
               </td>
               {STEP_FIELDS.map(([f, name]) => {
-                const aiKey = `${r.id}:${f}`;
-                const ai = editable && !r.trail && aiKey in aiCells;
                 return (
-                  <td key={f} className={ai ? 'ga-cell--ai' : editable ? 'ga-cell-editable' : ''}>
+                  <td key={f} className={editable ? 'ga-cell-editable' : ''}>
                     <LimitedCell
                       editable={editable}
+                      ai={ai && { ...ai, field: f, rowIndex: i }}
                       value={r.trail ? '' : r[f]}
                       label={`${label} – ${name} ${r.trail ? 'dòng mới' : `dòng ${i + 1}`}`}
                       onChange={(v) => (r.trail ? addTrailing(f, v) : set(i, f, v))}
                     />
-                    {ai && <AiPick label={`${name} dòng ${i + 1}`} onKeep={() => onAiKeep(aiKey)} onDrop={() => onAiDrop(aiKey)} />}
                   </td>
                 );
               })}
@@ -648,6 +684,20 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
   );
 }
 
+export function DayTools({ editable, offLabel, draft, index, update, goals, cards, context, fromWeek, reuse }) {
+  if (!editable || offLabel) return null;
+  return (
+    <div className="row row--wrap row--middle gap-2">
+      <DayAiComposer draft={draft} index={index} update={update} goals={goals} cards={cards} context={context} fromWeek={fromWeek} />
+      {reuse.length > 0 && !partsOff(draft.days[index].sections.hoc).includes('rows') && (
+        <Button size="sm" icon={Copy} onClick={() => update((x) => copyLessonSteps(x, index, reuse[0].rows))}>
+          Dùng lại bài đã soạn ({ddmm(reuse[0].date)})
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function DayTab({
   draft,
   index,
@@ -659,31 +709,16 @@ export function DayTab({
   flagOf = () => null,
   offLabel = null,
   emptySections = [],
-  unsaved = false,
-  notify = () => {},
+  focusSection,
+  onFocused,
+  context = {},
 }) {
-  // Mục đang chờ AI (key) hoặc null
-  const [aiBusy, setAiBusy] = useState(null);
-  const aiRun = useAiRun();
-  const cancelAi = () => {
-    aiRun.cancel();
-    setAiBusy(null);
-  };
-  // Mẩu RAG AI dùng khi gợi ý tiến trình (BE EDU-113); chỉ để cô xem, không lưu vào giáo án
-  const [aiRefs, setAiRefs] = useState([]);
-  // Ô tiến trình AI điền đang chờ ✓/✗ (Tiền 25/11/2026): chỉ ở màn hình; Lưu mà không bấm ⇒ giữ hết
-  const [aiCells, setAiCells] = useState({});
-  useEffect(() => {
-    if (!unsaved) {
-      setAiCells({});
-      setAiRefs([]);
-    }
-  }, [unsaved]);
   const [askDelete, setAskDelete] = useState(null);
   const d = draft.days[index];
-  const hoc = draft.grid.hoc?.days?.[index] || {};
   const dayGoalIds = dayGoalsOf(draft, cards)[index];
   const dayGoals = dayGoalIds.map((id) => goals.find((g) => String(g.id) === id)).filter(Boolean);
+  const byCardId = new Map(cards.map((card) => [card.id, card]));
+  const dayCards = teachingDayPicks(draft, index).map((p) => byCardId.get(p.cardId ?? p.id) ?? p);
   // MT trong ngày đổi / bị bỏ ở kế hoạch năm mới (BE:EDU-26): nêu bằng chữ, sửa ở ô của kế hoạch tuần
   const dayFlags = [...new Set(dayGoalIds)].map((id) => flagOf(id)).filter(Boolean);
   const setSec = (key, field, v) => update((x) => ((x.days[index].sections[key][field] = v), x));
@@ -694,146 +729,44 @@ export function DayTab({
     if (filled) setAskDelete({ name: `phần ${name} của ${sec.label}`, run });
     else run();
   };
-  // Lấy từ kế hoạch tuần: điền ô trống và ô còn nguyên chữ của lần lấy trước (pulled); ô cô đã sửa giữ nguyên (FR-006)
   const fromWeek = dayDraftFromWeek(draft, index, goals, cards);
   const dropped = droppedFromWeek(d, fromWeek);
-  const pulled = d.pulled || {};
-  const fields = DAY_SECTIONS.flatMap((s) => {
-    const sec = d.sections[s.key];
-    const fw = fromWeek[s.key];
-    const rowsBlank = !(sec.rows || []).some((r) => r.teacher?.trim() || r.child?.trim() || r.note?.trim());
-    return [
-      ...['aims', 'prep'].map((f) => ({
-        key: `${s.key}.${f}`,
-        value: fw[f],
-        ok: !!fw[f] && (!sec[f]?.trim() || sec[f] === pulled[`${s.key}.${f}`]) && sec[f] !== fw[f],
-        set: (x) => (x.days[index].sections[s.key][f] = fw[f]),
-      })),
-      {
-        key: `${s.key}.rows`,
-        value: rowsSig(fw.rows),
-        ok: fw.rows.length > 0 && (rowsBlank || rowsSig(sec.rows) === pulled[`${s.key}.rows`]) && rowsSig(sec.rows) !== rowsSig(fw.rows),
-        set: (x) => (x.days[index].sections[s.key].rows = rowsFromDraft(fw.rows)),
-      },
-    ];
-  });
-  const fills = fields.filter((f) => f.ok);
-  const fillFromWeek = () =>
-    update((x) => {
-      fills.forEach((f) => f.set(x));
-      x.days[index].pulled = { ...pulled, ...Object.fromEntries(fills.map((f) => [f.key, f.value])) };
-      x.days[index].basis = Object.fromEntries(DAY_SECTIONS.map((s) => [s.key, fromWeek[s.key].cards]));
-      return x;
-    });
-  // AI gợi ý theo từng hoạt động (Tiền 25/11/2026): nút ở đầu mỗi mục; AI soạn đúng các bước (tên dòng) của mục, chỉ điền
-  // ô trống "Hoạt động của cô/trẻ", đánh dấu chờ ✓/✗
-  const DEFAULT_STEPS = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
-  const aiSteps = async (s, request = '') => {
-    const sec = d.sections[s.key];
-    const fw = fromWeek[s.key];
-    const named = (sec.rows || []).map((r) => r.title?.trim() || '');
-    const steps = named.some(Boolean) ? named : DEFAULT_STEPS[s.key] || ['Ổn định, gây hứng thú', 'Nội dung chính', 'Kết thúc'];
-    const lines = (t) =>
-      String(t || '')
-        .split('\n')
-        .map((l) => l.replace(/^[\s\-–•+*]+/, '').trim())
-        .filter(Boolean);
-    const topics = s.key === 'hoc' ? lines(hoc.topic) : [fw.name, fw.main, fw.combined].filter(Boolean);
-    setAiBusy(s.key);
-    const live = aiRun.begin();
-    try {
-      const res = await suggestLessonSteps({
-        subject: s.key === 'hoc' ? hoc.subject || '' : '',
-        topics,
-        goals: (fw.goals || []).map((g) => g.text),
-        activity: s.label.replace(/^\d+\.\s*/, ''),
-        steps: steps.map((t, n) => t || `Bước ${n + 1}`),
-        ...(request ? { classId: draft.classId, request } : {}),
-      });
-      if (!live()) return;
-      setAiRefs(res?.refs || []);
-      const out = res?.rows?.length ? res.rows : [res?.a, res?.b, res?.c];
-      update((x) => {
-        const rows = x.days[index].sections[s.key].rows;
-        const filled = [];
-        out.forEach((step, n) => {
-          if (!step) return;
-          if (!rows[n]) rows.push(emptyRow(steps[n] || ''));
-          ['teacher', 'child'].forEach((f) => {
-            // Ô là chữ thường: bỏ dấu đậm Markdown (**…**) AI hay chèn
-            const v = step[f]?.replace(/\*\*/g, '');
-            if (v && !rows[n][f]?.trim()) {
-              rows[n][f] = v;
-              filled.push({ id: rows[n].id, f, v });
-            }
-          });
-        });
-        // Đánh dấu chờ ✓/✗ (gộp, chạy lại vẫn cùng kết quả)
-        setAiCells((cells) => ({ ...cells, ...Object.fromEntries(filled.map(({ id, f, v }) => [`${id}:${f}`, v])) }));
-        return x;
-      });
-      if (!(res?.rows?.length || res?.a)) notify('AI chưa có gợi ý cho hoạt động này, cô tự soạn hoặc thử lại sau', 'warn');
-    } catch (error) {
-      if (!live()) return;
-      // AI lỗi/hết lượt (AI-03): báo rõ, cô vẫn tự soạn được
-      notify(error?.message || 'Trợ lý AI đang không khả dụng, vui lòng thử lại sau', 'err');
-    } finally {
-      if (live()) setAiBusy(null);
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!editable || offLabel) {
+      seeded.current = false;
+      return;
     }
-  };
-  const keepAiCell = (key) => setAiCells(({ [key]: _, ...rest }) => rest);
-  // Bỏ: chỉ xóa ô cô chưa sửa lại sau khi AI điền
-  const dropAiCell = (key) => {
-    const [id, f] = key.split(':');
-    update((x) => {
-      const r = DAY_SECTIONS.flatMap((sec) => x.days[index].sections[sec.key].rows || []).find((y) => y.id === id);
-      if (r && r[f] === aiCells[key]) r[f] = '';
-      return x;
+    if (seeded.current) return;
+    seeded.current = true;
+    const next = seedDayFromWeek(d, fromWeek);
+    if (next)
+      update((doc) => {
+        doc.days[index] = next;
+        return doc;
+      });
+  }, [editable, offLabel, d, fromWeek, index, update]);
+  const target = useRef(null);
+  useLayoutEffect(() => {
+    if (!focusSection || !target.current) return;
+    const frame = requestAnimationFrame(() => {
+      target.current?.scrollIntoView({ block: 'center' });
+      target.current?.focus({ preventScroll: true });
+      onFocused?.();
     });
-    keepAiCell(key);
-  };
-  const [stepsAsk, setStepsAsk] = useState(null);
-  const missing = DAY_SECTIONS.filter((s) => emptySections.includes(s.key));
-  // Lấy / dùng lại / AI gợi ý của ngày ở card "I. Kế hoạch giáo dục ngày" (Tiền 18/11/2026); ≤2 mục hiện thẳng nút
-  const toolsMenu = (
-    <ActionsMenu
-      items={[
-        { label: 'Lấy từ kế hoạch tuần', icon: Download, onClick: fillFromWeek, disabled: !fills.length },
-        ...(reuse.length > 0
-          ? [
-              {
-                label: `Dùng lại bài đã soạn (${ddmm(reuse[0].date)})`,
-                icon: Copy,
-                onClick: () => update((x) => copyLessonSteps(x, index, reuse[0].rows)),
-              },
-            ]
-          : []),
-      ]}
-    />
-  );
+    return () => cancelAnimationFrame(frame);
+  }, [focusSection, onFocused]);
   return (
     <>
       <div className="section-title center">{longDay(d.date, index)}</div>
       {/* BE:EDU-41: ngày trùng đợt nghỉ không bắt buộc soạn */}
       {offLabel && <p className="text-sm text-warning center">Ngày nghỉ: {offLabel}</p>}
-      {Object.keys(aiCells).length > 0 && (
-        <div className="row row--wrap gap-2">
-          <AiDraftTag />
-          <span className="text-sm">Tiến trình giờ học do AI gợi ý: bấm ✓ giữ, ✗ bỏ ở từng ô; Lưu là giữ hết.</span>
-          {aiRefs.length > 0 && <RagRefLine refs={aiRefs} />}
-        </div>
-      )}
-      {missing.length > 0 && (
-        <p className="field__error" role="alert">
-          Chưa có nội dung: {missing.map((s) => s.label.replace(/^\d+\.\s*/, '')).join(', ')}.
-        </p>
-      )}
       {/* FR-024: MT trong ngày = hợp MT của các hoạt động xếp vào ngày (gồm ô cả tuần, bảng góc) */}
       {dayGoals.length > 0 && (
         <p className="text-sm">
           MT trong ngày: {/* Chữ xanh, cách nhau dấu phẩy như Bảng phủ MT (Tiền 13/11/2026) */}
           {/* Bấm mã MT xem chi tiết như kế hoạch tuần (Tiền 08/12/2026) */}
-          <GoalLinks goals={dayGoals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+          <GoalLinks goals={activityGoalLinks(dayGoals, dayCards, context.contentsOf)} />
         </p>
       )}
       {dayFlags.map((f) => (
@@ -841,32 +774,31 @@ export function DayTab({
           {f.label}: {f.message}
         </p>
       ))}
-      <Section title="I. Kế hoạch giáo dục ngày">
-        {editable && <div className="row row--wrap row--middle gap-2">{toolsMenu}</div>}
-        {aiBusy && <AiWorkingOverlay lock onCancel={cancelAi} text="AI đang gợi ý tiến trình giờ học…" />}
-        {/* Mọi nút AI cho cô gõ thêm yêu cầu (không bắt buộc), Tiền 08/12/2026 */}
-        {stepsAsk && (
-          <AiClassContentModal
-            scopeLabel={stepsAsk.label.replace(/^\d+\.\s*/, '')}
-            title="AI gợi ý tiến trình"
-            note="AI chỉ điền ô Hoạt động của cô/trẻ còn trống; bấm ✓ giữ, ✗ bỏ ở từng ô."
-            submitLabel="Gợi ý"
-            onClose={() => setStepsAsk(null)}
-            onSubmit={(request) => {
-              const s = stepsAsk;
-              setStepsAsk(null);
-              aiSteps(s, request);
-            }}
-          />
-        )}
+      <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
+        <DayTools
+          editable={editable}
+          offLabel={offLabel}
+          draft={draft}
+          index={index}
+          update={update}
+          goals={goals}
+          cards={cards}
+          context={context}
+          fromWeek={fromWeek}
+          reuse={reuse}
+        />
         <div className="table-wrap ga-day-activity-tables">
           {DAY_SECTIONS.map((s) => {
             const sec = d.sections[s.key];
             const fw = fromWeek[s.key];
+            const ai =
+              editable && !offLabel && fw.rows.length > 0
+                ? { classId: draft.classId, context, source: fw, section: sec, activity: s.label }
+                : null;
             const cols = editable ? 5 : 4;
             const off = partsOff(sec);
             return (
-              <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
+              <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusEmptyDayCell}>
                 <colgroup>
                   <col className="ga-day-step" />
                   <col />
@@ -876,33 +808,33 @@ export function DayTab({
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="colgroup" colSpan={cols} className="cell--fixed">
+                    <th
+                      scope="colgroup"
+                      colSpan={cols}
+                      ref={focusSection === s.key ? target : null}
+                      tabIndex={-1}
+                      className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
+                    >
                       <div className="ga-goal-table__pad">
                         <div className="row row--between">
                           <span>
                             {s.label}
                             {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
                           </span>
-                          {editable && (
-                            <Button
-                              variant="outline-primary"
-                              size="sm"
-                              icon={Sparkles}
-                              loading={aiBusy === s.key}
-                              disabled={!!aiBusy || aiRun.cooling}
-                              onClick={() => setStepsAsk(s)}
-                            >
-                              AI gợi ý
-                            </Button>
-                          )}
                         </div>
                         {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
                         {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
-                        {missing.some((m) => m.key === s.key) && <p className="field__error">Mục này chưa có nội dung.</p>}
+                        {emptySections.includes(s.key) && <p className="field__error">Chưa có nội dung</p>}
                         {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
                         {fw.goals.length > 0 && (
                           <div className="ga-cell-text">
-                            <GoalLinks goals={fw.goals.map((g) => ({ ...g, label: g.label ?? `MT${g.no}` }))} />
+                            <GoalLinks
+                              goals={activityGoalLinks(
+                                fw.goals,
+                                fw.cards.map((id) => byCardId.get(id)),
+                                context.contentsOf,
+                              )}
+                            />
                           </div>
                         )}
                         {dropped.includes(s.key) && <p className="text-xs text-warning">Đã đổi ở kế hoạch tuần</p>}
@@ -925,6 +857,7 @@ export function DayTab({
                           <LimitedCell
                             editable={editable}
                             value={sec[f]}
+                            ai={ai && { ...ai, field: f }}
                             label={`${s.label} – ${aria}`}
                             onChange={(v) => setSec(s.key, f, v)}
                           />
@@ -948,6 +881,7 @@ export function DayTab({
                     ))}
                   {!off.includes('rows') && (
                     <StepRows
+                      ai={ai}
                       rows={sec.rows}
                       editable={editable}
                       label={s.label}
@@ -955,9 +889,6 @@ export function DayTab({
                       onChange={(rows) => setSec(s.key, 'rows', rows)}
                       onAskDelete={(name, run) => setAskDelete({ name, run })}
                       onRemovePart={() => dropPart(s, 'rows', 'c) Tiến hành')}
-                      aiCells={aiCells}
-                      onAiKeep={keepAiCell}
-                      onAiDrop={dropAiCell}
                     />
                   )}
                   {editable && off.length > 0 && (

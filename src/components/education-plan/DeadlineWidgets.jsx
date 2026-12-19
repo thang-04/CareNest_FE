@@ -29,7 +29,15 @@ export function BlockedNotice({ doc, author }) {
 }
 
 /** Dùng chung cho danh sách Kế hoạch quá hạn và trang chi tiết. */
-export function ExtendDeadlineModal({ title = 'Mở hạn', confirmLabel = 'Mở hạn', extensionBefore, error, onClose, onConfirm }) {
+export function ExtendDeadlineModal({
+  title = 'Mở hạn',
+  confirmLabel = 'Mở hạn',
+  fromDetail = false,
+  extensionBefore,
+  error,
+  onClose,
+  onConfirm,
+}) {
   const [note, setNote] = useState('');
   const [deadline, setDeadline] = useState('');
   const [tried, setTried] = useState(false);
@@ -47,7 +55,7 @@ export function ExtendDeadlineModal({ title = 'Mở hạn', confirmLabel = 'Mở
         ? `Hạn mới phải trước ${formatDate(extensionBefore)}.`
         : '';
   const fieldError = unavailable || ((tried || touched || deadline.length >= 10) && deadlineIssue) || undefined;
-  const valid = !unavailable && !deadlineIssue && note.trim();
+  const valid = !unavailable && !deadlineIssue && (fromDetail || note.trim());
   const confirm = async () => {
     setTried(true);
     if (!valid) return;
@@ -96,7 +104,12 @@ export function ExtendDeadlineModal({ title = 'Mở hạn', confirmLabel = 'Mở
           </small>
         )}
       </Field>
-      <Field label="Lý do" required htmlFor="extend-note" error={tried && !note.trim() ? 'Vui lòng ghi lý do' : undefined}>
+      <Field
+        label={fromDetail ? 'Lý do (không bắt buộc)' : 'Lý do'}
+        required={!fromDetail}
+        htmlFor="extend-note"
+        error={!fromDetail && tried && !note.trim() ? 'Vui lòng ghi lý do' : undefined}
+      >
         <textarea id="extend-note" className="textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </Modal>
@@ -124,6 +137,7 @@ export function ExtendDeadlineAction({ title, canExtend, extensionBefore, onExte
       )}
       {open && (
         <ExtendDeadlineModal
+          fromDetail
           title={title}
           extensionBefore={extensionBefore}
           error={error}
@@ -131,7 +145,7 @@ export function ExtendDeadlineAction({ title, canExtend, extensionBefore, onExte
           onConfirm={async (input) => {
             setError('');
             try {
-              await onExtend(input);
+              await onExtend({ ...input, fromDetail: true });
               setOpen(false);
             } catch (err) {
               setError(err.message || 'Không mở hạn được');
@@ -155,7 +169,7 @@ export function RequestExtensionAction({ title, onRequest }) {
     setBusy(true);
     setError('');
     try {
-      const result = await onRequest(note.trim(), (err) => setError(err.message || 'Không gửi được đề nghị'));
+      const result = await onRequest(note.trim(), { onError: (err) => setError(err.message || 'Không gửi được đề nghị') });
       if (result) {
         setOpen(false);
         setNote('');
@@ -169,9 +183,16 @@ export function RequestExtensionAction({ title, onRequest }) {
       <Button
         variant="outline-primary"
         size="sm"
-        onClick={() => {
+        loading={busy && !open}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
           setError('');
-          setOpen(true);
+          try {
+            if ((await onRequest(null, { checkOnly: true })) === 'READY') setOpen(true);
+          } finally {
+            setBusy(false);
+          }
         }}
       >
         Đề nghị mở hạn

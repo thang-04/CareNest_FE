@@ -271,8 +271,9 @@ export function EducationPlanProvider({
           }
           return saved;
         } catch (err) {
-          if (isActive()) toastApi.error(err.message, 'Không thực hiện được');
-          args[3]?.onError?.(err);
+          // Chỉ bỏ thông báo nổi khi màn gửi đã hiển thị lỗi ngay tại hồ sơ.
+          const shownInline = args[3]?.onError?.(err) === true;
+          if (isActive() && !shownInline) toastApi.error(err.message, 'Không thực hiện được');
           if (err.status === 409 || err.status === 403) reload({ silent: true });
           return null;
         }
@@ -374,8 +375,15 @@ export function EducationPlanProvider({
         }
       },
       // BE:EDU-109 (10): target = { id } (kế hoạch năm/tổ) hoặc { kind, docKey, version } (hồ sơ lớp); chỉ gửi lời nhắn, không đổi hồ sơ
-      requestExtension: async (target, note, { onError } = {}) => {
+      requestExtension: async (target, note, { onError, checkOnly = false } = {}) => {
+        const alreadySent = 'Hôm nay đã gửi đề nghị mở hạn cho kế hoạch này';
         try {
+          if (checkOnly) {
+            const sent = await service.extensionRequestedToday(target);
+            if (!isActive()) return null;
+            if (sent) toast(alreadySent);
+            return sent ? 'ALREADY_SENT' : 'READY';
+          }
           const result = target.kind
             ? (
                 await service.actOnClassDoc(target.kind, target.docKey, { action: 'request_extension', note }, user, {
@@ -383,11 +391,10 @@ export function EducationPlanProvider({
                 })
               )?.extensionRequest
             : (await service.requestGoalExtension(target.id, { note }))?.result;
-          if (isActive())
-            toast(result === 'ALREADY_SENT' ? 'Hôm nay đã gửi đề nghị mở hạn cho kế hoạch này' : 'Đã gửi đề nghị mở hạn tới Hiệu trưởng');
+          if (isActive()) toast(result === 'ALREADY_SENT' ? alreadySent : 'Đã gửi đề nghị mở hạn tới Hiệu trưởng');
           return result;
         } catch (err) {
-          if (isActive()) toastApi.error(err, 'Không gửi được đề nghị');
+          if (isActive()) toastApi.error(err, checkOnly ? 'Không kiểm tra được đề nghị mở hạn' : 'Không gửi được đề nghị');
           onError?.(err);
           return null;
         }
@@ -403,6 +410,7 @@ export function EducationPlanProvider({
       user,
       toast,
       // Nội dung theo ID năm từ đầu API tới trang. Nhãn vẫn dùng cho biểu mẫu và hiển thị.
+      overdueView: scope.overdueView,
       schoolYearId: yearId,
       schoolYear: toEduYear(yearName(yearOption)),
       schoolYears: yearOptions.map((year) => toEduYear(yearName(year))),

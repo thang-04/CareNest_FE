@@ -9,7 +9,7 @@ import { ApprovalsWidget } from '@/components/dashboard/ApprovalsWidget';
 import { AttentionWidget, ClassRankWidget, LunchWidget } from '@/components/dashboard/TodayWidgets';
 import { TodayOverview } from '@/components/dashboard/TodayOverview';
 import { DayProgress } from '@/components/dashboard/DayProgress';
-import { EduPlanAlertsWidget } from '@/components/dashboard/ClassTodayPanel';
+import { PrincipalPlanTotals } from '@/components/dashboard/ClassTodayPanel';
 import '@/styles/modules/dashboard.css';
 
 const RANK_LIMIT = 6;
@@ -61,7 +61,7 @@ export default function PrincipalDashboard() {
         </div>
         <div className="db-board__aside">
           <ApprovalsWidget approvals={approvals} campusId={campusId} />
-          <EduPlanAlertsWidget deadlineOnly title="Kế hoạch giáo dục gần đến hạn, quá hạn" to="/education/overdue" />
+          <PrincipalPlanTotals />
           <LunchWidget q={dayQ} />
         </div>
       </div>

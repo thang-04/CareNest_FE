@@ -1,5 +1,7 @@
 # Kho học liệu cá nhân cho giáo án ngày (spec 900 → 901)
 
+- Tiền chốt 19/12/2026 (EDU-95, EDU-83, AI-04) — Khi AI soạn giáo án ngày, trong cùng lượt soạn từng hoạt động, chỉ gợi ý từ khóa tìm video, từ khóa tìm hình ảnh và prompt tạo ảnh dựa trên bài vừa soạn. Giáo viên có thể sao chép trong phần xem trước. Không tìm trong kho hay trên Internet, không gọi thêm API, không tạo ảnh, không tự lưu hoặc gắn học liệu. Không áp dụng ở kế hoạch chủ đề hoặc khi sửa riêng một ô.
+
 Nguồn: `UI-giaoan/specs/901-personal-resource-library/` (thay phần phạm vi của `specs/900-learning-resource-library/`) ·
 rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-900.
 
