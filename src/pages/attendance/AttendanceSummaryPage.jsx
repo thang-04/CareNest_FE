@@ -22,7 +22,7 @@ import { useYearCampuses } from '@/hooks/useYearCampuses';
 import { campusOptionLabel } from '@/utils/campusLabel';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { MEAL_SESSION_LABELS } from '@/models/attendance/attendanceConstants';
-import { validateSummaryRange } from '@/utils/attendance/attendanceValidation';
+import { summaryRangeInYear, validateSummaryRange } from '@/utils/attendance/attendanceValidation';
 import { addDays } from '@/utils/attendance/attendanceTime';
 import { attendanceCrumbs } from '@/utils/attendance/breadcrumbs';
 import { exportWithPreviewWorkbook } from '@/components/ui/ExportPreview';
@@ -101,17 +101,25 @@ export default function AttendanceSummaryPage() {
   const [pageState, setPageState] = useState({ key: '', value: 1 });
   const rangeErrors = validateSummaryRange(range);
   const valid = Object.keys(rangeErrors).length === 0;
+  const effectiveRange = valid ? summaryRangeInYear(range, year) : null;
   const {
     summary: loadedSummary,
     loading,
     error,
     reload,
-  } = useAttendanceSummary(valid ? { classId, campusId, ageGroupId: multi ? ageGroupId : '', multi, ...range } : {});
+  } = useAttendanceSummary(effectiveRange ? { classId, campusId, ageGroupId: multi ? ageGroupId : '', multi, ...effectiveRange } : {});
   const sameScope = multi
     ? loadedSummary?.scope === 'MULTI' && String(loadedSummary.campusId || '') === String(campusId || '')
     : loadedSummary?.scope === 'CLASS' && loadedSummary.classId === classId;
   const summary =
-    valid && !loading && !error && sameScope && loadedSummary.from === range.from && loadedSummary.to === range.to ? loadedSummary : null;
+    effectiveRange &&
+    !loading &&
+    !error &&
+    sameScope &&
+    loadedSummary.from === effectiveRange.from &&
+    loadedSummary.to === effectiveRange.to
+      ? loadedSummary
+      : null;
   const campusName = (id) => md.campusById?.(id)?.shortName || md.campusById?.(id)?.name || '';
   const scopeName = classId ? summary?.className || '' : groupMode ? 'Các lớp nhóm tuổi' : campusId ? campusName(campusId) : 'Toàn trường';
   const query = (next) =>
@@ -182,14 +190,14 @@ export default function AttendanceSummaryPage() {
           ...mealCols.map((s) => mealCount(c.mealCounts, s)),
           c.meals,
         ]);
-    const title = [`Tổng hợp điểm danh ${scopeName} ${formatDate(range.from)} – ${formatDate(range.to)}`];
+    const title = [`Tổng hợp điểm danh ${scopeName} ${formatDate(summary.from)} – ${formatDate(summary.to)}`];
     const slug = (classId ? summary.className : campusId ? campusName(campusId) : 'toan-truong').replace(/\s+/g, '-');
     exportWithPreviewWorkbook(
       [
         { sheetName: 'Theo ngày', rows: [title, head, ...rows], headerRow: 1 },
         { sheetName: multi ? 'Theo lớp' : 'Theo trẻ', rows: [title, detailHead, ...detailRows], headerRow: 1 },
       ],
-      `diem-danh-${slug}-${range.from}-${range.to}.xlsx`,
+      `diem-danh-${slug}-${summary.from}-${summary.to}.xlsx`,
     );
   };
 
@@ -355,12 +363,21 @@ export default function AttendanceSummaryPage() {
             <div className="card">
               <EmptyState title="Chọn khoảng ngày hợp lệ" description="Nhập đủ ngày bắt đầu và kết thúc để xem tổng hợp." />
             </div>
+          ) : !effectiveRange ? (
+            <div className="card">
+              <EmptyState title="Khoảng ngày nằm ngoài năm học" description="Chọn ngày trong năm học đang xem hoặc đổi năm học." />
+            </div>
           ) : error ? (
             <div className="card">
               <ErrorState error={error} onRetry={reload} />
             </div>
           ) : (
             <>
+              {(effectiveRange.from !== range.from || effectiveRange.to !== range.to) && (
+                <p className="muted text-sm" role="status">
+                  Chỉ tổng hợp các ngày trong năm học, từ {formatDate(effectiveRange.from)} đến {formatDate(effectiveRange.to)}.
+                </p>
+              )}
               {summary && totals && (
                 <div className="dd-overview mb-16">
                   <div className="card dd-overview__chart">
