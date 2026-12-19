@@ -60,14 +60,13 @@ export function DayAiComposer(props) {
   );
 }
 
-function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, available, onClose }) {
+export function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, available, onClose }) {
   const day = draft.days[index];
   const shared = weeklyLessons(draft, fromWeek);
   const [checkedKeys, setCheckedKeys] = useState(() => available.filter((key) => !alreadyApplied(day, key, shared)));
   const selected = available.filter((key) => checkedKeys.includes(key));
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
-  const [situation, setSituation] = useState('');
   const [request, setRequest] = useState('');
   const [results, setResults] = useState({});
   const [skipped, setSkipped] = useState(new Set());
@@ -97,7 +96,7 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
       live: () => mounted.current && live(),
       progress: setProgress,
       suggest: async (key) => {
-        const input = lessonInput({ draft, index, goals, cards, context, key, detail, situation, request, fillOnly });
+        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly });
         const result = await suggestLessonSteps(input);
         return { changes: lessonChanges(day, key, result, fillOnly), refs: result.refs, mediaHints: result.mediaHints };
       },
@@ -183,12 +182,9 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
         <details className="ga-day-ai__settings">
           <summary tabIndex={0}>{preview ? 'Tùy chỉnh khi viết lại' : 'Tùy chỉnh yêu cầu cho AI'}<ChevronDown size={18} aria-hidden="true" /></summary>
           {preview && <DetailLevel value={detail} onChange={setDetail} />}
-          <div className="ga-day-ai__fields">
-            <TextAreaField label="Tình hình của trẻ trong lớp (tùy chọn)" rows={2} maxLength={500} value={situation}
-              onChange={(e) => setSituation(e.target.value)} placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu, thích làm việc theo nhóm nhỏ." />
-            <TextAreaField label="Yêu cầu thêm (tùy chọn)" rows={2} maxLength={500} value={request}
-              onChange={(e) => setRequest(e.target.value)} placeholder="Ví dụ: Tận dụng lá cây có sẵn, thêm câu hỏi gợi mở." />
-          </div>
+          <TextAreaField label="Yêu cầu cho AI (không bắt buộc)" rows={4} maxLength={500} value={request}
+            onChange={(e) => setRequest(e.target.value)}
+            placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở." />
         </details>
         {preview && (
           <p className="muted text-sm" role="status">

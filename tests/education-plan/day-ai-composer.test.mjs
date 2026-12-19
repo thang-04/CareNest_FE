@@ -29,8 +29,20 @@ after(async () => {
   await server.waitForRequestsIdle();
   await server.close();
 });
-const { ActivityScope, ActivityPreview } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
+const { ActivityScope, ActivityPreview, DayAiDialog } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
 const { LessonEditForm } = await server.ssrLoadModule('/src/components/education-plan/DayCellAi.jsx');
+
+test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', async () => {
+  const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.grid.hoc.days[0].topic = 'Vẽ nhà';
+  const html = renderToStaticMarkup(createElement(DayAiDialog, {
+    draft, index: 0, context: {}, fromWeek: dayDraftFromWeek(draft, 0), available: ['hoc'],
+  }));
+  assert.equal(html.match(/<textarea/g).length, 1);
+  assert.match(html, /Yêu cầu cho AI \(không bắt buộc\)/);
+  assert.doesNotMatch(html, /btn--primary[^>]*disabled/);
+});
 const { AiClassContentModal } = await server.ssrLoadModule('/src/components/education-plan/AiClassContentModal.jsx');
 
 const editForm = (props = {}) => renderToStaticMarkup(createElement(LessonEditForm, {

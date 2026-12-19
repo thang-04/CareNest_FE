@@ -51,7 +51,7 @@ export function alreadyApplied(day, key, shared) {
   return !!shared[key] && day.pulled?.[key + '.weeklyAi'] === shared[key];
 }
 
-export function lessonInput({ draft, index, goals, cards, context, key, detail, situation, request, fillOnly }) {
+export function lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly }) {
   const section = draft.days[index].sections[key];
   const source = dayDraftFromWeek(draft, index, goals, cards)[key];
   const rows = section.rows || [];
@@ -72,7 +72,7 @@ export function lessonInput({ draft, index, goals, cards, context, key, detail, 
     request: text(request, 500),
     day: {
       ageGroup: text(context.ageGroup, 100), theme: text(context.theme, 200), branch: text(context.branch, 200),
-      detail, situation: text(situation, 500), fillOnly,
+      detail, fillOnly,
       contents: joined(source.goals.map(context.contentsOf), 2000),
       otherActivities: joined(other, 1500),
       existing: joined([section.aims, section.prep, ...rows.map((r) =>

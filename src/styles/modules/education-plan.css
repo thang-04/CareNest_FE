@@ -3376,8 +3376,7 @@ html:has(.ga-page) {
   padding: 0;
   border: 0;
 }
-.ga-day-ai__scope,
-.ga-day-ai__fields {
+.ga-day-ai__scope {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
@@ -3512,9 +3511,6 @@ html:has(.ga-page) {
 .ga-day-ai__settings > :not(summary) {
   padding: var(--space-3);
 }
-.ga-day-ai__fields > * {
-  min-width: 0;
-}
 .ga-day-ai__result {
   padding: 0 var(--space-3);
 }
@@ -3593,8 +3589,7 @@ html:has(.ga-page) {
   border-top: 1px solid var(--color-border);
 }
 @media (max-width: 680px) {
-  .ga-day-ai__scope,
-  .ga-day-ai__fields {
+  .ga-day-ai__scope {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }

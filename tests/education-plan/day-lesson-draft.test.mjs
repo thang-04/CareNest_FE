@@ -108,7 +108,7 @@ test('AI ngày lấy đúng ngữ cảnh, bỏ ngày nghỉ và giới hạn 10 
   const sec = input.draft.days[0].sections.hoc;
   sec.rows = Array.from({ length: 12 }, () => emptyRow());
   sec.prep = 'Bóng';
-  const req = lessonInput({ ...input, situation: 'Cần hỗ trợ', request: 'a'.repeat(600) });
+  const req = lessonInput({ ...input, request: 'a'.repeat(600) });
   assert.equal(req.classId, '12');
   assert.equal(req.request.length, 500);
   assert.deepEqual(req.goals, ['Trẻ bật xa']);
@@ -116,9 +116,16 @@ test('AI ngày lấy đúng ngữ cảnh, bỏ ngày nghỉ và giới hạn 10 
   assert.equal(req.day.contents, 'Bật qua suối');
   assert.equal(req.day.otherActivities, 'Chạy');
   assert.equal(req.day.existing, 'Bóng');
-  assert.equal(req.day.situation, 'Cần hỗ trợ');
+  assert.equal('situation' in req.day, false);
   assert.equal(req.day.fillOnly, true);
   assert.equal(lessonChanges(input.draft.days[0], 'hoc', { rows: Array(12).fill({ child: 'Bật' }) }, true).length, 10);
+});
+
+test('AI ngày gửi tình hình lớp và yêu cầu soạn chung một ô tùy chọn', () => {
+  const input = fixture();
+  const request = 'Trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ.';
+  assert.equal(lessonInput({ ...input, request }).request, request);
+  assert.equal(lessonInput(input).request, '');
 });
 
 test('AI ngày chỉ lấy một lần, không đổi bản sạch, ngày khác hoặc phần đã xóa', () => {
