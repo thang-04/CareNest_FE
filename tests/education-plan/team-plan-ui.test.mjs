@@ -321,11 +321,15 @@ test('team plan review highlights the content and theme cells and uses the norma
 
 test('AI ngày chỉ hiện khi sửa ngày học và giữ nút dùng lại bài', async () => {
   const { DayTools } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
-  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
   const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
   const render = (editable, offLabel) => renderToStaticMarkup(React.createElement(DayTools, {
-    draft, index: 0, editable, offLabel, reuse: [{ date: '2026-12-21', rows: [] }],
+    draft, index: 0, editable, offLabel, fromWeek: dayDraftFromWeek(draft, 0), reuse: [{ date: '2026-12-21', rows: [] }],
   }));
+  const empty = render(true);
+  assert.doesNotMatch(empty, /AI soạn giáo án/);
+  assert.match(empty, /Dùng lại bài đã soạn/);
+  draft.grid.hoc.days[0].topic = 'Phân loại lá';
   const html = render(true);
   assert.match(html, /AI soạn giáo án/);
   assert.match(html, /Dùng lại bài đã soạn/);

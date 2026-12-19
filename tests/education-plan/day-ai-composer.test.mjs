@@ -34,9 +34,10 @@ const { LessonEditForm } = await server.ssrLoadModule('/src/components/education
 const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
 const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-plan/ThemePlanBody.jsx');
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
+const { DayTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
 
-test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', async () => {
-  const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', () => {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
   draft.grid.hoc.days[0].topic = 'Vẽ nhà';
   const html = renderToStaticMarkup(createElement(DayAiDialog, {
@@ -90,8 +91,7 @@ test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô �
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
 });
 
-test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặn chọn chữ hay bấm AI', async () => {
-  const { focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặn chọn chữ hay bấm AI', () => {
   function click(area, value, props = {}) {
     const calls = [];
     const input = { value, focus: () => calls.push('focus'), ...props };
@@ -114,9 +114,7 @@ test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặ
   }
 });
 
-test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', async () => {
-  const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
-  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', () => {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
   draft.grid.hoc.days[0].topic = 'Vẽ nhà';
   const render = (props) => renderToStaticMarkup(createElement(DayTab, { draft, index: 0, editable: true, ...props }));
