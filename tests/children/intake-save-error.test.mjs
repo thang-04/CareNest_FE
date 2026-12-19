@@ -19,5 +19,5 @@ test('chỉ lỗi theo ô mới chuyển bước, lỗi chung giữ ở bước 
 
 test('nút lưu khóa trong lúc gửi để không gửi lặp', () => {
   assert.match(save, /setBusy\(true\);/);
-  assert.match(src, /<button className="btn btn--primary" onClick=\{save\} disabled=\{busy\}>/);
+  assert.match(src, /<button className="btn btn--primary" onClick=\{save\} disabled=\{busy \|\| !intakeYear\}>/);
 });

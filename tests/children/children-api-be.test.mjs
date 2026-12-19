@@ -86,7 +86,7 @@ beforeEach(() => {
     const method = config.method.toUpperCase();
     const query = config.params ? `?${new URLSearchParams(Object.entries(config.params).filter(([, v]) => v != null))}` : '';
     calls.push(`${method} ${config.url}${query}`);
-    if (config.data) bodies.push(JSON.parse(config.data));
+    if (config.data) bodies.push(JSON.parse(config.data instanceof FormData ? await config.data.get('settings').text() : config.data));
     if (config.url === '/children') return envelope(config, { items: [listItem], page: 0, size: 100, totalElements: 1, totalPages: 1 });
     if (config.url === '/children/11/profile') return envelope(config, profile);
     if (config.url === '/school-structure') return envelope(config, structure);
@@ -291,7 +291,8 @@ test('G94-180/CHD-11: mở lại hồ sơ vào năm sắp diễn ra gửi id nă
 test('G94-180/CHD-11: nhập Excel vào năm sắp diễn ra gửi id năm học BE', async () => {
   serveSchoolYears();
 
-  await childrenApi.importChildren([{ child: { fullName: 'Bé demo', guardians: [] } }], null, '1', {
+  await childrenApi.importChildren([], null, '1', {
+    file: new File(['test workbook'], 'ho-so.xlsx'),
     schoolYearId: '2027-2028',
     startDate: '2027-09-01',
   });
@@ -313,4 +314,21 @@ test('G94-180/CHD-14: xếp / chuyển lớp gửi ngày hiệu lực; hủy l�
     'DELETE /children/11/placement/scheduled',
     'GET /school-years/6/holidays',
   ]);
+});
+
+test('xác nhận XLSX gửi lại file gốc và người nhận theo số dòng Excel', async () => {
+  const workbook = new File(['test workbook'], 'ho-so.xlsx');
+  const recipients = { 2: '099900000111', 4: '099900000113' };
+  axiosClient.defaults.adapter = async (config) => {
+    assert.equal(config.url, '/children/enrollments/import');
+    assert.ok(config.data instanceof FormData);
+    assert.equal(await config.data.get('file').text(), await workbook.text());
+    const settings = JSON.parse(await config.data.get('settings').text());
+    assert.deepEqual(settings.recipients, recipients);
+    assert.equal(settings.campusId, 2);
+    assert.equal(settings.startDate, '2026-10-29');
+    return envelope(config, { created: 2, ids: [1, 2] });
+  };
+  const result = await childrenApi.importChildren([], null, 2, { file: workbook, recipients, startDate: '2026-10-29' });
+  assert.equal(result.created, 2);
 });

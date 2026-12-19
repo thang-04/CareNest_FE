@@ -110,14 +110,16 @@ test('CHD-11: phụ huynh mới của trẻ năm sau được tạo tài khoản
   );
 });
 
-// CHD-11, G94-180/CHD-14: ô Năm học tiếp nhận chỉ liệt kê năm đang mở tiếp nhận, bắt buộc, không chọn sẵn theo header
-test('CHD-11: màn tiếp nhận dùng IntakeStartFields (intakeYearOptions), không chọn sẵn năm', () => {
+test('tiếp nhận từng trẻ, mở lại hồ sơ và nhập Excel hiển thị năm tự xác định ở ô chỉ đọc', () => {
   const page = readFileSync('src/pages/children/EnrollChildPage.jsx', 'utf8');
+  const modal = readFileSync('src/components/children/ImportChildrenModal.jsx', 'utf8');
   const fields = readFileSync('src/components/children/IntakeStartFields.jsx', 'utf8');
-  assert.match(page, /<IntakeStartFields/);
-  assert.match(fields, /intakeYearOptions\(/);
-  assert.doesNotMatch(page, /defaultIntakeYearId\(/);
-  assert.match(page, /'Chọn năm học tiếp nhận'/);
+  for (const screen of [page, modal]) {
+    assert.match(screen, /resolveIntakeYear\(schoolYears\)/);
+    assert.match(screen, /year=\{intakeYear\}/);
+  }
+  assert.match(fields, /<TextField[^>]*readOnly/);
+  assert.doesNotMatch(fields, /SelectField|onYearChange/);
 });
 
 // CHD-11: nhập Excel vào năm sau ⇒ mỗi trẻ Chờ xếp lớp + đăng ký PENDING (chưa lớp) với ngày bắt đầu của cả file

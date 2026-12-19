@@ -35,6 +35,8 @@ export const getHealthRecord = (childId, user) => repo.getHealthRecord(childId, 
 export const saveMeasurement = (childId, measurementId, payload, user) => repo.saveMeasurement(childId, measurementId, payload, user);
 export const analyzeHealthTrend = (childId, period, user) => repo.analyzeHealthTrend(childId, period, user);
 export const getLatestHealthTrend = (childId, user) => repo.getLatestHealthTrend(childId, user);
+export const saveHealthTrendDraft = (childId, interpretationId, content, user) =>
+  repo.saveHealthTrendDraft(childId, interpretationId, content, user);
 export const approveHealthTrend = (childId, interpretationId, content, user) =>
   repo.approveHealthTrend(childId, interpretationId, content, user);
 

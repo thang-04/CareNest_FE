@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useMasterData } from '@/hooks/useMasterData';
+import { isDemoModule } from '@/services/demoSource';
 import { ImportDialog } from '@/components/upload/ImportDialog';
 import { SelectField } from '@/components/form/Field';
 import { IntakeStartFields } from '@/components/children/IntakeStartFields';
@@ -13,19 +14,19 @@ import { CHILD_IMPORT_TEMPLATE_URL } from '@/utils/children/importTemplate';
 import { childCampusesOf } from '@/utils/children/childrenPermissions';
 import { keepCampusPick } from '@/utils/children/childrenHelpers';
 import { saveImportDraft } from '@/utils/children/importDraft';
-import { intakeYearOptions } from '@/utils/schoolYearPrep';
+import { NO_INTAKE_YEAR, resolveIntakeYear } from '@/utils/schoolYearPrep';
 import { defaultStartDate, startDateError as startDateProblem } from '@/utils/children/startDate';
 import { todayInput } from '@/utils/format';
 
 const MAX_SIZE = 10 * 1024 * 1024;
-const ACCEPT = '.csv,.xlsx,.xls';
+const ACCEPT = '.xlsx';
 
 // Quy tắc chi tiết ẩn sau "Xem hướng dẫn chi tiết" (user chốt 14/11/2026); khung chính chỉ giữ 3 ý.
 const GUIDE_DETAILS = [
   'Hệ thống kiểm tra từng dòng: thông tin bắt buộc, số điện thoại, số CCCD phụ huynh, email và hồ sơ trùng. Dòng lỗi sửa trong file rồi tải lên lại.',
   'Các cột hành chính và tiền sử là bắt buộc, trừ CCCD trẻ và nhóm máu, vì phiếu khám sức khỏe lấy từ hồ sơ.',
   'Số CCCD phụ huynh gồm 12 chữ số. File mẫu .xlsx đã để mọi ô dạng chữ: gõ ngày dd/mm/yyyy, SĐT và CCCD giữ số 0 đầu.',
-  'Ảnh của trẻ và phụ huynh không nhập qua Excel; bổ sung ở hồ sơ trẻ sau khi nhập.',
+  'Chọn ô ảnh ở đúng dòng rồi chọn Chèn → Ảnh → Từ thiết bị. Với ảnh nổi, đặt góc trên bên trái vào đúng ô. Mỗi ô một ảnh JPG, PNG hoặc WEBP tối đa 2 MB.',
   'Có thể nhập thêm phụ huynh 2, 3. Chọn một người nhận tài khoản ở cột CCCD phụ huynh nhận tài khoản hoặc ở bản xem trước.',
   'Số CCCD phụ huynh trùng tài khoản có sẵn: hệ thống dùng họ tên, số điện thoại, email của tài khoản và liên kết người được chọn với trẻ khi kích hoạt.',
   'Trẻ có tiếp xúc với người bệnh lao phải ghi ngày tiếp xúc gần nhất (dd/mm/yyyy). Hệ thống báo Hiệu trưởng và Phó hiệu trưởng điểm trường khi nhập.',
@@ -41,8 +42,8 @@ function ImportGuide() {
     <>
       <ul className="tr-import-points">
         <li>Dùng đúng file mẫu của trường, mỗi dòng một trẻ.</li>
-        <li>File có một dòng giả lập để thử. Xóa dòng này trước khi nhập hồ sơ thật.</li>
-        <li>File .xlsx hoặc .csv, tối đa 10MB.</li>
+        <li>Dòng 2–4 có 3 trẻ mẫu kèm ảnh của trẻ và phụ huynh. Xóa cả 3 dòng mẫu trước khi nhập hồ sơ thật.</li>
+        <li>Chèn ảnh trẻ và ảnh của từng phụ huynh đã khai báo vào đúng cột trong file .xlsx. Tối đa 10 MB cho cả file.</li>
         <li>
           Trẻ nhập xong ở trạng thái <b>Chờ xếp lớp</b>; xếp lớp tại màn Xếp lớp.
         </li>
@@ -74,11 +75,7 @@ function ImportGuide() {
 export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
   const { user } = useAuth();
   const { schoolYears } = useSchoolYear();
-  // CHD-11, G94-180/CHD-14: năm tiếp nhận (năm đang hoạt động hoặc năm sau đã mở chuẩn bị) bắt buộc, không chọn sẵn, không theo
-  // header; một ngày bắt đầu đi học cho cả file.
-  const yearOptions = intakeYearOptions(schoolYears);
-  const [yearPick, setYearPick] = useState('');
-  const intakeYear = yearOptions.find((y) => String(y.id) === yearPick) || null;
+  const intakeYear = resolveIntakeYear(schoolYears);
   const { holidays } = useYearHolidays(intakeYear?.id);
   // Điểm trường của năm tiếp nhận (G94-180/CHD-02, user chốt 2026-11-22)
   const md = useMasterData(intakeYear?.id ?? null);
@@ -93,14 +90,10 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
   useEffect(() => {
     if (!md.loading && campusPick && keepCampusPick(campusPick, campusOptions) == null) setCampusPick('');
   }, [md.loading, campusOptions, campusPick]);
-  const [startDate, setStartDate] = useState('');
-  const [startTouched, setStartTouched] = useState(false);
+  const [editedStart, setEditedStart] = useState(null);
+  const startDate =
+    editedStart && editedStart.yearId === intakeYear?.id ? editedStart.value : defaultStartDate(intakeYear, todayInput(), holidays);
   const [dateErrors, setDateErrors] = useState({});
-  // Ngày mặc định tính lại khi ngày nghỉ của năm tải xong (người dùng chưa tự chọn ngày)
-  useEffect(() => {
-    if (intakeYear && !startTouched) setStartDate(defaultStartDate(intakeYear, todayInput(), holidays));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tính lại khi đổi năm hoặc ngày nghỉ tải xong
-  }, [yearPick, holidays]);
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
   const [unsupported, setUnsupported] = useState('');
@@ -118,12 +111,16 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
   };
 
   const check = async () => {
+    if (!/\.xlsx$/i.test(file?.name || '')) {
+      setFileError('Chọn file .xlsx có ảnh trẻ và từng phụ huynh đã khai báo.');
+      return;
+    }
     if (pickCampus && !campusId) {
       setCampusError('Chọn điểm trường tiếp nhận trẻ');
       return;
     }
     const errors = {
-      schoolYearId: intakeYear ? '' : 'Chọn năm học tiếp nhận',
+      schoolYearId: intakeYear ? '' : NO_INTAKE_YEAR,
       startDate: intakeYear ? startDateProblem(startDate, intakeYear, todayInput(), holidays) : '',
     };
     if (errors.schoolYearId || errors.startDate) {
@@ -141,6 +138,7 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       }
       const draft = {
         preview,
+        file,
         fileName: file.name,
         fileSize: file.size,
         campusId,
@@ -169,18 +167,10 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       options={
         <>
           <IntakeStartFields
-            schoolYears={schoolYears}
-            yearId={yearPick}
-            onYearChange={(next) => {
-              setYearPick(next ? String(next.id) : '');
-              setStartTouched(false);
-              setStartDate(defaultStartDate(next, todayInput()));
-              setDateErrors({});
-            }}
+            year={intakeYear}
             startDate={startDate}
             onStartDateChange={(value) => {
-              setStartDate(value);
-              setStartTouched(true);
+              setEditedStart({ yearId: intakeYear.id, value });
               setDateErrors((current) => ({ ...current, startDate: undefined }));
             }}
             errors={dateErrors}
@@ -212,7 +202,11 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
         </>
       }
       accept={ACCEPT}
-      hint="File .xlsx hoặc .csv theo mẫu, tối đa 10MB."
+      hint={
+        isDemoModule('children')
+          ? 'Dùng bản kết nối máy chủ để kiểm tra ảnh và nhập hồ sơ từ Excel.'
+          : 'Chọn file .xlsx có ảnh của trẻ và từng phụ huynh, tối đa 10 MB.'
+      }
       maxSize={null}
       uploadLabel="Chọn file"
       fileName={file?.name}
@@ -220,7 +214,7 @@ export function ImportChildrenModal({ initialCampusId, onClose, onChecked }) {
       onFile={takeFile}
       confirmLabel="Tải lên và kiểm tra"
       idleLabel="Tải lên và kiểm tra"
-      confirmDisabled={!file || tooLarge}
+      confirmDisabled={!intakeYear || !file || tooLarge || isDemoModule('children')}
       busy={reading}
       onConfirm={check}
       onClose={onClose}

@@ -60,3 +60,10 @@ export const validateSummaryRange = ({ from, to }) => {
   }
   return errors;
 };
+
+/** Giới hạn báo cáo theo năm học giống AttendanceServiceImpl.clampStart/clampEnd. */
+export const summaryRangeInYear = ({ from, to }, year) => {
+  const start = year?.startDate && from < year.startDate ? year.startDate : from;
+  const end = year?.endDate && to > year.endDate ? year.endDate : to;
+  return start <= end ? { from: start, to: end } : null;
+};

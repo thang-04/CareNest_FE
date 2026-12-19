@@ -357,11 +357,12 @@ export function VpTaskEditor({ person, others = [], campuses, readOnly, onSaved,
                     <Switch
                       checked={task.on}
                       label={`Được sửa: ${task.label}`}
-                      disabled={readOnly}
+                      disabled={readOnly || task.locked}
                       onChange={(on) => setDraft((d) => setVpTask(d, task.code, on))}
                     />
                     <div className="vp-task-row__text">
                       <span className={task.on ? 'fw-600' : ''}>{task.label}</span>
+                      {task.locked && <span className="text-xs text-2">Bật Phụ trách chuyên môn trước mới giao được việc này</span>}
                       {names.length > 0 && <span className="text-xs text-2">PHT khác đang sửa: {names.join('; ')}</span>}
                       {gap && (
                         <span className="text-xs vp-task__gap">

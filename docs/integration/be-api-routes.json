@@ -422,6 +422,7 @@
     "PUT /children/{x}/guardian-photos/{x}",
     "PUT /children/{x}/health-declaration",
     "PUT /children/{x}/health/measurements/{x}",
+    "PUT /children/{x}/health/trend-analysis/{x}/draft",
     "PUT /children/{x}/photo",
     "PUT /classes/{x}",
     "PUT /classes/{x}/attendance",

@@ -88,10 +88,13 @@ test('hồ sơ trẻ: mọi nút ghi (xếp lớp, sửa, kích hoạt PH, nhậ
   }
 });
 
-test('danh sách trẻ: nhập Excel và cột thao tác chặn bằng !yearLocked', () => {
+test('danh sách trẻ: nhập Excel và thao tác ghi chặn bằng !yearLocked; năm chưa mở chuẩn bị chỉ còn Hủy nhập học', () => {
   const src = read('src/pages/children/ChildrenListPage.jsx');
   assert.match(src, /const canImport = canEnrollChild\(user\) && !yearLocked;/);
-  assert.match(src, /const showActions = !isTeacherRole\(user\) && !yearLocked;/);
+  // user chốt 2026-12-18: cột thao tác giữ ở năm sắp diễn ra chưa mở chuẩn bị, chỉ cho Hủy nhập học
+  assert.match(src, /const showActions = !isTeacherRole\(user\) && \(!yearLocked \|\| !!prepLocked\);/);
+  assert.match(src, /!yearLocked && canEditChild\(c, user\)/);
+  assert.match(src, /!yearLocked &&\s*!canCancelAdmission\(c, user\) &&\s*canWithdrawChild\(c, user\)/);
   assert.match(src, /\{!yearLocked && remindsPlacement &&/);
 });
 

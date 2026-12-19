@@ -51,7 +51,8 @@ test('đổi sang năm không có điểm trường cũ ⇒ trống; đổi lạ
 test('trang mở lại hồ sơ: bỏ "Giữ điểm trường cũ", điểm trường theo năm tiếp nhận lại, luôn gửi campusId', () => {
   const page = read('src/pages/children/EnrollChildPage.jsx');
   assert.doesNotMatch(page, /Giữ điểm trường cũ/);
-  assert.match(page, /useMasterData\(readmitYear\?\.id \?\? null\)/);
+  assert.match(page, /const md = useMasterData\(intakeYear\?\.id \?\? null\)/);
+  assert.match(page, /const readmitCampusOptions = childCampusesOf\(user, md\.campuses\)/);
   assert.match(page, /defaultReadmitCampus\(duplicate, readmitCampusOptions\)/);
   assert.match(page, /Chọn điểm trường/);
   assert.match(page, /campusId: readmitCampusId,/);

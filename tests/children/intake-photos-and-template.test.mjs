@@ -43,9 +43,10 @@ test('form Tiếp nhận truyền requirePhotos và đánh dấu ô ảnh bắt 
 });
 
 // File mẫu .xlsx (26/11/2026): CSV mở bằng Excel đảo ngày/tháng, bỏ số 0 đầu, máy vùng Việt Nam dồn vào một cột.
-test('file mẫu .xlsx: trang đầu đúng tiêu đề IMPORT_COLUMNS và có một dòng mẫu', async () => {
+test('file mẫu .xlsx: trang đầu đúng tiêu đề IMPORT_COLUMNS và có ba trẻ mẫu', async () => {
   assert.equal(CHILD_IMPORT_TEMPLATE_URL, '/templates/tiep-nhan-tre-mau.xlsx');
   const rows = await readSheet(readFileSync('public' + CHILD_IMPORT_TEMPLATE_URL));
+  assert.equal(rows.length, 4);
   assert.deepEqual(
     rows[0],
     IMPORT_COLUMNS.map((c) => c.label),
@@ -68,4 +69,24 @@ test('file mẫu .xlsx: mọi ô dữ liệu để dạng chữ (giữ dd/mm/yyy
     const cell = sheet.match(new RegExp(`<c r="${ref}" s="(\\d+)"`));
     assert.ok(cell && textStyle(cell[1]), ref + ' dạng chữ');
   }
+});
+
+test('file mẫu có đủ ảnh nổi đúng dòng của ba trẻ và các phụ huynh đã khai báo', async () => {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(readFileSync('public' + CHILD_IMPORT_TEMPLATE_URL));
+  const drawing = await zip.file('xl/drawings/drawing1.xml').async('string');
+  const anchors = [...drawing.matchAll(/<xdr:twoCellAnchor\b[^>]*>([\s\S]*?)<\/xdr:twoCellAnchor>/g)].map((match) => match[1]);
+  const expectedCells = ['AJ2', 'AK2', 'AJ3', 'AK3', 'AJ4', 'AK4', 'AL4'];
+  const cells = { from: [], to: [] };
+  for (const anchor of anchors) {
+    for (const boundary of ['from', 'to']) {
+      const marker = anchor.split('<xdr:' + boundary + '>')[1].split('</xdr:' + boundary + '>')[0];
+      const col = Number(marker.match(/<xdr:col>(\d+)<\/xdr:col>/)[1]);
+      const row = Number(marker.match(/<xdr:row>(\d+)<\/xdr:row>/)[1]);
+      cells[boundary].push(['AJ', 'AK', 'AL', 'AM'][col - 35] + String(row + 1));
+    }
+  }
+  assert.deepEqual(cells.from.sort(), expectedCells.sort());
+  assert.deepEqual(cells.to.sort(), expectedCells);
+  assert.equal(zip.file(/^xl\/media\/.*\.png$/).length, expectedCells.length);
 });

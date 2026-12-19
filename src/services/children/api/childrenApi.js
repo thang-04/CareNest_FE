@@ -262,15 +262,14 @@ export const childrenApi = {
     }));
   },
   // schoolYearId, startDate: nhập vào năm sau đã mở chuẩn bị (CHD-11); bỏ trống ⇒ năm đang hoạt động
-  importChildren: async (rows, _user, campusId, { schoolYearId, startDate } = {}) =>
-    read(
-      axiosClient.post('/children/enrollments/import', {
-        rows: rows.map((row) => enrollmentPhotoRequest(row).body),
-        campusId,
-        schoolYearId: await toBeSchoolYear(schoolYearId),
-        startDate,
-      }),
-    ),
+  importChildren: async (_rows, _user, campusId, { schoolYearId, startDate, file, recipients } = {}) => {
+    if (!file || !/\.xlsx$/i.test(file.name)) throw new Error('Chọn lại file .xlsx có ảnh trẻ và từng phụ huynh đã khai báo.');
+    const settings = { campusId, schoolYearId: await toBeSchoolYear(schoolYearId), startDate };
+    const form = new FormData();
+    form.append('file', file);
+    form.append('settings', new Blob([JSON.stringify({ ...settings, recipients })], { type: 'application/json' }));
+    return read(axiosClient.post('/children/enrollments/import', form));
+  },
   // G94-180/CHD-14: effectiveDate = ngày vào lớp / ngày chuyển lớp (ngày tương lai = lịch chuyển)
   placeChild: (childId, body) => read(axiosClient.post(`/children/${childId}/placement`, body)),
   // Hủy lịch chuyển / lớp chưa bắt đầu (BE 400 ô classId khi không có lịch)
@@ -303,7 +302,10 @@ export const childrenApi = {
     readTrend(axiosClient.post(`/children/${childId}/health/trend-analysis`, null, { params: { period } })),
   // HLT-21: bản mới nhất (nháp hoặc đã duyệt), null khi trẻ chưa có bản nào
   getLatestHealthTrend: (childId) => readTrend(axiosClient.get(`/children/${childId}/health/trend-analysis`)),
-  // Chỉ GV phụ trách lớp hiện tại của trẻ (BE 403 5041); content trống ⇒ duyệt nguyên bản AI
+  // Mọi GV của lớp hiện tại (BE 403 5046); vẫn là nháp, bản đã duyệt thì BE trả nguyên bản
+  saveHealthTrendDraft: (childId, interpretationId, content) =>
+    readTrend(axiosClient.put(`/children/${childId}/health/trend-analysis/${interpretationId}/draft`, { content })),
+  // Chỉ GV chủ nhiệm lớp hiện tại của trẻ (BE 403 5041); content trống ⇒ duyệt nguyên bản AI
   approveHealthTrend: (childId, interpretationId, content) =>
     readTrend(axiosClient.post(`/children/${childId}/health/trend-analysis/${interpretationId}/approve`, content ? { content } : {})),
 };
