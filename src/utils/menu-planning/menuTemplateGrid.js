@@ -82,6 +82,36 @@ export const templateWeekImpact = (planDraft, template, weekNo, block) => {
   return { days: days.length, replaced: filled.reduce((sum, day) => sum + day.count, 0), filled };
 };
 
+/**
+ * Món một khối của tuần kế hoạch → món mẫu tuần (Tuần 1, thứ theo ngày). Bỏ ngày nghỉ, Thứ Bảy/Chủ nhật (mẫu chỉ Thứ Hai–Sáu),
+ * món không còn trong `activeDishIds` và bữa khối không phục vụ — BE từ chối các món đó khi lưu mẫu. `skipped` = số món bị bỏ
+ * (không tính ngày nghỉ, cuối tuần).
+ */
+export const weekTemplateItems = (planDraft, block, { sessions = [], activeDishIds = [] } = {}) => {
+  const active = new Set(activeDishIds.map(String));
+  const items = [];
+  let skipped = 0;
+  (planDraft?.days || []).forEach((day) => {
+    const weekday = isoWeekday(day.date);
+    if (day.off || weekday > 5) return;
+    day.items
+      .filter((item) => item.block === block)
+      .forEach((item) => {
+        if (!active.has(String(item.dishId)) || !sessions.includes(item.session)) skipped += 1;
+        else
+          items.push({
+            weekNo: 1,
+            weekday,
+            session: item.session,
+            dishId: String(item.dishId),
+            dishName: item.dishName,
+            dishType: item.dishType,
+          });
+      });
+  });
+  return { items, skipped };
+};
+
 /** Món của mẫu theo bữa: { [session]: items[] }. */
 export const itemsBySession = (items = []) =>
   items.reduce((acc, item) => ({ ...acc, [item.session]: [...(acc[item.session] || []), item] }), {});
