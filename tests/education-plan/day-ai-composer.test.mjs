@@ -26,6 +26,35 @@ after(async () => {
   await server.close();
 });
 const { ActivityScope, ActivityPreview } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
+const { LessonEditForm } = await server.ssrLoadModule('/src/components/education-plan/DayCellAi.jsx');
+
+const editForm = (props = {}) => renderToStaticMarkup(createElement(LessonEditForm, {
+  label: '1. Hoạt động học – hoạt động của cô dòng 1', topic: 'Vẽ nhà',
+  selection: { text: 'Cô hỏi trẻ', start: 3, end: 6 }, prompt: '', onClose() {}, ...props,
+}));
+
+test('Sửa bằng AI phân biệt vùng chọn với cả ô, có bộ đếm và khóa tạo khi thiếu yêu cầu', () => {
+  const html = editForm();
+  assert.match(html, /Đoạn đã chọn/);
+  assert.match(html, />hỏi</);
+  assert.doesNotMatch(html, /Cô hỏi trẻ/);
+  assert.match(html, /0\/500/);
+  assert.match(html, /btn--primary[^>]*disabled/);
+  assert.match(html, /aria-label="Đóng"/);
+  const whole = editForm({ prompt: 'Gọn', selection: { text: 'Cô hỏi trẻ', start: 0, end: 10 } });
+  assert.match(whole, /Nội dung cả ô/);
+  assert.match(whole, /3\/500/);
+  assert.doesNotMatch(whole, /btn--primary[^>]*disabled/);
+});
+
+test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô đã đổi', () => {
+  const props = { prompt: 'Thêm câu hỏi', replacement: 'đặt câu hỏi cho' };
+  const html = editForm(props);
+  assert.match(html, /Gợi ý của AI/);
+  assert.match(html, /Bỏ.*Thử lại.*Áp dụng/s);
+  assert.equal(html.match(/btn--primary/g).length, 1);
+  assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
+});
 
 test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', async () => {
   const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
