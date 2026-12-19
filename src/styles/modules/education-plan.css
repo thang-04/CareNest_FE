@@ -3575,6 +3575,15 @@ html:has(.ga-page) {
 .ga-day-ai__group {
   position: relative;
 }
+.ga-day-ai__request {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.ga-day-ai__request > .row {
+  justify-content: flex-end;
+}
 .ga-day-ai__group .ga-day-ai__retry {
   position: absolute;
   top: var(--space-3);

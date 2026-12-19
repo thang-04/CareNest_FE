@@ -275,3 +275,14 @@ test('EDU-95: nhóm tên bước, cô rồi trẻ, giữ số gốc và lựa ch
   assert.doesNotMatch(html, /aria-label="child2"[^>]*checked/);
   assert.deepEqual(changes, original);
 });
+
+test('EDU-95: ô yêu cầu riêng chỉ mở ở hoạt động được chọn và cho phép viết lại khi trống', () => {
+  const render = (editingRetry) => renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', result: { changes: [] }, skipped: new Set(), editingRetry,
+  }));
+  assert.doesNotMatch(render(false), /textarea|Viết lại bằng AI/);
+  const html = render(true);
+  assert.match(html, /Yêu cầu cho AI \(không bắt buộc\).*<textarea[^>]*maxLength="500"/is);
+  assert.match(html, /Hủy.*Viết lại bằng AI/s);
+  assert.doesNotMatch(html, /<textarea[^>]*required|<button[^>]*disabled|Tùy chỉnh khi viết lại/);
+});

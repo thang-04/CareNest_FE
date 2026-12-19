@@ -82,6 +82,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
   const [request, setRequest] = useState('');
+  const [retryKey, setRetryKey] = useState(null);
   const [results, setResults] = useState({});
   const [skipped, setSkipped] = useState(new Set());
   const [progress, setProgress] = useState(null);
@@ -100,10 +101,11 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     setProgress(null);
     if (!Object.keys(results).length) setPreview(false);
   };
-  const generate = async (keys, retry = false) => {
+  const generate = async (keys, retryRequest = null) => {
     if (run.cooling || progress || !keys.length) return;
     const live = run.begin();
-    if (!retry) {
+    setRetryKey(null);
+    if (retryRequest === null) {
       setResults({});
       setSkipped(new Set());
     }
@@ -112,7 +114,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
       live: () => mounted.current && live(),
       progress: setProgress,
       suggest: async (key) => {
-        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly });
+        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request: retryRequest ?? request, fillOnly });
         const result = await suggestLessonSteps(input);
         const changes = lessonChanges(day, key, result, fillOnly);
         return { changes, refs: result.refs, mediaHints: result.mediaHints };
@@ -154,7 +156,14 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const footer = preview ? (
     <>
       <Button onClick={onClose}>Bỏ tất cả</Button>
-      <Button onClick={() => setPreview(false)}>Đổi tùy chọn</Button>
+      <Button
+        onClick={() => {
+          setRetryKey(null);
+          setPreview(false);
+        }}
+      >
+        Đổi tùy chọn
+      </Button>
       {skipped.size > 0 && <Button onClick={() => apply(changes)}>Giữ tất cả</Button>}
       <Button variant="primary" disabled={!chosen.length} onClick={() => apply(chosen)}>
         {skipped.size ? 'Giữ phần đã chọn' : 'Giữ tất cả'} ({chosen.length})
@@ -208,23 +217,22 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                 <span className="muted text-sm">Nếu bỏ chọn, AI có thể đề xuất sửa cả ô đã có chữ. Bạn xem và chọn trước khi giữ.</span>
               </span>
             </label>
+            <details className="ga-day-ai__settings">
+              <summary tabIndex={0}>
+                Tùy chỉnh yêu cầu cho AI
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <TextAreaField
+                label="Yêu cầu cho AI (không bắt buộc)"
+                rows={4}
+                maxLength={500}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở."
+              />
+            </details>
           </>
         )}
-        <details className="ga-day-ai__settings">
-          <summary tabIndex={0}>
-            {preview ? 'Tùy chỉnh khi viết lại' : 'Tùy chỉnh yêu cầu cho AI'}
-            <ChevronDown size={18} aria-hidden="true" />
-          </summary>
-          {preview && <DetailLevel value={detail} onChange={setDetail} />}
-          <TextAreaField
-            label="Yêu cầu cho AI (không bắt buộc)"
-            rows={4}
-            maxLength={500}
-            value={request}
-            onChange={(e) => setRequest(e.target.value)}
-            placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở."
-          />
-        </details>
         {preview && (
           <p className="muted text-sm" role="status">
             Bản nháp chưa lưu. Bỏ chọn phần bạn không muốn giữ hoặc viết lại từng hoạt động.
@@ -242,7 +250,9 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                   skipped={skipped}
                   setSkipped={setSkipped}
                   cooling={run.cooling}
-                  onRetry={() => generate([key], true)}
+                  editingRetry={retryKey === key}
+                  onEditRetry={setRetryKey}
+                  onRetry={(prompt) => generate([key], prompt)}
                 />
               ),
           )}
@@ -297,12 +307,36 @@ const previewGroups = [
   ['child', 'Hoạt động của trẻ'],
 ];
 
-export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry }) {
+function RetryRequest({ activity, cooling, onCancel, onRetry }) {
+  const [prompt, setPrompt] = useState('');
+  return (
+    <div className="ga-day-ai__request stack" role="group" aria-label={'Viết lại ' + label(activity)}>
+      <TextAreaField
+        autoFocus
+        label="Yêu cầu cho AI (không bắt buộc)"
+        rows={3}
+        maxLength={500}
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        placeholder="Ví dụ: Thêm trò chơi vận động cho trẻ."
+      />
+      <div className="row row--wrap gap-2">
+        <Button variant="ghost" onClick={onCancel}>Hủy</Button>
+        <Button variant="primary" icon={RefreshCw} disabled={cooling} onClick={() => onRetry(prompt.trim())}>
+          Viết lại bằng AI
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, editingRetry, onEditRetry, onRetry }) {
+  const details = useRef(null);
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
   return (
     <section className="ga-day-ai__group">
-      <details className="ga-day-ai__result" open>
+      <details ref={details} className="ga-day-ai__result" open>
         <summary tabIndex={0}>
           <ActivityIcon activity={activity} />
           <span>
@@ -311,6 +345,17 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
           </span>
           <ChevronDown size={18} aria-hidden="true" />
         </summary>
+        {editingRetry && (
+          <RetryRequest
+            activity={activity}
+            cooling={cooling}
+            onRetry={onRetry}
+            onCancel={() => {
+              onEditRetry(null);
+              details.current?.querySelector('summary')?.focus();
+            }}
+          />
+        )}
         {shared && <StatusBadge tone="teal" icon={CalendarRange} label="Áp dụng cả tuần" />}
         {result.error && (
           <p className="field__error" role="alert">
@@ -356,7 +401,11 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
         variant="outline-primary"
         disabled={cooling}
         aria-label={'Viết lại ' + label(activity)}
-        onClick={onRetry}
+        aria-expanded={!!editingRetry}
+        onClick={() => {
+          details.current.open = true;
+          onEditRetry(editingRetry ? null : activity);
+        }}
       >
         Viết lại
       </Button>
