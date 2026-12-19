@@ -263,8 +263,11 @@ const shortText = (text) => {
 };
 
 /** Phần lớn của trang soạn: thẻ thu gọn được. */
-function Section({ title, children }) {
+function Section({ title, children, reveal }) {
   const [collapsed, setCollapsed] = useState(false);
+  useLayoutEffect(() => {
+    if (reveal) setCollapsed(false);
+  }, [reveal]);
   return (
     <Card title={title} bodyClass="card__body stack" collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)}>
       {children}
@@ -676,6 +679,8 @@ export function DayTab({
   flagOf = () => null,
   offLabel = null,
   emptySections = [],
+  focusSection,
+  onFocused,
   unsaved = false,
   notify = () => {},
 }) {
@@ -810,7 +815,16 @@ export function DayTab({
     keepAiCell(key);
   };
   const [stepsAsk, setStepsAsk] = useState(null);
-  const missing = DAY_SECTIONS.filter((s) => emptySections.includes(s.key));
+  const target = useRef(null);
+  useLayoutEffect(() => {
+    if (!focusSection || !target.current) return;
+    const frame = requestAnimationFrame(() => {
+      target.current?.scrollIntoView({ block: 'center' });
+      target.current?.focus({ preventScroll: true });
+      onFocused?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusSection, onFocused]);
   // Lấy / dùng lại / AI gợi ý của ngày ở card "I. Kế hoạch giáo dục ngày" (Tiền 18/11/2026); ≤2 mục hiện thẳng nút
   const toolsMenu = (
     <ActionsMenu
@@ -840,11 +854,6 @@ export function DayTab({
           {aiRefs.length > 0 && <RagRefLine refs={aiRefs} />}
         </div>
       )}
-      {missing.length > 0 && (
-        <p className="field__error" role="alert">
-          Chưa có nội dung: {missing.map((s) => s.label.replace(/^\d+\.\s*/, '')).join(', ')}.
-        </p>
-      )}
       {/* FR-024: MT trong ngày = hợp MT của các hoạt động xếp vào ngày (gồm ô cả tuần, bảng góc) */}
       {dayGoals.length > 0 && (
         <p className="text-sm">
@@ -858,7 +867,7 @@ export function DayTab({
           {f.label}: {f.message}
         </p>
       ))}
-      <Section title="I. Kế hoạch giáo dục ngày">
+      <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
         {editable && <div className="row row--wrap row--middle gap-2">{toolsMenu}</div>}
         {aiBusy && <AiWorkingOverlay lock onCancel={cancelAi} text="AI đang gợi ý tiến trình giờ học…" />}
         {/* Mọi nút AI cho cô gõ thêm yêu cầu (không bắt buộc), Tiền 08/12/2026 */}
@@ -883,7 +892,11 @@ export function DayTab({
             const cols = editable ? 5 : 4;
             const off = partsOff(sec);
             return (
-              <table key={s.key} className="table ga-plan-table ga-goal-table" onMouseDown={focusCell}>
+              <table
+                key={s.key}
+                className={`table ga-plan-table ga-goal-table${emptySections.includes(s.key) ? ' ga-day-section--empty' : ''}`}
+                onMouseDown={focusCell}
+              >
                 <colgroup>
                   <col className="ga-day-step" />
                   <col />
@@ -893,7 +906,13 @@ export function DayTab({
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="colgroup" colSpan={cols} className="cell--fixed">
+                    <th
+                      scope="colgroup"
+                      colSpan={cols}
+                      ref={focusSection === s.key ? target : null}
+                      tabIndex={focusSection === s.key ? -1 : undefined}
+                      className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
+                    >
                       <div className="ga-goal-table__pad">
                         <div className="row row--between">
                           <span>
@@ -915,7 +934,7 @@ export function DayTab({
                         </div>
                         {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
                         {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
-                        {missing.some((m) => m.key === s.key) && <p className="field__error">Mục này chưa có nội dung.</p>}
+                        {emptySections.includes(s.key) && <p className="field__error">Chưa có nội dung</p>}
                         {/* Chỉ mã MT, rê chuột xem câu MT: câu đầy đủ đã có ở a) Mục đích, yêu cầu (Tiền 13/11/2026) */}
                         {fw.goals.length > 0 && (
                           <div className="ga-cell-text">

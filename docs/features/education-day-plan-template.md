@@ -1,5 +1,7 @@
 # Mẫu chung kế hoạch tuần, giáo án ngày và màn Kế hoạch quá hạn
 
+Tiền chốt 19/12/2026 (EDU-112, Spec 005 FR-007a) — Kế hoạch giáo dục ngày báo đỏ ngay khi soạn: viền đỏ và chữ “Chưa có nội dung” ở mục hoạt động trống, đếm mục thiếu trên từng tuần và thứ. Cập nhật ngay khi nhập hoặc xóa, bỏ qua ngày nghỉ. Khi gửi duyệt thiếu nội dung, chỉ hiện tổng số mục và số tuần có lỗi, mở mục thiếu đầu tiên thay cho danh sách và bảng lặp lại. Giữ điều kiện gửi, lưu nháp và các lỗi khác.
+
 Nguồn nghiệp vụ: spec 005 (CareNest_BE/specs/005-day-plan-shared-template/spec.md), bản chuẩn `nghiep_vu_chuan/ke_hoach_giao_duc.md` mục "Mẫu chung kế hoạch tuần + giáo án ngày" và "Hiển thị trạng thái, mở hạn, bộ lọc, thông báo kiểm tra" (Tiền 11/11/2026); rule EDU-16, EDU-27 (SUPERSEDED), EDU-74, EDU-76 tại [business rules](../../../CareNest_BE/docs/business/BUSINESS_RULES.md).
 
 - **Tiền 09/12/2026 (EDU-22, EDU-79, EDU-98, EDU-118).** Danh sách và chi tiết khóa Soạn giáo án mới khi chủ đề chưa có hồ sơ, kèm lý do theo học kỳ. Giáo án ngày đã lưu vẫn mở được. Tiến độ đếm ngày dạy đã có nội dung. Lưu riêng phần chuẩn bị của tuần rồi mở lại vẫn hiện **0 ngày đã soạn**.

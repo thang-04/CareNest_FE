@@ -11,9 +11,9 @@ import { Eye, Pencil, Plus } from '@/components/ui/icons';
 import { DocTable } from '@/components/ui/DocTable';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { usePolling } from '@/hooks/usePolling';
-import { EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
+import { EDU_ERROR_CODE, EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import {
-  DAY_SECTIONS,
+  firstMissingActivity,
   ddmm,
   isEditableStatus,
   draftedDayCount,
@@ -43,15 +43,40 @@ export function DayPlansLegacyRedirect() {
 export default function DayPlansPage() {
   const { classId } = useParams();
   const [params] = useSearchParams();
-  if (!params.get('week') && !params.get('theme')) return <DayPlansList key={classId} classId={classId} />;
-  return <DayPlansWeek classId={classId} params={params} />;
+  const navigate = useNavigate();
+  const [issue, setIssue] = useState(null);
+  const reportIssue = (error, yearPlan, themeId) => {
+    const dossierKey = `${classId}/${yearPlan.id}/${themeId}`;
+    const target = Number(error?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY
+      ? firstMissingActivity(
+          yearWeeks(yearPlan).filter((w) => w.type === 'week' && w.theme.id === themeId),
+          error.details?.details,
+        )
+      : null;
+    setIssue(error ? { dossierKey, error, target } : null);
+    if (!target) return false;
+    const next = new URLSearchParams(params);
+    next.set('week', target.weekStart);
+    next.delete('tab');
+    if (params.toString() !== next.toString()) navigate({ search: next.toString() });
+    return true; // Đã báo tại mục trống, không lặp danh sách lỗi trong toast.
+  };
+  if (!params.get('week') && !params.get('theme')) return <DayPlansList key={classId} classId={classId} reportIssue={reportIssue} />;
+  return (
+    <DayPlansWeek
+      classId={classId}
+      params={params}
+      issue={issue}
+      reportIssue={reportIssue}
+      onFocused={() => setIssue((prev) => prev?.target ? { ...prev, target: null } : prev)}
+    />
+  );
 }
 
-function DayPlansWeek({ classId, params }) {
+function DayPlansWeek({ classId, params, issue, reportIssue, onFocused }) {
   const navigate = useNavigate();
   const { user } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
-  const [issue, setIssue] = useState(null);
   if (ctx.loading) return <LoadingState />;
   const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
   const leader = ctx.cls ? null : fixedAgeScope(user, ctx.classes);
@@ -86,7 +111,9 @@ function DayPlansWeek({ classId, params }) {
       weekStart={week.start}
       dayPage
       submissionIssue={issue?.dossierKey === dossierKey ? issue.error : null}
-      onSubmissionIssue={(error) => setIssue(error ? { dossierKey, error } : null)}
+      focusTarget={issue?.dossierKey === dossierKey ? issue.target : null}
+      onFocused={onFocused}
+      onSubmissionIssue={(error) => reportIssue(error, ctx.yearPlan, week.theme.id)}
     />
   );
 }
@@ -96,7 +123,7 @@ function DayPlansWeek({ classId, params }) {
  * 1 / 2, mỗi chủ đề một thẻ có trạng thái kế hoạch giáo dục ngày (ban hành theo chủ đề) và nút gửi duyệt riêng; mỗi dòng một tuần "Nhánh n: tên".
  * Không có dòng kế hoạch chủ đề, không có trạng thái / gửi duyệt chung của học kỳ. Quyền và điều kiện gửi do BE trả.
  */
-function DayPlansList({ classId }) {
+function DayPlansList({ classId, reportIssue }) {
   const [params] = useSearchParams();
   const {
     user,
@@ -189,13 +216,15 @@ function DayPlansList({ classId }) {
         const act = async (action, note, _saved, extra) => {
           const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
             version: dossier.version,
-            onError: (err) => setSendErr((m) => ({ ...m, [t.id]: (err.details?.details || []).filter(Boolean) })),
+            onError: (err) => {
+              if (Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && reportIssue(err, yearPlan, t.id)) return true;
+              setSendErr((m) => ({ ...m, [t.id]: (err.details?.details || []).filter(Boolean) }));
+            },
           });
           if (out) setSendErr((m) => ({ ...m, [t.id]: [] }));
           return out;
         };
         const errs = sendErr[t.id] || [];
-        const emptyErrs = errs.filter((x) => x.section && x.date);
         const goalErrs = errs.filter((x) => x.goalNo != null);
         const goalLabels = goalLabelsById(yearPlan.domains);
         const dayDoc = (ws) => dayPlans.find((d) => d.classId === classId && d.yearPlanId === yearPlan.id && d.weekStart === ws) || null;
@@ -266,18 +295,6 @@ function DayPlansList({ classId }) {
               {goalErrs.length > 0 && (
                 <p className="field__error" role="alert">
                   MT chưa được xếp vào ngày nào: {goalErrs.map((g) => labelOfGoal(goalLabels, g.goalId, g.goalNo)).join(', ')}
-                </p>
-              )}
-              {emptyErrs.length > 0 && (
-                <p className="field__error" role="alert">
-                  Còn {emptyErrs.length} mục chưa có nội dung:{' '}
-                  {emptyErrs
-                    .map(
-                      (e) =>
-                        `${ddmm(e.date)}: ${(DAY_SECTIONS.find((x) => x.key === e.section)?.label || e.section).replace(/^\d+\.\s*/, '')}`,
-                    )
-                    .join('; ')}
-                  .
                 </p>
               )}
               <DocTable className="ga-plan-table ga-goal-table ga-class-plan-table">

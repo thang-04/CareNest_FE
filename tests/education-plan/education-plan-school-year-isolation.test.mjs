@@ -354,6 +354,37 @@ const fixedAgeScope=(u,cl)=>u.fixedGroups?{ageGroups:u.fixedGroups,classes:[],ho
   assert.ok(!multi.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
 });
 
+test('EDU-112: gửi thiếu mở đúng tuần và chỉ chuyển đến mục lỗi một lần trong đúng hồ sơ', async () => {
+  const app = await compileComponent('../../src/pages/education-plan/DayPlansPage.jsx', hookStubs + `
+    import { yearWeeks, firstMissingActivity } from '@/models/education-plan/classPlan';
+    const EDU_ERROR_CODE = { DAY_PLAN_SECTION_EMPTY: 7390 };
+    export const plan = { id: 'p', themes: [{ id: 't', start: '2026-12-28', end: '2027-01-15' }] };
+    export const state = { params: new URLSearchParams('plan=p') };
+    const useParams = () => ({ classId: 'c' }), useSearchParams = () => [state.params];
+    const useNavigate = () => ({ search }) => { state.params = new URLSearchParams(search); };
+    const useEducationPlan = () => ({}), useClassPlanContext = () => ({ cls: {}, yearPlan: plan });
+    const WeekPlanInner = 'week', todayIso = () => '2026-12-28';
+  `);
+  const parent = app.componentState();
+  const page = () => app.render(app.default, parent);
+  const detail = () => {
+    const node = page();
+    return app.render(node.type, app.componentState(), node.props).props;
+  };
+  const error = { errorCode: 7390, details: { details: [{ date: '2027-01-06', section: 'goc' }] } };
+  assert.equal(page().props.reportIssue(error, app.plan, 't'), true);
+  assert.equal(app.state.params.get('plan'), 'p');
+  assert.equal(detail().weekStart, '2027-01-04');
+  assert.deepEqual(detail().focusTarget, { weekStart: '2027-01-04', index: 2, section: 'goc' });
+  detail().onFocused();
+  assert.equal(detail().focusTarget, null);
+  assert.equal(detail().submissionIssue, error);
+  assert.equal(detail().onSubmissionIssue({ errorCode: 409 }), false);
+  assert.equal(detail().focusTarget, null);
+  detail().onSubmissionIssue(null);
+  assert.equal(detail().submissionIssue, null);
+});
+
 test('EDU-109: chỉ mở hạn từ chi tiết được bỏ lý do, luôn cần hạn mới', async () => {
   const app = await compileComponent('../../src/components/education-plan/DeadlineWidgets.jsx', hookStubs + `
     const Button='button', Modal='dialog', Field='field', DateInput='date-input';

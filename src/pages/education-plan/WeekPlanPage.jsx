@@ -6,7 +6,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
-import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
+import { DayWeekPicker, MissingCount, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -28,7 +28,7 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
 import { EDU_ERROR_CODE, EDU_STATUS, publishedDomainLabels } from '@/models/education-plan/educationPlanConstants';
 import {
-  DAY_SECTIONS,
+  daySectionProgress,
   WEEKDAY_LABELS,
   branchNumber,
   cardText,
@@ -50,7 +50,6 @@ import {
   normalizeWeek,
   prefillDayAims,
   rowCell,
-  sectionHasContent,
   semesterChoices,
   themeActivities,
   themeGoalBlocks,
@@ -113,6 +112,8 @@ export function WeekPlanInner({
   dayParams,
   submissionIssue,
   onSubmissionIssue,
+  focusTarget,
+  onFocused,
 }) {
   const tabId = useId();
   const params = useParams();
@@ -163,18 +164,22 @@ export function WeekPlanInner({
   const semester = semesterPackages.find(
     (p) => p.classId === classId && p.yearPlanId === yearPlan?.id && (p.themeIds || []).map(String).includes(String(week?.theme.id)),
   );
+  const jump = focusTarget?.weekStart === weekStart ? focusTarget : null;
+  useEffect(() => {
+    if (jump) setTab(String(jump.index));
+  }, [jump]);
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('week', saved, ctx, weekPlans, { themeId: week?.theme.id, weekStart, weekNo: week?.no });
   // Nội dung sửa khi Nháp / Bị trả lại trên phiên bản hiện hành
   const coverageTab = dayPage && dayParams?.get('tab') === 'coverage';
-  const contentEditable =
-    !coverageTab &&
+  const canEditContent =
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
       : saved
         ? canComposeClassDocs && isEditableStatus(saved.status)
         : ctx.canCreate('week'));
+  const contentEditable = canEditContent && !coverageTab;
 
   // Lưu tay (nút Lưu, Ctrl+S); rời trang khi chưa lưu thì hỏi
   const saver = useManualSave({
@@ -363,8 +368,21 @@ export function WeekPlanInner({
     dayPage && editable && !!dossier && dossier.blockedReason !== 'SEMESTER_NOT_RELEASED' && todayIso() < firstWeek.start;
   const weekApproved = savedWeek?.status === EDU_STATUS.APPROVED;
   const headDoc = dayPage ? dossier : semester;
+  const dayDocs = dayPage ? dayPlans.filter((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id) : [];
+  const themeWeeks = weeks.filter((item) => String(item.theme.id) === String(week.theme.id));
+  const showMissing = dayPage && canComposeClassDocs && !overdueView && canEditContent;
+  const progress = showMissing ? daySectionProgress(themeWeeks, dayDocs, coverageTab ? null : draft) : null;
   const planPicker = dayPage ? (
-    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={dayPlans} params={dayParams} onGo={guard.leave} />
+    <DayWeekPicker
+      ctx={ctx}
+      classId={classId}
+      week={week}
+      weeks={weeks}
+      plans={dayPlans}
+      params={dayParams}
+      missingByWeek={progress?.byWeek}
+      onGo={guard.leave}
+    />
   ) : (
     <SemesterThemePicker
       ctx={ctx}
@@ -377,9 +395,6 @@ export function WeekPlanInner({
   );
   const blocks = themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks);
   if (coverageTab) {
-    const themeWeeks = weeks
-      .filter((item) => String(item.theme.id) === String(week.theme.id))
-      .map((item, index) => ({ ...item, no: index + 1 }));
     const canOpen = (start) =>
       (canComposeClassDocs && !ctx.superseded) ||
       dayPlans.some((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id && doc.weekStart === start);
@@ -392,7 +407,8 @@ export function WeekPlanInner({
         </div>
         <CoverageTab
           {...themeCoverage({
-            weeks: themeWeeks, weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc, blocks,
+            weeks: themeWeeks.map((item, index) => ({ ...item, no: index + 1 })),
+            weekPlans, dayPlans, classId, yearPlanId: yearPlan.id, canComposeClassDocs, themeDoc, blocks,
           })}
           blocks={blocks}
           domainLabels={publishedDomainLabels(themeDoc)}
@@ -409,7 +425,7 @@ export function WeekPlanInner({
     const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
       version: savedDoc?.dossierVersion ?? dossier.version,
       onError: (err) => {
-        if (action === 'submit' || action === 'principal_publish') onSubmissionIssue?.(err);
+        if (action === 'submit' || action === 'principal_publish') return onSubmissionIssue?.(err);
       },
     });
     if (out) onSubmissionIssue?.(null);
@@ -426,15 +442,9 @@ export function WeekPlanInner({
   const dossierReview = dayPage && dossier ? docReview('theme', dossier, ctx, user, eduConfig) : null;
   const canSendDossier = !!dossierReview && (dossierReview.can.send || (canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT));
   const lastReviewStep = dossier?.review?.roles?.at(-1) === dossier?.review?.waitingRole;
-  // Lỗi mục trống tự mất khi mục đó đã có nội dung
-  const dayDocs = dayPage ? dayPlans.filter((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id) : [];
   const details = Array.isArray(submissionIssue?.details?.details) ? submissionIssue.details.details : [];
   const goalErr = details.filter((item) => item?.goalNo != null);
-  const emptyNow = details.filter((item) => {
-    if (!item?.section || !item.date) return false;
-    const day = draft.days.find((d) => d.date === item.date) || dayDocs.flatMap((doc) => doc.days || []).find((d) => d.date === item.date);
-    return !sectionHasContent(day?.sections?.[item.section]);
-  });
+  const showSummary = Number(submissionIssue?.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY && progress?.total > 0;
   const missingWeekReason = {
     [EDU_ERROR_CODE.BRANCH_WEEKS_UNNAMED]: { label: 'Thiếu tên chủ đề nhánh', missing: (start) => !branch?.names?.[start]?.trim() },
     [EDU_ERROR_CODE.WEEKLY_LESSONS_MISSING]: {
@@ -445,7 +455,6 @@ export function WeekPlanInner({
   const missingWeeks = missingWeekReason
     ? weeks.filter((item) => item.theme.id === week.theme.id && missingWeekReason.missing(item.start)).map((item) => item.start)
     : [];
-  const sectionLabel = (key) => DAY_SECTIONS.find((s) => s.key === key)?.label.replace(/^\d+\.\s*/, '') || key;
   // Trang chi tiết không có hàng lọc (chỉ trang danh sách có); chỉ giữ thẻ tên chủ đề và tab nếu có
   const dayFilter = (footer = null) => <ClassFilterBar filters={false} footer={footer} />;
   const dayPicker = dayFilter();
@@ -669,6 +678,11 @@ export function WeekPlanInner({
           {weekNote && <div className="ga-week-hero__meta">Ghi chú tuần: {weekNote}</div>}
         </div>
       </div>
+      {showSummary && (
+        <p className="field__error" role="alert">
+          Còn {progress.total} mục chưa có nội dung trong {progress.weekCount} tuần.
+        </p>
+      )}
       {(days || !split) && (
         <div className="tabs ga-class-tabs" role="tablist" aria-label="Kế hoạch tuần và ngày" onKeyDown={moveTab}>
           {showWeekTab && (
@@ -703,6 +717,7 @@ export function WeekPlanInner({
                 {ddmm(d.date)}
                 {week?.offDays?.[i] ? ' · Nghỉ' : ''}
               </span>
+              <MissingCount count={progress?.byDate[d.date]?.length} />
             </button>
           ))}
         </div>
@@ -836,15 +851,13 @@ export function WeekPlanInner({
         {/* Thanh thao tác như màn Kế hoạch năm học: nút cỡ nhỏ viền xanh, nhóm lưu/xuất bên phải (Tiền 05/11) */}
       </div>
       {semesterProgress.progress}
-      {dayPage && (emptyNow.length > 0 || missingWeeks.length > 0) && (
+      {dayPage && missingWeeks.length > 0 && (
         <DossierProgress
           classId={classId}
           themeId={week.theme.id}
           weekStart={weekStart}
-          missing={emptyNow}
           missingWeeks={missingWeeks}
           missingWeekLabel={missingWeekReason?.label}
-          sectionLabel={sectionLabel}
         />
       )}
       {canComposeClassDocs && (
@@ -951,7 +964,9 @@ export function WeekPlanInner({
             goals={goals}
             cards={cards}
             reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
-            emptySections={emptyNow.filter((e) => e.date === draft.days[day].date).map((e) => e.section)}
+            emptySections={progress?.byDate[draft.days[day].date]}
+            focusSection={jump?.index === day ? jump.section : null}
+            onFocused={onFocused}
             flagOf={(id) => version.unresolved.find((f) => f.goalId === String(id)) || null}
             offLabel={week?.offDays?.[day] || null}
             unsaved={saver.unsaved}

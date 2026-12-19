@@ -301,7 +301,36 @@ export function emptyDaySections(docs, weeks = []) {
   );
 }
 
-/** Mục có nội dung ở bất kỳ ô nào; tên dòng không tính (FR-007a). */
+/** FR-007a: chỉ nhận các tuần của chủ đề đang mở. Bản đang nhập thay bản lưu cùng tuần. */
+export function daySectionProgress(weeks, docs, draft) {
+  const byStart = new Map(docs.map((doc) => [doc.weekStart, doc]));
+  if (draft) byStart.set(draft.weekStart, draft);
+  const byWeek = {};
+  const byDate = {};
+  let total = 0;
+  for (const week of weeks) {
+    const missing = emptyDaySections([byStart.get(week.start)], [week]);
+    if (!missing.length) continue;
+    total += missing.length;
+    byWeek[week.start] = missing.length;
+    for (const { date, section } of missing) (byDate[date] ||= []).push(section);
+  }
+  return { byWeek, byDate, total, weekCount: Object.keys(byWeek).length };
+}
+
+/** Lỗi từ máy chủ đã được sắp theo ngày. Chỉ mở mục thuộc đúng chủ đề, không nhảy sang ngày nghỉ. */
+export function firstMissingActivity(weeks, details) {
+  if (!Array.isArray(details)) return null;
+  for (const item of details) {
+    if (!item?.date || !DAY_SECTIONS.some((s) => s.key === item.section)) continue;
+    const week = weeks.find((w) => w.start <= item.date && item.date <= w.end);
+    if (!week) continue;
+    const index = [0, 1, 2, 3, 4].find((i) => addDays(week.start, i) === item.date);
+    if (index != null && !week.offDays?.[index]) return { weekStart: week.start, index, section: item.section };
+  }
+  return null;
+}
+
 /** Phần a/b/c của một mục mà cô đã tự xóa (Tiền 11/11/2026): 'aims' | 'prep' | 'rows'; thêm lại được. */
 export const SECTION_PARTS = [
   { key: 'aims', label: 'a) Mục đích, yêu cầu' },

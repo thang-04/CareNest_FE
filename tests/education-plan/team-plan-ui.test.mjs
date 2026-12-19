@@ -173,6 +173,19 @@ test('semester theme picker shows the active subject and limits choices to the o
   assert.doesNotMatch(readOnly, /Bé đến trường/);
 });
 
+test('day activity errors mark only empty sections and show no duplicate summary', async () => {
+  const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  const render = (emptySections) => renderToStaticMarkup(React.createElement(DayTab, {
+    index: 0, draft, emptySections, editable: false,
+  }));
+  const html = render(['goc', 'chieu']);
+  assert.equal((html.match(/ga-day-section--empty/g) || []).length, 2);
+  assert.equal((html.match(/Chưa có nội dung/g) || []).length, 2);
+  assert.doesNotMatch(render([]), /ga-day-section--empty|Chưa có nội dung/);
+});
+
 test('day coverage links only open weeks within the viewer scope', async () => {
   const { CoverageTab } = await server.ssrLoadModule('/src/components/education-plan/CoverageTab.jsx');
   const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
@@ -220,6 +233,13 @@ test('day plan picker switches among weeks of the current theme and retains the 
 
   assert.ok(day.indexOf('Bảng phủ MT') > day.indexOf('Tuần 3'));
   assert.doesNotMatch(day, /Bảng phủ MT:|Bảng phủ MT ·|undefined/);
+  const withErrors = renderToStaticMarkup(React.createElement(DayWeekPicker, {
+    ...dayProps, missingByWeek: { '2026-09-07': 12, '2026-09-21': 3 },
+  }));
+  assert.match(withErrors, /Tuần 1: Chưa soạn, thiếu 12 mục, đang mở/);
+  assert.match(withErrors, /Tuần 3 · Thiếu 3 mục/);
+  assert.equal((withErrors.match(/ga-missing-count/g) || []).length, 2);
+  assert.doesNotMatch(day, /ga-missing-count/);
   const historical = { ...dayProps, ctx: { ...dayProps.ctx, superseded: true } };
   const readOnly = renderToStaticMarkup(React.createElement(DayWeekPicker, historical));
   assert.match(readOnly, /Tuần 3 · Đã có kế hoạch/);

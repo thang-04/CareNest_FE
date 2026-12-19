@@ -87,6 +87,38 @@ test('FR-007a: mục chỉ có tên dòng gợi ý không tính có nội dung; 
   assert.equal(cp.sectionHasContent({ aims: '', prep: '', rows: [{ ...cp.emptyRow(), note: 'x' }] }), true);
 });
 
+test('EDU-112: 48 mục thiếu trong ba tuần cập nhật ngay khi nhập, xóa và đổi tuần', () => {
+  const weeks = ['2026-12-28', '2027-01-04', '2027-01-11'].map((start, i) => ({
+    start, end: cp.addDays(start, 4), offDays: i ? [] : [null, null, null, null, 'Tết'],
+  }));
+  const docs = weeks.map(({ start }) => cp.emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: start, themeId: 't' }));
+  for (const day of docs[0].days) day.sections.hoc.aims = 'Đã soạn';
+  docs[1].days[0].sections.chieu.prep = 'Bóng';
+  docs[1].days[1].sections.hoc.aims = 'Đã soạn';
+  docs[1].days[1].sections.chieu.aims = 'Đã soạn';
+  docs[2].days[0].sections.hoc.aims = 'Đã soạn';
+  const draft = structuredClone(docs[0]);
+  const read = () => cp.daySectionProgress(weeks, [...docs, week()], draft);
+  const initial = read();
+  assert.deepEqual(initial.byWeek, { '2026-12-28': 12, '2027-01-04': 17, '2027-01-11': 19 });
+  assert.deepEqual([initial.total, initial.weekCount], [48, 3]);
+  assert.equal(initial.byDate['2027-01-01'], undefined);
+  const first = draft.days[0].sections.ngoai_troi;
+  first.rows[0].teacher = 'Quan sát';
+  assert.deepEqual(read().byDate['2026-12-28'], ['goc', 'chieu']);
+  assert.equal(read().total, 47);
+  first.rows[0].teacher = '  ';
+  assert.equal(read().total, 48);
+  for (const day of draft.days) for (const section of Object.values(day.sections)) section.aims = 'Có';
+  assert.deepEqual([read().total, read().weekCount], [36, 2]);
+  assert.equal(read().byWeek[draft.weekStart], undefined);
+  assert.deepEqual(cp.firstMissingActivity(weeks, [
+    { date: '2027-01-01', section: 'hoc' }, { date: '2027-01-03', section: 'hoc' },
+    { date: '2027-01-05', section: 'goc' }, { date: '2027-01-06', section: 'hoc' },
+  ]), { weekStart: '2027-01-04', index: 1, section: 'goc' });
+  assert.equal(cp.firstMissingActivity(weeks, [{ goalNo: 3 }]), null);
+});
+
 test('EDU-119: mục Góc của giáo án ngày lấy từ dòng Góc của bảng Thứ 2–6; bảng góc cũ không còn sinh dòng', () => {
   const doc = week({
     corners: [{ id: 'a', name: 'Góc cũ', content: 'Không dùng', aims: '', prep: '', steps: '' }],
