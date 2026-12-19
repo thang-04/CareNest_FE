@@ -37,7 +37,8 @@ export const VP_TASK_AREAS = [
     label: 'Kế hoạch giáo dục',
     tasks: [
       { code: 'EDU_ACADEMIC_DUTY', place: VP_PLACE.SCHOOL },
-      { code: 'EDU_PLAN_CONFIG', place: VP_PLACE.SCHOOL },
+      // BE bỏ mã cấu hình khi thu hồi chuyên môn (EffectivePermissionResolver) ⇒ chỉ giao được khi chuyên môn đang bật
+      { code: 'EDU_PLAN_CONFIG', place: VP_PLACE.SCHOOL, requires: 'EDU_ACADEMIC_DUTY' },
     ],
   },
   {

@@ -205,6 +205,37 @@ test('Bỏ nhãn đã lưu đưa việc giao cả trường về điểm trườ
   assert.deepEqual(vpOverridesFromDraft(list, off), []);
 });
 
+// PHT dinh dưỡng (thu hồi chuyên môn) mà còn dòng GRANT cấu hình kế hoạch: BE bỏ mã cấu hình (EffectivePermissionResolver)
+const nutritionWithConfig = () => [
+  ...vpDevItems({ MENU_MANAGE: 'GRANT', NUTRITION_MANAGE: 'GRANT' }),
+  item('EDU_ACADEMIC_DUTY', { roleOn: true, on: false, effect: 'REVOKE' }),
+  item('EDU_PLAN_CONFIG', { on: true, effect: 'GRANT' }),
+];
+
+test('Cấu hình kế hoạch đã lưu nhưng chuyên môn bị thu hồi thì hiện Chỉ xem, bị khóa và vẫn mang nhãn dinh dưỡng', () => {
+  const list = nutritionWithConfig();
+  const config = areaOf(list, undefined, 'education').tasks.find((t) => t.code === 'EDU_PLAN_CONFIG');
+  assert.equal(config.on, false);
+  assert.equal(config.locked, true);
+  assert.equal(vpPresetsOf(list).find((p) => p.key === 'nutrition').applied, true);
+  // Lưu lần sau dọn dòng GRANT không hiệu lực
+  assert.deepEqual(vpOverridesFromDraft(list, vpDraftOf(list)), [
+    { permission: 'MENU_MANAGE', effect: 'GRANT' },
+    { permission: 'NUTRITION_MANAGE', effect: 'GRANT' },
+    { permission: 'EDU_ACADEMIC_DUTY', effect: 'REVOKE' },
+  ]);
+});
+
+test('Không bật được cấu hình kế hoạch khi chuyên môn tắt; tắt chuyên môn thì tắt luôn cấu hình', () => {
+  const list = nutritionWithConfig();
+  assert.equal(setVpTask(vpDraftOf(list), 'EDU_PLAN_CONFIG', true).EDU_PLAN_CONFIG.on, false);
+  const both = setVpArea(vpDraftOf(list), areaOf(list, undefined, 'education'), true);
+  assert.equal(both.EDU_ACADEMIC_DUTY.on && both.EDU_PLAN_CONFIG.on, true);
+  const dutyOff = setVpTask(both, 'EDU_ACADEMIC_DUTY', false);
+  assert.equal(dutyOff.EDU_PLAN_CONFIG.on, false);
+  assert.equal(areaOf(list, dutyOff, 'education').tasks.find((t) => t.code === 'EDU_PLAN_CONFIG').locked, true);
+});
+
 test('AUTH-10: giao nhanh xong người đó mang nhãn, bỏ nhãn thì nhãn mất, việc mặc định vai trò còn', () => {
   const list = items();
   const before = vpPresetsOf(list);
