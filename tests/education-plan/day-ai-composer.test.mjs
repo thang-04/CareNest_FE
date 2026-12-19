@@ -6,12 +6,39 @@ import { createServer } from 'vite';
 
 globalThis.window = new EventTarget();
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+const server = await createServer({
+  server: { middlewareMode: true }, appType: 'custom',
+  // Không cần lớp kéo thả gắn vào document.body khi render các ô giáo án trên Node.
+  plugins: [{
+    name: 'lesson-static-rows',
+    enforce: 'pre',
+    load(id) {
+      if (id.endsWith('/components/ui/Sortable.jsx')) return `
+        export const SortableList = ({children}) => children;
+        export const SortableRow = ({children}) => <tr>{children}</tr>;
+        export const SortHandle = () => null;
+      `;
+    },
+  }],
+});
 after(async () => {
   await server.waitForRequestsIdle();
   await server.close();
 });
 const { ActivityScope, ActivityPreview } = await server.ssrLoadModule('/src/components/education-plan/DayAiComposer.jsx');
+
+test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', async () => {
+  const { DayTab } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.grid.hoc.days[0].topic = 'Vẽ nhà';
+  const render = (props) => renderToStaticMarkup(createElement(DayTab, { draft, index: 0, editable: true, ...props }));
+  const html = render({});
+  assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của cô dòng 1/);
+  assert.doesNotMatch(html, /Sửa bằng AI – 2. Hoạt động ngoài trời/);
+  assert.doesNotMatch(render({ offLabel: 'Nghỉ' }), /Sửa bằng AI/);
+  assert.doesNotMatch(render({ editable: false }), /Sửa bằng AI/);
+});
 
 test('AI ngày hiển thị đủ bốn thẻ, số đã chọn, mục khóa và nhãn cả tuần', () => {
   const html = renderToStaticMarkup(createElement(ActivityScope, {

@@ -1,4 +1,5 @@
 import { DayAiComposer } from './DayAiComposer';
+import { DayCellAi } from './DayCellAi';
 import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Copy, Plus, Trash2 } from '@/components/ui/icons';
@@ -518,11 +519,14 @@ export function WeekTab({
 }
 
 /** Ô chữ kèm lỗi chữ đỏ khi vượt giới hạn độ dài (spec 005 FR-023). */
-function LimitedCell({ value, max = TEXT_MAX, ...props }) {
+function LimitedCell({ value, max = TEXT_MAX, ai, ...props }) {
   const over = (value || '').length > max;
   return (
     <>
       <Cell value={value} {...props} />
+      {props.editable && ai && (
+        <DayCellAi ai={ai} label={props.label} value={value} max={max} onChange={props.onChange} />
+      )}
       {over && (
         <p className="field__error ga-goal-table__pad">
           Tối đa {max} ký tự (đang {value.length}).
@@ -542,7 +546,7 @@ const STEP_FIELDS = [
  * Các dòng Tiến hành của một mục trong bảng chung của phần I: dòng có tên tùy chọn, xóa/đổi thứ tự (FR-003, FR-004).
  * Thêm dòng như bảng kế hoạch năm học: gõ vào dòng trống luôn có ở cuối, hoặc Enter ở ô tên bước (Tiền 11/11/2026).
  */
-function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart }) {
+function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, ai }) {
   // Dòng trống cuối giữ sẵn id: gõ vào thì thành dòng thật cùng id nên ô đang gõ không mất con trỏ
   const trailId = useRef(null);
   if (!trailId.current || rows.some((r) => r.id === trailId.current)) trailId.current = emptyRow().id;
@@ -612,6 +616,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 <LimitedCell
                   editable={editable}
                   max={NAME_MAX}
+                  ai={ai && { ...ai, field: 'title', rowIndex: i }}
                   value={r.trail ? '' : r.title}
                   label={r.trail ? `${label} – tên bước mới` : `${label} – tên bước ${i + 1}`}
                   placeholder={r.trail ? 'Tên bước mới' : 'Tên bước'}
@@ -625,6 +630,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                   <td key={f} className={editable ? 'ga-cell-editable' : ''}>
                     <LimitedCell
                       editable={editable}
+                      ai={ai && { ...ai, field: f, rowIndex: i }}
                       value={r.trail ? '' : r[f]}
                       label={`${label} – ${name} ${r.trail ? 'dòng mới' : `dòng ${i + 1}`}`}
                       onChange={(v) => (r.trail ? addTrailing(f, v) : set(i, f, v))}
@@ -752,6 +758,9 @@ export function DayTab({
           {DAY_SECTIONS.map((s) => {
             const sec = d.sections[s.key];
             const fw = fromWeek[s.key];
+            const ai = editable && !offLabel && fw.rows.length > 0
+              ? { classId: draft.classId, context, source: fw, section: sec, activity: s.label }
+              : null;
             const cols = editable ? 5 : 4;
             const off = partsOff(sec);
             return (
@@ -812,6 +821,7 @@ export function DayTab({
                           <LimitedCell
                             editable={editable}
                             value={sec[f]}
+                            ai={ai && { ...ai, field: f }}
                             label={`${s.label} – ${aria}`}
                             onChange={(v) => setSec(s.key, f, v)}
                           />
@@ -835,6 +845,7 @@ export function DayTab({
                     ))}
                   {!off.includes('rows') && (
                     <StepRows
+                      ai={ai}
                       rows={sec.rows}
                       editable={editable}
                       label={s.label}

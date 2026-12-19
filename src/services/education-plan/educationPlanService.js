@@ -78,6 +78,7 @@ export const saveEduConfig = (cfg) => repo.saveEduConfig(cfg);
 
 // AI gợi ý tiến trình giờ học (nháp; giáo viên Giữ / Bỏ, sửa lại trước khi gửi duyệt)
 export const suggestLessonSteps = (input) => repo.suggestLessonSteps(input);
+export const suggestLessonEdit = (input) => repo.suggestLessonEdit(input);
 // AI gợi ý thẻ hoạt động cho MT (BE:EDU-95): BE chỉ trả MT, loại giờ có trong yêu cầu
 export const suggestActivityCards = (input) => repo.suggestActivityCards(input);
 // BE:EDU-96 — khung Kiểm tra cho người duyệt

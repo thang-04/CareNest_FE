@@ -473,6 +473,7 @@ export const educationPlanApi = {
     return axiosClient.post(`/education-plans/class-docs/${kind}/${id}/actions`, body, { headers });
   },
   suggestLessonSteps: (input) => axiosClient.post('/education-plans/ai/lesson-steps', input),
+  suggestLessonEdit: (input) => axiosClient.post('/education-plans/ai/lesson-edit', input),
   // BE:EDU-95 — gợi ý thẻ hoạt động cho MT chưa có hoạt động
   suggestActivityCards: (input) => axiosClient.post('/education-plans/ai/activities', input),
   // BE:EDU-96 — tiêu chí gửi duyệt đạt / chưa đạt (khung Kiểm tra)
