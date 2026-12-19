@@ -40,7 +40,7 @@ Tiền chốt 19/12/2026 (EDU-78, EDU-79, EDU-112) — Trang Kế hoạch giáo 
 
 - Tab "Kế hoạch tuần" sửa được khi kế hoạch giáo dục chủ đề chứa chủ đề đã ban hành, kế hoạch giáo dục ngày còn sửa được và trước ngày bắt đầu chủ đề;
   ngoài khoảng đó chỉ xem. Lưu cùng nút Lưu của giáo án ngày (khóa `week` của `day`, chỉ khi khác bản theo kỳ).
-- Ô khác bản theo kỳ có chữ "Khác bản theo kỳ"; nhãn "Đã sửa theo chủ đề", "Bản theo kỳ đã đổi" (mốc `week.base`).
+- Ô khác bản theo kỳ có chữ "Khác bản theo kỳ". Tiền chốt 19/12/2026 (EDU-79) — Chỉ bỏ hai thông báo “Đã sửa theo chủ đề” và “Bản theo kỳ đã đổi” ở tab Kế hoạch tuần trong Kế hoạch giáo dục ngày. Giữ dấu khác biệt từng ô và nhãn trên bảng phủ mục tiêu.
 - Mỗi ngày: dòng "MT trong ngày" (chip MT); ô a) còn trống được điền sẵn
   "- MTn: câu MT" một lần; thẻ bị bỏ khỏi ô tuần sau khi soạn ngày ⇒ "Đã đổi ở kế hoạch tuần" (chữ cô viết giữ nguyên).
 - Gửi kế hoạch giáo dục ngày bị 7396/7397 ⇒ chữ đỏ nhỏ căn phải "MT chưa được xếp vào ngày nào: MT…" (từ `data.details`); số MT là link xanh mở chi tiết MT (Tiền 06/12/2026).

@@ -602,10 +602,9 @@ export function WeekPlanInner({
     );
     await saveClassDoc('theme', { ...themeDoc, activities: list.map((c) => (c.id === card.id ? card : c)) });
   };
-  // FR-017: ô khác bản theo kỳ (người duyệt và người soạn đều thấy); R5: bản theo kỳ đã đổi sau khi bắt đầu sửa
+  // FR-017: người duyệt và người soạn đều thấy từng ô khác bản theo kỳ.
   const dayWeekNow = dayPage && savedDay?.week ? savedDay.week : null;
   const changedCells = dayPage && (dayWeekNow || weekEditableRef.editable) ? new Set(weekDiff(semesterView(), draft)) : null;
-  const baseChanged = !!dayWeekNow?.base && JSON.stringify(dayWeekNow.base) !== JSON.stringify(weekBaseOf(savedWeek));
   const prevWeekDoc = weeks[idx - 1]
     ? weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan.id && w.weekStart === weeks[idx - 1].start) || null
     : null;
@@ -959,8 +958,6 @@ export function WeekPlanInner({
               !(dossier?.status === EDU_STATUS.DRAFT && dossier?.blockedReason === 'SEMESTER_NOT_RELEASED') && (
                 <Notice tone="info">Kế hoạch tuần chưa được duyệt.</Notice>
               )}
-            {changedCells?.size > 0 && <p className="text-sm text-warning">Đã sửa theo chủ đề</p>}
-            {baseChanged && <p className="text-sm text-warning">Bản theo kỳ đã đổi</p>}
             {(draft.dossierCards || []).length > 0 && (
               <p className="text-sm">Bổ sung theo kế hoạch giáo dục ngày: {draft.dossierCards.map((c) => cardText(c)).join('; ')}</p>
             )}
