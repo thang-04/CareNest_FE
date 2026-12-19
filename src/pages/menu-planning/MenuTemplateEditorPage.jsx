@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MENU_AI_ENABLED } from '@/config/env';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Save, Sparkles } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -40,7 +40,7 @@ import {
   toTemplateRequest,
 } from '@/utils/menu-planning/menuTemplateGrid';
 import { fillTemplateDay } from '@/utils/menu-planning/menuAiDraft';
-import { todayInput } from '@/utils/format';
+import { formatDate, todayInput } from '@/utils/format';
 import '@/styles/modules/menu-planning.css';
 
 const EMPTY = { name: '', seasonLabel: '', block: MEAL_BLOCK.KINDERGARTEN, items: [] };
@@ -55,6 +55,7 @@ export default function MenuTemplateEditorPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const toast = useToast();
   const { data, loading, error, reload } = useMenuTemplate(id);
@@ -62,7 +63,13 @@ export default function MenuTemplateEditorPage() {
   const { ageGroups } = useBeAgeGroups();
   // Mẫu mới chưa có bữa / nhóm tuổi từ BE: lấy theo cấu hình trường qua kế hoạch tuần hiện tại
   const weekQ = useMealPlan(id ? null : mondayOf(todayInput()));
-  const [form, setForm] = useState(EMPTY);
+  // Tạo từ một tuần thực đơn (nút "Lưu làm mẫu" ở Thực đơn tuần): món điền sẵn, chưa lưu tới khi người lập bấm Lưu
+  const fromWeek = id ? null : location.state?.fromWeek;
+  const initial = useMemo(
+    () => (fromWeek ? { ...EMPTY, name: fromWeek.name, block: fromWeek.block, items: fromWeek.items } : EMPTY),
+    [fromWeek],
+  );
+  const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [adding, setAdding] = useState(null);
@@ -71,8 +78,8 @@ export default function MenuTemplateEditorPage() {
   const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
-    setForm(data ? toForm(data) : EMPTY);
-  }, [data]);
+    setForm(data ? toForm(data) : initial);
+  }, [data, initial]);
 
   const editable = id ? !!data?.canEdit : hasBePermission(user, PERMISSIONS.MENU_MANAGE);
   // Sửa công thức món là quyền danh mục (NUTRITION_MANAGE), khác quyền sửa mẫu (MENU_MANAGE): form món chặn nếu thiếu
@@ -227,6 +234,15 @@ export default function MenuTemplateEditorPage() {
             </FormField>
           </div>
         </section>
+        {fromWeek && (
+          <div className="alert alert--info" role="status">
+            <div>
+              Món lấy từ thực đơn tuần {formatDate(fromWeek.week)}, khối {MEAL_BLOCK_LABELS[fromWeek.block] || fromWeek.block}. Xem, sửa rồi
+              bấm Lưu mẫu.
+              {fromWeek.skipped > 0 && ` Bỏ ${fromWeek.skipped} món đã ngừng dùng hoặc thuộc bữa khối không còn phục vụ.`}
+            </div>
+          </div>
+        )}
         {dayMode && kind !== TEMPLATE_KIND.DAY && (
           <TemplateDayPicker value={currentDay} onChange={setDay} counts={dayCounts(form.items)} oneWeek={kind === TEMPLATE_KIND.WEEK} />
         )}

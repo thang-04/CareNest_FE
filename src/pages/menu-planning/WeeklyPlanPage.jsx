@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MENU_AI_ENABLED } from '@/config/env';
 import { Tabs } from '@/components/ui/Tabs';
-import { useSearchParams } from 'react-router-dom';
-import { Copy, FileDown, History, Info, Pencil, Save, Scale, Send, Sparkles } from '@/components/ui/icons';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Copy, CopyPlus, FileDown, History, Info, Pencil, Save, Scale, Send, Sparkles } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { DayEditorModal } from '@/components/menu-planning/DayEditorModal';
 import { CopyDayModal } from '@/components/menu-planning/CopyDayModal';
@@ -58,9 +58,10 @@ import {
   TEMPLATE_KIND,
   templateItemsForDate,
   templateKind,
+  weekTemplateItems,
 } from '@/utils/menu-planning/menuTemplateGrid';
 import { weeklyCrumbs } from '@/utils/menu-planning/breadcrumbs';
-import { formatDateTime, todayInput } from '@/utils/format';
+import { formatDate, formatDateTime, todayInput } from '@/utils/format';
 import '@/styles/modules/menu-planning.css';
 
 /**
@@ -74,7 +75,8 @@ export default function WeeklyPlanPage() {
   const week = resolveWeekStart(params.get('week'), today);
   const planQ = useMealPlan(week);
   const plan = planQ.data;
-  const { dishes } = useActiveDishes();
+  const { dishes, loading: dishesLoading } = useActiveDishes();
+  const navigate = useNavigate();
   const { ageGroups } = useBeAgeGroups();
   const saved = useMemo(() => (plan ? draftFromPlan(plan) : null), [plan]);
   const { holidays } = useWeekHolidays(week);
@@ -127,6 +129,17 @@ export default function WeeklyPlanPage() {
   // Ô chọn ở từng ngày chỉ liệt kê mẫu ngày; mẫu tuần, tháng áp cho cả tuần ở ô riêng
   const dayTemplates = templates.filter((t) => templateKind(t.items) === TEMPLATE_KIND.DAY);
   const weekTemplates = templates.filter((t) => templateKind(t.items) !== TEMPLATE_KIND.DAY);
+  // Lưu tuần đã lưu làm mẫu tuần: mở trang tạo mẫu điền sẵn món của khối đang xem, người lập xem, sửa rồi mới lưu
+  const canSaveAsTemplate = hasBePermission(user, PERMISSIONS.MENU_MANAGE) && !!block;
+  const savedHasBlockItems = (saved?.days || []).some((day) => dayBlockItems(day, block).length > 0);
+  const saveAsTemplate = () => {
+    const { items, skipped } = weekTemplateItems(saved, block, {
+      sessions: blockSessions(plan, block),
+      activeDishIds: dishes.map((d) => d.id),
+    });
+    const name = `Thực đơn tuần ${formatDate(week)} · ${MEAL_BLOCK_LABELS[block] || block}`;
+    navigate('/menu/templates/new?kind=WEEK', { state: { fromWeek: { name, block, items, skipped, week } } });
+  };
 
   const dayTitle = (date) => {
     const i = draft?.days.findIndex((d) => d.date === date) ?? -1;
@@ -300,6 +313,16 @@ export default function WeeklyPlanPage() {
           {MENU_AI_ENABLED && editable && block && (
             <Button disabled={busy} onClick={() => setAiOpen(true)}>
               <Sparkles size={16} /> AI gợi ý
+            </Button>
+          )}
+          {canSaveAsTemplate && savedHasBlockItems && (
+            <Button
+              icon={CopyPlus}
+              disabled={busy || dishesLoading}
+              disabledReason={dirty ? 'Lưu nháp trước khi lưu làm mẫu.' : undefined}
+              onClick={saveAsTemplate}
+            >
+              Lưu làm mẫu
             </Button>
           )}
           {/* Chỉ bản đã công bố được xuất văn bản (MENU-14 SRS): văn bản gửi bếp, phụ huynh phải là bản chính thức */}
