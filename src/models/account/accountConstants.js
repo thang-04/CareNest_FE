@@ -30,4 +30,5 @@ export const STAFF_ROLE_LABELS = {
   VICE_PRINCIPAL: 'Phó hiệu trưởng phụ trách',
   TEACHER: 'Giáo viên lớp',
   KITCHEN_STAFF: 'Nhân viên bếp',
+  AGE_GROUP_TEAM_LEADER: 'Tổ trưởng nhóm tuổi',
 };
