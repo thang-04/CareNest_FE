@@ -38,13 +38,16 @@ const editForm = (props = {}) => renderToStaticMarkup(createElement(LessonEditFo
   selection: { text: 'Cô hỏi trẻ', start: 3, end: 6 }, prompt: '', onClose() {}, ...props,
 }));
 
-test('Sửa bằng AI dùng hộp chủ đề, chỉ nêu phạm vi và khóa tạo khi thiếu yêu cầu', () => {
+test('Sửa bằng AI chỉ nêu phạm vi và cho tạo khi bỏ trống yêu cầu', () => {
   const html = editForm();
   assert.match(html, /AI viết lại nội dung/);
   assert.match(html, /Phạm vi: Hoạt động học – hoạt động của cô dòng 1, đoạn đã chọn/);
-  assert.doesNotMatch(html, /hỏi|Vẽ nhà|không bắt buộc/);
+  assert.doesNotMatch(html, /hỏi|Vẽ nhà/);
+  assert.match(html, /Yêu cầu cho AI \(không bắt buộc\)/);
   assert.match(html, /rows="4"/);
-  assert.match(html, /btn--primary[^>]*disabled/);
+  assert.doesNotMatch(html, /btn--primary[^>]*disabled/);
+  assert.doesNotMatch(editForm({ prompt: '   ' }), /btn--primary[^>]*disabled/);
+  assert.match(editForm({ cooling: true }), /btn--primary[^>]*disabled/);
   const whole = editForm({ prompt: 'Gọn', selection: { text: 'Cô hỏi trẻ', start: 0, end: 10 } });
   assert.match(whole, /cả ô/);
   assert.doesNotMatch(whole, /Cô hỏi trẻ/);

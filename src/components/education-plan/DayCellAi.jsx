@@ -34,7 +34,7 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
   const preview = replacement ? lessonEditPreview(selection, value, replacement, max) : null;
 
   const generate = async () => {
-    if (!prompt.trim() || busy || run.cooling) return;
+    if (busy || run.cooling) return;
     const context = lessonEditContext({ ...ai, label });
     if (context.length > 64000) {
       setError('Nội dung hoạt động quá dài để gửi AI. Hãy rút gọn rồi thử lại.');
@@ -78,7 +78,6 @@ export function LessonEditForm({
     <AiClassContentModal
       scopeLabel={label.replace(/^\d+\. /, '') + (partial ? ', đoạn đã chọn' : ', cả ô')}
       note="Chỉ thay đổi khi bạn bấm Áp dụng."
-      requestRequired
       requestValue={prompt}
       onRequestChange={onPrompt}
       submitDisabled={cooling}

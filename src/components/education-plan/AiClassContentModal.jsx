@@ -25,7 +25,6 @@ export function AiClassContentModal({
   submitLabel = 'Tạo nội dung',
   requestValue,
   onRequestChange,
-  requestRequired = false,
   submitDisabled = false,
   footer,
   children,
@@ -41,7 +40,7 @@ export function AiClassContentModal({
         <>
           <Button onClick={onClose}>Hủy</Button>
           <Button variant="primary" icon={Sparkles} loading={busy}
-            disabled={submitDisabled || (requestRequired && !situation.trim())} onClick={() => onSubmit(situation.trim())}>
+            disabled={submitDisabled} onClick={() => onSubmit(situation.trim())}>
             {submitLabel}
           </Button>
         </>
@@ -52,7 +51,7 @@ export function AiClassContentModal({
           Phạm vi: {scopeLabel}. {note}
         </p>
         <TextAreaField
-          label={requestRequired ? 'Yêu cầu cho AI' : 'Yêu cầu cho AI (không bắt buộc)'}
+          label="Yêu cầu cho AI (không bắt buộc)"
           placeholder="Vd. lớp chỉ có ít khối gỗ; viết ngắn gọn hơn; thêm trò chơi vận động"
           hint="Không ghi tên trẻ."
           rows={4}
