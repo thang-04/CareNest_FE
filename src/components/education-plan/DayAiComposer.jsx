@@ -185,8 +185,7 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
           {preview && <DetailLevel value={detail} onChange={setDetail} />}
           <div className="ga-day-ai__fields">
             <TextAreaField label="Tình hình của trẻ trong lớp (tùy chọn)" rows={2} maxLength={500} value={situation}
-              onChange={(e) => setSituation(e.target.value)} placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu, thích làm việc theo nhóm nhỏ."
-              hint="Chỉ mô tả chung, không ghi tên hoặc thông tin riêng của trẻ. Nội dung này không lưu vào giáo án." />
+              onChange={(e) => setSituation(e.target.value)} placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu, thích làm việc theo nhóm nhỏ." />
             <TextAreaField label="Yêu cầu thêm (tùy chọn)" rows={2} maxLength={500} value={request}
               onChange={(e) => setRequest(e.target.value)} placeholder="Ví dụ: Tận dụng lá cây có sẵn, thêm câu hỏi gợi mở." />
           </div>
