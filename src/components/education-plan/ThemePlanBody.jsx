@@ -151,7 +151,6 @@ export function ThemePlanBody({
   // Tiền 08/12/2026: mọi nút ✨ gợi ý hoạt động mở hộp "Yêu cầu cho AI"; { goalId, lineIndex } | null
   const [activityAsk, setActivityAsk] = useState(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [replacedCards, setReplacedCards] = useState([]);
   const activityRun = useAiRun();
   const rewriteRun = useAiRun();
   const cancelActivities = () => {
@@ -188,10 +187,7 @@ export function ThemePlanBody({
       const next = drafts.map(({ ref, ...d }) => ({ ...newCard(d), ref }));
       // Không có gợi ý mới thì giữ nháp cũ
       const drop = next.length ? replaced : new Set();
-      if (next.length) {
-        setReplacedCards(now.cards.filter((c) => drop.has(c.id)));
-        setReviewOpen(true);
-      }
+      if (next.length) setReviewOpen(true);
       if (next.length) now.setField('activities', [...now.cards.filter((c) => !drop.has(c.id)), ...next.map(({ ref: _ref, ...c }) => c)]);
       setAiPending((p) => ({
         ...Object.fromEntries(Object.entries(p).filter(([id]) => !drop.has(id))),
@@ -268,10 +264,7 @@ export function ThemePlanBody({
         const remaining = new Set(result.cards.map((c) => String(c.id)));
         setAiPending((p) => Object.fromEntries(Object.entries(p).filter(([id]) => remaining.has(id))));
       }
-      if (result.changed) {
-        setReplacedCards([]);
-        setReviewOpen(true);
-      }
+      if (result.changed) setReviewOpen(true);
       setContentPending((p) => ({ ...p, ...result.pending }));
       if (!result.changed) notify('AI chưa có nội dung phù hợp để thay', 'warn');
       else if (result.skipped) notify('Mục tiêu đã sửa trong lúc chờ AI được giữ nguyên', 'warn');
@@ -432,7 +425,6 @@ export function ThemePlanBody({
               rowOf={rowOf}
               aiPending={aiPending}
               contentPending={contentPending}
-              replaced={replacedCards}
               keepContent={keepContent}
               dropContent={dropContent}
               settleAi={settleAi}

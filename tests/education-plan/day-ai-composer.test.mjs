@@ -80,12 +80,12 @@ test('Kế hoạch chủ đề vẫn cho tạo nội dung mà không cần nhậ
 test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô đã đổi', () => {
   const props = { prompt: 'Thêm câu hỏi', replacement: 'đặt câu hỏi cho' };
   const html = editForm(props);
-  assert.match(html, /Gợi ý của AI/);
-  assert.match(html, /Hiện tại.*hỏi.*Đề xuất AI/s);
-  assert.doesNotMatch(html, /Cô hỏi trẻ/);
-  assert.match(editForm({ replacement: 'hỏi' }), /Không đổi.*btn--primary[^>]*disabled/s);
+  assert.match(html, /Nội dung cũ.*hỏi.*>AI<.*đặt câu hỏi cho/s);
+  assert.doesNotMatch(html, /Cô hỏi trẻ|<del|<ins|Chỉ hiện phần thay đổi/);
+  assert.match(editForm({ replacement: 'hỏi' }), /btn--primary[^>]*disabled/s);
   const retry = editForm({ previous: 'mời', replacement: 'gọi' });
-  assert.match(retry, /Hiện tại.*hỏi.*Đề xuất AI.*gọi.*Gợi ý lần trước.*mời/s);
+  assert.match(retry, /Nội dung cũ.*hỏi.*>AI<.*gọi/s);
+  assert.doesNotMatch(retry, /Gợi ý lần trước|mời/);
   assert.match(html, /Bỏ.*Thử lại.*Áp dụng/s);
   assert.equal(html.match(/btn--primary/g).length, 1);
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
@@ -121,6 +121,8 @@ test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học
   const html = render({});
   assert.match(html, /ga-act-cell__foot"><button[^>]*class="icon-btn"[^>]*aria-label="Sửa bằng AI/);
   assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của cô dòng 1/);
+  assert.match(html, /ghi chú dòng 1/);
+  assert.doesNotMatch(html, /Sửa bằng AI[^"]*ghi chú/);
   assert.doesNotMatch(html, /Sửa bằng AI – 2. Hoạt động ngoài trời/);
   assert.doesNotMatch(render({ offLabel: 'Nghỉ' }), /Sửa bằng AI/);
   assert.doesNotMatch(render({ editable: false }), /Sửa bằng AI/);
@@ -180,41 +182,38 @@ test('Kế hoạch chủ đề chỉ mở đối chiếu khi có gợi ý chờ 
   assert.doesNotMatch(html, /Đối chiếu gợi ý AI|Giữ tất cả gợi ý AI/);
 });
 
-test('Đối chiếu kế hoạch chủ đề liệt kê đúng thêm, sửa, gỡ và cách giữ nháp', () => {
+test('Đối chiếu kế hoạch chủ đề hiện hai cột, hoạt động bị gỡ và cách giữ nháp', () => {
   const html = renderToStaticMarkup(createElement(ThemeAiReview, {
     goals: [{ id: 1, label: 'MT1' }], rowOf: () => ({ contents: '- Vẽ hoa' }),
     contentPending: { 1: { before: '- Vẽ lá', removed: [{ id: 'x', name: 'In lá' }] } },
     cards: [{ id: 'y', name: 'Chấm màu', goalIds: [1], contentRefs: ['1:0'] }],
-    aiPending: { y: null }, replaced: [],
+    aiPending: { y: null },
   }));
-  assert.match(html, /Thêm 1.*Sửa 1.*Xóa 1/s);
-  assert.match(html, /<del[^>]*>lá<\/del>.*<ins[^>]*>hoa<\/ins>/s);
-  assert.match(html, /sẽ bị gỡ.*<del[^>]*>In lá<\/del>.*<ins[^>]*>Chấm màu<\/ins>/s);
+  assert.match(html, /Nội dung cũ.*Vẽ lá.*>AI<.*Vẽ hoa/s);
+  assert.match(html, /sẽ bị gỡ.*In lá.*>AI<.*—.*Chấm màu/s);
+  assert.doesNotMatch(html, /<del|<ins|ga-compare-tag|Chỉ hiện phần thay đổi/);
   assert.match(html, /bấm Lưu.*gợi ý còn chờ/s);
   assert.match(html, /Bỏ tất cả.*Giữ tất cả/s);
 });
 
-test('Đối chiếu kế hoạch tổ chỉ hiện dấu chọn cũ đúng chủ đề khi xem đầy đủ', () => {
+test('Đối chiếu kế hoạch tổ hiện dấu chọn cũ đúng chủ đề bên cạnh gợi ý', () => {
   const contents = [{ text: 'Đã chọn', themes: [1] }, { text: 'Khác', themes: ['2'] }, { text: 'Chưa chọn' }];
   const plan = { domains: [{ rows: [{ contents }] }] };
-  const render = (onlyChanges) => renderToStaticMarkup(createElement(ThemeTickComparison, {
-    plan, group: { themeId: '1' }, onlyChanges,
+  const html = renderToStaticMarkup(createElement(ThemeTickComparison, {
+    plan, group: { themeId: '1' }, children: 'Đề xuất mới',
   }));
-  assert.match(render(false), /Giữ nguyên 1 dấu chọn hiện tại.*Đã chọn/s);
-  assert.doesNotMatch(render(false), /Khác|Chưa chọn/);
-  assert.equal(render(true), '');
+  assert.match(html, /Nội dung cũ.*Đã chọn.*>AI<.*Đề xuất mới/s);
+  assert.doesNotMatch(html, /Khác|Chưa chọn|ga-compare-tag/);
 });
 
-test('AI ngày đánh dấu đúng từ thay, xem riêng khác biệt và phân biệt bản thử lại', () => {
+test('AI ngày hiển thị đầy đủ bản cũ và đề xuất mới nhất', () => {
   const props = {
     activity: 'hoc', skipped: new Set(),
     result: { changes: [
       { id: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
     ] },
   };
-  const render = (onlyChanges) => renderToStaticMarkup(createElement(ActivityPreview, { ...props, onlyChanges }));
-  assert.match(render(false), /Giỏ lá <del class="ga-compare-remove">xanh<\/del>/);
-  assert.match(render(false), /Giỏ lá <ins class="ga-compare-edit">vàng<\/ins>/);
-  assert.match(render(true), /Gợi ý lần trước.*đỏ/s);
-  assert.doesNotMatch(render(true), /Giỏ lá/);
+  const html = renderToStaticMarkup(createElement(ActivityPreview, props));
+  assert.match(html, /Nội dung cũ.*Giỏ lá xanh.*>AI<.*Giỏ lá vàng/s);
+  assert.doesNotMatch(html, /<del|<ins|ga-compare-tag|Giỏ lá đỏ|Gợi ý lần trước/);
 });

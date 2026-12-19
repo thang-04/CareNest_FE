@@ -73,7 +73,7 @@ const lesson = (color) => ({
   rows: [{ title: 'Nhặt lá', teacher: 'Cô hướng dẫn', child: 'Trẻ chọn lá' }],
   mediaHints: { imageQuery: 'lá cây', videoQuery: 'trẻ nhặt lá', imagePrompt: 'Vẽ giỏ lá.' },
 });
-test('AI-D1 sửa, lọc, viết lại, giữ từng ô, lưu và đọc lại', async ({ page }) => {
+test('AI-D1 đối chiếu hai cột, viết lại, giữ từng ô, lưu và đọc lại', async ({ page }) => {
   await openDay(page);
   await prep(page).fill('Giỏ lá xanh');
   response = () => lesson('vàng');
@@ -81,17 +81,11 @@ test('AI-D1 sửa, lọc, viết lại, giữ từng ô, lưu và đọc lại',
   expect(prompts[0]).toContain('Giỏ lá xanh');
   expect(prompts[0]).toContain('đề xuất sửa nội dung hiện có');
   const change = modal.locator('.ga-day-ai__change').filter({ hasText: 'Chuẩn bị' });
-  await expect(change.locator('del')).toHaveText('xanh');
-  await expect(change.locator('ins')).toHaveText('vàng');
-  await expect(modal.locator('.ga-compare-add').first()).toBeVisible();
+  await expect(change.locator('.ga-compare-text')).toHaveText(['Giỏ lá xanh', 'Giỏ lá vàng']);
   await expect(modal.getByText('Gợi ý học liệu')).toBeVisible();
-  await modal.getByLabel('Chỉ hiện phần thay đổi').check();
-  await expect(change).not.toContainText('Giỏ lá');
-  await modal.getByLabel('Chỉ hiện phần thay đổi').uncheck();
   response = () => lesson('đỏ');
   await button(modal, 'Viết lại Hoạt động học').click();
-  await expect(change).toContainText('Gợi ý lần trước');
-  await expect(change).toContainText('vàng');
+  await expect(change.locator('.ga-compare-text')).toHaveText(['Giỏ lá xanh', 'Giỏ lá đỏ']);
   await expect(prep(page)).toHaveValue('Giỏ lá xanh');
   const aims = modal.locator('.ga-day-ai__change').filter({ hasText: 'Mục đích' });
   await aims.getByRole('checkbox').uncheck();
@@ -131,13 +125,11 @@ test('AI-D3 bôi chọn, viết lại, thử lại, áp dụng, bỏ sửa cả 
   await expect(modal).not.toContainText('Giỏ lá');
   response = () => ({ replacement: 'đỏ' });
   await button(modal, 'Tạo gợi ý').click();
-  await expect(modal.locator('del')).toHaveText('xanh');
-  await expect(modal.locator('ins')).toHaveText('đỏ');
+  await expect(modal.locator('.ga-compare-text')).toHaveText(['xanh', 'đỏ']);
   await expect(modal).not.toContainText('trong sân');
   response = () => ({ replacement: 'vàng' });
   await button(modal, 'Thử lại').click();
-  await modal.locator('summary').filter({ hasText: 'So với gợi ý lần trước' }).click();
-  await expect(modal.locator('del')).toHaveText(['xanh', 'đỏ']);
+  await expect(modal.locator('.ga-compare-text')).toHaveText(['xanh', 'vàng']);
   await button(modal, 'Áp dụng').click();
   await expect(input).toHaveValue('Giỏ lá vàng trong sân');
   await input.evaluate((el) => el.setSelectionRange(0, 0));
@@ -147,7 +139,7 @@ test('AI-D3 bôi chọn, viết lại, thử lại, áp dụng, bỏ sửa cả 
   response = () => ({ replacement: 'Giỏ lá tím trong sân' });
   await modal.getByRole('textbox').fill('Đổi màu');
   await button(modal, 'Tạo gợi ý').click();
-  await expect(modal.locator('ins')).toHaveText('tím');
+  await expect(modal.locator('.ga-compare-text')).toHaveText(['Giỏ lá vàng trong sân', 'Giỏ lá tím trong sân']);
   expect(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await button(modal, 'Bỏ').click();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -213,9 +205,7 @@ test('AI-C1 so sánh dòng thay, gỡ thẻ, mở lại, bỏ và khôi phục',
   await button(modal, 'Tạo nội dung').click();
   await expect(modal).toContainText('Đối chiếu gợi ý AI');
   await expect(modal).toContainText('Hoạt động sẽ bị gỡ');
-  await expect(modal.locator('del').filter({ hasText: name }).first()).toBeVisible();
-  await expect(modal).toContainText('Sửa 1');
-  await modal.getByLabel('Chỉ hiện phần thay đổi').check();
+  await expect(modal.locator('.ga-compare-side:first-child').filter({ hasText: name }).first()).toBeVisible();
   await button(modal, 'Về bảng').click();
   await button(page, 'Đối chiếu gợi ý AI').click();
   await button(modal, /Bỏ gợi ý AI/).click();
@@ -230,15 +220,13 @@ test('AI-C2 thẻ thêm mới, thay nháp, bỏ tất cả, lưu thẻ đang ch�
     await button(row, /Gợi ý hoạt động bằng AI/).click();
     response = (p) => ({ items: [{ goalId: p.match(/- id ([^:]+):/)[1], slot: 'hoc', name, lines: [0], from: '' }] });
     await button(modal, 'Gợi ý hoạt động').click();
-    await expect(modal.locator('ins').filter({ hasText: name })).toBeVisible();
+    await expect(modal.locator('.ga-compare-side:last-child').filter({ hasText: name })).toBeVisible();
   };
   await ask('QA tìm lá');
-  await expect(modal).toContainText('Giữ nguyên');
-  await modal.getByLabel('Chỉ hiện phần thay đổi').check();
-  await expect(modal).not.toContainText('Giữ nguyên');
+  await expect(modal.locator('.ga-compare-side:first-child').first()).toContainText('Nội dung cũ');
   await button(modal, 'Về bảng').click();
   await ask('QA xếp cây');
-  await expect(modal.locator('del')).toContainText('QA tìm lá');
+  await expect(modal).not.toContainText('QA tìm lá');
   await button(modal, 'Bỏ tất cả').click();
   await button(modal, 'Bỏ tất cả').click();
   await expect(row).not.toContainText('QA xếp cây');
@@ -284,11 +272,7 @@ test('AI-T1 phân biệt dấu sẵn có, chỉ thêm dấu đã chọn và đ�
       .map((c) => ({ themeId, contentId: c.contentId, from: 'Gắn dấu thử nghiệm' })),
   });
   await page.getByTestId('ai-theme-content-ask').click();
-  await expect(modal.getByText('Thêm 2', { exact: true })).toBeVisible();
-  await modal.locator('summary').filter({ hasText: 'Giữ nguyên' }).click();
-  await expect(modal.locator('details')).toContainText(old.text);
-  await modal.getByLabel('Chỉ hiện phần thay đổi').check();
-  await expect(modal.locator('details')).toHaveCount(0);
+  await expect(modal.locator('.ga-compare-side:first-child').filter({ hasText: old.text }).first()).toBeVisible();
   await modal.getByLabel('Chọn tất cả dấu AI đề xuất').uncheck();
   await expect(page.getByTestId('ai-theme-content-apply')).toBeDisabled();
   await modal.locator('li').filter({ hasText: distinct[0].text }).getByRole('checkbox').check();
@@ -347,7 +331,7 @@ test('AI-D6 bỏ qua phản hồi sau Hủy, chặn áp dụng khi không đổi
   await expect(modal).not.toContainText('Phản hồi muộn');
   response = () => ({ replacement: 'Đồ dùng cũ' });
   await button(modal, 'Tạo gợi ý').click();
-  await expect(modal).toContainText('Không đổi');
+  await expect(modal.locator('.ga-compare-text')).toHaveText(['Đồ dùng cũ', 'Đồ dùng cũ']);
   await expect(button(modal, 'Áp dụng')).toBeDisabled();
   await button(modal, 'Bỏ').click();
   await expect(prep(page)).toHaveValue('Đồ dùng cũ');
@@ -364,12 +348,12 @@ test('AI-C3 chọn giữ từng thẻ và giữ tất cả gợi ý còn lại',
       .click();
     response = (p) => ({ items: [{ goalId: p.match(/- id ([^:]+):/)[1], slot: 'hoc', name, lines: [0], from: '' }] });
     await button(modal, 'Gợi ý hoạt động').click();
-    await expect(modal.locator('ins')).toHaveCount(i + 1);
+    await expect(modal.locator('.ga-compare-side:last-child')).toHaveCount(i + 1);
     if (i < names.length - 1) await button(modal, 'Về bảng').click();
   }
   await button(modal, /Giữ gợi ý AI.*QA xem lá/).click();
   await button(modal, /Bỏ gợi ý AI.*QA tìm hoa/).click();
-  await expect(modal.locator('ins')).toHaveCount(1);
+  await expect(modal.locator('.ga-compare-side:last-child')).toHaveCount(1);
   await button(modal, 'Giữ tất cả').click();
   await expect(table).toContainText('QA xem lá');
   await expect(table).not.toContainText('QA tìm hoa');

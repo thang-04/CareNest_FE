@@ -651,7 +651,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                   <td key={f} className={editable ? 'ga-cell-editable' : ''}>
                     <LimitedCell
                       editable={editable}
-                      ai={ai && { ...ai, field: f, rowIndex: i }}
+                      ai={f !== 'note' && ai && { ...ai, field: f, rowIndex: i }}
                       value={r.trail ? '' : r[f]}
                       label={`${label} – ${name} ${r.trail ? 'dòng mới' : `dòng ${i + 1}`}`}
                       onChange={(v) => (r.trail ? addTrailing(f, v) : set(i, f, v))}

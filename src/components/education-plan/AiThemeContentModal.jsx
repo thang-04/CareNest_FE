@@ -9,22 +9,12 @@ import { TextAreaField } from '@/components/form/Field';
 import { Checkbox } from '@/components/form/Checkbox';
 import { Notice } from '@/components/education-plan/eduUi';
 import { matchThemeContents } from '@/services/education-plan/educationPlanService';
-import { applyPicked, existingThemeTicks, groupMatches, reviewLines, themeCount } from '@/models/education-plan/aiThemeContent.mjs';
-import { AiChangeSummary } from './AiComparison';
+import { applyPicked, existingThemeTicks, groupMatches, reviewLines } from '@/models/education-plan/aiThemeContent.mjs';
+import { AiComparison } from './AiComparison';
 
-export function ThemeTickComparison({ plan, group, onlyChanges }) {
+export function ThemeTickComparison({ plan, group, children }) {
   const existing = existingThemeTicks(plan, group.themeId);
-  if (onlyChanges || !existing.length) return null;
-  return (
-    <details className="muted text-sm">
-      <summary>Giữ nguyên {existing.length} dấu chọn hiện tại</summary>
-      <ul>
-        {existing.map((text, i) => (
-          <li key={i}>{text}</li>
-        ))}
-      </ul>
-    </details>
-  );
+  return <AiComparison as="div" current={existing.join('\n')} next={children} />;
 }
 
 const AI_OFF = 8001;
@@ -52,7 +42,6 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [picked, setPicked] = useState(new Set());
-  const [onlyChanges, setOnlyChanges] = useState(false);
   const themes = (plan?.themes || []).filter((t) => (t.name || t.abbr || '').trim());
   const branchNames = (themeId) =>
     (plan?.branchTemplates || [])
@@ -188,11 +177,6 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
         )}
         {lines.length > 0 && (
           <div>
-            <AiChangeSummary
-              changes={lines.flatMap((l) => l.ids.map(() => ({ next: l.text })))}
-              onlyChanges={onlyChanges}
-              onFilter={setOnlyChanges}
-            />
             <label className="row row--middle gap-2 text-sm">
               <Checkbox checked={lines.every((l) => picked.has(l.key))} onChange={() => toggle(lines.map((l) => l.key))} />
               Chọn tất cả dấu AI đề xuất
@@ -208,32 +192,29 @@ export function AiThemeContentModal({ open, plan, ensureSaved, onApply, onClose 
                 <strong>{g.name}</strong>
                 <span className="muted text-sm">{groupKeys.length} nội dung</span>
               </label>
-              <ThemeTickComparison plan={plan} group={g} onlyChanges={onlyChanges} />
-              {g.sources.map((s) => {
-                const keys = s.lines.map((l) => l.key);
-                return (
-                  <div key={s.from} className="stack">
-                    <label className="row row--middle gap-2 text-sm">
-                      <Checkbox checked={keys.every((k) => picked.has(k))} onChange={() => toggle(keys)} />
-                      <span>← {s.from}</span>
-                    </label>
-                    <ul className="stack" aria-label={`Gợi ý theo "${s.from}"`}>
-                      {s.lines.map((l) => (
-                        <li key={l.key}>
-                          <label className="row row--middle row--wrap gap-2 text-sm">
-                            <Checkbox checked={picked.has(l.key)} onChange={() => toggle([l.key])} />
-                            <span className="ga-compare-tag ga-compare-add">Thêm {l.ids.length} dấu chọn</span>
-                            <span>{l.text}</span>
-                            <span className="muted text-xs nowrap">
-                              {themeCount(plan, l.text, [], new Set())} → {themeCount(plan, l.text, groups, picked)} chủ đề
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+              <ThemeTickComparison plan={plan} group={g}>
+                {g.sources.map((s) => {
+                  const keys = s.lines.map((l) => l.key);
+                  return (
+                    <div key={s.from} className="stack">
+                      <label className="row row--middle gap-2 text-sm">
+                        <Checkbox checked={keys.every((k) => picked.has(k))} onChange={() => toggle(keys)} />
+                        <span>← {s.from}</span>
+                      </label>
+                      <ul className="stack" aria-label={`Gợi ý theo "${s.from}"`}>
+                        {s.lines.map((l) => (
+                          <li key={l.key}>
+                            <label className="row row--middle row--wrap gap-2 text-sm">
+                              <Checkbox checked={picked.has(l.key)} onChange={() => toggle([l.key])} />
+                              <span>{l.text}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </ThemeTickComparison>
             </section>
           );
         })}

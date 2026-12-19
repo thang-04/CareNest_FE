@@ -3546,14 +3546,6 @@ html:has(.ga-page) {
 .ga-compare-item > .row {
   justify-content: space-between;
 }
-.ga-compare-summary {
-  padding-block: var(--space-2);
-}
-.ga-compare-summary label {
-  margin-inline-start: auto;
-  cursor: pointer;
-}
-.ga-compare,
 .ga-compare-side,
 .ga-compare-columns {
   display: grid;
@@ -3561,7 +3553,7 @@ html:has(.ga-page) {
   gap: var(--space-2);
 }
 .ga-compare-columns {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .ga-compare-side {
   align-content: start;
@@ -3576,33 +3568,11 @@ html:has(.ga-page) {
   overflow-wrap: anywhere;
   color: var(--color-text);
 }
-.ga-compare-tag {
-  justify-self: start;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.ga-compare-add {
-  color: var(--color-success-fg);
-  background: var(--color-success-bg);
-}
-.ga-compare-edit {
-  color: var(--color-warning-fg);
-  background: var(--color-warning-bg);
-}
-.ga-compare-remove {
-  color: var(--color-danger-fg);
-  background: var(--color-danger-bg);
-}
-.ga-compare ins {
-  text-underline-offset: 3px;
-}
 .ga-day-ai__change {
   padding: var(--space-3) var(--space-2);
   border-top: 1px solid var(--color-border);
 }
-.ga-day-ai__change:has(:checked) strong {
+.ga-day-ai__change:has(:checked) > span > strong {
   color: var(--color-primary-hover);
 }
 .ga-day-ai__change:not(:has(:checked)) {

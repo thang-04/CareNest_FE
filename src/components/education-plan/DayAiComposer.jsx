@@ -34,7 +34,7 @@ import {
 } from '@/models/education-plan/dayLessonDraft.mjs';
 import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
 import { RagRefLine } from './reviewUi';
-import { AiChangeSummary, AiComparison } from './AiComparison';
+import { AiComparison } from './AiComparison';
 
 const activityIcons = { hoc: BookOpen, ngoai_troi: Sun, goc: Shapes, chieu: Sunset };
 const label = (key) => DAY_SECTIONS.find((s) => s.key === key).label.replace(/^\d+\. /, '');
@@ -89,7 +89,6 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const [skipped, setSkipped] = useState(new Set());
   const [progress, setProgress] = useState(null);
   const [preview, setPreview] = useState(false);
-  const [onlyChanges, setOnlyChanges] = useState(false);
   const run = useAiRun();
   const mounted = useRef(true);
   useEffect(() => {
@@ -118,8 +117,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
       suggest: async (key) => {
         const input = lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly });
         const result = await suggestLessonSteps(input);
-        const previous = new Map(results[key]?.changes?.map((item) => [item.id, item.next]));
-        const changes = lessonChanges(day, key, result, fillOnly).map((item) => ({ ...item, previous: previous.get(item.id) }));
+        const changes = lessonChanges(day, key, result, fillOnly);
         return { changes, refs: result.refs, mediaHints: result.mediaHints };
       },
       receive: (key, result) => {
@@ -235,7 +233,6 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
             Bản nháp chưa lưu. Bỏ chọn phần bạn không muốn giữ hoặc viết lại từng hoạt động.
           </p>
         )}
-        {preview && changes.length > 0 && <AiChangeSummary changes={changes} onlyChanges={onlyChanges} onFilter={setOnlyChanges} />}
         {preview &&
           selected.map(
             (key) =>
@@ -245,7 +242,6 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                   activity={key}
                   result={results[key]}
                   shared={shared[key]}
-                  onlyChanges={onlyChanges}
                   skipped={skipped}
                   setSkipped={setSkipped}
                   cooling={run.cooling}
@@ -347,7 +343,7 @@ function MediaHints({ hints }) {
   );
 }
 
-export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry, onlyChanges }) {
+export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry }) {
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
   return (
@@ -383,10 +379,7 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
             />
             <span>
               <strong>{item.label}</strong>
-              <AiComparison current={item.current} next={item.next} onlyChanges={onlyChanges} />
-              {item.previous && item.previous !== item.next && (
-                <AiComparison current={item.previous} next={item.next} beforeLabel="Gợi ý lần trước" onlyChanges={onlyChanges} />
-              )}
+              <AiComparison current={item.current} next={item.next} />
             </span>
           </label>
         ))}
