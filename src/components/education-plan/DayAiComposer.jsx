@@ -5,17 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import {
-  BookOpen,
-  CalendarDays,
-  CalendarRange,
-  ChevronDown,
-  RefreshCw,
-  Shapes,
-  Sparkles,
-  Sun,
-  Sunset,
-} from '@/components/ui/icons';
+import { BookOpen, CalendarDays, CalendarRange, ChevronDown, RefreshCw, Shapes, Sparkles, Sun, Sunset } from '@/components/ui/icons';
 import { TextAreaField } from '@/components/form/Field';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { DAY_SECTIONS, longDay } from '@/models/education-plan/classPlan';
@@ -299,13 +289,7 @@ export function ActivityScope({ day, shared, fromWeek, selected, available, setC
 }
 
 // EDU-95: chỉ nhóm ở bản xem trước. Giữ nguyên id, số dòng và thứ tự dữ liệu khi áp dụng.
-const previewGroups = [
-  ['aims'],
-  ['prep'],
-  ['title', 'Tên các bước'],
-  ['teacher', 'Hoạt động của cô'],
-  ['child', 'Hoạt động của trẻ'],
-];
+const previewGroups = [['aims'], ['prep'], ['title', 'Tên các bước'], ['teacher', 'Hoạt động của cô'], ['child', 'Hoạt động của trẻ']];
 
 function RetryRequest({ activity, cooling, onCancel, onRetry }) {
   const [prompt, setPrompt] = useState('');
@@ -321,7 +305,9 @@ function RetryRequest({ activity, cooling, onCancel, onRetry }) {
         placeholder="Ví dụ: Thêm trò chơi vận động cho trẻ."
       />
       <div className="row row--wrap gap-2">
-        <Button variant="ghost" onClick={onCancel}>Hủy</Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Hủy
+        </Button>
         <Button variant="primary" icon={RefreshCw} disabled={cooling} onClick={() => onRetry(prompt.trim())}>
           Viết lại bằng AI
         </Button>

@@ -194,7 +194,19 @@ export function DayResources({ children, enabled, mediaHints, user, docKey, date
 }
 
 export function ActivityResourcesModal({
-  section, date, user, docKey, items, loaded, editable, busy, error, move, setRename, setRemove, onClose,
+  section,
+  date,
+  user,
+  docKey,
+  items,
+  loaded,
+  editable,
+  busy,
+  error,
+  move,
+  setRename,
+  setRemove,
+  onClose,
 }) {
   const [preview, setPreview] = useState(null);
   const nameOf = (r) => r.title || r.fileName;
@@ -206,11 +218,7 @@ export function ActivityResourcesModal({
   const sortable = editable && bound.length > 1;
   const full = bound.length >= MAX_PER_SECTION;
   return (
-    <Modal
-      width={700}
-      title={`Học liệu · ${name}`}
-      onClose={onClose}
-    >
+    <Modal width={700} title={`Học liệu · ${name}`} onClose={onClose}>
       <section className="ga-media-unbound" aria-label={section.label}>
         {bound.length > 0 && (
           <div className="row row--middle row--wrap gap-2">
@@ -282,7 +290,9 @@ export function ActivityResourcesModal({
         ) : (
           <EmptyState
             title="Chưa có học liệu"
-            desc={editable ? 'Chọn “Thêm học liệu” ở đầu hoạt động để gắn tệp hoặc đường dẫn.' : 'Hoạt động này chưa có tệp hoặc đường dẫn.'}
+            desc={
+              editable ? 'Chọn “Thêm học liệu” ở đầu hoạt động để gắn tệp hoặc đường dẫn.' : 'Hoạt động này chưa có tệp hoặc đường dẫn.'
+            }
           />
         )}
         {preview && bound.some((r) => r.id === preview.id) && <LearningResourceViewer user={user} docKey={docKey} resource={preview} />}

@@ -296,7 +296,7 @@ function SavedResourcePicker({ user, context, sectionLabel, hints, room, busy, e
           {!loading && !loadError && !filtered && rows.length === 0 ? (
             <EmptyState
               title="Kho của bạn chưa có học liệu"
-              desc='Chọn “Tải lên” hoặc “Dán link” để thêm học liệu vào hoạt động và lưu vào kho.'
+              desc="Chọn “Tải lên” hoặc “Dán link” để thêm học liệu vào hoạt động và lưu vào kho."
             />
           ) : (
             !loading &&

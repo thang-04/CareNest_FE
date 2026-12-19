@@ -113,18 +113,7 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
   );
 }
 
-export function LessonEditForm({
-  label,
-  selection,
-  prompt,
-  replacement,
-  error,
-  cooling,
-  onPrompt,
-  onClose,
-  onGenerate,
-  onApply,
-}) {
+export function LessonEditForm({ label, selection, prompt, replacement, error, cooling, onPrompt, onClose, onGenerate, onApply }) {
   const partial = selection.start !== 0 || selection.end !== selection.text.length;
   const current = selection.text.slice(selection.start, selection.end);
   return (

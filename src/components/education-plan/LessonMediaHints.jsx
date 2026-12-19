@@ -51,10 +51,19 @@ export function LessonMediaHints({ hints, sectionLabel }) {
         <div className="ga-day-ai__hint">
           <div className="ga-day-ai__text">
             {text}
-            {status && <div role="status" className="text-sm">{status}</div>}
+            {status && (
+              <div role="status" className="text-sm">
+                {status}
+              </div>
+            )}
           </div>
-          <Button variant="icon" icon={status === 'Đã sao chép' ? Check : Copy} title="Sao chép"
-            aria-label={'Sao chép ' + selected[1].toLowerCase()} onClick={copy} />
+          <Button
+            variant="icon"
+            icon={status === 'Đã sao chép' ? Check : Copy}
+            title="Sao chép"
+            aria-label={'Sao chép ' + selected[1].toLowerCase()}
+            onClick={copy}
+          />
         </div>
       )}
     </section>
