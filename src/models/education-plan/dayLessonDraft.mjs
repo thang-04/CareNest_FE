@@ -1,6 +1,6 @@
 import {
   DAY_SECTIONS, HOC_SUGGESTED_ROWS, NGOAI_TROI_SUGGESTED_ROWS, NAME_MAX, TEXT_MAX,
-  dayDraftFromWeek, emptyRow, markDayBasis, partsOff, prefillDayAims, rowsFromDraft, rowsSig,
+  dayDraftFromWeek, emptyRow, markDayBasis, partsOff, prefillDayAims, rowsFromDraft, rowsSig, weekRows,
 } from './classPlan.js';
 
 const defaults = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
@@ -8,10 +8,11 @@ const text = (value, max = TEXT_MAX) => typeof value === 'string' ? value.trim()
 const joined = (values, max) => text(values.filter(Boolean).join('\n'), max);
 
 // Chỉ khởi tạo khung trống. Không khôi phục dòng cô đã xóa hoặc thay chữ sau lần lấy trước.
-export function seedDayFromWeek(day, source) {
+export function seedDayFromWeek(day, source, onlyKey) {
   const next = structuredClone(day);
-  let changed = prefillDayAims(next, source);
+  let changed = prefillDayAims(next, onlyKey ? { [onlyKey]: source[onlyKey] } : source);
   for (const { key } of DAY_SECTIONS) {
+    if (onlyKey && key !== onlyKey) continue;
     const section = next.sections[key];
     const rows = source[key]?.rows;
     if (!rows?.length || !section?.rows?.length || partsOff(section).includes('rows')) continue;
@@ -32,6 +33,22 @@ export function seedDayFromWeek(day, source) {
 // Dòng lấy từ tuần đã loại dòng trắng và gồm cả phần chung. Tên môn riêng lẻ không tạo dòng.
 export function availableLessonKeys(fromWeek) {
   return DAY_SECTIONS.filter(({ key }) => fromWeek[key].rows.length > 0).map(({ key }) => key);
+}
+
+// Chỉ dòng được gộp, không tính phần bổ sung chung của một dòng chia theo ngày.
+export function weeklyLessons(draft, fromWeek) {
+  const shared = {};
+  for (const { key, canMerge } of weekRows()) {
+    const cell = draft.grid[key];
+    if (canMerge && cell?.allWeek && fromWeek[key]?.rows.length) {
+      shared[key] = JSON.stringify([cell.common, fromWeek[key].goals.map((g) => [g.id, g.text])]);
+    }
+  }
+  return shared;
+}
+
+export function alreadyApplied(day, key, shared) {
+  return !!shared[key] && day.pulled?.[key + '.weeklyAi'] === shared[key];
 }
 
 export function lessonInput({ draft, index, goals, cards, context, key, detail, situation, request, fillOnly }) {
@@ -98,6 +115,7 @@ export function lessonChanges(day, key, result, fillOnly) {
 
 // Kiểm tra lại ô đích lúc áp dụng, kể cả khi có thay đổi trong khi chờ phản hồi.
 export function applyLessonChanges(day, changes) {
+  const applied = [];
   const originalRows = new Map();
   for (const change of changes) {
     const { key, field, row, rowId, current, next } = change;
@@ -110,7 +128,47 @@ export function applyLessonChanges(day, changes) {
     }
     if (row != null) while (section.rows.length <= row) section.rows.push(emptyRow());
     const target = row == null ? section : section.rows[row];
-    if ((target[field] || '') === current) target[field] = next;
+    if ((target[field] || '') === current) {
+      target[field] = next;
+      applied.push(change);
+    }
+  }
+  return applied;
+}
+
+export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared }) {
+  const day = doc.days[index];
+  if (offDays?.[index]) return;
+  const source = dayDraftFromWeek(doc, index, goals, cards);
+  const current = weeklyLessons(doc, source);
+  const applied = applyLessonChanges(day, items);
+  for (const [key, signature] of Object.entries(shared)) {
+    if (current[key] !== signature) continue;
+    // Chỉ chuyển các ô đã Giữ, không sao chép chữ cô nhập hoặc id dòng của ngày gốc.
+    const result = { rows: [] };
+    const kept = applied.filter((item) => item.key === key);
+    if (!kept.length) continue;
+    for (const { field, row, next } of kept) {
+      if (row == null) result[field] = next;
+      else (result.rows[row] ??= {})[field] = next;
+    }
+    doc.days.forEach((other, i) => {
+      if (offDays?.[i]) return;
+      if (i !== index) {
+        const seeded = seedDayFromWeek(other, dayDraftFromWeek(doc, i, goals, cards), key);
+        const target = seeded || other;
+        const changes = lessonChanges(target, key, result, fillOnly).filter(({ row }) => {
+          if (row == null) return true;
+          const dest = target.sections[key].rows[row];
+          const original = day.sections[key].rows[row];
+          return dest && (dest.title === original.title || (!dest.title && result.rows[row]?.title));
+        });
+        if (!applyLessonChanges(target, changes).length) return;
+        doc.days[i] = target;
+      }
+      const saved = doc.days[i];
+      saved.pulled = { ...saved.pulled, [key + '.weeklyAi']: signature };
+    });
   }
 }
 

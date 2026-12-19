@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayDraftFromWeek, emptyWeekPlan, emptyRow, removePart } from '@/models/education-plan/classPlan';
-import { applyLessonChanges, availableLessonKeys, generateLessons, mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek } from '../../src/models/education-plan/dayLessonDraft.mjs';
+import {
+  alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
+  mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weeklyLessons,
+} from '../../src/models/education-plan/dayLessonDraft.mjs';
 
 function fixture() {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
@@ -30,6 +33,74 @@ test('AI ngày chỉ chọn mục có nội dung tuần, kể cả khi chưa g�
   assert.deepEqual(available(), []);
   draft.grid.ngoai_troi.extra = 'Chơi tự do';
   assert.deepEqual(available(), ['ngoai_troi']);
+});
+
+function sharedFixture() {
+  const { draft, goals, cards, context } = fixture();
+  draft.grid.goc.common = 'Góc xây dựng: Xây nhà\nGóc nghệ thuật: Vẽ';
+  draft.grid.ngoai_troi.extra = 'Chơi tự do';
+  const source = dayDraftFromWeek(draft, 3, goals, cards);
+  draft.days[3] = seedDayFromWeek(draft.days[3], source);
+  const shared = weeklyLessons(draft, source);
+  const result = {
+    aims: 'Phối hợp cùng bạn', prep: 'Khối gỗ',
+    rows: [{ teacher: 'Cô hướng dẫn xây nhà', child: 'Trẻ xếp khối' }, { child: 'Trẻ vẽ' }],
+  };
+  return { draft, result, options: { goals, cards, shared, offDays: context.offDays, fillOnly: false } };
+}
+
+test('EDU-95: giữ giữa tuần áp dụng cả trước và sau, bỏ ngày nghỉ, sửa độc lập và chỉ chuyển ô đã giữ', () => {
+  const { draft, result, options } = sharedFixture();
+  const { days } = draft;
+  const holiday = structuredClone(days[2]);
+  const originalHoc = structuredClone(days[0].sections.hoc);
+  assert.deepEqual(Object.keys(options.shared), ['goc']);
+  const changes = lessonChanges(days[3], 'goc', result, false).filter((item) => item.row !== 1);
+  changes.push(...lessonChanges(days[3], 'hoc', { prep: 'Bóng' }, false));
+  applyLessonSelection(draft, 3, changes, options);
+  assert.deepEqual(days[2], holiday);
+  assert.deepEqual(days[0].sections.hoc, originalHoc);
+  assert.equal(days[3].sections.hoc.prep, 'Bóng');
+  for (const i of [0, 1, 3, 4]) {
+    const section = days[i].sections.goc;
+    assert.equal(section.aims, result.aims);
+    assert.equal(section.prep, result.prep);
+    assert.equal(section.rows[0].teacher, result.rows[0].teacher);
+    assert.equal(section.rows[0].child, result.rows[0].child);
+    assert.equal(section.rows[1].child, '');
+    assert.ok(alreadyApplied(days[i], 'goc', options.shared));
+  }
+  assert.notEqual(days[0].sections.goc.rows[0].id, days[3].sections.goc.rows[0].id);
+  days[0].sections.goc.rows[0].child = 'Sửa riêng';
+  assert.equal(days[1].sections.goc.rows[0].child, result.rows[0].child);
+  draft.grid.goc.common = 'Góc mới';
+  const next = weeklyLessons(draft, dayDraftFromWeek(draft, 0, options.goals, options.cards));
+  assert.equal(alreadyApplied(days[0], 'goc', next), false);
+});
+
+test('EDU-95: giữ chữ nhập tay, phần tắt và bước đã đổi tên khi áp dụng cả tuần', () => {
+  const { draft, result, options } = sharedFixture();
+  const { days } = draft;
+  days[0].sections.goc.prep = 'Cô đã chuẩn bị';
+  days[1].sections.goc = removePart(days[1].sections.goc, 'rows');
+  days[4].sections.goc.rows[0].title = 'Góc riêng';
+  const changes = lessonChanges(days[3], 'goc', result, false);
+  applyLessonSelection(draft, 3, changes, options);
+  assert.equal(days[0].sections.goc.prep, 'Cô đã chuẩn bị');
+  assert.equal(days[1].sections.goc.rows.length, 0);
+  assert.equal(days[4].sections.goc.rows[0].child, '');
+  assert.equal(days[4].sections.goc.aims, result.aims);
+});
+
+test('EDU-95: nội dung trùng nhưng không gộp thì chỉ áp dụng ngày đang mở', () => {
+  const { draft, result, options } = sharedFixture();
+  draft.grid.goc.allWeek = false;
+  draft.grid.goc.days.fill(draft.grid.goc.common);
+  options.shared = weeklyLessons(draft, dayDraftFromWeek(draft, 3, options.goals, options.cards));
+  assert.deepEqual(options.shared, {});
+  applyLessonSelection(draft, 3, lessonChanges(draft.days[3], 'goc', result, false), options);
+  assert.equal(draft.days[3].sections.goc.prep, result.prep);
+  assert.equal(draft.days[0].sections.goc.prep, '');
 });
 
 test('AI ngày lấy đúng ngữ cảnh, bỏ ngày nghỉ và giới hạn 10 bước', () => {

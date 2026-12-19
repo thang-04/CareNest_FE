@@ -6,7 +6,10 @@ import { Sparkles } from '@/components/ui/icons';
 import { SelectField, TextAreaField } from '@/components/form/Field';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { DAY_SECTIONS, longDay } from '@/models/education-plan/classPlan';
-import { applyLessonChanges, availableLessonKeys, generateLessons, lessonChanges, lessonInput, mergeLessonResult } from '@/models/education-plan/dayLessonDraft.mjs';
+import {
+  alreadyApplied, applyLessonSelection, availableLessonKeys, generateLessons,
+  lessonChanges, lessonInput, mergeLessonResult, weeklyLessons,
+} from '@/models/education-plan/dayLessonDraft.mjs';
 import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
 import { RagRefLine } from './reviewUi';
 
@@ -35,7 +38,8 @@ export function DayAiComposer(props) {
 
 function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, available, onClose }) {
   const day = draft.days[index];
-  const [checkedKeys, setCheckedKeys] = useState(available);
+  const shared = weeklyLessons(draft, fromWeek);
+  const [checkedKeys, setCheckedKeys] = useState(() => available.filter((key) => !alreadyApplied(day, key, shared)));
   const selected = available.filter((key) => checkedKeys.includes(key));
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
@@ -89,7 +93,9 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
     if (!items.length || progress) return;
     update((doc) => {
       const target = doc.days[index];
-      if (target?.date === day.date) applyLessonChanges(target, items);
+      if (target?.date === day.date) {
+        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared });
+      }
       return doc;
     });
     onClose();
@@ -132,6 +138,11 @@ function DayAiDialog({ draft, index, update, context, goals, cards, fromWeek, av
                   <span>
                     <strong>{label(key)}</strong>
                     <span className="muted text-sm">{available.includes(key) ? fromWeek[key].main || fromWeek[key].name : 'Chưa có nội dung'}</span>
+                    {shared[key] && (
+                      <span className="text-sm">
+                        {alreadyApplied(day, key, shared) ? 'Đã áp dụng cả tuần' : 'Soạn một lần, áp dụng cả tuần'}
+                      </span>
+                    )}
                   </span>
                 </label>
               ))}
