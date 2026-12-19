@@ -5,6 +5,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const normalizePhone = (phone) => String(phone || '').replace(/[\s.-]/g, '');
 
+// Tên đăng nhập BE = SĐT; người dùng gõ email thì màn không biết SĐT ⇒ null (dòng "không trùng" chỉ để thông tin)
+export const loginUsernameOf = (identifier) => {
+  const value = String(identifier || '').trim();
+  return value && !value.includes('@') ? normalizePhone(value) : null;
+};
+
 /** Each policy rule, for the live checklist under the new-password field. */
 export const passwordRules = (password = '', username = null) => [
   {

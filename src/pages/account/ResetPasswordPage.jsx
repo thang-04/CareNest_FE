@@ -7,7 +7,7 @@ import { Spinner } from '@/components';
 import { NewPasswordFields } from '@/components/account/NewPasswordFields';
 import { setPasswordWithToken } from '@/services/account/accountService';
 import { getPasswordChallenge, clearPasswordChallenge } from '@/services/authChallengeStore';
-import { validatePasswordChange } from '@/utils/account/accountValidation';
+import { loginUsernameOf, validatePasswordChange } from '@/utils/account/accountValidation';
 import '@/styles/modules/account.css';
 
 const COPY = {
@@ -38,6 +38,8 @@ export default function ResetPasswordPage() {
   const mode = (challenge?.mode || location.state?.mode) === 'first-login' ? 'first-login' : 'reset';
   const email = challenge?.email || location.state?.email || '';
   const copy = COPY[mode];
+  // Đổi lần đầu: tài khoản là thứ vừa gõ ở màn đăng nhập; đặt lại qua OTP chỉ có email
+  const username = mode === 'first-login' ? loginUsernameOf(email) : null;
   const [values, setValues] = useState({ newPassword: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
@@ -120,7 +122,7 @@ export default function ResetPasswordPage() {
             <div>{serverError}</div>
           </div>
         )}
-        <NewPasswordFields values={values} errors={errors} onChange={change} onBlur={blur} />
+        <NewPasswordFields values={values} errors={errors} onChange={change} onBlur={blur} username={username} />
         <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy}>
           {busy ? <Spinner small /> : <KeyRound size={18} />} {busy ? 'Đang lưu...' : 'Lưu mật khẩu mới'}
         </button>
