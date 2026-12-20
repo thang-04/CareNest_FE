@@ -20,7 +20,7 @@ import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 import { ForecastCountsTable, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useAuth } from '@/contexts/AuthContext';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
-import { createMissingSchoolForecasts, schoolCampusStatus } from '@/utils/kitchen/schoolForecast';
+import { createMissingSchoolForecasts, groupSchoolOrderBySupplier, schoolCampusStatus } from '@/utils/kitchen/schoolForecast';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart } from '@/utils/week';
@@ -108,6 +108,8 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
     }
   };
 
+  const selected = data?.campuses.find((campus) => String(campus.campusId) === view);
+  // Nút in và mở bản của cơ sở đặt cùng thanh hành động đầu trang như khi xem cả trường
   const actions = (
     <>
       {data && !loading && !error && (
@@ -124,8 +126,18 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
           )}
           {view === 'all' && data.lines.length > 0 && (
             <Button icon={Printer} onClick={() => setPrinting('all')}>
-              In hàng tươi cả trường
+              In đặt hàng tươi cả trường
             </Button>
+          )}
+          {selected?.saved && selected.forecast && (
+            <>
+              <Button icon={Printer} onClick={() => setPrinting(String(selected.campusId))}>
+                In danh sách đặt hàng
+              </Button>
+              <Link className="btn" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
+                Mở bản dự trù của cơ sở
+              </Link>
+            </>
           )}
         </>
       )}
@@ -157,7 +169,6 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
     />
   );
 
-  const selected = data?.campuses.find((campus) => String(campus.campusId) === view);
   const body = loading ? (
     <LoadingState text={saving ? 'Đang lập dự trù…' : 'Đang tìm dự trù theo ngày cân đối…'} />
   ) : error ? (
@@ -234,16 +245,6 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
           <ForecastLinesTable forecast={selected.forecast} />
           <h3 className="mt-16">Hàng khô đặt cho kỳ của cơ sở</h3>
           <ForecastDryOrderTable lines={selected.forecast.dryOrder} />
-          {selected.saved && (
-            <div className="row mt-16">
-              <Button icon={Printer} onClick={() => setPrinting(String(selected.campusId))}>
-                In danh sách đặt hàng
-              </Button>
-              <Link className="btn" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
-                Mở bản dự trù của cơ sở
-              </Link>
-            </div>
-          )}
         </div>
       ) : (
         <EmptyState title="Chưa có dự trù" description={selected?.reason} />
@@ -259,7 +260,7 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
         onClose={() => setPrinting(null)}
         size="print"
         className="print-modal"
-        title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Hàng tươi cả trường'}
+        title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Đặt hàng tươi cả trường'}
         footer={
           <PrintToolbar
             sheetRef={sheetRef}
@@ -276,10 +277,9 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
               <SchoolForecastPrint
                 ref={sheetRef}
                 days={data.days}
-                groups={grouped}
+                suppliers={groupSchoolOrderBySupplier(data.campuses)}
                 periodFrom={week}
                 periodTo={request.periodTo}
-                preview={missing.length > 0}
               />
             )
           )}

@@ -219,7 +219,8 @@ export default function DayBalancePage() {
               Xem cả tuần
             </Button>
             {/* Tiến độ cân đối lần 1 của cả tuần: đủ ngày mới lập được bản dự trù tuần */}
-            {mealDays.length > 0 && (
+            {/* Chỉ lần 1 dẫn sang bản dự trù; lần 2 đi tiếp sang kiểm nhận lần 2 ở thanh lưu */}
+            {round === 1 && mealDays.length > 0 && (
               <div className="td-bal-week">
                 <span
                   className={`td-bal-week__chip td-bal-week__chip--${missingRound1.length ? 'todo' : 'done'}`}
