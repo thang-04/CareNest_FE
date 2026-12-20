@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
 import { DataTable } from '@/components';
 import { formatMoney } from '@/models/menu-planning/menuPlanningConstants';
+import { BalanceDiff, hasRound1Diff } from '@/components/menu-planning/balance/BalanceDiff';
 import { baseUnitLabels } from '@/utils/menu-planning/foodUnits';
 import { formatAmount, storageGroupLabel, withStorageOrder } from '@/utils/menu-planning/dayBalance';
 
 /**
  * Tổng hợp mua hàng toàn trường và phần của từng điểm trường (BE chia, cộng lại đúng tổng), chia hàng tươi / hàng khô.
  * Chỉ để xem khi cân đối; phiếu in và xuất Excel nằm ở Đi chợ theo ngày. `marketHref` null khi lần đang xem chưa lưu
- * (Đi chợ chỉ đọc bản đã lưu nên chưa mở được).
+ * (Đi chợ chỉ đọc bản đã lưu nên chưa mở được). Lần 2 hiện thêm lượng lần 1 và lệch BE trả dưới từng ô.
  */
 export function BalanceSummaryTable({ view, marketHref }) {
   const foods = new Map(view.foods.map((f) => [String(f.foodId), f]));
@@ -18,14 +19,31 @@ export function BalanceSummaryTable({ view, marketHref }) {
   const columns = [
     { key: 'name', header: 'Thực phẩm', render: (r) => <b>{r.name}</b> },
     { key: 'purchaseUnit', header: 'ĐVT' },
-    { key: 'total', header: 'Toàn trường', className: 'num', render: (r) => <b>{amount(r.purchaseQuantity, r.purchaseTotal, r.unit)}</b> },
+    {
+      key: 'total',
+      header: 'Toàn trường',
+      className: 'num',
+      render: (r) => (
+        <div className="td-bal-diff-cell">
+          <b>{amount(r.purchaseQuantity, r.purchaseTotal, r.unit)}</b>
+          <BalanceDiff before={r.round1PurchaseQuantity} diff={r.purchaseDiff} />
+        </div>
+      ),
+    },
     ...view.campuses.map((campus) => ({
       key: `campus-${campus.campusId}`,
       header: campus.name,
       className: 'num',
       render: (r) => {
         const share = r.campuses.find((c) => String(c.campusId) === String(campus.campusId));
-        return share ? amount(share.purchaseQuantity, share.purchaseTotal, r.unit) : '—';
+        return share ? (
+          <div className="td-bal-diff-cell">
+            {amount(share.purchaseQuantity, share.purchaseTotal, r.unit)}
+            <BalanceDiff before={share.round1PurchaseQuantity} diff={share.purchaseDiff} />
+          </div>
+        ) : (
+          '—'
+        );
       },
     })),
     { key: 'cost', header: 'Tiền', className: 'money', render: (r) => formatMoney(Number(r.cost || 0)) },
@@ -37,6 +55,7 @@ export function BalanceSummaryTable({ view, marketHref }) {
           <h2 className="card__title">Tổng hợp mua hàng cả trường</h2>
           <div className="text-sm muted">
             Số xem trước theo lần cân đối đang mở. Phiếu in và xuất Excel ở Đi chợ theo ngày (đọc bản đã lưu).
+            {hasRound1Diff(view.summary, 'purchaseDiff') && ' Dòng phụ dưới số là lượng lần 1 và phần lệch cần báo nhà cung cấp.'}
           </div>
         </div>
         <div className="row">
