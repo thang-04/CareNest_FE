@@ -742,10 +742,13 @@ export function DayTab({
     seeded.current = true;
     const next = seedDayFromWeek(d, fromWeek);
     if (next)
-      update((doc) => {
-        doc.days[index] = next;
-        return doc;
-      });
+      update(
+        (doc) => {
+          doc.days[index] = next;
+          return doc;
+        },
+        { automatic: true },
+      );
   }, [editable, offLabel, d, fromWeek, index, update]);
   const target = useRef(null);
   useLayoutEffect(() => {

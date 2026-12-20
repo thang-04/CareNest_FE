@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
 import {
   alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
-  mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weeklyLessons,
+  mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weekChangeSource, weeklyLessons,
 } from '../../src/models/education-plan/dayLessonDraft.mjs';
 
 function fixture() {
@@ -255,4 +255,14 @@ test('EDU-83: bỏ qua ô đã thay đổi, không thay gợi ý cũ khi không 
   assert.deepEqual(day.mediaHints, { hoc: { imageQuery: 'Cũ' } });
   applyLessonSelection(draft, 3, lessonChanges(day, 'hoc', { prep: 'Khác' }, false), options);
   assert.equal(day.mediaHints, undefined);
+});
+
+test('EDU-112: tự điền nhiều ngày không tính là sửa, giữ thay đổi của giáo viên khi mở ngày tiếp theo', () => {
+  const first = weekChangeSource(null, true);
+  assert.equal(first, 'prefill');
+  assert.equal(weekChangeSource(first, true), 'prefill');
+  assert.equal(weekChangeSource(null), 'author');
+  const edited = weekChangeSource(first);
+  assert.equal(edited, 'author');
+  assert.equal(weekChangeSource(edited, true), 'author');
 });

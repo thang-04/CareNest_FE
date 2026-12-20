@@ -7,6 +7,11 @@ const defaults = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROW
 const text = (value, max = TEXT_MAX) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const joined = (values, max) => text(values.filter(Boolean).join('\n'), max);
 
+// EDU-112: tự điền ở ngày tiếp theo không được che thay đổi của giáo viên ở ngày trước.
+export function weekChangeSource(previous, automatic = false) {
+  return automatic ? previous || 'prefill' : 'author';
+}
+
 // Chỉ khởi tạo khung trống. Không khôi phục dòng cô đã xóa hoặc thay chữ sau lần lấy trước.
 export function seedDayFromWeek(day, source, onlyKey) {
   const next = structuredClone(day);

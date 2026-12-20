@@ -25,6 +25,7 @@ import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useDocEditMode } from '@/hooks/education-plan/useDocEditMode';
+import { weekChangeSource } from '@/models/education-plan/dayLessonDraft.mjs';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
@@ -155,7 +156,8 @@ export function WeekPlanInner({
   const saved = split && days ? savedDay : savedWeek;
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:${dayPage ? 'day' : 'theme'}:${classId}`);
   const [draft, setDraft] = useState(null);
-  const [dirty, setDirty] = useState(false);
+  const [changeSource, setChangeSource] = useState(null);
+  const dirty = changeSource !== null;
   const [tab, setTab] = useState(days && dayParams?.get('tab') !== 'week' ? '0' : 'week');
 
   const weeks = yearPlan ? yearWeeks(yearPlan).filter((w) => w.type === 'week') : [];
@@ -214,11 +216,11 @@ export function WeekPlanInner({
       const out = await saveClassDoc('day', dayDoc);
       return out && { ...doc, ...out };
     },
-    onSaved: (same) => same && setDirty(false),
+    onSaved: (same) => same && setChangeSource(null),
     backup: { userId: user?.id, key: `week:${classId}:${weekStart}${versionOf(yearPlan) > 1 ? `:${yearPlan.id}` : ''}` },
     onRestore: (doc) => {
       setDraft(doc);
-      setDirty(true);
+      setChangeSource('author');
     },
   });
 
@@ -232,12 +234,12 @@ export function WeekPlanInner({
     saver,
     editMode,
     onRevised: () => {
-      setDirty(false);
+      setChangeSource(null);
       setEditMode(false);
     },
   });
   const guard = useLeaveGuard({
-    when: contentEditable && saver.unsaved,
+    when: contentEditable && saver.unsaved && (!dayPage || changeSource !== 'prefill'),
     onSave: saver.save,
   });
 
@@ -320,10 +322,10 @@ export function WeekPlanInner({
     setCopying(false);
     if (doc) toast('Đã chép kế hoạch tuần cũ. Sửa các ô đỏ trước khi gửi duyệt kế hoạch giáo dục ngày.');
   };
-  const fromTemplate = () => setDirty(true);
+  const fromTemplate = () => setChangeSource('author');
   // Bỏ cờ đang sửa thì trang nạp lại bản đã lưu (bỏ thay đổi khi chọn "Không lưu")
   const stopEditing = () => {
-    setDirty(false);
+    setChangeSource(null);
     setEditMode(false);
   };
   const flagEdit = (fn) => update((d) => fn(d));
@@ -515,9 +517,9 @@ export function WeekPlanInner({
       </div>
     );
   }
-  const update = (fn) => {
+  const update = (fn, { automatic = false } = {}) => {
     setDraft((d) => fn(structuredClone(d)));
-    setDirty(true);
+    setChangeSource((previous) => weekChangeSource(previous, automatic));
   };
   // Gợi ý hoạt động = thẻ của kế hoạch chủ đề (+ thẻ bổ sung theo kế hoạch giáo dục ngày); MT của từng ngày giải theo thẻ (EDU-78)
   const goals = blocks.flatMap((b) => b.goals);
