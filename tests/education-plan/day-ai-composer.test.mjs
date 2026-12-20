@@ -333,3 +333,41 @@ test('FR-006: chỉ hiện nút dùng lại tiến trình ở hoạt động h�
   match.picks = [{ goalIds: ['1', '2'] }];
   assert.doesNotMatch(compare(), /khác nhau/);
 });
+
+test('EDU-78: ô tuần giữ MT18 ở từng hoạt động, không lặp cuối ô khi thêm, sửa, xóa và chọn lại', () => {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  const first = { id: 'a', text: 'Trò chuyện: Gọi người giúp đỡ', goalIds: ['18'] };
+  const second = { id: 'b', text: 'Trò chuyện: Nhận biết nguy hiểm', goalIds: ['18'] };
+  const duplicate = { ...first, id: 'c' };
+  const other = { id: 'd', text: 'Môn: Khám phá', goalIds: ['18', '36'] };
+  const render = (lines, picks, editable = true, flagOf) => {
+    draft.grid.hoc.days[0].topic = lines.join('\n');
+    draft.picks = { 'hoc.0': picks };
+    const before = JSON.stringify(draft.picks);
+    const html = renderToStaticMarkup(createElement(WeekTab, {
+      draft, editable, week: { start: draft.weekStart }, contentsOf: () => '', flagOf,
+      goals: [{ id: '18', no: 18 }, { id: '36', no: 36 }],
+    }));
+    assert.equal(JSON.stringify(draft.picks), before);
+    return html;
+  };
+  for (const editable of [true, false]) {
+    const html = render(['Gọi người giúp đỡ'], [first, duplicate], editable);
+    assert.equal(html.match(/>MT18</g)?.length, 1);
+    assert.doesNotMatch(html, /ga-act-cell__foot/);
+    const both = render(['Gọi người giúp đỡ', 'Nhận biết nguy hiểm'], [first, second, duplicate, other], editable);
+    assert.equal(both.match(/>MT18</g)?.length, 2);
+    assert.equal(both.match(/>MT36</g)?.length, 1);
+  }
+  const edited = render(['Đã sửa'], [other, other]);
+  assert.match(edited, /ga-act-cell__foot/);
+  assert.equal(edited.match(/>MT18</g)?.length, 1);
+  assert.equal(edited.match(/>MT36</g)?.length, 1);
+  const flagged = render(['Gọi người giúp đỡ'], [{ ...first, goalIds: ['18', '36'] }, duplicate], true,
+    id => id === '36' ? { label: 'MT36', message: 'Đã thay đổi' } : null);
+  assert.match(flagged, /MT36 !/);
+  assert.match(flagged, />MT18</);
+  assert.doesNotMatch(render([], []), />MT18</);
+  assert.equal(render(['Gọi người giúp đỡ'], [duplicate, first]).match(/>MT18</g)?.length, 1);
+  assert.match(render(['Gọi người giúp đỡ'], [first, other], true, id => id === '36' ? { label: 'MT36', message: 'Đã thay đổi' } : null), /MT36 !/);
+});
