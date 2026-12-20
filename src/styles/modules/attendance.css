@@ -1069,6 +1069,14 @@
 .dd-health .dd-health__vitals .dd-health__option {
   height: var(--input-height);
 }
+/* Chip mức thân nhiệt đứng ngang hàng với ô nhập, không dính mép trên cạnh nhãn */
+.dd-health__vitals > [role='status'] {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  height: var(--input-height);
+  margin: 0;
+}
 .dd-health .dd-health__vitals .dd-health__option {
   padding-top: 0;
   padding-bottom: 0;
