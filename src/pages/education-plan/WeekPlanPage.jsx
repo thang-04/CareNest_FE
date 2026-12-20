@@ -6,7 +6,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClassFilterBar, docReview, ThemeBranchTabs, ThemeTitle } from '@/components/education-plan/planUi';
 import { useSemesterProgress } from '@/components/education-plan/SemesterProgress';
 import { CoverageTab } from '@/components/education-plan/CoverageTab';
-import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } from '@/components/education-plan/ClassPlanPicker';
+import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath, initialDayPlanTab } from '@/components/education-plan/ClassPlanPicker';
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -157,7 +157,7 @@ export function WeekPlanInner({
   const [editMode, setEditMode] = useDocEditMode(`${user?.id}:${dayPage ? 'day' : 'theme'}:${classId}`);
   const [input, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
-  const [tab, setTab] = useState(days && dayParams?.get('tab') !== 'week' ? '0' : 'week');
+  const [tab, setTab] = useState(() => (days ? initialDayPlanTab(dayParams?.get('tab')) : 'week'));
 
   const weeks = useMemo(() => (yearPlan ? yearWeeks(yearPlan).filter((w) => w.type === 'week') : []), [yearPlan]);
   const idx = weeks.findIndex((w) => w.start === weekStart);

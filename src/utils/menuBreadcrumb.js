@@ -18,10 +18,15 @@ const covers = (item, pathname) =>
   (item.also || []).some((prefix) => pathname.startsWith(prefix));
 
 /** Mục sidebar của màn đang mở: mục có đường dẫn dài nhất bao được `pathname`; không có ⇒ null. */
-export const menuEntryFor = (menu, pathname) =>
-  flatten(menu)
-    .filter((e) => e.item.to && covers(e.item, pathname))
-    .sort((a, b) => b.item.to.length - a.item.to.length)[0] || null;
+export function menuEntryFor(menu, pathname) {
+  // EDU-81: URL trình chiếu chứa mã chủ đề nhưng thuộc kế hoạch ngày.
+  const path = /^\/education\/class\/[^/]+\/themes\/[^/]+\/teach\/?$/.test(pathname) ? '/education/day-plans' : pathname;
+  return (
+    flatten(menu)
+      .filter((e) => e.item.to && covers(e.item, path))
+      .sort((a, b) => b.item.to.length - a.item.to.length)[0] || null
+  );
+}
 
 /**
  * Đổi `items` của trang theo sidebar. Giữ nguyên khi màn không thuộc mục sidebar nào (kể cả qua crumb cha) hoặc là Trang chủ.

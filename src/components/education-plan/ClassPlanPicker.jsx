@@ -1,3 +1,4 @@
+import { formatDate } from '@/utils/format';
 import { SelectField } from '@/components/form/Field';
 import { Button } from '@/components/ui/Button';
 import { CircleCheck } from '@/components/ui/icons';
@@ -44,6 +45,21 @@ export function dayPlanTabPath(classId, start, params, planId, tab, day) {
   else query.delete('tab');
   const hash = /^[0-4]$/.test(String(day)) ? `#cov-day-${day}` : '';
   return classPlanVersionPath(`/education/day-plans/${classId}?${query}${hash}`, planId);
+}
+
+export function initialDayPlanTab(tab) {
+  return tab === 'week' || /^[0-4]$/.test(tab) ? tab : '0';
+}
+
+export function teachingNavigation(classId, week, date, days, planId) {
+  const index = date ? days?.findIndex((day) => day.date === date) : -1;
+  const valid = index >= 0 && index < 5;
+  return {
+    title: valid ? `Dạy học ngày ${formatDate(date)}` : 'Dạy học',
+    back: week
+      ? dayPlanTabPath(classId, week, null, planId, valid ? String(index) : null)
+      : classPlanVersionPath(`/education/day-plans/${classId}`, planId),
+  };
 }
 
 export function DayWeekPicker({ ctx, classId, week, weeks, plans, onGo, params }) {

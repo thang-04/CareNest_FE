@@ -220,3 +220,17 @@ test('Điểm danh & báo ăn (/attendance, exact) không sáng ở các màn co
   // Sidebar truyền `exact` của link cấp 1 vào NavLink `end`
   assert.match(readFileSync('src/layouts/Sidebar.jsx', 'utf8'), /end=\{item\.to === '\/' \|\| !!item\.exact\}/);
 });
+
+test('EDU-81: Dạy học chọn Kế hoạch ngày ở sidebar và breadcrumb, giữ mục chủ đề cho trang tuần', () => {
+  const menu = menuOf(ROLES.TEACHER);
+  const theme = '/education/class/c1/themes/t1';
+  for (const path of [theme + '/teach', theme + '/teach/']) {
+    assert.equal(menuEntryFor(menu, path).item.key, 'eduDayPlans');
+    const crumbs = alignCrumbs([{ label: 'Trang chủ', to: '/' }, { label: 'Dạy học ngày 23/12/2026' }], menu, path);
+    assert.deepEqual(crumbs.map((c) => c.label), ['Trang chủ', 'Kế hoạch giáo dục', 'Kế hoạch ngày', 'Dạy học ngày 23/12/2026']);
+    assert.equal(crumbs[2].to, '/education/day-plans');
+  }
+  for (const path of [theme, '/education/class/c1/weeks/2026-12-21']) {
+    assert.equal(menuEntryFor(menu, path).item.key, 'eduThemePlans');
+  }
+});
