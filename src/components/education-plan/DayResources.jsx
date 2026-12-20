@@ -74,9 +74,15 @@ export function DayResources({ children, enabled, mediaHints, user, docKey, date
     }
   };
   const bindingOf = (section) => ({ activityKey: sectionKey(date, section.key), activityLabel: sectionName(section) });
+  const add = (section, fn) =>
+    run(section.key, async () => {
+      const result = await fn();
+      const count = Array.isArray(result) ? result.length : 1;
+      if (count > 0) toast(count === 1 ? 'Đã thêm học liệu thành công' : `Đã thêm ${count} học liệu thành công`);
+    });
   // title: tên người dùng đặt khác tên tệp, gửi kèm lần xác nhận tải lên; null ⇒ BE lấy tên tệp
   const upload = (section, file, title) =>
-    run(section.key, async () => {
+    add(section, async () => {
       const binding = bindingOf(section);
       // Cùng tệp + mục ⇒ giữ khóa gửi lại để BE không tạo trùng khi mạng chập chờn
       if (attempt.current?.file !== file || attempt.current?.key !== binding.activityKey)
@@ -85,9 +91,9 @@ export function DayResources({ children, enabled, mediaHints, user, docKey, date
       attempt.current = null;
     });
   const addLink = (section, { url, title }) =>
-    run(section.key, () => api.addLink(user, docKey, { url, title, ...bindingOf(section), tags: tagsOf(section.key) }));
+    add(section, () => api.addLink(user, docKey, { url, title, ...bindingOf(section), tags: tagsOf(section.key) }));
   const attach = (section, itemIds) =>
-    run(section.key, () => api.attach(user, docKey, { itemIds, ...bindingOf(section), tags: tagsOf(section.key) }));
+    add(section, () => api.attach(user, docKey, { itemIds, ...bindingOf(section), tags: tagsOf(section.key) }));
   // BE:EDU-82 — thứ tự học liệu trong mục = thứ tự xem/trình chiếu
   const move = (section, bound, from, to) => {
     const ids = bound.map((r) => r.id);
