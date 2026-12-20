@@ -1142,8 +1142,9 @@ export function lessonReuseFor(docs, doc, index, weekPlans = []) {
   const matches = [];
   for (const source of docs) {
     if (!source) continue;
-    const schedule = source.week?.grid ? source : weekPlans.find((w) =>
-      w.weekStart === source.weekStart && w.yearPlanId === source.yearPlanId && w.classId === source.classId);
+    const schedule = source.week?.grid
+      ? source
+      : weekPlans.find((w) => w.weekStart === source.weekStart && w.yearPlanId === source.yearPlanId && w.classId === source.classId);
     const grid = source.week?.grid ?? source.grid ?? schedule?.grid;
     for (const [i, day] of (source.days || []).entries()) {
       if (!day?.date || day.date >= date) continue;
@@ -1152,7 +1153,11 @@ export function lessonReuseFor(docs, doc, index, weekPlans = []) {
       const rows = hocRowsOf(day);
       if (!rows.some((row) => row.teacher?.trim())) continue;
       matches.push({
-        doc: source, index: i, date: day.date, rows, ...lesson,
+        doc: source,
+        index: i,
+        date: day.date,
+        rows,
+        ...lesson,
         picks: (source.week?.picks ?? source.picks ?? schedule?.picks)?.[cellKey('hoc', i)] || [],
       });
     }

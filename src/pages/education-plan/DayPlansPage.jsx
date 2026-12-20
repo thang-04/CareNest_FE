@@ -222,19 +222,27 @@ function DayPlansList({ classId, reportIssue }) {
         const teachingWeeks = themeRows.filter((r) => r.type === 'week');
         const samePlan = (doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id;
         const themeDoc = classThemePlans.find((doc) => samePlan(doc) && doc.themeId === t.id);
-        const pending = canComposeClassDocs && (review?.can.send || review?.principalPublish) && !ctx.superseded
-          ? prepareDayWeeks({
-              weeks: teachingWeeks, weekPlans, dayPlans, classId, yearPlan, themeDoc,
-              goals: themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), t.id, themeDoc?.customTicks)
-                .flatMap((block) => block.goals),
-            })
-          : [];
+        const pending =
+          canComposeClassDocs && (review?.can.send || review?.principalPublish) && !ctx.superseded
+            ? prepareDayWeeks({
+                weeks: teachingWeeks,
+                weekPlans,
+                dayPlans,
+                classId,
+                yearPlan,
+                themeDoc,
+                goals: themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), t.id, themeDoc?.customTicks).flatMap(
+                  (block) => block.goals,
+                ),
+              })
+            : [];
         const beforeOpen = (action) => {
           if (action !== 'submit' && !(action === 'approve' && review.principalPublish)) return true;
           const { first } = daySectionProgress(teachingWeeks, [...dayPlans.filter(samePlan), ...pending]);
           if (!first) return true;
-          reportIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY, details: { details: [first] } },
-            yearPlan, t.id, { openActivity: true });
+          reportIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY, details: { details: [first] } }, yearPlan, t.id, {
+            openActivity: true,
+          });
           return false;
         };
         const act = async (action, note, saved, extra) => {

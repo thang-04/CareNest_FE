@@ -159,7 +159,10 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen 
                           const w = weeks.find((x) => x.start === u.weekStart);
                           const when = /^\d$/.test(u.day) ? WEEKDAY_LABELS[Number(u.day)] : 'cả tuần';
                           return (
-                            <li key={`${u.weekStart}-${u.rowKey}-${u.day}-${index}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
+                            <li
+                              key={`${u.weekStart}-${u.rowKey}-${u.day}-${index}`}
+                              className="row row--wrap row--middle gap-2 ga-coverage-days"
+                            >
                               {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
                               <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
                                 Tuần {w?.no} · {when}

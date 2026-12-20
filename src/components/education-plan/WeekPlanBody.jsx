@@ -855,16 +855,21 @@ export function DayTab({
                     ))}
                   {!off.includes('rows') && (
                     <StepRows
-                      reuseAction={s.key === 'hoc' && editable && !offLabel && reuse.length > 0 && (
-                        <LessonReuse
-                          matches={reuse}
-                          draft={draft}
-                          index={index}
-                          cards={cards}
-                          context={reuseContext}
-                          onApply={(rows) => update((doc) => copyLessonSteps(doc, index, rows))}
-                        />
-                      )}
+                      reuseAction={
+                        s.key === 'hoc' &&
+                        editable &&
+                        !offLabel &&
+                        reuse.length > 0 && (
+                          <LessonReuse
+                            matches={reuse}
+                            draft={draft}
+                            index={index}
+                            cards={cards}
+                            context={reuseContext}
+                            onApply={(rows) => update((doc) => copyLessonSteps(doc, index, rows))}
+                          />
+                        )
+                      }
                       ai={ai}
                       rows={sec.rows}
                       editable={editable}

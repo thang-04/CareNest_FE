@@ -82,7 +82,9 @@ export function LessonComparison({ draft, index, cards, context, match, nearest 
           <tbody>
             {match.rows.map((row, i) => (
               <tr key={row.id || i}>
-                <th scope="row">{i + 1}. {row.title || '—'}</th>
+                <th scope="row">
+                  {i + 1}. {row.title || '—'}
+                </th>
                 <td>{row.teacher || '—'}</td>
                 <td>{row.child || '—'}</td>
                 <td>{row.note || '—'}</td>
@@ -118,7 +120,15 @@ export function LessonReuse({ matches, draft, index, cards, context = {}, onAppl
           footer={
             <>
               <Button onClick={close}>Hủy</Button>
-              <Button variant="primary" onClick={() => { onApply(match.rows); close(); }}>Dùng lại tiến trình</Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  onApply(match.rows);
+                  close();
+                }}
+              >
+                Dùng lại tiến trình
+              </Button>
             </>
           }
         >
@@ -127,7 +137,11 @@ export function LessonReuse({ matches, draft, index, cards, context = {}, onAppl
               <label className="stack">
                 Chọn bài đã soạn
                 <SelectField className="input" value={selected} onChange={(event) => setSelected(event.target.value)}>
-                  {matches.map((item) => <option key={keyOf(item)} value={keyOf(item)}>{label(item)}</option>)}
+                  {matches.map((item) => (
+                    <option key={keyOf(item)} value={keyOf(item)}>
+                      {label(item)}
+                    </option>
+                  ))}
                 </SelectField>
               </label>
             )}

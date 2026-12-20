@@ -188,7 +188,7 @@ export function WeekPlanInner({
 
   const themeDoc = themeDocOf();
   const blocks = useMemo(
-    () => week ? themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks) : [],
+    () => (week ? themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), week.theme.id, themeDoc?.customTicks) : []),
     [yearPlan, week, themeDoc],
   );
   const goals = useMemo(() => blocks.flatMap((b) => b.goals), [blocks]);
@@ -197,7 +197,13 @@ export function WeekPlanInner({
     if (!showMissing || !week || coverageTab) return [];
     return prepareDayWeeks({
       weeks: weeks.filter((item) => String(item.theme.id) === String(week.theme.id)),
-      weekPlans, dayPlans, classId, yearPlan, themeDoc, goals, currentStart: weekStart,
+      weekPlans,
+      dayPlans,
+      classId,
+      yearPlan,
+      themeDoc,
+      goals,
+      currentStart: weekStart,
     });
   }, [showMissing, week, coverageTab, weeks, weekPlans, dayPlans, classId, yearPlan, themeDoc, goals, weekStart]);
 
@@ -205,7 +211,11 @@ export function WeekPlanInner({
   // bản nhập khi giáo viên sửa ngày, tránh giữ lại chữ đầu tiên của tên hoạt động.
   const draft = useMemo(() => {
     if (!days || !contentEditable || !input || !week || input.weekStart !== week.start) return input;
-    const cards = cardsOf(themeDoc, { cards: input.dossierCards }, goals.map((g) => g.id));
+    const cards = cardsOf(
+      themeDoc,
+      { cards: input.dossierCards },
+      goals.map((g) => g.id),
+    );
     return seedTeachingDays(input, week, goals, cards);
   }, [days, contentEditable, input, week, themeDoc, goals]);
 
