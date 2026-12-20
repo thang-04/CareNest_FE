@@ -1,4 +1,6 @@
 # Danh sách phiên bản kế hoạch giáo dục chủ đề và ngày
+
+- Tiền chốt 21/12/2026 (EDU-112, EDU-26, CONFIRMED) — Mở phiên bản kế hoạch chủ đề hoặc ngày như kế hoạch năm và tổ. Dòng đã ban hành có bản điều chỉnh hoặc đã bị thay thế mở trang chi tiết chỉ đọc đúng bản chụp. Giữ phiên bản khi chuyển chủ đề, tuần, ngày, xem bảng phủ MT, xem trước và xuất file. Kế hoạch ngày dùng bản chủ đề nguồn lúc ban hành. Không trộn dữ liệu bản đang soạn, không tự chuyển về bản nháp khi thiếu bản chụp. Bản điều chỉnh vẫn soạn theo quyền hiện có.
 - Tiền chốt 21/12/2026 (EDU-116, CONFIRMED) — Với kế hoạch chủ đề và ngày, xác định lần mở điều chỉnh còn hiệu lực và người mở theo thứ tự ghi sự kiện, kể cả dữ liệu cũ có giờ giả lập lùi trước ngày ban hành. Đã ban hành hoặc đã xóa thì kết thúc lần điều chỉnh. Duyệt trung gian rồi trả lại vẫn giữ người mở. Áp dụng khi trả quyền xóa và khi khôi phục hồ sơ cùng tài liệu con.
 - Tiền chốt 20/12/2026 (EDU-116, CONFIRMED) — Kế hoạch chủ đề và ngày hiển thị “Xóa phiên bản điều chỉnh” ở đầu trang chi tiết cạnh Chỉnh sửa và trong menu Thao tác của dòng điều chỉnh ở danh sách phiên bản. Cả hai dùng quyền canDiscardRevision do máy chủ trả cho gói học kỳ hoặc hồ sơ chủ đề. Xác nhận đúng phạm vi trước khi xóa, sau đó nạp lại bản đã ban hành. Không hiện trên dòng bản ban hành hoặc bản cũ.
 
@@ -17,8 +19,7 @@ Nguồn nghiệp vụ: BE EDU-112 (Tiền 25/11/2026), EDU-76, EDU-109.
 - Ô chọn **Phiên bản** (Tất cả, Hiện hành, Bản cũ; mặc định Hiện hành, Tiền 10/12/2026) dùng chung cho mọi danh sách
   (kế hoạch năm học, tổ, kế hoạch giáo dục chủ đề, ngày). Hiện hành = `currentOnly=true`; Tất cả = cả bản đã thay thế và
   hồ sơ theo kế hoạch tổ đã bị thay thế; Bản cũ chỉ các bản đó (lọc ở FE, lấy tối đa 200 dòng rồi cắt trang).
-- "Lần n" trong cột Các lần ban hành mở trang kế hoạch chủ đề kèm `?release=<id>`, trang tự mở bản xem chỉ đọc của lần
-  ban hành đó.
+- Chọn bản ban hành từ danh sách hoặc lịch sử để mở chi tiết theo mã `release` và kế hoạch tổ nguồn `plan`.
 - Ai thấy hồ sơ nào do BE quyết định; HT, PHT xem mọi bản đã ban hành cũ và mới (EDU-112 (5)).
 - EDU-112 (Tiền 29/11/2026): trang chi tiết Kế hoạch giáo dục chủ đề và Kế hoạch tuần trong cùng luồng có hàng Chuyển chủ đề trên các tab của chủ đề. Mục đang mở có nhãn riêng; mục khác ghi Đã có kế hoạch hoặc Chưa soạn ở cấp chủ đề. Màn hẹp dùng ô Chọn chủ đề. Khi rời chủ đề còn chỉnh sửa chưa lưu, dùng hộp xác nhận hiện có. Nút Gửi duyệt ở nhóm phải của thanh thao tác trước Xuất file nếu có. Bảng tiến độ ẩn khi soạn, hiện sau khi bấm gửi mà thiếu nội dung và ẩn lại khi hết thiếu. Trang Kế hoạch giáo dục ngày dùng hàng Chuyển tuần trong chủ đề đang mở, hiện số tuần và trạng thái trên một dòng. Các nút Chuyển chủ đề cũng hiện tên và trạng thái trên một dòng. Màn hẹp dùng ô Chọn tuần. Mở đúng tuần được chọn theo phạm vi xem và giữ hộp xác nhận khi còn sửa chưa lưu.
 

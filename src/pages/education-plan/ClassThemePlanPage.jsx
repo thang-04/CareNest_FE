@@ -1,9 +1,10 @@
+import { ClassVersionBadge, ClassVersionsPanel } from '@/components/education-plan/VersionWidgets';
 import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { FileDown, Save, X, Pencil } from '@/components/ui/icons';
-import { Card, EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
-import { getClassDocRelease, rewriteClassContents, suggestActivityCards } from '@/services/education-plan/educationPlanService';
+import { EmptyCard, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
+import { rewriteClassContents, suggestActivityCards } from '@/services/education-plan/educationPlanService';
 import { submitEntryOf } from '@/models/education-plan/reviewHistory.mjs';
 import { VersionHistory } from '@/components/education-plan/VersionHistory';
 import { docLines } from '@/models/education-plan/planHistory.mjs';
@@ -87,6 +88,7 @@ function ThemePlanInner() {
   const [copying, setCopying] = useState(false);
   const version = useDocVersion('theme', saved, ctx, classThemePlans, { themeId });
   const canWrite =
+    !ctx.releaseId &&
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
@@ -116,7 +118,7 @@ function ThemePlanInner() {
       });
     },
     onSaved: (same) => same && setDirty(false),
-    backup: { userId: user?.id, key: yearPlan && `theme:${classId}:${yearPlan.id}:${themeId}` },
+    backup: ctx.releaseId ? null : { userId: user?.id, key: yearPlan && `theme:${classId}:${yearPlan.id}:${themeId}` },
     onRestore: (doc) => {
       setDraft(doc);
       setDirty(true);
@@ -150,22 +152,11 @@ function ThemePlanInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved?.id, saved?.version, saved?.dossierVersion, saved?.status, saved?.history?.length, yearPlan?.id, classId, themeId, dirty]);
 
-  // BE EDU-112 (4): mở thẳng một bản đã ban hành từ trang danh sách (?release=<id>); hàm mở gán sau khi trang dựng xong
-  const openReleaseRef = useRef(null);
-  const openedRelease = useRef('');
-  const wantRelease = query.get('release') || '';
-  useEffect(() => {
-    const release = holder?.releases?.find((r) => String(r.id) === wantRelease);
-    if (!release || openedRelease.current === wantRelease || !openReleaseRef.current) return;
-    openedRelease.current = wantRelease;
-    openReleaseRef.current(release);
-  });
-
   if (ctx.loading) return <LoadingState />;
   if (!cls || !yearPlan || !theme) return <StatusPage kind="404" title="Không tìm thấy chủ đề trong kế hoạch năm đã ban hành của lớp" />;
   if (!canComposeClassDocs && !saved)
     return <StatusPage kind="404" title="Kế hoạch chủ đề chưa được ban hành hoặc không thuộc phạm vi xem" />;
-  const planPath = (path) => classPlanVersionPath(path, ctx.superseded ? yearPlan.id : null);
+  const planPath = (path) => classPlanVersionPath(path, ctx.superseded || ctx.releaseId ? yearPlan.id : null, ctx.releaseId);
   if (!draft) return <LoadingState />;
 
   const editable = canWrite && editMode;
@@ -219,30 +210,6 @@ function ThemePlanInner() {
     setDraft((d) => ({ ...d, [field]: value }));
     setDirty(true);
   };
-  // Kế hoạch giáo dục ngày như file của trường: kế hoạch chủ đề rồi từng tuần nhánh đã soạn (kèm khung duyệt của tuần)
-  const openRelease = async (release) => {
-    try {
-      const snap = await getClassDocRelease(release.id);
-      const content = (kind, weekStart) =>
-        (snap.members || []).find((m) => m.kind === kind && (!weekStart || m.weekStart === weekStart))?.content;
-      // Bản ban hành của kế hoạch giáo dục ngày có giáo án ngày tách riêng (Q9): ghép lại cho bản xem như file của trường
-      const weekContent = (start) =>
-        content('week', start) || content('day', start) ? { ...content('week', start), ...content('day', start) } : undefined;
-      setPreview(
-        themeFile({
-          ...exportArgs,
-          themeDoc: { ...draft, ...content('theme') },
-          weekDocs: exportArgs.weekDocs.flatMap((w) => {
-            const saved = weekContent(w.week.start);
-            return saved ? [{ ...w, doc: { ...w.doc, ...saved } }] : [];
-          }),
-        }),
-      );
-    } catch (err) {
-      toast(err.message || 'Không mở được bản đã ban hành', 'warn');
-    }
-  };
-  openReleaseRef.current = openRelease;
   const withDays = (weekDoc, start) => {
     const day = dayPlans.find((x) => x.classId === classId && x.yearPlanId === yearPlan.id && x.weekStart === start);
     return weekDoc && day ? { ...weekDoc, days: day.days, dayGoals: day.dayGoals } : weekDoc;
@@ -285,6 +252,7 @@ function ThemePlanInner() {
             {/* Trạng thái, hạn của học kỳ ở đầu trang như kế hoạch năm (Tiền 28/11/2026) */}
             {semester && !semester.unreleased && (
               <>
+                <ClassVersionBadge doc={semester} />
                 <EduStatusBadge status={semester.status} doc={semester} />
                 <DeadlineBadge doc={semester} />
               </>
@@ -333,7 +301,14 @@ function ThemePlanInner() {
             </div>
           )}
         </ResponsiveToolbar>
-        <SemesterThemePicker ctx={ctx} semester={semester} classId={classId} themeId={themeId} plans={classThemePlans} onGo={guard.leave} />
+        <SemesterThemePicker
+          ctx={ctx}
+          semester={semester}
+          classId={classId}
+          themeId={themeId}
+          plans={classThemePlans}
+          onGo={(path) => guard.leave(planPath(path))}
+        />
         {/* Thẻ đầu trang: tên chủ đề và tab Kế hoạch chủ đề rồi các chủ đề nhánh; không có hàng lọc (chỉ trang danh sách có) */}
         <ClassFilterBar
           filters={false}
@@ -346,7 +321,7 @@ function ThemePlanInner() {
                 themeId={themeId}
                 classId={classId}
                 current={coverageTab ? 'coverage' : 'theme'}
-                onGo={guard.leave}
+                onGo={(path) => guard.leave(planPath(path))}
               />
             </>
           }
@@ -427,24 +402,7 @@ function ThemePlanInner() {
         />
       )}
       {holder?.history?.length > 0 && <ReviewHistory items={holder.history} open />}
-      {holder?.releases?.length > 0 && (
-        // Các bản hồ sơ đã ban hành (BE spec 002 FR-018): mở bản xem trước chỉ đọc từ nội dung lúc ban hành
-        <Card title="Các bản đã ban hành" className="mt-16">
-          <ul className="stack">
-            {holder.releases.map((r, i) => (
-              <li key={r.id}>
-                <Button variant="outline-primary" size="sm" onClick={() => openRelease(r)}>
-                  <FileDown size={16} aria-hidden /> Bản ban hành {i + 1}
-                </Button>{' '}
-                <span className="muted text-sm">
-                  {fmtDate(r.releasedAt)}
-                  {r.approvedBy ? ` · ${r.approvedBy}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <ClassVersionsPanel doc={holder} onGo={guard.leave} />
       <LeaveConfirmModal
         {...guard.modal}
         onDiscard={() => {

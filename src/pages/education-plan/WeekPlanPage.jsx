@@ -1,3 +1,4 @@
+import { ClassVersionBadge, ClassVersionsPanel } from '@/components/education-plan/VersionWidgets';
 import { DiscardRevisionButton } from '@/components/education-plan/DiscardRevisionButton';
 import { canDiscardRevision } from '@/models/education-plan/classDocSummary.mjs';
 import { teachingAccess } from '@/models/education-plan/teachingSlides.mjs';
@@ -99,7 +100,11 @@ function WeekReviewRedirect() {
   if (!week) return <StatusPage kind="404" title="Không tìm thấy tuần học này trong kế hoạch năm của lớp" />;
   return (
     <Navigate
-      to={classPlanVersionPath(`/education/class/${classId}/weeks/${weekStart}`, ctx.superseded ? ctx.yearPlan.id : null)}
+      to={classPlanVersionPath(
+        `/education/class/${classId}/weeks/${weekStart}`,
+        ctx.superseded || ctx.releaseId ? ctx.yearPlan.id : null,
+        ctx.releaseId,
+      )}
       replace
     />
   );
@@ -177,6 +182,7 @@ export function WeekPlanInner({
   const coverageTab = dayPage && dayParams?.get('tab') === 'coverage';
   const canEditContent =
     !overdueView &&
+    !ctx.releaseId &&
     !ctx.superseded &&
     (saved?.permissions
       ? saved.permissions.canEdit
@@ -254,7 +260,9 @@ export function WeekPlanInner({
       return out && { ...doc, ...out };
     },
     onSaved: (same) => same && setDirty(false),
-    backup: { userId: user?.id, key: `week:${classId}:${weekStart}${versionOf(yearPlan) > 1 ? `:${yearPlan.id}` : ''}` },
+    backup: ctx.releaseId
+      ? null
+      : { userId: user?.id, key: `week:${classId}:${weekStart}${versionOf(yearPlan) > 1 ? `:${yearPlan.id}` : ''}` },
     onRestore: (doc) => {
       setDraft(doc);
       setDirty(true);
@@ -378,9 +386,12 @@ export function WeekPlanInner({
     : days
       ? `Kế hoạch giáo dục ngày tuần ${week.no}`
       : `Kế hoạch tuần ${week.no}`;
-  const planPath = (path) => classPlanVersionPath(path, ctx.superseded ? yearPlan.id : null);
+  const planPath = (path) => classPlanVersionPath(path, ctx.superseded || ctx.releaseId ? yearPlan.id : null, ctx.releaseId);
   const crumbs = dayPage
-    ? [{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục ngày', to: planPath(`/education/day-plans/${classId}`) }]
+    ? [
+        { label: 'Kế hoạch giáo dục' },
+        { label: 'Kế hoạch giáo dục ngày', to: ctx.releaseId ? '/education/day-plans' : planPath(`/education/day-plans/${classId}`) },
+      ]
     : [{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục chủ đề' }, { label: pageTitle }];
   // Spec 004: kế hoạch giáo dục ngày = giáo án ngày; kế hoạch tuần thuộc kế hoạch giáo dục chủ đề
   const dossier = themeDossiers.find((d) => d.yearPlanId === yearPlan.id && d.id === `ds_${classId}_${week.theme.id}`) || null;
@@ -392,7 +403,15 @@ export function WeekPlanInner({
   const themeWeeks = weeks.filter((item) => String(item.theme.id) === String(week.theme.id));
   const progress = showMissing ? daySectionProgress(themeWeeks, [...dayDocs, ...pending], coverageTab ? null : draft) : null;
   const planPicker = dayPage ? (
-    <DayWeekPicker ctx={ctx} classId={classId} week={week} weeks={weeks} plans={dayPlans} params={dayParams} onGo={guard.leave} />
+    <DayWeekPicker
+      ctx={ctx}
+      classId={classId}
+      week={week}
+      weeks={weeks}
+      plans={dayPlans}
+      params={dayParams}
+      onGo={(path) => guard.leave(planPath(path))}
+    />
   ) : (
     <SemesterThemePicker
       ctx={ctx}
@@ -400,7 +419,7 @@ export function WeekPlanInner({
       classId={classId}
       themeId={week.theme.id}
       plans={classThemePlans}
-      onGo={guard.leave}
+      onGo={(path) => guard.leave(planPath(path))}
     />
   );
   if (coverageTab) {
@@ -493,7 +512,7 @@ export function WeekPlanInner({
       themeId={week.theme.id}
       classId={classId}
       current={weekStart}
-      onGo={guard.leave}
+      onGo={(path) => guard.leave(planPath(path))}
     />
   );
   // Mở thẳng đường dẫn khi chưa tới bước này: không hiện biểu mẫu, chỉ ra bước còn thiếu
@@ -825,6 +844,7 @@ export function WeekPlanInner({
             {/* Trạng thái, hạn ở đầu trang: trang ngày theo hồ sơ chủ đề, trang tuần theo học kỳ (Tiền 28/11/2026) */}
             {headDoc && !headDoc.unreleased && (
               <>
+                <ClassVersionBadge doc={headDoc} />
                 <EduStatusBadge status={headDoc.status} doc={headDoc} />
                 <DeadlineBadge doc={headDoc} />
               </>
@@ -1141,6 +1161,7 @@ export function WeekPlanInner({
       {(dayPage ? dossier : container || themeDoc)?.history?.length > 0 && (
         <ReviewHistory items={(dayPage ? dossier : container || themeDoc).history} />
       )}
+      <ClassVersionsPanel doc={headDoc} onGo={guard.leave} />
       <LeaveConfirmModal
         {...guard.modal}
         onDiscard={() => {

@@ -89,7 +89,11 @@ export default function ClassPlanPage() {
     return (
       <Navigate
         replace
-        to={classPlanVersionPath(`/education/class/${classId}/themes/${themes[0].id}${review}`, ctx.superseded ? yearPlan.id : null)}
+        to={classPlanVersionPath(
+          `/education/class/${classId}/themes/${themes[0].id}${review}`,
+          ctx.superseded || ctx.releaseId ? yearPlan.id : null,
+          ctx.releaseId,
+        )}
       />
     );
   }

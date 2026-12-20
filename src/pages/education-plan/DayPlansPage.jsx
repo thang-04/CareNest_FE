@@ -79,10 +79,13 @@ export default function DayPlansPage() {
 
 function DayPlansWeek({ classId, params, issue, reportIssue, onFocused }) {
   const navigate = useNavigate();
-  const { user } = useEducationPlan();
+  const { user, dayPlans } = useEducationPlan();
   const ctx = useClassPlanContext(classId);
   if (ctx.loading) return <LoadingState />;
-  const weeks = ctx.cls && ctx.yearPlan ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week') : [];
+  const weeks =
+    ctx.cls && ctx.yearPlan
+      ? yearWeeks(ctx.yearPlan).filter((w) => w.type === 'week' && (!ctx.releaseId || dayPlans.some((d) => d.weekStart === w.start)))
+      : [];
   const leader = ctx.cls ? null : fixedAgeScope(user, ctx.classes);
   if (leader?.home) return <Navigate to={fixedAgeHomePath('/education/day-plans', leader.home, params)} replace />;
   if (!weeks.length)

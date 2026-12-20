@@ -1,5 +1,6 @@
 import { planRoute } from '@/models/education-plan/planLevel.mjs';
-import { Link } from 'react-router-dom';
+import { workingVersionOf } from '@/models/education-plan/versionView.mjs';
+import { Link, useLocation } from 'react-router-dom';
 import { Check, Copy, FileText, Trash2 } from '@/components/ui/icons';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card, Notice, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
@@ -12,12 +13,40 @@ import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
  * service quyết định. Màu đỏ dùng Notice tone err, nhãn đỏ và chữ lỗi có sẵn của UI kit.
  */
 
+export function ClassVersionBadge({ doc }) {
+  const versionNo = doc.releaseVersion ?? workingVersionOf(doc.releases || [], doc.status === 'APPROVED');
+  return <VersionBadge plan={{ versionNo }} />;
+}
+
+export function ClassVersionsPanel({ doc, onGo }) {
+  const { pathname, search } = useLocation();
+  if (!doc?.releases?.length) return null;
+  const params = new URLSearchParams(search);
+  const current = doc.releases.at(-1);
+  const versions = doc.releases.map((r) => ({
+    id: r.id,
+    status: 'APPROVED',
+    versionNo: r.version,
+    issuedAt: r.releasedAt,
+    issuedByName: r.approvedBy,
+    current: r.id === current.id,
+  }));
+  const pathOf = (id) => {
+    const query = new URLSearchParams(search);
+    query.set('plan', doc.yearPlanId);
+    query.set('release', id);
+    return `${pathname}?${query}`;
+  };
+  const id = doc.releases.find((r) => String(r.id) === params.get('release'))?.id ?? (doc.status === 'APPROVED' ? current.id : null);
+  return <ReleasedVersionsPanel plan={{ id, versions }} pathOf={pathOf} onGo={onGo} />;
+}
+
 export function VersionBadge({ plan }) {
   return <span className="text-xs text-primary">Phiên bản {versionOf(plan)}</span>;
 }
 
 /** Các bản đã ban hành của kế hoạch (BE trả theo quyền xem); mở từng bản ở chế độ chỉ đọc (BE spec 002 FR-018). */
-export function ReleasedVersionsPanel({ plan }) {
+export function ReleasedVersionsPanel({ plan, pathOf, onGo }) {
   const released = (plan.versions || []).filter((v) => v.status === 'APPROVED');
   if (!released.length) return null;
   return (
@@ -38,7 +67,18 @@ export function ReleasedVersionsPanel({ plan }) {
                   {v.id === plan.id ? (
                     `Phiên bản ${v.versionNo}${v.current ? ' (hiện hành)' : ''}`
                   ) : (
-                    <Link to={`${planRoute(plan)}/${v.id}`}>{`Phiên bản ${v.versionNo}${v.current ? ' (hiện hành)' : ''}`}</Link>
+                    <Link
+                      to={pathOf ? pathOf(v.id) : `${planRoute(plan)}/${v.id}`}
+                      onClick={
+                        onGo
+                          ? (event) => {
+                              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                              event.preventDefault();
+                              onGo(pathOf(v.id));
+                            }
+                          : undefined
+                      }
+                    >{`Phiên bản ${v.versionNo}${v.current ? ' (hiện hành)' : ''}`}</Link>
                   )}
                 </td>
                 <td>{v.issuedAt ? fmtDate(v.issuedAt) : '—'}</td>

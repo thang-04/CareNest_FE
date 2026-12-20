@@ -370,6 +370,8 @@ test('EDU-81: Dạy học hiển thị ngày và quay lại đúng thứ, lớp,
     assert.equal(back, '/education/day-plans/c1?week=2026-12-21&tab=' + index + '&plan=old');
     assert.equal(initialDayPlanTab(new URLSearchParams(back.split('?')[1]).get('tab')), String(index));
   });
+  assert.equal(teachingNavigation('c1', '2026-12-21', days[1].date, days, 'old', 13).back,
+    '/education/day-plans/c1?release=13&week=2026-12-21&tab=1&plan=old');
   assert.deepEqual(teachingNavigation('c1', null, null, undefined, null), { title: 'Dạy học', back: '/education/day-plans/c1' });
   assert.equal(teachingNavigation('c1', '2026-12-21', '2026-12-31', days, null).back, '/education/day-plans/c1?week=2026-12-21');
   assert.equal(initialDayPlanTab('week'), 'week');
