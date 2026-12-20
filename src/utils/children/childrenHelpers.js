@@ -2,6 +2,7 @@ import { AGE_GROUPS, CHILD_STATUS, ageInMonths } from '@/models/School';
 import { MOTOR_RESULT_LABELS } from '@/models/children/childrenConstants';
 import { emptyChildProfile, emptyMedicalHistory } from '@/models/children/childProfile';
 import { formatDate } from '@/utils/format';
+import { isAwaitingStart } from '@/utils/children/startDate';
 
 /**
  * Display hint only: nhóm tuổi của trẻ tại đúng ngày bắt đầu năm học.
@@ -21,14 +22,19 @@ export const suggestAgeGroupId = (dateOfBirth, yearStart, ageGroups = AGE_GROUPS
 /** Giá trị lọc trạng thái cho trẻ có đăng ký năm học sau (nhãn Sắp nhập học); không phải trạng thái của trẻ. */
 export const PLANNED_ADMISSION_FILTER = 'PLANNED';
 
+/** Giá trị lọc cho trẻ đã xếp lớp, chưa tới ngày vào lớp (nhãn Chờ nhập học); BE vẫn trả trạng thái ACTIVE. */
+export const AWAITING_START_FILTER = 'AWAITING_START';
+
 /**
  * Danh sách trẻ theo trạng thái đang lọc: chưa chọn ⇒ chỉ trẻ đang học, chờ xếp lớp; trẻ đã nghỉ chỉ hiện khi chọn
  * "Đã nghỉ" (user chốt 2026-11-11, G94-180/CHD-09 giữ nguyên, chỉ đổi mặc định hiển thị).
  *
  * Trẻ theo thẻ thống kê: Chờ xếp lớp không gồm trẻ đã đăng ký năm sau (xếp ở màn Xếp lớp năm học mới), Sắp nhập học gồm trẻ có
- * plannedAdmission (CHD-11).
+ * plannedAdmission (CHD-11). Đang học không gồm trẻ Chờ nhập học; yearStart: ngày bắt đầu năm học đang xem.
  */
-export const childrenOfStatus = (children, status) => {
+export const childrenOfStatus = (children, status, yearStart) => {
+  if (status === AWAITING_START_FILTER) return children.filter((c) => isAwaitingStart(c, yearStart));
+  if (status === CHILD_STATUS.ACTIVE) return children.filter((c) => c.status === status && !isAwaitingStart(c, yearStart));
   if (status === PLANNED_ADMISSION_FILTER) return children.filter((c) => c.plannedAdmission);
   if (status === CHILD_STATUS.PENDING_PLACEMENT) return children.filter((c) => c.status === status && !c.plannedAdmission);
   return status ? children.filter((c) => c.status === status) : children.filter((c) => c.status !== CHILD_STATUS.LEFT);

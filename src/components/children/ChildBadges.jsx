@@ -54,6 +54,9 @@ export const ChildStatusBadge = createStatusBadge(
 /* Nhãn Sắp nhập học: trẻ có plannedAdmission (CHD-11), không phải trạng thái của trẻ. */
 export const PlannedAdmissionBadge = ({ size }) => <StatusBadge tone="blue" icon={CalendarClock} label="Sắp nhập học" size={size} />;
 
+/* Nhãn Chờ nhập học: đã xếp lớp, chưa tới ngày vào lớp (isAwaitingStart), không phải trạng thái của trẻ. */
+export const AwaitingStartBadge = ({ size }) => <StatusBadge tone="teal" icon={CalendarClock} label="Chờ nhập học" size={size} />;
+
 /* Kết quả sàng lọc do BE trả; UI không tự tính. Ngoài khoảng bình thường = cần để ý (orange), không dùng màu chẩn đoán. */
 export const HeadCircumferenceBadge = createStatusBadge(
   {
