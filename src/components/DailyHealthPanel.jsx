@@ -355,7 +355,7 @@ export function DailyHealthPanel({
                               onChange={(e) => set('referral', { ...form.referral, place: e.target.value })}
                             />
                           </FormField>
-                          <FormField label="Giờ" required>
+                          <FormField label="Giờ" required error={errors.referralTime}>
                             <input
                               type="time"
                               className="input"
@@ -363,7 +363,7 @@ export function DailyHealthPanel({
                               onChange={(e) => set('referral', { ...form.referral, time: e.target.value })}
                             />
                           </FormField>
-                          <FormField label="Người đi cùng">
+                          <FormField label="Người đi cùng" error={errors.referralEscort}>
                             <input
                               className="input"
                               maxLength={100}
@@ -373,6 +373,7 @@ export function DailyHealthPanel({
                           </FormField>
                           <TextField
                             label="Số điện thoại"
+                            error={errors.referralPhone}
                             inputMode="tel"
                             maxLength={20}
                             value={form.referral.escortPhone || ''}

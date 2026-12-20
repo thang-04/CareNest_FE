@@ -76,12 +76,17 @@ export const validateDailyHealth = ({ temperature, observation, symptoms = [], n
   if (actions.length && observation !== 'NOTED') errors.actions = 'Chỉ ghi xử trí khi có dấu hiệu cần lưu ý.';
   if (actions.some((a) => !Object.hasOwn(HEALTH_ACTIONS, a))) errors.actions = 'Chọn xử trí trong danh sách.';
   if (actions.includes('REFERRAL')) {
-    if (!(referral?.place || '').trim()) errors.referral = 'Nhập nơi chuyển trẻ đến.';
-    else if (!TIME_RE.test(referral?.time || '')) errors.referral = 'Nhập giờ chuyển theo hh:mm.';
-    else if ((referral.place || '').length > 150 || (referral.escort || '').length > 100) errors.referral = 'Nội dung quá dài.';
-    else if ((referral.escort || '').trim() && !(referral.escortPhone || '').trim()) errors.referral = 'Nhập số điện thoại người đi cùng.';
-    else if ((referral.escortPhone || '').trim() && !isMobile(referral.escortPhone))
-      errors.referral = 'Số điện thoại người đi cùng gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
+    // Mỗi lỗi gắn đúng ô sai: referral = nơi chuyển đến, referralTime, referralEscort, referralPhone
+    const place = referral?.place || '';
+    const escort = referral?.escort || '';
+    const phone = referral?.escortPhone || '';
+    if (!place.trim()) errors.referral = 'Nhập nơi chuyển trẻ đến.';
+    else if (place.length > 150) errors.referral = 'Nơi chuyển đến tối đa 150 ký tự.';
+    if (!TIME_RE.test(referral?.time || '')) errors.referralTime = 'Nhập giờ chuyển theo hh:mm.';
+    if (escort.length > 100) errors.referralEscort = 'Người đi cùng tối đa 100 ký tự.';
+    if (escort.trim() && !phone.trim()) errors.referralPhone = 'Nhập số điện thoại người đi cùng.';
+    else if (phone.trim() && !isMobile(phone))
+      errors.referralPhone = 'Số điện thoại người đi cùng gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
   }
   return errors;
 };
