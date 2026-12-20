@@ -139,6 +139,7 @@ const deferred = () => {
 };
 
 const compileProvider = () => compileComponent('../../src/hooks/education-plan/useEducationPlan.jsx', hookStubs + `
+import {loadClassRelease} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/classRelease.mjs'))};
 import {educationSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 const USE_MOCK=false;
 const { createContext, useContext } = React;
@@ -154,6 +155,7 @@ const useSchoolYear = () => ({schoolYear:state.year, schoolYears:state.years, se
 const service = {
   extensionRequestedToday: async target => state.check(target),
   requestGoalExtension: async (id, body) => state.send(id, body),
+  getClassDocRelease: (id) => state.readRelease(id),
   saveClassDoc: async (_, doc) => doc,
   actOnClassDoc: async (_, id) => ({id, status:'REVIEW'}),
   saveGoal: async (item) => item,
@@ -736,4 +738,49 @@ test('EDU-82/83: thêm học liệu chỉ báo một lần sau khi gắn thành 
   assert.equal(await picker().onAttach([6]), false);
   assert.equal(picker().error, 'Không thể gắn');
   assert.deepEqual(app.messages, []);
+});
+
+
+test('EDU-112: lưu V2, mở lại V1, quay về V2 và lưu tiếp không đổi V1', async () => {
+  const app = await compileProvider();
+  const instance = app.componentState();
+  const scope = { classId: '6', yearPlanId: '2' };
+  const pkg = { ...scope, id: 'sp', kind: 'semester', themeIds: ['10'], status: 'DRAFT', releases: [{ id: 11, version: 1 }] };
+  const theme = { ...scope, id: 'tp_6_10', themeId: '10', rows: { a: 'gốc' }, permissions: { canEdit: true } };
+  app.state.data = { goals: [], classThemePlans: [theme], semesterPackages: [pkg] };
+  app.state.getClassPlans = async () => structuredClone(app.state.data);
+  const provider = (options = {}) => app.render(app.EducationPlanProvider, instance, { classId: '6', ...options });
+  const live = () => provider().props.value;
+  for (const a of ['lần một', 'lần hai']) {
+    await live().saveClassDoc('theme', { ...live().classThemePlans[0], rows: { a } });
+    const page = provider({ releaseId: '11', releaseKind: 'semester', releasePlanId: '2' });
+    const working = app.state.data;
+    const read = deferred();
+    app.state.readRelease = (id) => {
+      assert.equal(id, 11);
+      return read.promise;
+    };
+    const view = app.componentState();
+    // Mô phỏng dữ liệu riêng của useAsync trong trang phiên bản.
+    app.state.data = null;
+    try {
+      const pending = app.render(page.type, view, page.props);
+      assert.equal(pending.type.name, 'LoadingState');
+      const loaded = app.loadCurrent();
+      read.resolve({ id: 11, members: [
+        { kind: 'semester', docKey: 'sp' },
+        { kind: 'theme', docKey: theme.id, content: { rows: { a: 'gốc' } } },
+      ] });
+      app.state.data = await loaded;
+      const issued = app.render(page.type, view, page.props).props.value;
+      assert.equal(issued.classThemePlans[0].rows.a, 'gốc');
+      assert.equal(issued.classThemePlans[0].permissions.canEdit, false);
+      assert.equal(issued.semesterPackages[0].releaseVersion, 1);
+    } finally {
+      app.state.data = working;
+      delete app.state.readRelease;
+    }
+    assert.equal(live().classThemePlans[0].rows.a, a);
+    assert.equal(live().classThemePlans[0].permissions.canEdit, true);
+  }
 });
