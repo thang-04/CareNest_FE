@@ -11,7 +11,7 @@ import { MealPlanRevisionsModal } from '@/components/menu-planning/MealPlanRevis
 import { PERMISSIONS } from '@/models/bePermissions';
 import { hasBePermission } from '@/utils/bePermissions';
 import { useToast } from '@/contexts/ToastContext';
-import { Button, Checkbox, EmptyState, ErrorState, LoadingState, LockNote, PageHeader } from '@/components';
+import { Button, Checkbox, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components';
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { WeekPicker } from '@/components/form/WeekPicker';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
@@ -355,27 +355,6 @@ export default function WeeklyPlanPage() {
           )}
         </div>
       </div>
-      {plan.status === MEAL_PLAN_STATUS.PUBLISHED && (
-        <LockNote kind="locked">
-          {plan.days.some((d) => d.canAmend) ? (
-            <>
-              Tuần đã công bố: chỉ sửa ngoại lệ ở ngày được phép.{' '}
-              {/* Hiện thẳng lối sửa ngoại lệ theo cờ canAmend của BE, khỏi phải tìm trong menu "…" đầu cột ngày */}
-              {plan.days.map((d, i) =>
-                d.canAmend ? (
-                  <span key={d.date}>
-                    <Button variant="link" onClick={() => setAmendingDay(d.date)}>
-                      Sửa ngoại lệ {WEEKDAY_LABELS[i]} {d.date.slice(8, 10)}/{d.date.slice(5, 7)}
-                    </Button>{' '}
-                  </span>
-                ) : null,
-              )}
-            </>
-          ) : (
-            'Tuần đã công bố nên không sửa được món.'
-          )}
-        </LockNote>
-      )}
       {dirty && autoOff.length > 0 && (
         <div className="alert alert--info">
           <div>
