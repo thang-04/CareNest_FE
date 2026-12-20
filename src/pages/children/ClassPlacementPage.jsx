@@ -10,6 +10,8 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { SearchSubmit } from '@/components/ui/SearchSubmit';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { Tabs } from '@/components/ui/Tabs';
+import { CampusFilter } from '@/components/ui/CampusFilter';
+import { SelectField } from '@/components/form/Field';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
@@ -21,8 +23,8 @@ import { ActiveYearNotice } from '@/components/children/ActiveYearNotice';
 import { YearLockedNotice } from '@/components/children/YearLockedNotice';
 import { ClassPlacementFields } from '@/components/children/ClassPlacementFields';
 import { cancelScheduledPlacement, placeChild } from '@/services/children/childrenService';
-import { CHILD_STATUS, ageLabel } from '@/models/School';
-import { addDays, formatDate, normalizeText, todayInput } from '@/utils/format';
+import { ageLabel } from '@/models/School';
+import { addDays, formatDate, todayInput } from '@/utils/format';
 import {
   earliestPlacementDate,
   firstSchoolDay,
@@ -32,16 +34,19 @@ import {
   placementDateError,
   scheduledTransferLabel,
 } from '@/utils/children/startDate';
-import { canOpenPlacement, canPlaceChild, childCampusesOf } from '@/utils/children/childrenPermissions';
+import { canOpenPlacement, canPlaceChild, childCampusesOf, isPrincipal } from '@/utils/children/childrenPermissions';
+import {
+  PLACEMENT_TAB,
+  PLACEMENT_TABS,
+  placementClassOptions,
+  placementList,
+  placementScope,
+  placementTabOf,
+} from '@/utils/children/placementTabs';
 import { suggestAgeGroupId } from '@/utils/children/childrenHelpers';
 import { classFullness } from '@/utils/children/placementClasses';
 import { childrenCrumbs } from '@/utils/children/breadcrumbs';
 import '@/styles/modules/children.css';
-
-const TABS = [
-  { key: CHILD_STATUS.PENDING_PLACEMENT, label: 'Chờ xếp lớp' },
-  { key: CHILD_STATUS.ACTIVE, label: 'Chuyển lớp' },
-];
 
 export default function ClassPlacementPage() {
   const { user } = useAuth();
@@ -55,8 +60,16 @@ export default function ClassPlacementPage() {
   // Nhóm tuổi của năm học đang hoạt động (BE /school-structure hoặc mock); năm sinh so với ngày bắt đầu năm học
   const { ageGroups } = useClassOptions(yearId);
   const yearStart = activeYear?.startDate || yearId;
-  const [tab, setTab] = useState(CHILD_STATUS.PENDING_PLACEMENT);
+  const [tab, setTab] = useState(PLACEMENT_TAB.WAITING);
   const [keyword, setKeyword] = useState('');
+  // Bộ lọc danh sách, tách với campusId/classId của form xếp lớp
+  const [campusFilter, setCampusFilter] = useState('');
+  const [classFilter, setClassFilter] = useState('');
+  // Mỗi tab có danh sách lớp riêng ⇒ đổi tab bỏ lọc lớp; điểm trường giữ nguyên
+  const changeTab = (key) => {
+    if (key !== tab) setClassFilter('');
+    setTab(key);
+  };
   const [ageGroupId, setAgeGroupId] = useState('');
   const [campusId, setCampusId] = useState('');
   const [classId, setClassId] = useState('');
@@ -91,7 +104,7 @@ export default function ClassPlacementPage() {
 
   useEffect(() => {
     if (!selected) return;
-    setTab(selected.status === CHILD_STATUS.PENDING_PLACEMENT ? CHILD_STATUS.PENDING_PLACEMENT : CHILD_STATUS.ACTIVE);
+    changeTab(placementTabOf(selected) || PLACEMENT_TAB.TRANSFER);
     setAgeGroupId(selected.ageGroupId || suggestAgeGroupId(selected.dateOfBirth, yearStart, ageGroups));
     setCampusId(selected.campusId || '');
     setClassId('');
@@ -108,14 +121,13 @@ export default function ClassPlacementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tính lại khi đổi trẻ hoặc ngày nghỉ tải xong
   }, [selectedId, !!selected, holidays]);
 
-  const list = useMemo(() => {
-    const kw = normalizeText(keyword).trim();
-    // G94-180/CHD-14: trẻ đã tới ngày bắt đầu đi học mà chưa có lớp lên đầu (cờ startDue do BE tính)
-    return children
-      .filter((c) => c.status === tab)
-      .filter((c) => !kw || normalizeText(`${c.fullName} ${c.code}`).includes(kw))
-      .sort((a, b) => Number(!!b.startDue) - Number(!!a.startDue));
-  }, [children, tab, keyword]);
+  // PHT chỉ thấy trẻ điểm trường mình được xếp lớp (user chốt 21/12/2026); Hiệu trưởng thấy cả trường
+  const scoped = useMemo(() => placementScope(children, user, canPlaceChild), [children, user]);
+  const list = useMemo(
+    () => placementList(scoped, { tab, keyword, campusId: campusFilter, classId: classFilter }),
+    [scoped, tab, keyword, campusFilter, classFilter],
+  );
+  const classFilterOptions = useMemo(() => placementClassOptions(scoped, { tab, campusId: campusFilter }), [scoped, tab, campusFilter]);
 
   if (!canOpenPlacement(user))
     return (
@@ -176,7 +188,15 @@ export default function ClassPlacementPage() {
   const movesCampus = !!selected && !!targetClass && targetClass.campusId !== selected.campusId;
   const targetName = targetClass ? `${targetClass.name}${movesCampus ? ` (${campusLabel(targetClass.campusId)})` : ''}` : '';
   const campusNote = movesCampus ? ' Trẻ chuyển sang điểm trường của lớp mới.' : '';
-  const tabCount = (status) => children.filter((c) => c.status === status).length;
+  const tabCount = (key) => placementList(scoped, { tab: key, campusId: campusFilter }).length;
+  // Lớp trùng tên ở hai điểm trường ⇒ ghi kèm điểm trường khi chưa lọc điểm trường
+  const manyCampuses = !campusFilter && new Set(classFilterOptions.map((c) => String(c.campusId))).size > 1;
+  const filtering = !!(keyword || campusFilter || classFilter);
+  const emptyText = {
+    [PLACEMENT_TAB.WAITING]: ['Không có trẻ chờ xếp lớp', 'Trẻ nhập từ Excel sẽ hiện ở đây để xếp lớp.'],
+    [PLACEMENT_TAB.SCHEDULED]: ['Không có trẻ đã có lớp dự kiến', 'Trẻ được xếp vào lớp chưa bắt đầu sẽ hiện ở đây.'],
+    [PLACEMENT_TAB.TRANSFER]: ['Không có trẻ phù hợp', 'Thử tìm với từ khóa khác.'],
+  }[tab];
 
   const submit = () => {
     const errs = {};
@@ -238,9 +258,9 @@ export default function ClassPlacementPage() {
       <div className="split-2 tr-split">
         <section className="card">
           <Tabs
-            items={TABS.map((t) => ({ ...t, count: tabCount(t.key) }))}
+            items={PLACEMENT_TABS.map((t) => ({ ...t, count: tabCount(t.key) }))}
             value={tab}
-            onChange={setTab}
+            onChange={changeTab}
             ariaLabel="Nhóm trẻ cần xếp lớp"
           />
           <div className="filter-bar">
@@ -251,6 +271,27 @@ export default function ClassPlacementPage() {
               label="Tìm trẻ"
               onSearch={setKeyword}
             />
+            {isPrincipal(user) && (
+              <CampusFilter
+                campuses={campusOptions}
+                value={campusFilter}
+                onChange={(v) => {
+                  setCampusFilter(v);
+                  setClassFilter('');
+                }}
+                hideLabel
+              />
+            )}
+            {tab !== PLACEMENT_TAB.WAITING && (
+              <SelectField aria-label="Lớp" value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
+                <option value="">Tất cả lớp</option>
+                {classFilterOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {manyCampuses ? `${c.name} – ${campusLabel(c.campusId)}` : c.name}
+                  </option>
+                ))}
+              </SelectField>
+            )}
           </div>
           {error ? (
             <ErrorState error={error} onRetry={reload} />
@@ -261,7 +302,7 @@ export default function ClassPlacementPage() {
                   <tr>
                     <th>Trẻ</th>
                     <th>Tuổi</th>
-                    <th>Lớp hiện tại</th>
+                    <th>{tab === PLACEMENT_TAB.SCHEDULED ? 'Lớp dự kiến' : 'Lớp hiện tại'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -272,14 +313,11 @@ export default function ClassPlacementPage() {
                       <td colSpan={3}>
                         <EmptyState
                           icon={Users}
-                          title={tab === CHILD_STATUS.PENDING_PLACEMENT ? 'Không có trẻ chờ xếp lớp' : 'Không có trẻ phù hợp'}
-                          description={
-                            tab === CHILD_STATUS.PENDING_PLACEMENT
-                              ? 'Trẻ nhập từ Excel sẽ hiện ở đây để xếp lớp.'
-                              : 'Thử tìm với từ khóa khác.'
-                          }
+                          title={emptyText[0]}
+                          description={filtering ? 'Thử tìm với từ khóa hoặc bộ lọc khác.' : emptyText[1]}
                           action={
-                            tab === CHILD_STATUS.PENDING_PLACEMENT && (
+                            tab === PLACEMENT_TAB.WAITING &&
+                            !filtering && (
                               <Link className="btn" to="/children?import=1">
                                 Nhập từ Excel
                               </Link>
