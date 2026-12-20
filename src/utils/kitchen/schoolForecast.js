@@ -19,5 +19,31 @@ export async function createMissingSchoolForecasts({ api, request, campuses }) {
   return results;
 }
 
+/** Dòng đặt hàng in: lượng cả kỳ và từng ngày theo đơn vị mua, đúng số BE trả. */
+export const toOrderRow = (line) => ({
+  food: line.food,
+  qty: line.purchaseTotal,
+  days: new Map((line.byDate || []).map((cell) => [cell.date, cell.purchaseQuantity])),
+});
+
+/**
+ * Gom bản dự trù từng cơ sở thành phiếu đặt cả trường: nhà cung cấp → cơ sở nhận hàng → dòng thực phẩm, để NCC biết giao
+ * mỗi cơ sở bao nhiêu mỗi ngày. NCC theo dòng BE trả (NCC ngày đầu có lượng); `preview` = cơ sở chưa lập, số xem trước.
+ */
+export function groupSchoolOrderBySupplier(campuses) {
+  const suppliers = [];
+  for (const campus of campuses) {
+    for (const line of campus.forecast?.lines || []) {
+      const key = line.supplierId == null ? 'none' : String(line.supplierId);
+      let supplier = suppliers.find((s) => s.key === key);
+      if (!supplier) suppliers.push((supplier = { key, name: line.supplierName || 'Chưa gán nhà cung cấp', campuses: [] }));
+      let target = supplier.campuses.find((c) => c.campusId === campus.campusId);
+      if (!target) supplier.campuses.push((target = { campusId: campus.campusId, name: campus.name, preview: !campus.saved, rows: [] }));
+      target.rows.push(toOrderRow(line));
+    }
+  }
+  return suppliers;
+}
+
 /** Trạng thái bản dự trù của cơ sở; null khi chưa lập. */
 export const schoolCampusStatus = (campus) => (campus.saved ? (campus.forecast?.status ?? null) : null);
