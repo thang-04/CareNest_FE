@@ -107,7 +107,8 @@ function Presentation() {
       if (isFull && !listOpen) timer = setTimeout(() => bar?.classList.add('is-idle'), 3200);
     };
     const key = (e) => {
-      if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input,textarea,select,[contenteditable],audio,video,.ga-document')) return;
+      if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input,textarea,select,[contenteditable],audio,video,.ga-document'))
+        return;
       wake();
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
