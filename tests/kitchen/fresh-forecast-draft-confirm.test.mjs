@@ -137,7 +137,7 @@ const filterForecasts = (rows) => rows;
 const useAuth = () => ({user: {id: 'vp'}}), usePageReadOnly = () => ({}), canManageForecastAt = () => true;
 const useFreshForecasts = () => ({data: [{id: 1, periodFrom: '2026-12-21', periodTo: '2026-12-25', status: 'DRAFT', foodCount: 18},
   {id: 2, periodFrom: '2026-12-14', periodTo: '2026-12-18', status: 'CONFIRMED', foodCount: 17}]});
-const KbCampusFilter = () => null, KbOptionalDateFilter = () => null, FreshForecastCreateModal = () => null;
+const KbCampusFilter = () => null, KbOptionalDateFilter = () => null;
 const forecastScopePath = () => '/kitchen/forecast';`,
   );
   const html = renderToStaticMarkup(createElement(list.exports.FreshForecastList, { campus: { campusId: '1', campuses: [] } }));
@@ -239,27 +239,6 @@ test('draft print carries a large NHÁP band; confirmed print does not', () => {
   assert.doesNotMatch(confirmedHtml, /NHÁP/);
 });
 
-test('create modal saves as draft and blocks a period overlapping an existing forecast', async () => {
-  const modal = await load(
-    'components/kitchen/FreshForecastCreateModal.jsx',
-    `${ui}
-const PERIOD_FROM_PAST = '', countsToForm = (c) => c, forecastInputKey = () => '', validateForecastForm = () => ({});
-const emptyForecastForm = ({campusId}) => ({campusId, note: '', counts: [], dryOrder: []});
-const weekPeriod = () => ({periodFrom: '2026-12-14', periodTo: '2026-12-18'});
-const addDays = () => '2026-12-14', schoolWeekStart = (x) => x, weekShortLabel = String;
-const overlapsRange = (fromA, toA, from, to) => fromA <= to && toA >= from;`,
-  );
-  const render = (existing) =>
-    renderToStaticMarkup(createElement(modal.exports.FreshForecastCreateModal, { campusId: '1', existing, onClose() {}, onSaved() {} }));
-  const free = render([{ id: 3, periodFrom: '2026-12-21', periodTo: '2026-12-25', status: 'DRAFT' }]);
-  assert.match(free, /<button[^>]*>Lưu nháp<\/button>/);
-  assert.doesNotMatch(free, /đã có bản dự trù/);
-  const taken = render([{ id: 9, periodFrom: '2026-12-16', periodTo: '2026-12-20', status: 'CONFIRMED' }]);
-  assert.match(taken, /Kỳ 16\/12\/2026 – 20\/12\/2026 đã có bản dự trù \(Đã chốt\)/);
-  assert.match(taken, /Mở bản dự trù đang có/);
-  assert.match(taken, /<button disabled="">Lưu nháp<\/button>/);
-});
-
 test('note-only save keeps a dry order saved earlier and leaves an untouched suggestion to BE', async () => {
   const tableNames = Object.keys(tables.exports).join(', ');
   const { draftEditValues, draftUpdateBody } = (
@@ -285,7 +264,10 @@ test('confirmed table shows a food that only exists in the balance as a dash cel
     ],
   });
   assert.match(html, /Tôm/);
-  assert.match(html, /<span class="kb-qty__value"><span class="muted">—<\/span><\/span><span class="kb-delta kb-delta--up" title="[^"]*">▲ 2<\/span>/);
+  assert.match(
+    html,
+    /<span class="kb-qty__value"><span class="muted">—<\/span><\/span><span class="kb-delta kb-delta--up" title="[^"]*">▲ 2<\/span>/,
+  );
 });
 
 test('adjustment print gives one page per supplier with the new quantity, not an accumulated one', () => {

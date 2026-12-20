@@ -184,7 +184,11 @@ test('hàng tươi: nhãn, tông và nút theo từng trạng thái BE, không c
   }
   assert.deepEqual(fresh('ROUND1_PENDING').actions, [{ label: 'Kiểm nhận', to: '/kitchen/fresh-receipts?campusId=1&date=2026-11-03' }]);
   assert.match(fresh('ROUND1_DONE').detail, /suất/);
-  assert.deepEqual(fresh('NO_FORECAST').actions, [{ label: 'Lập bản dự trù', to: '/kitchen/forecast?campusId=1' }]);
+  // Dự trù lập cho cả trường: mở màn Cả trường của tuần chứa ngày đó, đang lọc cơ sở của dòng
+  assert.deepEqual(fresh('NO_FORECAST').actions, [
+    { label: 'Lập dự trù cả trường', to: '/kitchen/forecast?scope=school&campusId=1&week=2026-11-02&date=2026-11-03' },
+  ]);
+  assert.equal(fresh('NO_FORECAST', null).actions[0].to, '/kitchen/forecast');
   assert.equal(fresh('ROUND2_PENDING', null).actions[0].to, '/kitchen/fresh-receipts?campusId=1');
   const unknown = fresh('MỚI');
   assert.deepEqual([unknown.tone, unknown.status, unknown.detail], ['gray', 'Chưa có thông tin', '']);
@@ -194,7 +198,9 @@ test('lưu mẫu: chờ duyệt kèm số việc và link hàng chờ, đã duy�
   const sample = (over, date = DATE) => rowOf(buildDayBoardRows(campus(over), { date }), 'foodSample');
   const pending = sample({ foodSampleStatus: 'PENDING_APPROVAL', foodSamplePendingCount: 3 });
   assert.deepEqual([pending.tone, pending.status], ['purple', '3 chờ duyệt']);
-  assert.deepEqual(pending.actions, [{ label: 'Duyệt lưu mẫu', to: '/kitchen/food-samples?campusId=1&status=pending&to=2026-11-03&from=2026-11-03' }]);
+  assert.deepEqual(pending.actions, [
+    { label: 'Duyệt lưu mẫu', to: '/kitchen/food-samples?campusId=1&status=pending&to=2026-11-03&from=2026-11-03' },
+  ]);
   const upToDate = sample({ foodSampleStatus: 'UP_TO_DATE' });
   assert.deepEqual([upToDate.tone, upToDate.status], ['green', 'Đã duyệt hết']);
   assert.equal(upToDate.actions[0].to, '/kitchen/food-samples?campusId=1&to=2026-11-03&from=2026-11-03');

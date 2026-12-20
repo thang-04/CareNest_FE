@@ -4,7 +4,6 @@ import { Plus } from '@/components/ui/icons';
 import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, SelectField } from '@/components';
 import { usePageReadOnly } from '@/contexts/PageReadOnlyContext';
 import { ForecastStatusBadge } from '@/components/kitchen/KitchenBadges';
-import { FreshForecastCreateModal } from '@/components/kitchen/FreshForecastCreateModal';
 import { KbCampusFilter, KbOptionalDateFilter } from '@/components/kitchen/KitchenFilters';
 import { useFilterParams } from '@/hooks/useFilterParams';
 import { clampPage, filterForecasts } from '@/utils/kitchen/listFilters';
@@ -14,13 +13,13 @@ import { canManageForecastAt } from '@/utils/kitchen/kitchenPermissions';
 import { useFreshForecasts } from '@/hooks/kitchen/useFreshGoods';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, formatDateTime } from '@/utils/format';
-import { FORECAST_STATUS_LABELS } from '@/models/kitchen/kitchenConstants';
+import { ALL_CAMPUSES, FORECAST_STATUS_LABELS } from '@/models/kitchen/kitchenConstants';
 import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 
 /** Các bản dự trù (Nháp / Đã chốt) của một điểm trường, mới nhất trước; mở một bản để xem, sửa nháp, chốt, in hoặc xóa. */
 const FILTER_DEFAULTS = { status: '', from: '', to: '' };
 
-export function FreshForecastList({ campus, autoOpen = false }) {
+export function FreshForecastList({ campus }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { user } = useAuth();
@@ -34,16 +33,15 @@ export function FreshForecastList({ campus, autoOpen = false }) {
     setPage(1);
   };
   const rows = filterForecasts(forecasts.data, { state: filters.status, from: filters.from, to: filters.to });
-  // autoOpen: vào từ đường dẫn /forecast/new ⇒ mở sẵn hộp lập bản dự trù
-  const [creating, setCreating] = useState(autoOpen && canManage);
-  const listPath = `/kitchen/forecast?campusId=${campus.campusId}`;
-  const closeCreate = () => {
-    setCreating(false);
-    if (autoOpen) navigate(listPath, { replace: true });
-  };
+  // Dự trù lập cho cả trường một lần (mỗi cơ sở vẫn lưu bản riêng để kiểm nhận): nút mở màn Cả trường của tuần đang xem
   const create = (
-    <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} disabledReason={canManage ? undefined : viewOnlyReason}>
-      Lập bản dự trù
+    <Button
+      variant="primary"
+      icon={Plus}
+      onClick={() => navigate(forecastScopePath(ALL_CAMPUSES, { week: params.get('week'), date: params.get('date') }))}
+      disabledReason={canManage ? undefined : viewOnlyReason}
+    >
+      Lập dự trù cả trường
     </Button>
   );
 
@@ -54,7 +52,7 @@ export function FreshForecastList({ campus, autoOpen = false }) {
     body = (
       <EmptyState
         title="Chưa có bản dự trù"
-        description="Lập bản dự trù cho một kỳ để biết cần đặt bao nhiêu hàng tươi và làm căn cứ kiểm nhận lần 1."
+        description="Lập dự trù cả trường cho một tuần để biết cần đặt bao nhiêu hàng tươi và làm căn cứ kiểm nhận lần 1."
         action={canManage && create}
       />
     );
@@ -138,14 +136,6 @@ export function FreshForecastList({ campus, autoOpen = false }) {
         <div className="kb-toolbar__end">{create}</div>
       </div>
       <section className="card">{body}</section>
-      {creating && (
-        <FreshForecastCreateModal
-          campusId={campus.campusId}
-          existing={forecasts.data || []}
-          onClose={closeCreate}
-          onSaved={(id) => navigate(`/kitchen/forecast/${id}?campusId=${campus.campusId}`, { replace: true })}
-        />
-      )}
     </div>
   );
 }

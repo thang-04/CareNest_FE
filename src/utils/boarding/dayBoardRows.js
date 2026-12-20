@@ -1,5 +1,6 @@
 import { MEAL_SESSION_LABELS } from '@/models/mealSessions';
 import { formatWeekdayDate } from '@/utils/format';
+import { addDays, mondayOf } from '@/utils/week';
 
 /*
  * "Bán trú hôm nay": đổi dữ liệu GET /nutrition/day-board của một điểm trường thành 5 dòng việc (tên · trạng thái · chi tiết ·
@@ -120,6 +121,13 @@ const FRESH_STATUS = {
   DAY_OFF: ['gray', 'Ngày nghỉ', 'Hôm nay không nhận hàng tươi.'],
 };
 
+// Dự trù lập cho cả trường: màn Cả trường của tuần chứa ngày này, đang lọc cơ sở này; thiếu ngày thì menu tự chọn tuần hiện tại
+const schoolForecastPath = (campusId, date) => {
+  if (!date) return '/kitchen/forecast';
+  const week = mondayOf(date);
+  return withQuery('/kitchen/forecast', { scope: 'school', campusId, week, date: date <= addDays(week, 4) ? date : week });
+};
+
 const freshReceiptRow = (campus, date) => {
   const [tone, status, detail] = FRESH_STATUS[campus.freshReceiptStatus] || [...UNKNOWN, ''];
   const noForecast = campus.freshReceiptStatus === 'NO_FORECAST';
@@ -134,7 +142,7 @@ const freshReceiptRow = (campus, date) => {
     detail: [detail, signedText].filter(Boolean).join(' '),
     actions: [
       noForecast
-        ? { label: 'Lập bản dự trù', to: withQuery('/kitchen/forecast', { campusId: campus.campusId }) }
+        ? { label: 'Lập dự trù cả trường', to: schoolForecastPath(campus.campusId, date) }
         : { label: signed ? 'Xem kiểm nhận' : 'Kiểm nhận', to: withQuery('/kitchen/fresh-receipts', { campusId: campus.campusId, date }) },
     ],
   };
