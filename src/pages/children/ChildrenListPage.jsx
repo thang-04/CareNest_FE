@@ -14,6 +14,7 @@ import {
   KeyRound,
   Pencil,
   ClipboardCheck,
+  CalendarClock,
 } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
@@ -32,7 +33,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/States';
 import { RowActions } from '@/components/ui/RowActions';
 import { clickableRowProps } from '@/utils/clickableRow';
 import { inOwnCampus } from '@/utils/bePermissions';
-import { ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
+import { AwaitingStartBadge, ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
 import { WithdrawChildModal } from '@/components/children/WithdrawChildModal';
 import { CancelAdmissionModal } from '@/components/children/CancelAdmissionModal';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
@@ -52,21 +53,24 @@ import {
   seesAllCampusChildren,
 } from '@/utils/children/childrenPermissions';
 import { childrenCrumbs } from '@/utils/children/breadcrumbs';
-import { PLANNED_ADMISSION_FILTER, childrenOfStatus, plannedClassLabel } from '@/utils/children/childrenHelpers';
+import { AWAITING_START_FILTER, PLANNED_ADMISSION_FILTER, childrenOfStatus, plannedClassLabel } from '@/utils/children/childrenHelpers';
 import '@/styles/modules/children.css';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { hasScheduledTransfer, isNotStarted, notStartedLabel, scheduledTransferLabel } from '@/utils/children/startDate';
+import { hasScheduledTransfer, isAwaitingStart, isNotStarted, notStartedLabel, scheduledTransferLabel } from '@/utils/children/startDate';
 import { CampusFilter } from '@/components/ui/CampusFilter';
 
 // Cảnh báo sức khỏe xem ở Sổ sức khỏe của từng trẻ, không ở danh sách (user yêu cầu 2026-10-31; HLT-19, 2026-11-04).
 const FILTER_DEFAULTS = { keyword: '', status: '', campusId: '', classId: '' };
+// Nhãn lọc không phải trạng thái BE của trẻ
+const EXTRA_FILTER_LABELS = { [PLANNED_ADMISSION_FILTER]: 'Sắp nhập học', [AWAITING_START_FILTER]: 'Chờ nhập học' };
 
 export default function ChildrenListPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   // prepLocked: năm sắp diễn ra chưa tới ngày mở chuẩn bị (CHD-12) — quyết định thẻ, câu "Sắp nhập học"
-  const { schoolYear, yearLocked: prepLocked, preparingYear } = useSchoolYear();
+  const { schoolYear, schoolYears, yearLocked: prepLocked, preparingYear } = useSchoolYear();
+  const yearStart = schoolYears.find((y) => sameId(y.id, schoolYear))?.startDate;
   const yearLocked = useChildYearLock();
   const md = useMasterData(schoolYear);
   const [filters, setFilters, resetFilterParams, activeKeys] = useFilterParams(FILTER_DEFAULTS);
@@ -120,14 +124,14 @@ export default function ChildrenListPage() {
   const rows = useMemo(() => {
     const kw = normalizeText(keyword).trim();
     return (
-      childrenOfStatus(all, status)
+      childrenOfStatus(all, status, yearStart)
         .filter((c) => !campusId || sameId(c.campusId, campusId))
         .filter((c) => !classId || sameId(c.classId, classId))
         .filter((c) => !kw || normalizeText(`${c.fullName} ${c.code}`).includes(kw))
         // G94-180/CHD-14: trẻ đã tới ngày bắt đầu đi học mà chưa có lớp lên đầu (cờ startDue do BE tính)
         .sort((a, b) => Number(!!b.startDue) - Number(!!a.startDue))
     );
-  }, [all, status, campusId, classId, keyword]);
+  }, [all, status, yearStart, campusId, classId, keyword]);
   const pageRows = paginate(rows, page);
   const filtered = activeKeys.length > 0;
   const setFilter = (patch) => {
@@ -139,10 +143,17 @@ export default function ChildrenListPage() {
     setPage(1);
   };
 
-  const count = (s) => childrenOfStatus(all, s).length;
+  const count = (s) => childrenOfStatus(all, s, yearStart).length;
   const stats = [
     { key: '', label: 'Tổng số trẻ', value: current.length, tone: 'blue' },
     { key: CHILD_STATUS.ACTIVE, label: CHILD_STATUS_LABELS.ACTIVE, value: count(CHILD_STATUS.ACTIVE), tone: 'green' },
+    {
+      key: AWAITING_START_FILTER,
+      label: EXTRA_FILTER_LABELS[AWAITING_START_FILTER],
+      value: count(AWAITING_START_FILTER),
+      tone: 'teal',
+      icon: CalendarClock,
+    },
     {
       key: CHILD_STATUS.PENDING_PLACEMENT,
       label: CHILD_STATUS_LABELS.PENDING_PLACEMENT,
@@ -154,7 +165,12 @@ export default function ChildrenListPage() {
   // Năm sắp diễn ra: danh sách là trẻ Sắp nhập học của năm đó (CHD-09, CHD-11); thẻ chỉ hiện khi có trẻ hoặc năm đang chuẩn bị
   const plannedCount = count(PLANNED_ADMISSION_FILTER);
   if (plannedCount > 0 || preparingYear || prepLocked)
-    stats.splice(3, 0, { key: PLANNED_ADMISSION_FILTER, label: 'Sắp nhập học', value: plannedCount, tone: 'blue' });
+    stats.splice(-1, 0, {
+      key: PLANNED_ADMISSION_FILTER,
+      label: EXTRA_FILTER_LABELS[PLANNED_ADMISSION_FILTER],
+      value: plannedCount,
+      tone: 'blue',
+    });
   const pendingPlacement = count(CHILD_STATUS.PENDING_PLACEMENT);
   const startDueCount = all.filter((c) => c.startDue).length;
   // G94-180/CHD-14: dòng nhắc xếp lớp cho cả HT và PHT; nhắc kích hoạt tài khoản giữ cho PHT như trước
@@ -180,7 +196,7 @@ export default function ChildrenListPage() {
   const cols = 5 + (showCampus ? 1 : 0) + (showActions ? 1 : 0);
   const chipLabels = {
     keyword: `Từ khóa: ${keyword}`,
-    status: `Trạng thái: ${status === PLANNED_ADMISSION_FILTER ? 'Sắp nhập học' : CHILD_STATUS_LABELS[status] || status}`,
+    status: `Trạng thái: ${EXTRA_FILTER_LABELS[status] || CHILD_STATUS_LABELS[status] || status}`,
     campusId: `Điểm trường: ${md.campusById(campusId)?.name?.split(' - ')[0] || 'đã chọn'}`,
     classId: `Lớp: ${yearClasses.find((c) => sameId(c.id, classId))?.name || 'đã chọn'}`,
   };
@@ -260,6 +276,7 @@ export default function ChildrenListPage() {
             tone={s.tone}
             label={s.label}
             value={s.value}
+            icon={s.icon}
             loading={loading}
             active={status === s.key}
             onClick={() => setFilter({ status: s.key })}
@@ -354,7 +371,7 @@ export default function ChildrenListPage() {
                           description={
                             preparingYear || prepLocked
                               ? 'Chưa có trẻ Sắp nhập học trong phạm vi và năm học đã chọn.'
-                              : 'Không có trẻ đang học hoặc chờ xếp lớp trong phạm vi và năm học đã chọn.'
+                              : 'Không có trẻ đang học, chờ nhập học hoặc chờ xếp lớp trong phạm vi và năm học đã chọn.'
                           }
                           action={
                             canImport && (
@@ -411,7 +428,13 @@ export default function ChildrenListPage() {
                           )}
                         </td>
                         <td className="center">
-                          {c.plannedAdmission ? <PlannedAdmissionBadge /> : <ChildStatusBadge status={c.status} />}
+                          {c.plannedAdmission ? (
+                            <PlannedAdmissionBadge />
+                          ) : isAwaitingStart(c, yearStart) ? (
+                            <AwaitingStartBadge />
+                          ) : (
+                            <ChildStatusBadge status={c.status} />
+                          )}
                           {c.scheduledLeaveOn && <div className="muted text-sm">Nghỉ từ {formatDate(c.scheduledLeaveOn)}</div>}
                         </td>
                         {showActions && (

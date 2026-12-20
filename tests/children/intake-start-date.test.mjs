@@ -187,6 +187,28 @@ test('mốc sớm nhất: xếp lần đầu không trước ngày bắt đầu 
   assert.equal(scheduledTransferLabel(scheduled), 'Sẽ chuyển sang Chồi 2 từ 07/12/2026');
 });
 
+test('lọc Chờ nhập học: đã xếp lớp chưa tới ngày vào lớp, tách khỏi Đang học, vẫn trong Tổng số trẻ', async () => {
+  const { AWAITING_START_FILTER, childrenOfStatus } = await import('@/utils/children/childrenHelpers');
+  const yearStart = '2026-09-07';
+  const next = (classId, from) => ({ classId, className: 'Lớp thử', from });
+  const list = [
+    { id: 'studying', status: 'ACTIVE', classId: 'a', startDate: '2026-09-07', nextClass: null },
+    { id: 'transfer', status: 'ACTIVE', classId: 'a', startDate: '2026-09-07', nextClass: next('b', '2026-12-31') },
+    { id: 'waiting', status: 'ACTIVE', classId: 'a', startDate: '2026-12-31', nextClass: next('a', '2026-12-31') },
+    // Xếp lớp muộn: đã qua ngày bắt đầu đi học nhưng chưa tới ngày vào lớp
+    { id: 'placedLate', status: 'ACTIVE', classId: 'a', startDate: '2026-12-10', nextClass: next('a', '2026-12-25') },
+    // Học sinh cũ lên lớp, năm mới kích hoạt trước ngày bắt đầu
+    { id: 'promoted', status: 'ACTIVE', classId: 'a', startDate: '2025-09-05', nextClass: next('a', '2026-09-07') },
+    { id: 'unplaced', status: 'PENDING_PLACEMENT', classId: null, nextClass: null },
+    { id: 'left', status: 'LEFT', classId: null, nextClass: null },
+  ];
+  const ids = (status) => childrenOfStatus(list, status, yearStart).map((c) => c.id);
+  assert.deepEqual(ids(AWAITING_START_FILTER), ['waiting', 'placedLate']);
+  assert.deepEqual(ids('ACTIVE'), ['studying', 'transfer', 'promoted']);
+  assert.deepEqual(ids('PENDING_PLACEMENT'), ['unplaced']);
+  assert.equal(ids('').length, 6);
+});
+
 test('BE giả: tiếp nhận năm đang học lưu ngày bắt đầu đi học; ngày đã qua, thứ 7 ⇒ 422 ô startDate', async () => {
   const start = schoolDayIn(10);
   const saved = await children.enrollChild(payload(1, { startDate: start }), PRINCIPAL);

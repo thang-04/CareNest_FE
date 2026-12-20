@@ -15,6 +15,7 @@ import {
   CalendarClock,
 } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSchoolYear } from '@/contexts/SchoolYearContext';
 import { useChildYearLock } from '@/hooks/children/useChildYearLock';
 import { YearLockedNotice } from '@/components/children/YearLockedNotice';
 import { useMasterData } from '@/hooks/useMasterData';
@@ -23,7 +24,7 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, LoadingState } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
-import { ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
+import { AwaitingStartBadge, ChildStatusBadge, PlannedAdmissionBadge } from '@/components/children/ChildBadges';
 import { ChildAccessState } from '@/components/children/ChildAccessState';
 import { CHILD_STATUS, GENDER_LABELS, ageGroupById, ageLabel } from '@/models/School';
 import { formatDate, formatDateTime } from '@/utils/format';
@@ -36,7 +37,8 @@ import { SMS_STATUS } from '@/models/children/childrenConstants';
 import { AllergyStateBadge, ParentAccountBadge, SmsStatusBadge } from '@/components/children/ChildBadges';
 import { childrenCrumbs } from '@/utils/children/breadcrumbs';
 import { plannedAdmissionNotice } from '@/utils/children/childrenHelpers';
-import { hasScheduledTransfer, isNotStarted, notStartedLabel, scheduledTransferLabel } from '@/utils/children/startDate';
+import { hasScheduledTransfer, isAwaitingStart, isNotStarted, notStartedLabel, scheduledTransferLabel } from '@/utils/children/startDate';
+import { sameId } from '@/services/http/idStrings';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
 import { CancelAdmissionModal } from '@/components/children/CancelAdmissionModal';
 import '@/styles/modules/children.css';
@@ -55,6 +57,7 @@ export default function ChildProfilePage() {
   const { user } = useAuth();
   // Năm đã kết thúc hoặc năm sắp diễn ra chưa tới ngày mở chuẩn bị (CFG-YR-01, CHD-12): hồ sơ chỉ xem
   const yearLocked = useChildYearLock();
+  const { schoolYears } = useSchoolYear();
   const { detail, loading, error, reload } = useChildDetail(id);
   const child = detail?.child;
   const md = useMasterData(child?.plannedAdmission?.schoolYearId ?? null);
@@ -79,6 +82,9 @@ export default function ChildProfilePage() {
     );
 
   const { cls, declaration, placements } = detail;
+  // BE trả id số của năm (beId), dữ liệu mẫu dùng tên năm
+  const classYearId = child.schoolYearId ?? child.schoolYear;
+  const yearStart = schoolYears.find((y) => sameId(y.beId, classYearId) || sameId(y.id, classYearId))?.startDate;
   const profileUpdate = [...(child.history || [])]
     .reverse()
     .find(
@@ -94,7 +100,13 @@ export default function ChildProfilePage() {
           <div className="stack gap-1">
             <div className="row row--wrap gap-3">
               <h1 className="page__title">{child.fullName}</h1>
-              {child.plannedAdmission ? <PlannedAdmissionBadge size="lg" /> : <ChildStatusBadge status={child.status} size="lg" />}
+              {child.plannedAdmission ? (
+                <PlannedAdmissionBadge size="lg" />
+              ) : isAwaitingStart(child, yearStart) ? (
+                <AwaitingStartBadge size="lg" />
+              ) : (
+                <ChildStatusBadge status={child.status} size="lg" />
+              )}
             </div>
             <span className="muted">
               {child.code}
