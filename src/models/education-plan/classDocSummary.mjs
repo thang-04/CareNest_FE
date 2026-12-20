@@ -23,6 +23,7 @@ const SUMMARY_FIELDS = [
   'returned',
   'unreleased',
   'canRevise',
+  'canDiscardRevision',
   'containerKey',
   'containerStatus',
   'deadline',
@@ -60,3 +61,18 @@ export const mixedPage = (headCount, page, size = 5) => {
     docRequests.push({ page: p, from: Math.max(from - p * size, 0), to: Math.min(to - p * size, size) });
   return { headItems, docRequests };
 };
+
+// EDU-116: dòng bản ban hành kế thừa dữ liệu gốc, nhưng không được dùng quyền của bản đang soạn.
+export function canDiscardRevision(doc) {
+  return (
+    doc?.canDiscardRevision === true &&
+    !doc.release &&
+    !doc.superseded &&
+    !doc.releasedView &&
+    !doc.unreleased &&
+    (doc.status === 'DRAFT' || doc.status === 'REJECTED')
+  );
+}
+
+export const discardRevisionMessage =
+  'Mọi thay đổi trong phiên bản điều chỉnh sẽ mất, nội dung trở về bản đã ban hành. Học liệu đính kèm và lịch chủ đề nhánh không đổi lại.';

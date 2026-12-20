@@ -517,6 +517,8 @@ const Pagination='nav', paginate=(items,page,size)=>items.slice((page-1)*size,pa
 });
 
 const compileClassDocList = () => compileComponent('../../src/pages/education-plan/ClassDocListPage.jsx', hookStubs + `
+import {canDiscardRevision,discardRevisionMessage} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/classDocSummary.mjs'))};
+const RowMenu='row-menu', Trash2='trash';
 import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
@@ -529,7 +531,7 @@ const getClassDocSummaries=(_y,_u,query)=>{
   const items=(state.docs || []).filter(d=>!query.currentOnly || !d.superseded);
   return {items, totalElements:items.length};
 };
-const useAsync=(load,_deps,options)=>({data:options.enabled ? load() : null});
+const useAsync=(load,_deps,options)=>({data:options.enabled ? load() : null, reload:()=>state.reloads++});
 const PageHead='header', FilterSelect='select', FilterText='filter-text', Card='section', EmptyState='div', LoadingState='div',
   ErrorState='div', Pagination='div', Checkbox='input', DataTable='table', Link='a', EduStatusBadge='span', DeadlineBadge='span', fmtDate=(d)=>d;
 `);
@@ -624,4 +626,58 @@ const Button='button', Modal='dialog', TextAreaField='textarea';
   await descendants(modal().props.footer).find(n => n.props.children === 'Gửi đề nghị').props.onClick();
   assert.equal(sent, 1);
   assert.equal(modal(), undefined);
+});
+
+test('EDU-116: menu xóa chỉ trên bản điều chỉnh, xác nhận đúng gốc và nạp lại danh sách', async () => {
+  const app = await compileClassDocList();
+  for (const kind of ['semester', 'dossier']) {
+    const calls = [];
+    app.state.reloads = 0;
+    app.state.actOnClassDoc = async (...args) => calls.push(args);
+    const doc = { id: kind + '_1', classId: 'c1', semesterNo: 2, themeName: 'Gia đình',
+      status: 'DRAFT', canDiscardRevision: true, version: 8, releases: [{ id: 4, version: 1 }] };
+    app.state.docs = [doc];
+    const table = () => descendants(app.render(app.default, app.componentState(), { kind })).find(n => n.type === 'table').props;
+    const { rows, columns } = table();
+    const actions = columns.find(c => c.key === 'actions');
+    assert.equal(actions.render(rows[1]), null);
+    const item = actions.render(rows[0]).props.items[0];
+    assert.equal(item.danger, true);
+    assert.match(item.confirm.title, kind === 'semester' ? /Học kỳ 2/ : /Gia đình/);
+    assert.equal(calls.length, 0);
+    await item.onClick();
+    assert.deepEqual(calls, [[kind, doc.id, { action: 'discard_revision' }, app.state.user, { version: 8 }]]);
+    assert.equal(app.state.reloads, 1);
+    doc.canDiscardRevision = false;
+    assert.ok(!table().columns.some(c => c.key === 'actions'));
+  }
+});
+
+test('EDU-116: chỉ bỏ bản soạn tạm và thoát chỉnh sửa sau khi xóa thành công', async () => {
+  const app = await compileComponent('../../src/components/education-plan/DiscardRevisionButton.jsx', hookStubs + `
+    const Button='button', ConfirmationModal='confirm', Trash2='trash', discardRevisionMessage='Xác nhận';
+  `);
+  for (const name of ['học kỳ 1', 'kế hoạch giáo dục ngày "Gia đình"']) {
+    const calls = [];
+    const state = app.componentState();
+    let success = false;
+    const props = { name, saver: { saving: false, discardBackup: () => calls.push('drop') },
+      act: async (action) => { calls.push(action); return success; }, onDiscarded: () => calls.push('exit') };
+    const render = () => app.render(app.DiscardRevisionButton, state, props).props.children;
+    assert.equal(render()[1].props.open, false);
+    render()[0].props.onClick();
+    const modal = render()[1].props;
+    assert.equal(modal.open, true);
+    assert.ok(modal.title.includes(name));
+    modal.onClose();
+    assert.deepEqual(calls, []);
+    for (success of [false, true]) {
+      render()[0].props.onClick();
+      await render()[1].props.onConfirm();
+      assert.equal(render()[1].props.open, false);
+      assert.deepEqual(calls.splice(0), success ? ['discard_revision', 'drop', 'exit'] : ['discard_revision']);
+    }
+    props.saver.saving = true;
+    assert.equal(render()[0].props.disabled, true);
+  }
 });

@@ -270,6 +270,12 @@ function ThemePlanInner() {
       .filter((w) => w.doc),
   };
 
+  const editButton = canWrite && !editMode && (
+    <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+      {saved ? 'Chỉnh sửa' : 'Soạn'}
+    </Button>
+  );
+  const discardButton = semesterProgress.discard;
   return (
     <div className="page ga-page ga-class-editor">
       <div className="ga-sticky-head">
@@ -287,11 +293,8 @@ function ThemePlanInner() {
           </div>
           {!overdueView && (
             <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-              {canWrite && !editMode && (
-                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                  {saved ? 'Chỉnh sửa' : 'Soạn'}
-                </Button>
-              )}
+              {editButton}
+              {discardButton}
               {editable && (
                 <>
                   <p className="muted text-sm ga-year-save-status" aria-live="polite">
