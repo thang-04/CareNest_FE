@@ -820,12 +820,6 @@ export function WeekPlanInner({
     <div className="page ga-page ga-class-editor">
       <div className="ga-sticky-head">
         <PageHead crumbs={crumbs} title={pageTitle} />
-        {!overdueView && discardButton && (
-          <div className="row row--wrap row--middle gap-2">
-            {editButton}
-            {discardButton}
-          </div>
-        )}
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác kế hoạch tuần">
           <div className="ga-year-toolbar__group">
             {/* Trạng thái, hạn ở đầu trang: trang ngày theo hồ sơ chủ đề, trang tuần theo học kỳ (Tiền 28/11/2026) */}
@@ -858,7 +852,8 @@ export function WeekPlanInner({
                   )}
                 </>
               )}
-              {!discardButton && editButton}
+              {editButton}
+              {discardButton}
               {editable && (
                 <>
                   <p className="muted text-sm ga-year-save-status" aria-live="polite">
