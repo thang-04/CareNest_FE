@@ -68,6 +68,9 @@ test('campus forecast list actually renders the whole-school filter option', () 
   assert.match(html, /<option value="1" selected="">Cơ sở 1<\/option>/);
   assert.match(html, /<option value="DRAFT">Nháp<\/option>/);
   assert.match(html, /<option value="CONFIRMED">Đã chốt<\/option>/);
+  // Không còn lập dự trù riêng một cơ sở: nút trên danh sách cơ sở mở màn Cả trường
+  assert.match(html, /<button>Lập dự trù cả trường<\/button>/);
+  assert.doesNotMatch(html, /Lập bản dự trù</);
 });
 
 test('whole-school page renders all selected and both campus options even while loading forecasts', () => {

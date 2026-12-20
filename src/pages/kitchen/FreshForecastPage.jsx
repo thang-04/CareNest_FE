@@ -1,5 +1,5 @@
 import { Breadcrumb, EmptyState, ErrorState, LoadingState } from '@/components';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { SchoolForecastWorkspace } from '@/components/kitchen/SchoolForecastWorkspace';
 import { isIsoDate } from '@/utils/format';
 import { addDays, mondayOf } from '@/utils/week';
@@ -8,18 +8,22 @@ import { FreshForecastList } from '@/components/kitchen/FreshForecastList';
 import { useStockCampus } from '@/hooks/kitchen/useDryStock';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { ALL_CAMPUSES } from '@/models/kitchen/kitchenConstants';
+import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 import '@/styles/modules/kitchen.css';
 
-const NewForecast = (props) => <FreshForecastList {...props} autoOpen />;
-const VIEWS = { list: FreshForecastList, new: NewForecast, detail: FreshForecastDetail };
+const VIEWS = { list: FreshForecastList, detail: FreshForecastDetail };
 
 /**
- * Bản dự trù hàng tươi trên BE: `/kitchen/forecast` (danh sách; nút Lập mở hộp xem trước rồi lưu), `/new` (danh sách mở sẵn hộp lập),
- * `/:id` (xem, in, xóa).
- * Điểm trường chọn trên URL (?campusId=). Số lượng do BE tính; trang chỉ gom kỳ và số trẻ dự kiến.
+ * Bản dự trù hàng tươi trên BE: `/kitchen/forecast` (mặc định màn Cả trường của tuần; `?campusId=` = danh sách bản của một cơ sở),
+ * `/new` (chuyển sang màn Cả trường), `/:id` (xem, in, xóa). Dự trù luôn lập cho cả trường; số lượng do BE tính.
  */
 export default function FreshForecastPage({ mode = 'list' }) {
   const [params] = useSearchParams();
+  // Vào từ menu hoặc đường dẫn lập mới (chưa chọn cơ sở) ⇒ mở màn Cả trường, giữ tuần/ngày nếu link có gửi kèm
+  if (mode === 'new' || (mode === 'list' && !params.get('scope') && !params.get('campusId'))) {
+    const week = params.get('week');
+    return <Navigate replace to={forecastScopePath(ALL_CAMPUSES, { week, date: params.get('date') || week })} />;
+  }
   if (mode === 'list' && params.get('scope') === 'school') {
     const date = params.get('date');
     const week = params.get('week');
