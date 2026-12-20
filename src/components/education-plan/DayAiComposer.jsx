@@ -69,6 +69,9 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const shared = weeklyLessons(draft, fromWeek);
   const [checkedKeys, setCheckedKeys] = useState(() => available.filter((key) => !alreadyApplied(day, key, shared)));
   const selected = available.filter((key) => checkedKeys.includes(key));
+  const [scopes, setScopes] = useState(() =>
+    Object.fromEntries(available.filter((key) => draft.days.some((d) => d && alreadyApplied(d, key, shared))).map((key) => [key, 'day'])),
+  );
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
   const [request, setRequest] = useState('');
@@ -122,7 +125,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     update((doc) => {
       const target = doc.days[index];
       if (target?.date === day.date) {
-        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared, results });
+        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared, results, scopes });
       }
       return doc;
     });
@@ -229,6 +232,9 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                   activity={key}
                   result={results[key]}
                   shared={shared[key]}
+                  scope={scopes[key]}
+                  fillOnly={fillOnly}
+                  onScopeChange={(value) => setScopes((prev) => ({ ...prev, [key]: value }))}
                   skipped={skipped}
                   setSkipped={setSkipped}
                   cooling={run.cooling}
@@ -308,7 +314,7 @@ function RetryRequest({ activity, cooling, onCancel, onRetry }) {
   );
 }
 
-export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, editingRetry, onEditRetry, onRetry }) {
+export function ActivityPreview({ activity, result, shared, scope, onScopeChange, fillOnly, skipped, setSkipped, cooling, editingRetry, onEditRetry, onRetry }) {
   const details = useRef(null);
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
@@ -334,7 +340,29 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
             }}
           />
         )}
-        {shared && <StatusBadge tone="teal" icon={CalendarRange} label="Áp dụng cả tuần" />}
+        {shared && !scope && <StatusBadge tone="teal" icon={CalendarRange} label="Áp dụng cả tuần" />}
+        {shared && scope && changes.length > 0 && (
+          <fieldset className="ga-day-ai__level ga-day-ai__scope">
+            <legend>Phạm vi áp dụng</legend>
+            <RadioGroup
+              name={'lesson-scope-' + activity}
+              aria-label={'Phạm vi áp dụng cho ' + label(activity)}
+              value={scope}
+              onChange={onScopeChange}
+              options={[
+                { value: 'day', label: 'Chỉ áp dụng cho ngày này' },
+                { value: 'week', label: 'Áp dụng cho cả tuần' },
+              ]}
+            />
+            <p className="muted text-sm" role="status">
+              {scope === 'day'
+                ? 'Các ngày khác giữ nguyên nội dung.'
+                : fillOnly
+                  ? 'Chỉ bổ sung các ô trống trên các ngày học.'
+                  : 'Các ô bạn giữ sẽ thay thế cả nội dung đã sửa riêng ở các ngày học khác.'}
+            </p>
+          </fieldset>
+        )}
         {result.error && (
           <p className="field__error" role="alert">
             {result.error}

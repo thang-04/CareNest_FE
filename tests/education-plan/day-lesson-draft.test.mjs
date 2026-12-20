@@ -341,3 +341,35 @@ test('EDU-119: chỉ gắn MT2 cho Góc theo ngày hoặc cả tuần là đủ 
     assert.equal(missing(seedTeachingDays(seeded, week, goals, cards), 0), true);
   }
 });
+
+test('EDU-95: thứ Hai soạn cả tuần, thứ Tư chọn riêng ngày hoặc ghi đè cả tuần', () => {
+  const { draft, result, options } = sharedFixture();
+  options.offDays = [null, null, null, 'Nghỉ'];
+  const { days } = draft;
+  days[0] = seedDayFromWeek(days[0], dayDraftFromWeek(draft, 0, options.goals, options.cards));
+  const apply = (i, values, scope) => applyLessonSelection(draft, i, lessonChanges(days[i], 'goc', values, false),
+    { ...options, scopes: { goc: scope } });
+  apply(0, result);
+  const before = structuredClone(days);
+  apply(2, { prep: 'Riêng thứ Tư' }, 'day');
+  assert.equal(days[2].sections.goc.prep, 'Riêng thứ Tư');
+  for (const i of [0, 1, 3, 4]) assert.deepEqual(days[i], before[i]);
+  days[1].sections.goc.rows[0].title = 'Tên riêng';
+  days[1].sections.goc.rows[0].child = 'Đã sửa';
+  days[4].sections.goc = removePart(days[4].sections.goc, 'prep');
+  apply(2, { prep: 'Hộp giấy', rows: [{ child: 'Cùng xây nhà' }] }, 'week');
+  for (const i of [0, 1, 2, 4]) {
+    const section = days[i].sections.goc;
+    if (i !== 4) assert.equal(section.prep, 'Hộp giấy');
+    assert.equal(section.rows[0].child, 'Cùng xây nhà');
+    assert.equal(section.aims, result.aims);
+  }
+  assert.equal(days[1].sections.goc.rows[0].title, 'Tên riêng');
+  assert.notEqual(days[4].sections.goc.prep, 'Hộp giấy');
+  assert.deepEqual(days[3], before[3]);
+  days[2].sections.goc.prep = '';
+  options.fillOnly = true;
+  apply(2, { prep: 'Bổ sung' }, 'week');
+  assert.equal(days[0].sections.goc.prep, 'Hộp giấy');
+  assert.equal(days[2].sections.goc.prep, 'Bổ sung');
+});
