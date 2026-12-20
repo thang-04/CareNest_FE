@@ -108,6 +108,8 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
     }
   };
 
+  const selected = data?.campuses.find((campus) => String(campus.campusId) === view);
+  // Nút in và mở bản của cơ sở đặt cùng thanh hành động đầu trang như khi xem cả trường
   const actions = (
     <>
       {data && !loading && !error && (
@@ -126,6 +128,16 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
             <Button icon={Printer} onClick={() => setPrinting('all')}>
               In đặt hàng tươi cả trường
             </Button>
+          )}
+          {selected?.saved && selected.forecast && (
+            <>
+              <Button icon={Printer} onClick={() => setPrinting(String(selected.campusId))}>
+                In danh sách đặt hàng
+              </Button>
+              <Link className="btn" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
+                Mở bản dự trù của cơ sở
+              </Link>
+            </>
           )}
         </>
       )}
@@ -157,7 +169,6 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
     />
   );
 
-  const selected = data?.campuses.find((campus) => String(campus.campusId) === view);
   const body = loading ? (
     <LoadingState text={saving ? 'Đang lập dự trù…' : 'Đang tìm dự trù theo ngày cân đối…'} />
   ) : error ? (
@@ -234,16 +245,6 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
           <ForecastLinesTable forecast={selected.forecast} />
           <h3 className="mt-16">Hàng khô đặt cho kỳ của cơ sở</h3>
           <ForecastDryOrderTable lines={selected.forecast.dryOrder} />
-          {selected.saved && (
-            <div className="row mt-16">
-              <Button icon={Printer} onClick={() => setPrinting(String(selected.campusId))}>
-                In danh sách đặt hàng
-              </Button>
-              <Link className="btn" to={`/kitchen/forecast/${selected.forecast.id}?campusId=${selected.campusId}`}>
-                Mở bản dự trù của cơ sở
-              </Link>
-            </div>
-          )}
         </div>
       ) : (
         <EmptyState title="Chưa có dự trù" description={selected?.reason} />
