@@ -1,5 +1,7 @@
 # Điều kiện gửi và nội dung riêng của kế hoạch giáo dục
 
+- Tiền chốt 21/12/2026 (EDU-73, EDU-74, EDU-108, EDU-110, CONFIRMED) — Áp dụng cho kế hoạch năm học, tổ, chủ đề và ngày. Khi gửi hoặc duyệt bước giữa, thông báo cho người đủ quyền ở bước kế tiếp, loại người đã soạn và người vừa thao tác. PHT chuyên môn có quyền duyệt nhận hồ sơ mọi cơ sở, PHT dinh dưỡng không nhận. Duyệt cuối hoặc trả lại báo người gửi của lượt hiện tại, trả lại kèm lý do. Hiệu trưởng ban hành trực tiếp báo người soạn liên quan, không tự báo cho chính mình. Chuông và email cùng người nhận, đường dẫn mở đúng hồ sơ và kế hoạch tổ nguồn.
+
 Nguồn nghiệp vụ: [BE spec016](../../../CareNest_BE/specs/016-education-submit-validation/spec.md), [BE flow](../../../CareNest_BE/docs/business/flows/education-plan.md), EDU-65–71 tại [business rules](../../../CareNest_BE/docs/business/BUSINESS_RULES.md). Đây là yêu cầu user trực tiếp ngày 09/11/2026; Tiền chốt 10/11/2026 (EDU-66 CONFIRMED, EDU-52): mọi điều kiện bắt buộc khi ban hành chặn ngay từ bước gửi — Web báo "Chọn ngày" khi bấm Gửi.
 
 - Khi gửi năm: tối thiểu 9 chủ đề hợp lệ, có chuỗi kết quả/STT/mục tiêu/nội dung, mỗi mục tiêu có nội dung; mọi chủ đề và mẫu nhánh đã khai báo đủ ngày, số tuần trong giới hạn hồ sơ. Lưu nháp chưa hoàn chỉnh; dấu * đỏ có tên truy cập, lỗi chỉ được phần cần sửa. STT tự sinh, nhãn STT tùy chọn; rỗng về mặc định.

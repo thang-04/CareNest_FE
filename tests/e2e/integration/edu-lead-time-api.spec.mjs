@@ -98,7 +98,8 @@ test('IT-003-02 chỉ HT mở hạn, bắt buộc lý do + hạn mới sau hôm 
   expect(ok.data.extendedTo).toBe(isoPlus(5));
   expect(ok.data.deadlineState).toBe('NEAR');
   const notes = await api(U.tl, 'GET', '/me/notifications');
-  const extended = notes.data.items.find((n) => n.type === 'EDU_DEADLINE_EXTENDED' && n.link === `/education/class/${cls.id}/semesters/1`);
+  const link = `/education/theme-plans/${cls.id}?hk=1&plan=${current.yearPlanId}`;
+  const extended = notes.data.items.find((n) => n.type === 'EDU_DEADLINE_EXTENDED' && n.link === link);
   expect(extended, 'thông báo mở hạn cho GV phụ trách chính').toBeTruthy();
 });
 
