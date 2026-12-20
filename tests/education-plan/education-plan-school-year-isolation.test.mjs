@@ -681,3 +681,45 @@ test('EDU-116: chỉ bỏ bản soạn tạm và thoát chỉnh sửa sau khi x�
     assert.equal(render()[0].props.disabled, true);
   }
 });
+
+test('EDU-82/83: thêm học liệu chỉ báo một lần sau khi gắn thành công, đếm theo phản hồi của kho', async () => {
+  const app = await compileComponent('../../src/components/education-plan/DayResources.jsx', hookStubs + `
+    export const messages = [], api = { list: async () => [] };
+    const useEducationPlan = () => ({ toast: (text) => messages.push(text) });
+    const FileImage='file', Link2='link', Eye='eye', Plus='plus', Button='button',
+      ResourcePickerModal='picker', ConfirmationModal='confirm', MAX_PER_SECTION=20;
+    const sectionKey=(date,key)=>date+'#'+key, resourcesOf=()=>[];
+  `);
+  const state = app.componentState();
+  const props = { enabled: true, editable: true, user: {}, docKey: 'day', date: '2026-12-21',
+    children: (actions) => actions({ key: 'goc', label: 'Hoạt động góc' }) };
+  const render = () => descendants(app.render(app.DayResources, state, props));
+  const picker = () => render().find((node) => node.type === 'picker').props;
+  const open = () => render().find((node) => node.props['aria-label']?.startsWith('Thêm học liệu')).props.onClick();
+  render();
+  await Promise.resolve();
+  open();
+  picker().onClose();
+  assert.deepEqual(app.messages, []);
+  open();
+  const upload = deferred();
+  app.api.upload = () => upload.promise;
+  const pending = picker().onUpload({}, 'Tranh');
+  assert.deepEqual(app.messages, []);
+  upload.resolve({ id: 1 });
+  assert.equal(await pending, true);
+  assert.deepEqual(app.messages.splice(0), ['Đã thêm học liệu thành công']);
+  app.api.addLink = async () => ({ id: 2 });
+  assert.equal(await picker().onAddLink({ url: 'https://example.org' }), true);
+  assert.deepEqual(app.messages.splice(0), ['Đã thêm học liệu thành công']);
+  app.api.attach = async () => [{ id: 3 }];
+  assert.equal(await picker().onAttach([3]), true);
+  assert.deepEqual(app.messages.splice(0), ['Đã thêm học liệu thành công']);
+  app.api.attach = async () => [{ id: 4 }, { id: 5 }];
+  assert.equal(await picker().onAttach([4, 5, 5]), true);
+  assert.deepEqual(app.messages.splice(0), ['Đã thêm 2 học liệu thành công']);
+  app.api.attach = async () => { throw new Error('Không thể gắn'); };
+  assert.equal(await picker().onAttach([6]), false);
+  assert.equal(picker().error, 'Không thể gắn');
+  assert.deepEqual(app.messages, []);
+});
