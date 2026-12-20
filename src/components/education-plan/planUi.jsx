@@ -106,6 +106,7 @@ export function useClassPlanContext(classId) {
       raw?.id === current?.id &&
       creationCapabilities.some((cap) => String(cap.classId) === String(classId) && cap.kind === kind && cap.canCreate),
     canComposeClassDocs,
+    canTeachDay: capOf('day')?.canCreate ?? isHomeroomTeacher,
     canPickClass,
     isGroupLeader,
     isVp,
