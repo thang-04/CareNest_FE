@@ -43,8 +43,8 @@ const QUICK = {
 const QUICK_LABELS = { MISSING: 'Thiếu đơn giá, dinh dưỡng hoặc nguồn gốc', ALLERGEN: 'Có chất gây dị ứng' };
 const FILTER_DEFAULTS = { group: '', keyword: '', favorite: '', quick: '', allergen: '', status: '', origin: '' };
 // Ô sửa được ở chế độ sửa hàng loạt: [khóa, đọc giá trị hiện tại]
+// Không có đơn giá: BE giữ giá hiện tại khi sửa hàng loạt, đổi giá qua sửa thực phẩm hoặc hợp đồng NCC (NUT-27)
 const BULK_FIELDS = [
-  ['unitPrice', (f) => f.unitPrice],
   ['wastePct', (f) => f.wastePct ?? 0],
   ['kcal', (f) => f.nutrition.kcal],
   ['protein', (f) => f.nutrition.protein],
@@ -199,7 +199,10 @@ export default function FoodListPage() {
       {bulk && (
         <div className="alert alert--info td-bulk-bar">
           <Table2 size={18} />
-          <div className="td-grow">Đang sửa hàng loạt: sửa trực tiếp trong ô, bấm Lưu để ghi tất cả.</div>
+          <div className="td-grow">
+            Đang sửa hàng loạt: sửa trực tiếp trong ô, bấm Lưu để ghi tất cả. Đổi đơn giá: mở từng thực phẩm hoặc dùng &quot;Áp dụng hợp
+            đồng mới&quot; ở nhà cung cấp.
+          </div>
           <Button size="sm" onClick={stopBulk} disabled={saving}>
             Hủy
           </Button>
@@ -346,17 +349,11 @@ export default function FoodListPage() {
                           </td>
                         )}
                         <td className="money nowrap">
-                          {bulk ? (
-                            cell(f, ...BULK_FIELDS[0])
-                          ) : f.unitPrice ? (
-                            `${n(f.unitPrice)} đ`
-                          ) : (
-                            <span className="td-warn">Chưa có giá</span>
-                          )}
+                          {f.unitPrice ? `${n(f.unitPrice)} đ` : <span className="td-warn">Chưa có giá</span>}
                         </td>
-                        <td className="num">{bulk ? cell(f, ...BULK_FIELDS[1]) : n(f.wastePct ?? 0)}</td>
+                        <td className="num">{bulk ? cell(f, ...BULK_FIELDS[0]) : n(f.wastePct ?? 0)}</td>
                         {bulk &&
-                          BULK_FIELDS.slice(2).map(([key, read]) => (
+                          BULK_FIELDS.slice(1).map(([key, read]) => (
                             <td key={key} className="num nowrap">
                               {bulk ? (
                                 cell(f, key, read)
