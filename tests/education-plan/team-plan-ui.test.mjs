@@ -228,6 +228,30 @@ test('day coverage links only open weeks within the viewer scope', async () => {
   assert.match(links[1], /disabled/);
 });
 
+test('day coverage filters separate missing goals from unlinked activities and show empty results', async () => {
+  const { CoverageTab } = await server.ssrLoadModule('/src/components/education-plan/CoverageTab.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const start = '2026-09-07';
+  const doc = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: start, themeId: 't' });
+  doc.picks = { 'hoc.0': [{ cardId: 'a' }], 'hoc.1': [{ text: 'Vẽ nhà' }] };
+  doc.grid.chieu.days[2] = 'Tập hát';
+  const goals = [{ id: '1', no: 1, text: 'Bật xa', contents: [] }, { id: '2', no: 2, text: 'Nhảy dây', contents: [] }];
+  const render = (initialFilter) => renderToStaticMarkup(React.createElement(CoverageTab, {
+    blocks: [{ domain: 'physical', goals }], initialFilter, weeks: [{ start, no: 1, doc }],
+    cards: [{ id: 'a', name: 'Bật', goalIds: ['1'] }], contentsOf: () => '',
+  })).split('<tbody>')[1];
+  assert.match(render('missing'), /Nhảy dây/);
+  assert.doesNotMatch(render('missing'), /Bật xa|Vẽ nhà|Tập hát|Hoạt động không gắn/);
+  assert.match(render('unlinked'), /Vẽ nhà/);
+  assert.match(render('unlinked'), /Tập hát/);
+  assert.doesNotMatch(render('unlinked'), /Nhảy dây|Bật xa/);
+  goals.pop();
+  assert.match(render('missing'), /Không có/);
+  delete doc.picks['hoc.1'];
+  doc.grid.chieu.days[2] = '';
+  assert.match(render('unlinked'), /Không có/);
+});
+
 test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
   const week = (themeId, start, end) => ({ theme: { id: themeId }, start, end });
   const current = week('current', '2026-09-07', '2026-09-11');

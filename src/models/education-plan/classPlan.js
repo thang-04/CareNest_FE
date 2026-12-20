@@ -1022,11 +1022,16 @@ export function coverageOf(goals, cards, weeks) {
   weeks.forEach(({ start, offDays = [], doc }) => {
     if (!doc) return;
     const teaching = [0, 1, 2, 3, 4].filter((i) => !offDays[i]);
-    activeCells(doc).forEach(({ list, day }) => {
+    activeCells(doc).forEach(({ list, day, key }) => {
       const days = day === 'all' || day === 'extra' ? teaching : teaching.filter((i) => String(i) === day);
       list.forEach((p) => {
         placed += 1;
-        resolveGoals(p, map).forEach((id) => {
+        const ids = resolveGoals(p, map);
+        if (!ids.length && days.length) {
+          const text = map.get(p.cardId ?? p.id)?.name || p.text || p.name;
+          if (text?.trim()) unlinked.push({ weekStart: start, day, rowKey: key.split('.')[0], text });
+        }
+        ids.forEach((id) => {
           const row = byGoal.get(id);
           if (!row) return;
           days.forEach((i) => {

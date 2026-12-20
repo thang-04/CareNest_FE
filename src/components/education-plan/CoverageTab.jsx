@@ -13,19 +13,15 @@ const dayShort = (i) => WEEKDAY_LABELS[i].replace('Thứ ', 'T');
  * các thứ đã dạy, cột đếm lượt. weeks = [{ start, no, offDays, doc, edited }] là bản tuần người xem được thấy (trang tính sẵn
  * theo quyền và bản hiệu lực). onOpen(weekStart, day) mở đúng tuần, cuộn tới cột ngày.
  */
-export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen = () => true, domainLabels }) {
+export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen = () => true, domainLabels, initialFilter = 'all' }) {
   // Lọc và thu gọn nằm trong thẻ như các thẻ khác của trang; "Thu gọn tất cả" bấm được (Tiền 13/11/2026)
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(initialFilter);
   const [folded, setFolded] = useState(false);
   const goals = blocks.flatMap((b) => b.goals);
   const cov = coverageOf(goals, cards, weeks);
   const tree = new Map(themeTree(blocks, cards, (g) => contentLinesOf(contentsOf(g))).map((t) => [String(t.goal.id), t]));
   const rowOf = new Map(cov.rows.map((r) => [String(r.goal.id), r]));
-  const show = (g) => {
-    if (filter === 'missing') return !rowOf.get(String(g.id)).count;
-    if (filter === 'contents') return tree.get(String(g.id)).contents.some((c) => c.warn);
-    return true;
-  };
+  const show = (g) => filter === 'all' || (filter === 'missing' && !rowOf.get(String(g.id)).count);
   const cols = weeks.length + 3;
   const shown = blocks.map((b) => b.goals.filter(show));
   return (
@@ -42,7 +38,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen 
         )
       }
     >
-      {goals.length === 0 ? (
+      {goals.length === 0 && !cov.unlinked.length ? (
         <p className="text-danger text-sm text-right">Kế hoạch năm chưa tích nội dung nào vào chủ đề này.</p>
       ) : (
         <>
@@ -52,7 +48,7 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen 
               <SelectField className="input" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="all">Tất cả</option>
                 <option value="missing">MT chưa được xếp</option>
-                <option value="contents">Nội dung chưa có hoạt động</option>
+                <option value="unlinked">Hoạt động không gắn Mục tiêu</option>
               </SelectField>
             </div>
           </label>
@@ -152,34 +148,40 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen 
                   </Fragment>
                 );
               })}
-              {/* Hàng cuối: hoạt động gõ tay chưa gắn MT không tính vào MT nào (Tiền 12/11) */}
-              <tr>
-                <td />
-                <td colSpan={cols - 1}>
-                  <div className="ga-goal-table__pad stack">
-                    <span className="fw-600">Hoạt động chưa gắn MT</span>
-                    {cov.unlinked.length === 0 ? (
-                      <span className="muted text-sm">Không có</span>
-                    ) : (
-                      <ul className="stack text-sm">
-                        {cov.unlinked.map((u) => {
-                          const w = weeks.find((x) => x.start === u.weekStart);
-                          const when = /^\d$/.test(u.day) ? WEEKDAY_LABELS[Number(u.day)] : 'cả tuần';
-                          return (
-                            <li key={`${u.weekStart}-${u.rowKey}-${u.day}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
-                              {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
-                              <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
-                                Tuần {w?.no} · {when}
-                              </Button>
-                              <span>{u.text}</span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </td>
-              </tr>
+              {filter === 'missing' && !cov.missing.length && (
+                <tr>
+                  <td colSpan={cols} className="center">Không có</td>
+                </tr>
+              )}
+              {filter !== 'missing' && (
+                <tr>
+                  <td />
+                  <td colSpan={cols - 1}>
+                    <div className="ga-goal-table__pad stack">
+                      <span className="fw-600">Hoạt động không gắn Mục tiêu</span>
+                      {cov.unlinked.length === 0 ? (
+                        <span className="muted text-sm">Không có</span>
+                      ) : (
+                        <ul className="stack text-sm">
+                          {cov.unlinked.map((u, index) => {
+                            const w = weeks.find((x) => x.start === u.weekStart);
+                            const when = /^\d$/.test(u.day) ? WEEKDAY_LABELS[Number(u.day)] : 'cả tuần';
+                            return (
+                              <li key={`${u.weekStart}-${u.rowKey}-${u.day}-${index}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
+                                {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
+                                <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
+                                  Tuần {w?.no} · {when}
+                                </Button>
+                                <span>{u.text}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </DocTable>
         </>
