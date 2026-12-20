@@ -320,3 +320,24 @@ test('EDU-112: lưu tuần theo phiên bản hồ sơ mới nhất và dừng ng
   assert.equal(await savePreparedWeeks([{}, { fail: true }, {}], save, 5), false);
   assert.deepEqual(versions, [3, 4, 5, 6]);
 });
+
+test('EDU-119: chỉ gắn MT2 cho Góc theo ngày hoặc cả tuần là đủ nội dung, giữ phần cô sửa và xóa', () => {
+  const { draft, context } = fixture();
+  const week = { start: draft.weekStart, offDays: context.offDays };
+  const goals = [{ id: '2', no: 2, text: 'Bước đi trên vạch thẳng duy trì thăng bằng' }];
+  const cards = [{ id: 'g', goalIds: ['2'] }];
+  const missing = (doc, index) => daySectionProgress([week], [], doc).byDate[doc.days[index].date]?.includes('goc') ?? false;
+  for (const allWeek of [false, true]) {
+    draft.grid.goc.allWeek = allWeek;
+    draft.picks = { [allWeek ? 'goc.all' : 'goc.0']: [{ cardId: 'g' }] };
+    const seeded = seedTeachingDays(draft, week, goals, cards);
+    assert.equal(seeded.days[0].sections.goc.aims, '- MT2: ' + goals[0].text);
+    assert.equal(missing(seeded, 0), false);
+    assert.equal(missing(seeded, 1), !allWeek);
+    assert.equal(seeded.days[2].sections.goc.aims, '');
+    seeded.days[0].sections.goc.aims = 'Cô đã sửa';
+    assert.equal(seedTeachingDays(seeded, week, goals, cards).days[0].sections.goc.aims, 'Cô đã sửa');
+    seeded.days[0].sections.goc.aims = '';
+    assert.equal(missing(seedTeachingDays(seeded, week, goals, cards), 0), true);
+  }
+});

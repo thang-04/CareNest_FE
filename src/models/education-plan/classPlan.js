@@ -761,7 +761,7 @@ export const dayGoalsOf = (doc, cards = []) => {
 
 /*
  * Khung giáo án ngày theo 4 mục lấy từ kế hoạch tuần (FR-005, FR-006): tên hoạt động, MT, gợi ý mục đích (câu MT để cô
- * viết lại) và dòng tiến hành; mục góc lấy từ bảng góc chi tiết. Trả { hoc|ngoai_troi|goc|chieu: { name, goals, aims, prep, rows } }.
+ * viết lại) và dòng tiến hành; mục góc lấy từ dòng Góc của tuần. Trả { hoc|ngoai_troi|goc|chieu: { name, goals, aims, prep, rows } }.
  */
 /**
  * Tên giờ học như file Thái Dương: môn + nội dung chính (dòng đầu của đề tài); các dòng sau là nội dung kết hợp (NDKH).
@@ -873,7 +873,7 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
       name: gocItems.map((c) => c.title).join(', '),
       goals: goalsOf('goc'),
       cards: cardIdsOf('goc'),
-      aims: '',
+      aims: mtAims('goc'),
       prep: '',
       rows: gocItems,
     },
