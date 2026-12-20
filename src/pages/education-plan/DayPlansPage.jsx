@@ -14,6 +14,8 @@ import { usePolling } from '@/hooks/usePolling';
 import { EDU_ERROR_CODE, EDU_STATUS } from '@/models/education-plan/educationPlanConstants';
 import {
   firstMissingActivity,
+  daySectionProgress,
+  themeGoalBlocks,
   ddmm,
   isEditableStatus,
   draftedDayCount,
@@ -25,7 +27,8 @@ import {
 import { BLOCKED_TEXT, dayComposeText } from '@/models/education-plan/deadline.mjs';
 import { Button } from '@/components/ui/Button';
 import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
-import { goalLabelsById, labelOfGoal } from '@/models/education-plan/goalTable';
+import { goalLabelsById, labelOfGoal, numberGoals } from '@/models/education-plan/goalTable';
+import { prepareDayWeeks, savePreparedWeeks } from '@/models/education-plan/dayLessonDraft.mjs';
 import { WeekPlanInner } from '@/pages/education-plan/WeekPlanPage';
 
 /** Đường dẫn cũ /education/class/:classId/weeks/:weekStart/days ⇒ trang Kế hoạch giáo dục ngày của tuần đó. */
@@ -129,6 +132,8 @@ function DayPlansList({ classId, reportIssue }) {
   const {
     user,
     dayPlans,
+    weekPlans,
+    saveClassDoc,
     themeDossiers,
     semesterPackages,
     classThemePlans,
@@ -214,9 +219,27 @@ function DayPlansList({ classId, reportIssue }) {
         const branchOf = (ws) => groups.find((g) => g.weeks.some((w) => w.start === ws));
         const themeRows = rows.filter((r) => r.theme.id === t.id);
         const review = dossier ? docReview('theme', dossier, ctx, user, eduConfig) : null;
-        const act = async (action, note, _saved, extra) => {
+        const teachingWeeks = themeRows.filter((r) => r.type === 'week');
+        const samePlan = (doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id;
+        const themeDoc = classThemePlans.find((doc) => samePlan(doc) && doc.themeId === t.id);
+        const pending = canComposeClassDocs && (review?.can.send || review?.principalPublish) && !ctx.superseded
+          ? prepareDayWeeks({
+              weeks: teachingWeeks, weekPlans, dayPlans, classId, yearPlan, themeDoc,
+              goals: themeGoalBlocks(yearPlan.domains, numberGoals(yearPlan.domains), t.id, themeDoc?.customTicks)
+                .flatMap((block) => block.goals),
+            })
+          : [];
+        const beforeOpen = (action) => {
+          if (action !== 'submit' && !(action === 'approve' && review.principalPublish)) return true;
+          const { first } = daySectionProgress(teachingWeeks, [...dayPlans.filter(samePlan), ...pending]);
+          if (!first) return true;
+          reportIssue({ errorCode: EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY, details: { details: [first] } },
+            yearPlan, t.id, { openActivity: true });
+          return false;
+        };
+        const act = async (action, note, saved, extra) => {
           const out = await actOnClassDoc('dossier', dossier.id, { action, note, ...extra }, user, {
-            version: dossier.version,
+            version: saved?.dossierVersion ?? dossier.version,
             onError: (err) => {
               if (
                 Number(err.errorCode) === EDU_ERROR_CODE.DAY_PLAN_SECTION_EMPTY &&
@@ -283,6 +306,9 @@ function DayPlansList({ classId, reportIssue }) {
                     showSend={!review.principalPublish && canComposeClassDocs && dossier.status === EDU_STATUS.DRAFT}
                     // Kế hoạch giáo dục chủ đề chưa ban hành: không hiện dòng nhắc trên trang, bấm Gửi duyệt mới cảnh báo (Tiền 14/11/2026)
                     sendDisabledReason={BLOCKED_TEXT[dossier.blockedReason] || 'Chưa gửi được kế hoạch giáo dục ngày này'}
+                    beforeOpen={beforeOpen}
+                    unsaved={pending.length > 0}
+                    onSave={() => savePreparedWeeks(pending, saveClassDoc, dossier.version)}
                     onAct={act}
                     variant="btn--outline-primary"
                     menu={{}}

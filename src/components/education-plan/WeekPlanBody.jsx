@@ -1,6 +1,5 @@
 import { DayAiComposer } from './DayAiComposer';
 import { DayCellAi } from './DayCellAi';
-import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Copy, Plus, Trash2 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
@@ -732,24 +731,6 @@ export function DayTab({
   };
   const fromWeek = dayDraftFromWeek(draft, index, goals, cards);
   const dropped = droppedFromWeek(d, fromWeek);
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (!editable || offLabel) {
-      seeded.current = false;
-      return;
-    }
-    if (seeded.current) return;
-    seeded.current = true;
-    const next = seedDayFromWeek(d, fromWeek);
-    if (next)
-      update(
-        (doc) => {
-          doc.days[index] = next;
-          return doc;
-        },
-        { automatic: true },
-      );
-  }, [editable, offLabel, d, fromWeek, index, update]);
   const target = useRef(null);
   useLayoutEffect(() => {
     if (!focusSection || !target.current) return;

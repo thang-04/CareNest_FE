@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
+import { daySectionProgress, dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
 import {
   alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
-  mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weekChangeSource, weeklyLessons,
+  mergeLessonResult, lessonChanges, lessonInput, prepareDayWeeks, savePreparedWeeks, seedDayFromWeek, seedTeachingDays, weeklyLessons,
 } from '../../src/models/education-plan/dayLessonDraft.mjs';
 
 function fixture() {
@@ -257,12 +257,66 @@ test('EDU-83: bỏ qua ô đã thay đổi, không thay gợi ý cũ khi không 
   assert.equal(day.mediaHints, undefined);
 });
 
-test('EDU-112: tự điền nhiều ngày không tính là sửa, giữ thay đổi của giáo viên khi mở ngày tiếp theo', () => {
-  const first = weekChangeSource(null, true);
-  assert.equal(first, 'prefill');
-  assert.equal(weekChangeSource(first, true), 'prefill');
-  assert.equal(weekChangeSource(null), 'author');
-  const edited = weekChangeSource(first);
-  assert.equal(edited, 'author');
-  assert.equal(weekChangeSource(edited, true), 'author');
+test('EDU-112: tự điền theo nội dung tuần mới nhất, giữ phần giáo viên đã sửa', () => {
+  const { draft, goals, cards, context } = fixture();
+  const week = { offDays: context.offDays };
+  draft.grid.hoc.days[0].topic = 'B';
+  const first = seedTeachingDays(draft, week, goals, cards);
+  assert.notEqual(first, draft);
+  draft.grid.hoc.days[0].topic = 'Bật xa';
+  const next = seedTeachingDays(draft, week, goals, cards);
+  assert.match(next.days[0].sections.hoc.rows[1].teacher, /Bật xa/);
+  next.days[0].sections.hoc.rows[1].teacher = 'Bài cô soạn';
+  next.grid.hoc.days[4].topic = 'Nhảy';
+  const edited = seedTeachingDays(next, week, goals, cards);
+  assert.equal(edited.days[0].sections.hoc.rows[1].teacher, 'Bài cô soạn');
+  assert.match(edited.days[4].sections.hoc.rows[1].teacher, /Nhảy/);
+});
+
+test('EDU-112: kiểm tra toàn chủ đề trước khi mở từng ngày và giữ bản tuần của hồ sơ ngày', () => {
+  const { draft, goals, cards, context } = fixture();
+  draft.grid.hoc.days.forEach((cell) => { cell.topic = 'Chạy'; });
+  draft.grid.ngoai_troi.extra = 'Chơi tự do';
+  draft.grid.goc.allWeek = true;
+  draft.grid.goc.common = 'Góc xây dựng: Xây nhà';
+  draft.grid.chieu.extra = 'Đọc truyện';
+  const starts = ['2026-12-28', '2027-01-04'];
+  const weeks = starts.map((start) => ({ start, theme: { id: 't' }, offDays: context.offDays }));
+  const weekPlans = starts.map((weekStart) => ({ ...draft, weekStart }));
+  const week = { grid: structuredClone(draft.grid) };
+  week.grid.hoc.days[4].topic = 'Bật cao';
+  const day = { ...draft, id: 'dd_12_2026-12-28', version: 7, week };
+  day.days[0].sections.hoc.prep = 'Giữ nguyên';
+  const args = { weeks, weekPlans, dayPlans: [day], classId: '12', yearPlan: { id: 'y' }, themeDoc: { activities: cards }, goals };
+  const pending = prepareDayWeeks(args);
+  assert.equal(pending.length, 2);
+  assert.equal(pending[0].version, 7);
+  assert.equal(pending[0].week, week);
+  assert.equal(pending[0].days[0].sections.hoc.prep, 'Giữ nguyên');
+  assert.match(pending[0].days[0].sections.hoc.aims, /Trẻ bật xa/);
+  assert.match(pending[0].days[4].sections.hoc.rows[1].teacher, /Bật cao/);
+  assert.equal(pending[1].days[0].date, starts[1]);
+  assert.equal(pending[1].days[2].sections.hoc.rows[1].teacher, '');
+  assert.equal(daySectionProgress(weeks, pending).total, 0);
+  assert.equal(prepareDayWeeks({ ...args, dayPlans: pending }).length, 0);
+  const rest = prepareDayWeeks({ ...args, currentStart: starts[0] });
+  assert.equal(rest.length, 1);
+  const current = seedTeachingDays(draft, weeks[0], goals, cards);
+  assert.equal(daySectionProgress(weeks, rest, current).total, 0);
+  current.days[1].sections.hoc.rows = [];
+  assert.equal(seedTeachingDays(current, weeks[0], goals, cards), current);
+  assert.deepEqual(daySectionProgress(weeks, rest, current).first, { date: '2026-12-29', section: 'hoc' });
+  assert.equal(draft.days[4].sections.hoc.rows[1].teacher, '');
+});
+
+test('EDU-112: lưu tuần theo phiên bản hồ sơ mới nhất và dừng ngay khi lỗi', async () => {
+  const versions = [];
+  const save = async (kind, doc) => {
+    assert.equal(kind, 'day');
+    versions.push(doc.dossierVersion);
+    return doc.fail ? null : { dossierVersion: doc.dossierVersion + 1 };
+  };
+  assert.deepEqual(await savePreparedWeeks([{}, {}], save, 3), { dossierVersion: 5 });
+  assert.equal(await savePreparedWeeks([{}, { fail: true }, {}], save, 5), false);
+  assert.deepEqual(versions, [3, 4, 5, 6]);
 });
