@@ -76,6 +76,7 @@ const BranchPlanLegacyRedirect = lazyPage(() =>
   })),
 );
 const ClassThemePlanPage = lazyPage(() => import('@/pages/education-plan/ClassThemePlanPage'));
+const TeachingNotesPage = lazyPage(() => import('@/pages/education-plan/TeachingNotesPage'));
 const TeachingPresentationPage = lazyPage(() => import('@/pages/education-plan/TeachingPresentationPage'));
 const WeekPlanPage = lazyPage(() => import('@/pages/education-plan/WeekPlanPage'));
 const PlanReviewQueuePage = lazyPage(() => import('@/pages/education-plan/PlanReviewQueuePage'));
@@ -280,6 +281,15 @@ export function AppRoutes() {
 
       {/* Everything else requires a logged-in user */}
       <Route element={<ProtectedRoute />}>
+        <Route
+          path="education/teaching-notes/:date"
+          element={edu(
+            EDU_VIEW,
+            <Suspense fallback={<AppSplash />}>
+              <TeachingNotesPage />
+            </Suspense>,
+          )}
+        />
         <Route element={<MainLayout />}>
           <Route index element={<HomePage />} />
           {false}

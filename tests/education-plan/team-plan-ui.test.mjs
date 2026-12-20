@@ -385,7 +385,44 @@ test('EDU-81: trình chiếu YouTube không tự phát, giữ liên kết mở �
   assert.match(html(true), /youtube-nocookie.com\/embed\/CnQA1320003/);
   assert.doesNotMatch(html(true), /autoplay=1|Mở trên YouTube/);
   assert.match(html(false), /Mở trên YouTube/);
-  const notes = renderToStaticMarkup(React.createElement(TeachingNotes, { rows: [{teacher:'Lời riêng'}] }));
+  const notes = renderToStaticMarkup(React.createElement(TeachingNotes, { section: {rows: [{teacher:'Lời riêng'}]} }));
   assert.match(notes, /Xem kế hoạch dạy học/);
   assert.doesNotMatch(notes, /Lời riêng/);
+});
+
+test('EDU-81: cửa sổ giáo viên đồng bộ ngày, trang, học liệu và mở sẵn tiến hành', async () => {
+  const { TeacherPanel } = await server.ssrLoadModule('/src/components/education-plan/TeachingNotes.jsx');
+  const activity = {key:'chieu',label:'Hoạt động chiều',start:3,media:[{id:1,title:'Bảng màu'}]};
+  const render = (section, index=4) => renderToStaticMarkup(React.createElement(TeacherPanel, {
+    activity,activities:[activity],section,index,total:5,date:'2026-12-21',classLabel:'Chồi 1',themeName:'Gia đình'
+  }));
+  const html = render({aims:'Nhận biết màu',prep:'Cốc nước',rows:[{teacher:'Pha màu',child:'Quan sát',note:'Lưu ý riêng'}]});
+  for(const text of ['Chồi 1 · Gia đình · 21/12/2026','5 / 5','Hoạt động chiều','Nhận biết màu','Cốc nước','Pha màu','Quan sát','Lưu ý riêng','Bảng màu','Danh sách hoạt động','Đóng']) assert.ok(html.includes(text),text);
+  assert.match(html, /<details open=""><summary>Tiến hành/);
+  assert.equal(html.match(/<details open/g).length,1);
+  assert.match(html,/aria-current="step"/);
+  assert.doesNotMatch(render({aims:' ',prep:'đã gỡ',off:['prep'],rows:[{title:'Bước mẫu',teacher:' '}]},3),/aria-current|đã gỡ|Chuẩn bị|Mục đích|Tiến hành|Bước mẫu/);
+});
+
+test('EDU-81: trang riêng không có nội dung kế hoạch khi mở trực tiếp', async () => {
+  const { default: TeachingNotesPage } = await server.ssrLoadModule('/src/pages/education-plan/TeachingNotesPage.jsx');
+  const shell = renderToStaticMarkup(React.createElement(TeachingNotesPage));
+  assert.match(shell, /id="teaching-notes"/);
+  assert.match(shell, /từ trang Dạy học/);
+});
+
+test('EDU-86: trình xem tài liệu có nút tải gốc và điều khiển riêng từng loại', async () => {
+  const { ResourceDocument, DocumentControls } = await server.ssrLoadModule('/src/components/education-plan/ResourceDocument.jsx');
+  const controls = (format) => renderToStaticMarkup(React.createElement(DocumentControls, { format, page: 1, count: 3, zoom: 100 }));
+  assert.match(controls('pdf'), /Trang 1 \/ 3/);
+  assert.match(controls('pdf'), /Phóng to/);
+  assert.match(controls('pptx'), /Slide 1 \/ 3/);
+  assert.doesNotMatch(controls('pptx'), /Phóng to/);
+  assert.equal(controls('docx'), '');
+  for (const format of ['docx', 'pdf', 'pptx']) {
+    const html = renderToStaticMarkup(React.createElement(ResourceDocument, { format, url: '/sample', name: 'Mẫu.' + format }));
+    assert.match(html, /Tải bản gốc/);
+    assert.match(html, /href="\/sample"/);
+    assert.doesNotMatch(html, /<iframe|(?:src|href)="https?:\/\//);
+  }
 });

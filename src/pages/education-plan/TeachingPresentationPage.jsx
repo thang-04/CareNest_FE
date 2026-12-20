@@ -107,7 +107,8 @@ function Presentation() {
       if (isFull && !listOpen) timer = setTimeout(() => bar?.classList.add('is-idle'), 3200);
     };
     const key = (e) => {
-      if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input,textarea,select,[contenteditable],audio,video')) return;
+      if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input,textarea,select,[contenteditable],audio,video,.ga-document'))
+        return;
       wake();
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -230,8 +231,12 @@ function Presentation() {
             )}
             <TeachingNotes
               activity={activity}
-              rows={dayContent.sections?.[activity.key]?.rows || []}
-              onMove={move}
+              activities={activities}
+              section={dayContent.sections?.[activity.key]}
+              classLabel={cls.name}
+              themeName={theme.name}
+              date={date}
+              onGo={go}
               index={safeIndex}
               total={slides.length}
             />
