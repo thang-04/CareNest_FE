@@ -54,9 +54,11 @@ const ForecastAdjustmentPrint = () => null;
 import { ${Object.keys(tables.exports).join(', ')} } from ${JSON.stringify(tables.url)};
 import { ${Object.keys(diffsUtil.exports).join(', ')} } from ${JSON.stringify(diffsUtil.url)};`,
 );
+const schoolForecast = await load('utils/kitchen/schoolForecast.js', '');
 const print = await load(
   'components/kitchen/FreshForecastPrint.jsx',
-  `${ui}\nconst PrintHeader = () => null;\nconst PrintSignRow = ({signers}) => <div>{signers.map((s) => <span key={s.title}>{s.title}</span>)}</div>;`,
+  `${ui}\nconst PrintHeader = () => null;\nconst PrintSignRow = ({signers}) => <div>{signers.map((s) => <span key={s.title}>{s.title}</span>)}</div>;
+import { toOrderRow } from ${JSON.stringify(schoolForecast.url)};`,
 );
 
 const food = (id, name, unit = 'kg') => ({ id, name, purchaseUnit: unit });

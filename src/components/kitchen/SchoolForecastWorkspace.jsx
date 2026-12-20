@@ -20,7 +20,7 @@ import { forecastScopePath } from '@/utils/kitchen/forecastScope';
 import { ForecastCountsTable, ForecastDryOrderTable, ForecastLinesTable } from '@/components/kitchen/FreshForecastTables';
 import { useAuth } from '@/contexts/AuthContext';
 import { freshGoodsApi } from '@/services/freshGoodsApi';
-import { createMissingSchoolForecasts, schoolCampusStatus } from '@/utils/kitchen/schoolForecast';
+import { createMissingSchoolForecasts, groupSchoolOrderBySupplier, schoolCampusStatus } from '@/utils/kitchen/schoolForecast';
 import { kitchenCrumbs, KITCHEN_PAGES } from '@/utils/kitchen/breadcrumbs';
 import { formatDate, todayInput } from '@/utils/format';
 import { addDays, schoolWeekStart } from '@/utils/week';
@@ -124,7 +124,7 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
           )}
           {view === 'all' && data.lines.length > 0 && (
             <Button icon={Printer} onClick={() => setPrinting('all')}>
-              In hàng tươi cả trường
+              In đặt hàng tươi cả trường
             </Button>
           )}
         </>
@@ -259,7 +259,7 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
         onClose={() => setPrinting(null)}
         size="print"
         className="print-modal"
-        title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Hàng tươi cả trường'}
+        title={printCampus ? `Danh sách đặt hàng · ${printCampus.name}` : 'Đặt hàng tươi cả trường'}
         footer={
           <PrintToolbar
             sheetRef={sheetRef}
@@ -276,10 +276,9 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
               <SchoolForecastPrint
                 ref={sheetRef}
                 days={data.days}
-                groups={grouped}
+                suppliers={groupSchoolOrderBySupplier(data.campuses)}
                 periodFrom={week}
                 periodTo={request.periodTo}
-                preview={missing.length > 0}
               />
             )
           )}

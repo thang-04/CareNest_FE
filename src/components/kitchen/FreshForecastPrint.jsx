@@ -4,6 +4,7 @@ import { PrintSignRow } from '@/components/print/PrintSignRow';
 import { fmtQty } from '@/components/kitchen/KitchenFilters';
 import { dayShort } from '@/components/kitchen/ForecastBlocks';
 import { formatDate, formatDateTime, formatWeekdayDate } from '@/utils/format';
+import { toOrderRow } from '@/utils/kitchen/schoolForecast';
 
 // Khung bảng in dùng chung cho phiếu đặt hàng và phiếu điều chỉnh
 const PrintSheetTable = ({ head, children }) => (
@@ -36,7 +37,8 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
           <th>{qtyLabel}</th>
           <th>Đơn vị</th>
           {needLabel && <th>{needLabel}</th>}
-          {note && <th>Ghi chú nhà cung cấp</th>}
+          {/* Có cột từng ngày thì bảng chật, rút gọn tiêu đề để không vỡ dòng */}
+          {note && <th>{days.length ? 'Ghi chú NCC' : 'Ghi chú nhà cung cấp'}</th>}
         </>
       }
     >
@@ -70,7 +72,7 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
 };
 
 /**
- * Danh sách đặt hàng A4 (mẫu `.print-sheet`) của một bản dự trù: hàng tươi tổng cả kỳ và hàng khô đặt cho kỳ, theo đơn
+ * Danh sách đặt hàng A4 (mẫu `.print-sheet`) của một bản dự trù: hàng tươi từng ngày và tổng kỳ, hàng khô đặt cho kỳ, theo đơn
  * vị mua, hàng tươi chia theo nhà cung cấp; cột ghi chú nhà cung cấp để trống. Phần nào không có dòng thì bỏ. Bản nháp in kèm dải NHÁP.
  */
 export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forecast, campusName }, ref) {
@@ -79,9 +81,11 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
     const name = line.supplierName || 'Chưa gán nhà cung cấp';
     let g = acc.find((x) => x.name === name);
     if (!g) acc.push((g = { name, rows: [] }));
-    g.rows.push({ food: line.food, qty: line.purchaseTotal });
+    g.rows.push(toOrderRow(line));
     return acc;
   }, []);
+  // Hàng tươi giao theo ngày nên in thêm cột từng ngày có bữa
+  const freshDays = forecast.days.filter((day) => !day.off);
   // Hàng khô in theo lượng đặt đã chốt; "Cần trước" lấy ngày bắt đầu thiếu BE tính lúc xem (không còn thiếu thì để trống)
   const shortFrom = Object.fromEntries(forecast.dryLines.map((line) => [String(line.food.id), line.shortFrom]));
   const dry = forecast.dryOrder.map((line) => ({
@@ -104,7 +108,7 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
       {freshBySupplier.map((g) => (
         <div key={g.name}>
           <h2 className="ps-section">Hàng tươi · {g.name}</h2>
-          <OrderTable sections={[{ key: g.name, rows: g.rows }]} />
+          <OrderTable sections={[{ key: g.name, rows: g.rows }]} days={freshDays} qtyLabel="Tổng" />
         </div>
       ))}
       {dry.length > 0 && (

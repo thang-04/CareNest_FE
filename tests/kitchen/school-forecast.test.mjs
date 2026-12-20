@@ -129,3 +129,40 @@ test('school status column shows forecast status when saved, else Chưa lập', 
   assert.equal(schoolCampusStatus({ saved: true, forecast: { status: 'CONFIRMED' } }), 'CONFIRMED');
   assert.equal(schoolCampusStatus({ saved: false, forecast: { status: 'DRAFT' } }), null);
 });
+
+test('school order print groups each campus forecast by supplier then campus with per-day quantities', async () => {
+  const { groupSchoolOrderBySupplier } = await import('@/utils/kitchen/schoolForecast');
+  const line = (supplierId, supplierName, total, byDate) => ({
+    food,
+    supplierId,
+    supplierName,
+    purchaseTotal: total,
+    byDate: byDate.map(([date, purchaseQuantity]) => ({ date, purchaseQuantity })),
+  });
+  const result = groupSchoolOrderBySupplier([
+    {
+      campusId: '1',
+      name: 'Cơ sở 1',
+      saved: true,
+      forecast: { lines: [line(7, 'NCC A', 2, [['2026-12-21', 2]]), line(null, null, 1, [])] },
+    },
+    { campusId: '2', name: 'Cơ sở 2', saved: false, forecast: { lines: [line(7, 'NCC A', 1.5, [['2026-12-22', 1.5]])] } },
+    { campusId: '3', name: 'Cơ sở 3', saved: false, forecast: null },
+  ]);
+  assert.deepEqual(
+    result.map((s) => [s.name, s.campuses.map((c) => [c.name, c.preview, c.rows.length])]),
+    [
+      [
+        'NCC A',
+        [
+          ['Cơ sở 1', false, 1],
+          ['Cơ sở 2', true, 1],
+        ],
+      ],
+      ['Chưa gán nhà cung cấp', [['Cơ sở 1', false, 1]]],
+    ],
+  );
+  const cs2 = result[0].campuses[1].rows[0];
+  assert.equal(cs2.qty, 1.5);
+  assert.equal(cs2.days.get('2026-12-22'), 1.5);
+});
