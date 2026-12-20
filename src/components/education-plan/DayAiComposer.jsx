@@ -314,7 +314,20 @@ function RetryRequest({ activity, cooling, onCancel, onRetry }) {
   );
 }
 
-export function ActivityPreview({ activity, result, shared, scope, onScopeChange, fillOnly, skipped, setSkipped, cooling, editingRetry, onEditRetry, onRetry }) {
+export function ActivityPreview({
+  activity,
+  result,
+  shared,
+  scope,
+  onScopeChange,
+  fillOnly,
+  skipped,
+  setSkipped,
+  cooling,
+  editingRetry,
+  onEditRetry,
+  onRetry,
+}) {
   const details = useRef(null);
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
