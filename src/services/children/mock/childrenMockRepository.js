@@ -54,6 +54,7 @@ import {
   canWithdrawChild,
   canRecordMeasurement,
   canReviewHealthTrend,
+  canUnplaceAdmission,
   canViewChild,
   canViewChildren,
   canViewHealth,
@@ -1627,6 +1628,17 @@ export const childrenMockRepository = {
       }
       target.nextClass = null;
       return toView(d, target, user);
+    });
+  },
+
+  /** CHD-11: bỏ lớp dự kiến của trẻ Sắp nhập học, đăng ký năm sau giữ nguyên (BE PUT /school-years/{id}/placements). */
+  async unplaceAdmission(childId, schoolYearId, user) {
+    await delay();
+    const admission = openAdmissionOf(ensureSeeded(), childId);
+    if (!admission?.classId || admission.schoolYearId !== schoolYearId) throw new ApiError(409, 'Trẻ không còn lớp dự kiến ở năm học này.');
+    if (!canUnplaceAdmission({ plannedAdmission: admission }, user)) forbid();
+    writeDb((d) => {
+      Object.assign(openAdmissionOf(d, childId), { classId: null, status: 'PENDING' });
     });
   },
 

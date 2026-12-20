@@ -1,7 +1,7 @@
 import { ROLES } from '@/models/User';
 import { CHILD_STATUS } from '@/models/School';
 import { PERMISSION_ACCESS } from '@/models/school-config/schoolConfigConstants';
-import { areaAccess, areaAllows } from '@/utils/school-config/schoolConfigPermissions';
+import { areaAccess, areaAllows, canEditYearPlacement } from '@/utils/school-config/schoolConfigPermissions';
 import { PERMISSIONS } from '@/models/bePermissions';
 import { inBePermissionScope } from '@/utils/bePermissions';
 import { sameId } from '@/services/http/idStrings';
@@ -77,6 +77,9 @@ export const canPlaceChild = canWithdrawChild;
  * được làm cả khi năm sắp diễn ra còn chỉ xem; BE cho nghỉ hôm nay, hủy đăng ký năm sau, giữ hồ sơ (CHD-04, CHD-11).
  */
 export const canCancelAdmission = (child, user) => !!child?.plannedAdmission && !child.scheduledLeaveOn && canWithdrawChild(child, user);
+/** Bỏ xếp lớp (user chốt 2026-12-20): trẻ "Sắp nhập học" đã có lớp dự kiến, cùng quyền với Xếp lớp năm học mới. */
+export const canUnplaceAdmission = (child, user) =>
+  !!child?.plannedAdmission?.classId && canEditYearPlacement(user, child.plannedAdmission.campusId);
 /** Màn Xếp lớp; từng trẻ theo canPlaceChild. */
 export const canOpenPlacement = (user) => isPrincipal(user) || isVicePrincipal(user);
 // Mở lại hồ sơ trẻ đã nghỉ học: quyền tiếp nhận (Thêm) ở điểm trường của trẻ — Hiệu trưởng hoặc PHT điểm trường đó

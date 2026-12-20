@@ -18,6 +18,7 @@ export const previewEnrollmentImport = (file, user) => repo.previewImport(file, 
 export const importChildren = (rows, user, campusId, intake) => repo.importChildren(rows, user, campusId, intake);
 export const placeChild = (childId, body, user) => repo.placeChild(childId, body, user);
 export const cancelScheduledPlacement = (childId, user) => repo.cancelScheduledPlacement(childId, user);
+export const unplaceAdmission = (childId, schoolYearId, user) => repo.unplaceAdmission(childId, schoolYearId, user);
 export const getSchoolHolidays = (schoolYearId, user) => repo.getSchoolHolidays(schoolYearId, user);
 export const getLeaveOptions = (childId, user) => repo.getLeaveOptions(childId, user);
 export const withdrawChild = (childId, body, user) => repo.withdrawChild(childId, body, user);

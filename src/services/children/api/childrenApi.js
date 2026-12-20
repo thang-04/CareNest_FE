@@ -1,7 +1,7 @@
 import { axiosClient } from '@/services/http/axiosClient';
 import { enrollmentPhotoRequest } from '@/utils/children/enrollmentPhotos';
 import { GUARDIAN_RELATIONSHIP_LABELS } from '@/models/guardianRelationships';
-import { stringifyIds } from '@/services/http/idStrings';
+import { sameId, stringifyIds } from '@/services/http/idStrings';
 import { toBeSchoolYear } from '@/services/http/schoolYearIds';
 
 /**
@@ -274,6 +274,19 @@ export const childrenApi = {
   placeChild: (childId, body) => read(axiosClient.post(`/children/${childId}/placement`, body)),
   // Hủy lịch chuyển / lớp chưa bắt đầu (BE 400 ô classId khi không có lịch)
   cancelScheduledPlacement: (childId) => read(axiosClient.delete(`/children/${childId}/placement/scheduled`)),
+  // Bỏ lớp dự kiến của trẻ Sắp nhập học: hồ sơ trẻ không kèm mã đăng ký nên lấy từ bảng xếp lớp năm học mới (CHD-11)
+  unplaceAdmission: async (childId, schoolYearId) => {
+    const board = await axiosClient.get(`/school-years/${schoolYearId}/placements`);
+    const admission = (board?.newAdmissions || []).find((item) => sameId(item.childId, childId));
+    if (!admission) {
+      const message = 'Trẻ không còn lớp dự kiến ở năm học này.';
+      throw Object.assign(new Error(message), { status: 409, isApiError: true });
+    }
+    return axiosClient.put(`/school-years/${schoolYearId}/placements`, {
+      items: [],
+      newAdmissions: [{ admissionId: admission.admissionId, toClassId: null }],
+    });
+  },
   // Ngày nghỉ của năm học (BE SchoolYearController, chỉ đọc) để báo lỗi ngày học sớm; BE vẫn kiểm
   getSchoolHolidays: async (schoolYearId) => read(axiosClient.get(`/school-years/${await toBeSchoolYear(schoolYearId)}/holidays`)),
   getLeaveOptions: (childId) => read(axiosClient.get(`/children/${childId}/leave-options`)),
