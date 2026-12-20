@@ -1,3 +1,4 @@
+import { DocTable } from '@/components/ui/DocTable';
 import { useState } from 'react';
 import { Button, SelectField } from '@/components';
 import { Modal } from '@/components/ui/Modal';
@@ -43,56 +44,52 @@ export function LessonComparison({ draft, index, cards, context, match, nearest 
         {nearest ? 'Đây là bài gần nhất trước ngày đang soạn' : 'Bài đã chọn có ngày dạy trước ngày đang soạn'}
         {current.subject ? ', cùng môn và đề tài chính.' : ', cùng đề tài chính. Cả hai bài đều chưa ghi môn.'}
       </p>
-      <div className="table-wrap">
-        <table className="table" aria-label="Đối chiếu hai bài học">
-          <thead>
-            <tr>
-              <th scope="col">Tiêu chí</th>
-              <th scope="col">Đang soạn · {fmtDate(draft.days[index].date)}</th>
-              <th scope="col">Bài ngày {fmtDate(match.date)}</th>
+      <DocTable className="ga-lesson-reuse__table" aria-label="Đối chiếu hai bài học">
+        <thead>
+          <tr>
+            <th scope="col">Tiêu chí</th>
+            <th scope="col">Đang soạn · {fmtDate(draft.days[index].date)}</th>
+            <th scope="col">Bài ngày {fmtDate(match.date)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map(([label, left, right]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{left || 'Chưa ghi'}</td>
+              <td>{right || 'Chưa ghi'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {fields.map(([label, left, right]) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>{left || 'Chưa ghi'}</td>
-                <td>{right || 'Chưa ghi'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </DocTable>
       {different && (
         <div className="ga-lesson-reuse__warning text-sm" role="status">
           Mục tiêu của hai bài khác nhau. Hãy kiểm tra tiến trình trước khi dùng lại.
         </div>
       )}
       <strong>Xem trước tiến trình ngày {fmtDate(match.date)}</strong>
-      <div className="table-wrap">
-        <table className="table" aria-label="Tiến trình bài đã chọn">
-          <thead>
-            <tr>
-              <th scope="col">Tên bước</th>
-              <th scope="col">Hoạt động của cô</th>
-              <th scope="col">Hoạt động của trẻ</th>
-              <th scope="col">Ghi chú</th>
+      <DocTable className="ga-lesson-reuse__table" aria-label="Tiến trình bài đã chọn">
+        <thead>
+          <tr>
+            <th scope="col">Tên bước</th>
+            <th scope="col">Hoạt động của cô</th>
+            <th scope="col">Hoạt động của trẻ</th>
+            <th scope="col">Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          {match.rows.map((row, i) => (
+            <tr key={row.id || i}>
+              <th scope="row">
+                {i + 1}. {row.title || '—'}
+              </th>
+              <td>{row.teacher || '—'}</td>
+              <td>{row.child || '—'}</td>
+              <td>{row.note || '—'}</td>
             </tr>
-          </thead>
-          <tbody>
-            {match.rows.map((row, i) => (
-              <tr key={row.id || i}>
-                <th scope="row">
-                  {i + 1}. {row.title || '—'}
-                </th>
-                <td>{row.teacher || '—'}</td>
-                <td>{row.child || '—'}</td>
-                <td>{row.note || '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </DocTable>
       <p className="text-sm muted">Chỉ điền ô trống theo thứ tự các bước. Nội dung đã nhập và mục tiêu hiện tại được giữ nguyên.</p>
     </>
   );
