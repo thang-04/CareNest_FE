@@ -146,14 +146,6 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const footer = preview ? (
     <>
       <Button onClick={onClose}>Bỏ tất cả</Button>
-      <Button
-        onClick={() => {
-          setRetryKey(null);
-          setPreview(false);
-        }}
-      >
-        Đổi tùy chọn
-      </Button>
       {skipped.size > 0 && <Button onClick={() => apply(changes)}>Giữ tất cả</Button>}
       <Button variant="primary" disabled={!chosen.length} onClick={() => apply(chosen)}>
         {skipped.size ? 'Giữ phần đã chọn' : 'Giữ tất cả'} ({chosen.length})
