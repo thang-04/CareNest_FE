@@ -10,6 +10,8 @@ const read = (file) => readFile(new URL(`../../src/components/menu-planning/bala
 const strip = (source) => source.replace(/^import [\s\S]*?;\r?\n/gm, '').replace(/^export (?=function|const)/gm, '');
 const stubs = `import React from 'react';
 const Link=({children})=>React.createElement('a',null,children);
+const ArrowUp=()=>React.createElement('i',null,'up');
+const ArrowDown=()=>React.createElement('i',null,'down');
 const DataTable=({columns,rows})=>React.createElement('table',null,React.createElement('tbody',null,rows.map((r)=>React.createElement('tr',{key:r.foodId},columns.map((c)=>React.createElement('td',{key:c.key},c.render?c.render(r):r[c.key]))))));
 const formatMoney=(v)=>String(v);
 const baseUnitLabels=()=>({small:'g',big:'kg'});
@@ -28,7 +30,7 @@ const view = (row) => ({
   summary: [row],
 });
 
-test('lần 2 hiện lượng lần 1 và lệch dưới tổng trường và phần cơ sở', () => {
+test('lần 2 hiện mũi tên lệch cạnh tổng trường và phần cơ sở, số lần 1 ở chú thích', () => {
   const html = renderToStaticMarkup(
     createElement(BalanceSummaryTable, {
       view: view({
@@ -41,9 +43,9 @@ test('lần 2 hiện lượng lần 1 và lệch dưới tổng trường và ph
       }),
     }),
   );
-  assert.match(html, /lần 1 2\.1 <b class="td-bal-diff--down">−0\.2<\/b>/);
-  assert.match(html, /lần 1 1\.6 <b class="td-bal-diff--up">\+0\.3<\/b>/);
-  assert.match(html, /phần lệch cần báo nhà cung cấp/);
+  assert.match(html, /class="td-bal-diff td-bal-diff--down" title="Giảm 0\.2 so với lần 1 \(2\.1\)"[^>]*><i>down<\/i>0\.2<\/span>/);
+  assert.match(html, /class="td-bal-diff td-bal-diff--up" title="Tăng 0\.3 so với lần 1 \(1\.6\)"[^>]*><i>up<\/i>0\.3<\/span>/);
+  assert.match(html, /cần báo nhà cung cấp/);
 });
 
 test('lần 1 (không có số lần 1) và dòng không lệch không hiện dòng phụ', () => {
@@ -52,6 +54,6 @@ test('lần 1 (không có số lần 1) và dòng không lệch không hiện d�
     { foodId: 7, purchaseQuantity: 2, round1PurchaseQuantity: 2, purchaseDiff: 0, cost: 0, campuses: [] },
   ]) {
     const html = renderToStaticMarkup(createElement(BalanceSummaryTable, { view: view(row) }));
-    assert.doesNotMatch(html, /td-bal-diff"|lần 1 /);
+    assert.doesNotMatch(html, /td-bal-diff |so với lần 1/);
   }
 });

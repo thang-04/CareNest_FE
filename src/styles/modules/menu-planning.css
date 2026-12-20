@@ -4689,15 +4689,20 @@
   display: grid;
   gap: var(--space-3);
 }
-/* Cân đối lần 2: số lần 1 và lệch dưới ô số (bảng số trẻ, tổng hợp mua hàng) */
+/* Cân đối lần 2: mũi tên lệch so với lần 1 cạnh ô số (bảng số trẻ, tổng hợp mua hàng) */
 .td-bal-diff-cell {
-  display: inline-grid;
-  justify-items: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
 }
 .td-bal-diff {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
 }
 .td-bal-diff--up {
   color: var(--color-success-fg);

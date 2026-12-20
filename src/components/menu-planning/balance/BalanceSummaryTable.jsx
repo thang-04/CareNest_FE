@@ -8,7 +8,7 @@ import { formatAmount, storageGroupLabel, withStorageOrder } from '@/utils/menu-
 /**
  * Tổng hợp mua hàng toàn trường và phần của từng điểm trường (BE chia, cộng lại đúng tổng), chia hàng tươi / hàng khô.
  * Chỉ để xem khi cân đối; phiếu in và xuất Excel nằm ở Đi chợ theo ngày. `marketHref` null khi lần đang xem chưa lưu
- * (Đi chợ chỉ đọc bản đã lưu nên chưa mở được). Lần 2 hiện thêm lượng lần 1 và lệch BE trả dưới từng ô.
+ * (Đi chợ chỉ đọc bản đã lưu nên chưa mở được). Lần 2 hiện mũi tên lệch so với lần 1 (BE trả) cạnh từng ô.
  */
 export function BalanceSummaryTable({ view, marketHref }) {
   const foods = new Map(view.foods.map((f) => [String(f.foodId), f]));
@@ -55,7 +55,8 @@ export function BalanceSummaryTable({ view, marketHref }) {
           <h2 className="card__title">Tổng hợp mua hàng cả trường</h2>
           <div className="text-sm muted">
             Số xem trước theo lần cân đối đang mở. Phiếu in và xuất Excel ở Đi chợ theo ngày (đọc bản đã lưu).
-            {hasRound1Diff(view.summary, 'purchaseDiff') && ' Dòng phụ dưới số là lượng lần 1 và phần lệch cần báo nhà cung cấp.'}
+            {hasRound1Diff(view.summary, 'purchaseDiff') &&
+              ' Mũi tên cạnh số là phần tăng/giảm so với lần 1, cần báo nhà cung cấp; rê chuột để xem số lần 1.'}
           </div>
         </div>
         <div className="row">
