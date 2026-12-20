@@ -230,8 +230,12 @@ function Presentation() {
             )}
             <TeachingNotes
               activity={activity}
-              rows={dayContent.sections?.[activity.key]?.rows || []}
-              onMove={move}
+              activities={activities}
+              section={dayContent.sections?.[activity.key]}
+              classLabel={cls.name}
+              themeName={theme.name}
+              date={date}
+              onGo={go}
               index={safeIndex}
               total={slides.length}
             />
