@@ -206,7 +206,8 @@ test('EDU-109: chi tiết chủ đề và ngày quá hạn giữ trạng thái v
     const { code } = await transformWithOxc(
       `import React from ${JSON.stringify(import.meta.resolve('react'))};
        const ResponsiveToolbar = ({children}) => <div>{children}</div>;
-       const headDoc = {}, semester = {}, dayPage = true, reviewTurn = true;
+       const headDoc = {releaseVersion: 2}, semester = {releaseVersion: 1}, dayPage = true, reviewTurn = true;
+       const ClassVersionBadge = ({doc}) => <span>Phiên bản {doc.releaseVersion}</span>;
        const EduStatusBadge = () => <span>Quá hạn</span>, DeadlineBadge = () => <span>21/12</span>;
        const FoldAllButton = () => <button>Thu gọn</button>;
        export default function Toolbar({overdueView}) { return (${toolbar}); }`,
@@ -215,6 +216,7 @@ test('EDU-109: chi tiết chủ đề và ngày quá hạn giữ trạng thái v
     );
     const { default: Toolbar } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
     const html = renderToStaticMarkup(React.createElement(Toolbar, { overdueView: true }));
+    assert.match(html, page === 'ClassThemePlanPage' ? /Phiên bản 1/ : /Phiên bản 2/);
     assert.match(html, /Quá hạn.*21\/12/);
     assert.doesNotMatch(html, /<button|Gửi duyệt|Xuất file/);
   }
