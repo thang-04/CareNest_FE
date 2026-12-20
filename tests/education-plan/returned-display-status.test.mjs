@@ -19,6 +19,21 @@ test('bản nháp có lịch sử trả lại hiển thị Trả lại nhưng kh
   assert.equal(edu.educationDisplayStatus({ status: 'DRAFT', history: [{ action: 'reject' }, { action: 'submit' }] }), 'DRAFT');
 });
 
+test('EDU-05: khi lùi ngày giả lập, nhãn theo lượt thao tác cuối nếu API thiếu cờ returned', () => {
+  const history = [
+    { action: 'submit', at: '2026-12-20T08:00:00Z' },
+    { action: 'reject', at: '2026-08-15T08:00:00Z', note: 'Sửa lịch' },
+    { action: 'extend', at: '2026-12-21T08:00:00Z' },
+  ];
+  const plan = { status: 'DRAFT', history, lastReturnNote: 'Sửa lịch' };
+  assert.equal(edu.educationDisplayStatus(plan), 'REJECTED');
+  history.push({ action: 'submit', at: '2026-08-14T08:00:00Z' });
+  assert.equal(edu.educationDisplayStatus({ ...plan, status: 'REVIEW' }), 'REVIEW');
+  assert.equal(edu.educationDisplayStatus(plan), 'DRAFT');
+  history.push({ action: 'reject', at: '2026-08-14T08:00:00Z', note: 'Sửa mục tiêu' });
+  assert.equal(edu.educationDisplayStatus(plan), 'REJECTED');
+});
+
 test('nhãn hồ sơ giáo dục trả lại hiện màu đỏ ở cả kế hoạch và hồ sơ lớp', async () => {
   const originalWindow = globalThis.window;
   globalThis.window = { addEventListener() {} };
