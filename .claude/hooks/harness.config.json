@@ -73,6 +73,21 @@
       "src/hooks/*.js"
     ]
   },
+  "ownership": {
+    "modules": {
+      "src/components/DailyHealthPanel.jsx": "Cần",
+      "src/*/{kitchen,menu-planning,boarding,account,permissions,auth,settings,appearance}/**": "Thắng",
+      "src/*/{attendance,daily-health,assessment,school-config}/**": "Cần",
+      "src/*/education-plan/**": "Tiến",
+      "src/*/{children,pickup}/**": "Giáp"
+    },
+    "identities": {
+      "Thắng": ["thangnd", "Nguyễn Duy Thắng"],
+      "Cần": ["NhữĐìnhCần", "Nhữ Đình Cần"],
+      "Tiến": ["nqtienvn", "Nguyễn Quang Tiền"],
+      "Giáp": ["ATPX48-69", "Nguyen xuan giap"]
+    }
+  },
   "checkAiLayer": {
     "pathRoots": [
       "docs",
