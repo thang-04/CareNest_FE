@@ -76,3 +76,18 @@ test('EDU-81: ưu tiên lịch riêng của bản ngày đã lưu, không đổi
   assert.equal(teachingWeek(savedDay, weeks).grid.hoc, 'gốc');
   assert.equal(teachingWeek(saved, []).grid.hoc, 'điều chỉnh');
 });
+
+test('EDU-81: khóa tạo và sửa không chặn người soạn trình chiếu kế hoạch đã lưu', () => {
+  for (const status of ['DRAFT', 'REVIEW', 'REJECTED', 'APPROVED']) {
+    const doc = { ...savedDay, status, isDayAuthor: true, permissions: { canEdit: false }, deadlineState: 'OVERDUE' };
+    assert.equal(teachingAccess(doc, date, false).allowed, true);
+    assert.equal(teachingAccess({ ...doc, permissions: {}, releasedView: true }, date, false).allowed, true);
+    assert.equal(teachingAccess(doc, '2026-12-22', false).allowed, false);
+  }
+});
+test('EDU-81: cờ người soạn từ BE ưu tiên hơn quyền cũ khi đổi phân công', () => {
+  const doc = { ...savedDay, isDayAuthor: false, permissions: { canEdit: true } };
+  assert.equal(teachingAccess(doc, date, true).allowed, false);
+  assert.equal(teachingAccess({ ...doc, status: 'APPROVED' }, date, true).allowed, false);
+  assert.equal(teachingAccess(savedDay, date).allowed, false);
+});

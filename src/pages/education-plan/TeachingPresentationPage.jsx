@@ -41,8 +41,8 @@ function Presentation() {
   const doc = dayPlans.find(
     (d) => d.classId === classId && d.yearPlanId === yearPlan?.id && d.themeId === themeId && d.weekStart === weekKey,
   );
-  const access = teachingAccess(doc, date, ctx.canTeachDay);
-  const dayContent = access.allowed ? doc.days.find((d) => d.date === date) : null;
+  const access = teachingAccess(doc, date, ctx.legacyDayAuthor);
+  const dayContent = doc?.days?.find((d) => d.date === date);
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -58,11 +58,11 @@ function Presentation() {
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
   const { activities, slides } = useMemo(() => {
-    if (!dayContent) return { activities: [], slides: [] };
+    if (!access.allowed || !dayContent) return { activities: [], slides: [] };
     const week = teachingWeek(doc, weekPlans);
     const day = doc.days.findIndex((d) => d.date === date);
     return teachingSlides(dayContent, week && day >= 0 ? dayDraftFromWeek(week, day) : null, items);
-  }, [items, dayContent, weekPlans, classId, yearPlan?.id, weekKey, doc, date]);
+  }, [access.allowed, items, dayContent, weekPlans, doc, date]);
   useEffect(() => {
     if (!doc || !access.allowed) return undefined;
     let alive = true;
@@ -139,7 +139,7 @@ function Presentation() {
   if (ctx.loading) return <LoadingState />;
   if (!cls || !theme) return <StatusPage kind="404" title="Không tìm thấy lớp hoặc chủ đề" />;
   const { title, back } = teachingNavigation(classId, weekKey, date, doc?.days, ctx.superseded ? yearPlan.id : query.get('plan'));
-  if (!ctx.canTeachDay) return <StatusPage kind="403" title="Chỉ người soạn kế hoạch ngày của lớp được mở trang Dạy học" />;
+  if (dayContent && !access.allowed) return <StatusPage kind="403" title="Chỉ người soạn kế hoạch ngày của lớp được mở trang Dạy học" />;
   if (!date || !doc || !dayContent)
     return (
       <div className="page ga-page ga-teaching">

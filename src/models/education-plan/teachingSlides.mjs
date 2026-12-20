@@ -21,7 +21,9 @@ export function teachingSlides(day, week, items) {
 }
 
 // EDU-81: quyền soạn ngày độc lập với quyền soạn lịch nhánh. Bản đang duyệt không còn quyền sửa.
-export function teachingAccess(doc, date, canTeach) {
+export function teachingAccess(doc, date, legacyDayAuthor = false) {
+  // Tôn trọng cả giá trị false từ BE khi đã đổi phân công. Không suy ra quyền từ trạng thái sửa của hồ sơ.
+  const canTeach = doc?.isDayAuthor ?? legacyDayAuthor;
   const day = date && doc?.id && doc.days?.find((d) => d.date === date);
   const issued = doc?.status === EDU_STATUS.APPROVED;
   const preview = [EDU_STATUS.DRAFT, EDU_STATUS.REJECTED].includes(doc?.status) || isEduReviewPending(doc?.status);

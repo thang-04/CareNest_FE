@@ -655,7 +655,7 @@ export function WeekPlanInner({
   };
 
   // Mục của nút "Thao tác" ở trang ngày; Xuất file là nút riêng ở góc phải ngoài cùng (Tiền 18/11/2026)
-  const teaching = teachingAccess(savedDay, day >= 0 ? draft.days[day]?.date : null, ctx.canTeachDay);
+  const teaching = teachingAccess(savedDay, day >= 0 ? draft.days[day]?.date : null, ctx.legacyDayAuthor);
   const pageTools = dayPage
     ? [
         // Dạy học / trình chiếu chỉ theo từng ngày (Tiền 12/11/2026), dùng học liệu của kế hoạch giáo dục ngày (BE:EDU-81)
