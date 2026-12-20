@@ -10,7 +10,7 @@ import { LearningResourceViewer } from '@/components/education-plan/LearningReso
 import { DAY_SECTIONS, dayDraftFromWeek } from '@/models/education-plan/classPlan';
 import { resourcesOf } from '@/models/education-plan/learningResources.mjs';
 import { learningResourceService } from '@/services/education-plan/learningResourceService';
-import { classPlanVersionPath } from '@/models/education-plan/planVersions.mjs';
+import { teachingNavigation } from '@/components/education-plan/ClassPlanPicker';
 import { Button } from '@/components/ui/Button';
 import { ArrowLeft, ArrowRight, BookOpen, Maximize, Minimize, Palette, Sun, Sunset } from '@/components/ui/icons';
 
@@ -120,14 +120,11 @@ function Presentation() {
   }, [activities.length]);
   if (ctx.loading) return <LoadingState />;
   if (!cls || !theme) return <StatusPage kind="404" title="Không tìm thấy lớp hoặc chủ đề" />;
-  const back = classPlanVersionPath(
-    `/education/day-plans/${classId}${weekKey ? `?week=${weekKey}` : ''}`,
-    ctx.superseded ? yearPlan.id : null,
-  );
+  const { title, back } = teachingNavigation(classId, weekKey, date, doc?.days, ctx.superseded ? yearPlan.id : query.get('plan'));
   if (!date || !doc || !dayContent)
     return (
       <div className="page ga-page ga-teaching">
-        <PageHead title={theme.name} desc={cls.name} />
+        <PageHead title={title} desc={cls.name} />
         <Notice tone="info">
           Dạy học theo từng ngày: mở trang Kế hoạch giáo dục ngày, chọn một ngày đã lưu rồi bấm "Dạy học ngày này".{' '}
           <Link to={back}>Quay lại kế hoạch</Link>
@@ -152,7 +149,7 @@ function Presentation() {
   return (
     <div className="page ga-page ga-teaching ga-class-editor ga-year-page" ref={stage}>
       <div className="ga-sticky-head">
-        <PageHead title={theme.name} />
+        <PageHead title={title} />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác dạy học">
           <div className="ga-year-toolbar__group">
             <Link className="btn btn--sm btn--outline-primary" to={back}>

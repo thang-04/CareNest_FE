@@ -19,7 +19,7 @@ after(async () => {
 const { GoalTable, ThemeEventTable } = await server.ssrLoadModule('/src/components/education-plan/GoalTables.jsx');
 const { FilterableGoalTable } = await server.ssrLoadModule('/src/components/education-plan/FilterableGoalTable.jsx');
 const { default: TeamSourceReview } = await server.ssrLoadModule('/src/components/education-plan/TeamSourceReview.jsx');
-const { DayWeekPicker, SemesterThemePicker, dayPlanTabPath } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
+const { DayWeekPicker, SemesterThemePicker, dayPlanTabPath, initialDayPlanTab, teachingNavigation } = await server.ssrLoadModule('/src/components/education-plan/ClassPlanPicker.jsx');
 const { reapplyTeamDraft, inheritAnnual } = await import('../../src/models/education-plan/planLevel.mjs');
 const domains = [
   {
@@ -360,4 +360,18 @@ test('AI ngày chỉ hiện khi sửa ngày học, không đặt nút dùng lạ
   assert.doesNotMatch(html, /Lấy từ kế hoạch tuần|AI gợi ý/);
   assert.doesNotMatch(render(false), /AI soạn giáo án/);
   assert.doesNotMatch(render(true, 'Nghỉ lễ'), /AI soạn giáo án/);
+});
+
+test('EDU-81: Dạy học hiển thị ngày và quay lại đúng thứ, lớp, tuần, phiên bản', () => {
+  const days = [21, 22, 23, 24, 25].map((d) => ({ date: '2026-12-' + d }));
+  days.forEach(({ date }, index) => {
+    const { title, back } = teachingNavigation('c1', '2026-12-21', date, days, 'old');
+    assert.equal(title, 'Dạy học ngày ' + (21 + index) + '/12/2026');
+    assert.equal(back, '/education/day-plans/c1?week=2026-12-21&tab=' + index + '&plan=old');
+    assert.equal(initialDayPlanTab(new URLSearchParams(back.split('?')[1]).get('tab')), String(index));
+  });
+  assert.deepEqual(teachingNavigation('c1', null, null, undefined, null), { title: 'Dạy học', back: '/education/day-plans/c1' });
+  assert.equal(teachingNavigation('c1', '2026-12-21', '2026-12-31', days, null).back, '/education/day-plans/c1?week=2026-12-21');
+  assert.equal(initialDayPlanTab('week'), 'week');
+  assert.equal(initialDayPlanTab('5'), '0');
 });
