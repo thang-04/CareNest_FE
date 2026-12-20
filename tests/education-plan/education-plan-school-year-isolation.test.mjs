@@ -139,6 +139,7 @@ const deferred = () => {
 };
 
 const compileProvider = () => compileComponent('../../src/hooks/education-plan/useEducationPlan.jsx', hookStubs + `
+import {loadClassRelease} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/classRelease.mjs'))};
 import {educationSchoolYears,sameSchoolYearId} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/schoolYearScope.mjs'))};
 const USE_MOCK=false;
 const { createContext, useContext } = React;
@@ -154,6 +155,7 @@ const useSchoolYear = () => ({schoolYear:state.year, schoolYears:state.years, se
 const service = {
   extensionRequestedToday: async target => state.check(target),
   requestGoalExtension: async (id, body) => state.send(id, body),
+  getClassDocRelease: (id) => state.readRelease(id),
   saveClassDoc: async (_, doc) => doc,
   actOnClassDoc: async (_, id) => ({id, status:'REVIEW'}),
   saveGoal: async (item) => item,
@@ -522,7 +524,7 @@ const RowMenu='row-menu', Trash2='trash';
 import {DEFAULT_VERSION_VIEW, OLD_FETCH_SIZE, VERSION_VIEW, VERSION_VIEW_OPTIONS, currentOnlyOf, pageSlice, workingVersionOf} from ${JSON.stringify(import.meta.resolve('../../src/models/education-plan/versionView.mjs'))};
 export const state={schoolYearId:42,requests:[],user:{id:'leader',role:'TEAM_LEADER',ageGroupId:'MG_4_5'},
   classes:[{id:'c1',ageGroupId:'MG_4_5',name:'4A'},{id:'c2',ageGroupId:'MG_3_4',name:'3A'}]};
-const useEducationPlan=()=>state, useNavigate=()=>()=>{}, clearDocEditing=()=>{};
+const useEducationPlan=()=>state, useNavigate=()=>(path)=>{state.path=path;}, clearDocEditing=()=>{};
 const sameAgeRange=(a,b)=>String(a)===String(b), ageRangeOptions=()=>[];
 const AGE_GROUPS=[{id:'MG_4_5',name:'Mẫu giáo 4-5 tuổi'}];
 const fixedAgeScope=(u,cl)=>u.role==='TEAM_LEADER'?{ageGroups:[u.ageGroupId],classes:cl.filter(c=>c.ageGroupId===u.ageGroupId),home:null}:null;
@@ -549,6 +551,20 @@ test('danh sách hồ sơ lớp: tổ trưởng không chọn nhóm tuổi, ch�
   const vpNodes = descendants(app.render(app.default, app.componentState(), { kind: 'semester' }));
   assert.ok(vpNodes.some((n) => n.type === 'select' && n.props.label === 'Nhóm tuổi'));
   assert.deepEqual(app.state.requests.at(-1).classIds, []);
+});
+
+test('EDU-112: mở dòng V1 mang mã bản ban hành, dòng V2 vẫn mở bản nháp', async () => {
+  for (const kind of ['semester', 'dossier']) {
+    const app = await compileClassDocList();
+    app.state.docs = [{ id:'doc', classId:'c1', themeId:'10', semesterNo:1, yearPlanId:'2', status:'DRAFT', releases:[{id:11,version:1}] }];
+    const nodes = descendants(app.render(app.default, app.componentState(), { kind }));
+    const { rows, onRowClick } = nodes.find(n=>n.type==='table').props;
+    const url = kind === 'semester' ? '/education/theme-plans/c1?hk=1&plan=2' : '/education/day-plans/c1?theme=10&plan=2';
+    onRowClick(rows.find(row=>row.release));
+    assert.equal(app.state.path, url + '&release=11');
+    onRowClick(rows.find(row=>!row.release));
+    assert.equal(app.state.path, url);
+  }
 });
 
 test('EDU-112: phân biệt hai gói V1 cùng học kỳ theo phiên bản tổ nguồn và lọc bản cũ', async () => {
@@ -722,4 +738,49 @@ test('EDU-82/83: thêm học liệu chỉ báo một lần sau khi gắn thành 
   assert.equal(await picker().onAttach([6]), false);
   assert.equal(picker().error, 'Không thể gắn');
   assert.deepEqual(app.messages, []);
+});
+
+
+test('EDU-112: lưu V2, mở lại V1, quay về V2 và lưu tiếp không đổi V1', async () => {
+  const app = await compileProvider();
+  const instance = app.componentState();
+  const scope = { classId: '6', yearPlanId: '2' };
+  const pkg = { ...scope, id: 'sp', kind: 'semester', themeIds: ['10'], status: 'DRAFT', releases: [{ id: 11, version: 1 }] };
+  const theme = { ...scope, id: 'tp_6_10', themeId: '10', rows: { a: 'gốc' }, permissions: { canEdit: true } };
+  app.state.data = { goals: [], classThemePlans: [theme], semesterPackages: [pkg] };
+  app.state.getClassPlans = async () => structuredClone(app.state.data);
+  const provider = (options = {}) => app.render(app.EducationPlanProvider, instance, { classId: '6', ...options });
+  const live = () => provider().props.value;
+  for (const a of ['lần một', 'lần hai']) {
+    await live().saveClassDoc('theme', { ...live().classThemePlans[0], rows: { a } });
+    const page = provider({ releaseId: '11', releaseKind: 'semester', releasePlanId: '2' });
+    const working = app.state.data;
+    const read = deferred();
+    app.state.readRelease = (id) => {
+      assert.equal(id, 11);
+      return read.promise;
+    };
+    const view = app.componentState();
+    // Mô phỏng dữ liệu riêng của useAsync trong trang phiên bản.
+    app.state.data = null;
+    try {
+      const pending = app.render(page.type, view, page.props);
+      assert.equal(pending.type.name, 'LoadingState');
+      const loaded = app.loadCurrent();
+      read.resolve({ id: 11, members: [
+        { kind: 'semester', docKey: 'sp' },
+        { kind: 'theme', docKey: theme.id, content: { rows: { a: 'gốc' } } },
+      ] });
+      app.state.data = await loaded;
+      const issued = app.render(page.type, view, page.props).props.value;
+      assert.equal(issued.classThemePlans[0].rows.a, 'gốc');
+      assert.equal(issued.classThemePlans[0].permissions.canEdit, false);
+      assert.equal(issued.semesterPackages[0].releaseVersion, 1);
+    } finally {
+      app.state.data = working;
+      delete app.state.readRelease;
+    }
+    assert.equal(live().classThemePlans[0].rows.a, a);
+    assert.equal(live().classThemePlans[0].permissions.canEdit, true);
+  }
 });

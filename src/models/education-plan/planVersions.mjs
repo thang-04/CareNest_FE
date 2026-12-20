@@ -56,12 +56,13 @@ export function classTeamPlanSelection(goals, cls, schoolYearId, requestedPlanId
   return { current, listed, previous: previousPlanOf(approved, listed), pending: inYear[0] ?? null };
 }
 
-export function classPlanVersionPath(path, planId) {
-  if (planId == null) return path;
+export function classPlanVersionPath(path, planId, releaseId) {
+  if (planId == null && releaseId == null) return path;
   const [withoutHash, hash] = path.split('#');
   const [pathname, query] = withoutHash.split('?');
   const params = new URLSearchParams(query);
-  params.set('plan', planId);
+  if (planId != null) params.set('plan', planId);
+  if (releaseId != null) params.set('release', releaseId);
   return `${pathname}?${params}${hash ? `#${hash}` : ''}`;
 }
 

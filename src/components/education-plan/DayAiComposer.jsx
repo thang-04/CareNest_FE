@@ -14,7 +14,7 @@ import {
   applyLessonSelection,
   availableLessonKeys,
   generateLessons,
-  lessonChanges,
+  draftActivity,
   lessonInput,
   mergeLessonResult,
   weeklyLessons,
@@ -96,7 +96,8 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   };
   const generate = async (keys, retryRequest = null) => {
     if (run.cooling || progress || !keys.length) return;
-    const live = run.begin();
+    const active = run.begin();
+    const live = () => mounted.current && active();
     setRetryKey(null);
     if (retryRequest === null) {
       setResults({});
@@ -104,17 +105,23 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     }
     setPreview(true);
     await generateLessons(keys, {
-      live: () => mounted.current && live(),
+      live,
       progress: setProgress,
-      suggest: async (key) => {
+      suggest: (key, retry) => {
         const input = lessonInput({ draft, index, goals, cards, context, key, detail, request: retryRequest ?? request, fillOnly });
-        const result = await suggestLessonSteps(input);
-        const changes = lessonChanges(day, key, result, fillOnly);
-        return { changes, refs: result.refs, mediaHints: result.mediaHints };
+        return draftActivity({
+          day,
+          key,
+          fillOnly,
+          live,
+          retry,
+          previous: retryRequest !== null && !!results[key]?.changes?.length,
+          suggest: () => suggestLessonSteps(input),
+        });
       },
       receive: (key, result) => {
         setResults((prev) => mergeLessonResult(prev, key, result));
-        if (!result.error) setSkipped((prev) => new Set([...prev].filter((id) => !id.startsWith(key + ':'))));
+        if (result.changes?.length) setSkipped((prev) => new Set([...prev].filter((id) => !id.startsWith(key + ':'))));
       },
     });
   };
@@ -140,6 +147,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
         steps={[
           <span key={progress.key}>
             {progress.done + 1}/{progress.total} · {label(progress.key)}
+            {progress.attempt && ` · Thử lại ${progress.attempt}/2`}
             <progress className="ga-day-ai__progress" aria-label="Số hoạt động đã soạn" max={progress.total} value={progress.done} />
           </span>,
         ]}
@@ -338,7 +346,9 @@ export function ActivityPreview({
           <ActivityIcon activity={activity} />
           <span>
             <strong>{label(activity)}</strong>
-            <span className="text-sm">{result.error ? 'Có lỗi' : 'Giữ ' + kept + '/' + changes.length}</span>
+            <span className="text-sm">
+              {changes.length ? 'Giữ ' + kept + '/' + changes.length : result.error ? 'Có lỗi' : 'Không có thay đổi'}
+            </span>
           </span>
           <ChevronDown size={18} aria-hidden="true" />
         </summary>
@@ -381,7 +391,11 @@ export function ActivityPreview({
             {result.error}
           </p>
         )}
-        {!result.error && !result.changes?.length && <p className="muted text-sm">Không có nội dung mới để bổ sung.</p>}
+        {result.notice && (
+          <p className="muted text-sm" role="status">
+            {result.notice}
+          </p>
+        )}
         {previewGroups.map(([field, heading]) => {
           const items = changes.filter((item) => item.field === field);
           if (!items.length) return null;

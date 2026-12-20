@@ -190,7 +190,7 @@ export default function ClassDocListPage({ kind }) {
             className="ga-plan-table ga-list-table"
             rows={items}
             rowKey="rowKey"
-            onRowClick={(d) => navigate(d.release && kind === 'semester' ? `${meta.to(d)}&release=${d.release.id}` : meta.to(d))}
+            onRowClick={(d) => navigate(d.release ? `${meta.to(d)}&release=${d.release.id}` : meta.to(d))}
             // Cùng bộ cột với danh sách kế hoạch năm học/tổ (Tiền 07/12/2026); số mục tiêu BE chưa trả ở danh sách gọn nên chưa có cột
             columns={[
               {

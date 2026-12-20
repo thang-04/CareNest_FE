@@ -51,13 +51,13 @@ export function initialDayPlanTab(tab) {
   return tab === 'week' || /^[0-4]$/.test(tab) ? tab : '0';
 }
 
-export function teachingNavigation(classId, week, date, days, planId) {
+export function teachingNavigation(classId, week, date, days, planId, releaseId) {
   const index = date ? days?.findIndex((day) => day.date === date) : -1;
   const valid = index >= 0 && index < 5;
   return {
     title: valid ? `Dạy học ngày ${formatDate(date)}` : 'Dạy học',
     back: week
-      ? dayPlanTabPath(classId, week, null, planId, valid ? String(index) : null)
+      ? dayPlanTabPath(classId, week, releaseId ? { release: releaseId } : null, planId, valid ? String(index) : null)
       : classPlanVersionPath(`/education/day-plans/${classId}`, planId),
   };
 }

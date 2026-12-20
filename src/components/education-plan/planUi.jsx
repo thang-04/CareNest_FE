@@ -30,7 +30,17 @@ export { Cell, enterKey, focusCell, useCellFocus } from '@/components/ui/TableCe
 /** Dữ liệu dùng chung của màn lớp. Kế hoạch năm chỉ dùng bản đã được Phó HT ban hành. */
 export function useClassPlanContext(classId) {
   // Lớp, giáo viên, tổ trưởng nạp cùng tài liệu của lớp (theo phạm vi người xem)
-  const { user, goals, schoolYearId, classes, branchPlans, semesterPackages = [], creationCapabilities, staff: users } = useEducationPlan();
+  const {
+    user,
+    goals,
+    schoolYearId,
+    classes,
+    branchPlans,
+    selectedRelease,
+    semesterPackages = [],
+    creationCapabilities,
+    staff: users,
+  } = useEducationPlan();
   const cls = classes.find((c) => c.id === classId) || null;
   const [params] = useSearchParams();
   const { current, listed, previous: listedPrevious, pending } = classTeamPlanSelection(goals, cls, schoolYearId, params.get('plan'));
@@ -52,8 +62,8 @@ export function useClassPlanContext(classId) {
   // BE trả (năm chỉ xem vẫn là người soạn để thấy bản đang soạn); chưa có cờ (mock) thì coi GV phụ trách chính là người soạn
   const capOf = (kind) => creationCapabilities.find((cap) => String(cap.classId) === String(classId) && cap.kind === kind);
   const authorOf = (kind) => (capOf(kind) ? capOf(kind).reasonCode !== 'AUTHOR_FORBIDDEN' : isHomeroomTeacher);
-  const branchAuthor = authorOf('branch');
-  const dossierAuthor = authorOf('theme');
+  const branchAuthor = !selectedRelease && authorOf('branch');
+  const dossierAuthor = !selectedRelease && authorOf('theme');
   const asRows = (p) =>
     p ? { ...p, domains: p.domains.map((d) => ({ ...d, rows: toRows(d, () => Math.random().toString(36).slice(2, 9)) })) } : null;
   const branchPlan = useMemo(() => {
@@ -90,6 +100,7 @@ export function useClassPlanContext(classId) {
   return {
     cls,
     classes,
+    releaseId: selectedRelease?.id,
     loading: waiting && details.loading,
     yearPlan,
     branchPlan,

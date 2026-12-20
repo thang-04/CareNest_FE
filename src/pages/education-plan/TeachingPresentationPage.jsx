@@ -138,7 +138,14 @@ function Presentation() {
   });
   if (ctx.loading) return <LoadingState />;
   if (!cls || !theme) return <StatusPage kind="404" title="Không tìm thấy lớp hoặc chủ đề" />;
-  const { title, back } = teachingNavigation(classId, weekKey, date, doc?.days, ctx.superseded ? yearPlan.id : query.get('plan'));
+  const { title, back } = teachingNavigation(
+    classId,
+    weekKey,
+    date,
+    doc?.days,
+    ctx.superseded ? yearPlan.id : query.get('plan'),
+    ctx.releaseId,
+  );
   if (dayContent && !access.allowed) return <StatusPage kind="403" title="Chỉ người soạn kế hoạch ngày của lớp được mở trang Dạy học" />;
   if (!date || !doc || !dayContent)
     return (

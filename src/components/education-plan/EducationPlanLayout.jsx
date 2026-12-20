@@ -20,6 +20,8 @@ export default function EducationPlanLayout() {
   const branches = useMatch('/education/branches/:classId');
   const branchIndex = useMatch('/education/branches');
   const classPage = useMatch('/education/class/:classId/*');
+  const teaching = useMatch('/education/class/:classId/themes/:themeId/teach');
+  const releaseKind = dayPlans || teaching ? 'dossier' : themePlans || classPage ? 'semester' : null;
   const themeDetail = useMatch('/education/class/:classId/themes/:themeId');
   const classId = (themePlans || dayPlans || branches || classPage)?.params?.classId ?? null;
   const lightDocs = classId == null;
@@ -80,6 +82,9 @@ export default function EducationPlanLayout() {
       branchView={!!(branches || branchIndex) && !overdueView}
       classId={classId}
       skipGoals={skipGoals}
+      releaseId={releaseKind ? params.get('release') : null}
+      releaseKind={releaseKind}
+      releasePlanId={params.get('plan')}
     >
       <div ref={scope} className="ga-edu">
         {/* Tách nút Mở hạn khỏi fieldset để nội dung hồ sơ lớp vẫn chỉ đọc. */}

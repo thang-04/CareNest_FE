@@ -383,3 +383,16 @@ test('EDU-95: xem trước soạn lại có hai phạm vi và cảnh báo thay n
   assert.match(render('week'), /thay thế cả nội dung/);
   assert.doesNotMatch(render(undefined), /Chỉ áp dụng cho ngày này/);
 });
+
+
+test('EDU-95: bản xem trước giữ ô bỏ chọn khi viết lại lỗi và báo phần thiếu', () => {
+  const render = (result) => renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', skipped: new Set(['prep']), result,
+  }));
+  const html = render({ error: 'Đã giữ bản nháp trước.', changes: [{ id: 'prep', field: 'prep', label: 'Chuẩn bị', next: 'Vòng' }] });
+  assert.match(html, /Giữ 0\/1/);
+  assert.match(html, /Đã giữ bản nháp trước/);
+  assert.match(html, /Vòng/);
+  assert.doesNotMatch(html, /checked=""/);
+  assert.match(render({ notice: 'AI chưa soạn đủ nội dung.' }), /AI chưa soạn đủ nội dung/);
+});

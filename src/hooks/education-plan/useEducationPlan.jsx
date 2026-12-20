@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
+import { loadClassRelease } from '@/models/education-plan/classRelease.mjs';
 import { useAsync } from '@/hooks/useAsync';
 import { LoadingState, ErrorState } from '@/components/ui/States';
 import { ROLES, ROLE_LABELS } from '@/models/User';
@@ -81,6 +82,9 @@ export function EducationPlanProvider({
   lightDocs = false,
   branchView = false,
   classId = null,
+  releaseId = null,
+  releaseKind = null,
+  releasePlanId = null,
   skipGoals = false,
 }) {
   const { user: authUser } = useAuth();
@@ -472,6 +476,16 @@ export function EducationPlanProvider({
 
   if (loading && !data) return <LoadingState />;
   if (error && (!data || error.status === 403)) return <ErrorState error={error} onRetry={reload} />;
+  if (releaseId != null)
+    return (
+      <ClassReleaseScope
+        key={JSON.stringify([authUser.id, yearId, classId, releaseKind, releasePlanId, releaseId])}
+        value={value}
+        selection={{ classId, kind: releaseKind, planId: releasePlanId, releaseId }}
+      >
+        {children}
+      </ClassReleaseScope>
+    );
   return <EducationPlanContext.Provider value={value}>{children}</EducationPlanContext.Provider>;
 }
 
@@ -489,6 +503,17 @@ export function useGoalDetails(ids) {
     ensureGoals(key.split(',')).catch(setError);
   }, [key, ensureGoals]);
   return { loading: !!key && !error, error };
+}
+
+// Đổi phiên bản phải dựng lại trang để không giữ state của bản nháp.
+function ClassReleaseScope({ value, selection, children }) {
+  const { data, error, reload } = useAsync(
+    () => loadClassRelease(value, selection, service.getClassDocRelease),
+    [value.semesterPackages, value.themeDossiers],
+  );
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <LoadingState />;
+  return <EducationPlanContext.Provider value={{ ...value, ...data }}>{children}</EducationPlanContext.Provider>;
 }
 
 /** Data and actions of the education-plan module. Only valid inside EducationPlanProvider. */

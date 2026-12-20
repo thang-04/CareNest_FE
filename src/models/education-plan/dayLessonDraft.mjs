@@ -131,6 +131,11 @@ export function lessonInput({ draft, index, goals, cards, context, key, detail, 
   };
 }
 
+const lessonText = (value, limit) => {
+  const clean = text(value, limit).replace(/\*\*/g, '').trim();
+  return /^[.…•*–—-]+$/.test(clean) ? '' : clean;
+};
+
 const labels = { aims: 'Mục đích, yêu cầu', prep: 'Chuẩn bị', title: 'Tên bước', teacher: 'Hoạt động của cô', child: 'Hoạt động của trẻ' };
 
 // Giữ phần đã chỉnh riêng ở ngày khác, trừ khi giáo viên chọn ghi đè cả tuần.
@@ -140,7 +145,7 @@ export function lessonChanges(day, key, result, fillOnly, { otherDay = false } =
   const changes = [];
   const propose = (field, value, row, auto) => {
     const current = (row == null ? section : section.rows[row])?.[field] || '';
-    const next = text(value, field === 'title' ? NAME_MAX : TEXT_MAX).replace(/\*\*/g, '').trim();
+    const next = lessonText(value, field === 'title' ? NAME_MAX : TEXT_MAX);
     if (!next || next === current || (current.trim() && (fillOnly || (otherDay && !auto)))) return;
     changes.push({
       id: [key, row, field].join(':'), key, row, field, current, next,
@@ -153,7 +158,7 @@ export function lessonChanges(day, key, result, fillOnly, { otherDay = false } =
   }
   if (!off.includes('rows')) {
     const autoRows = day.pulled?.[key + '.rows'] === rowsSig(section.rows);
-    (result.rows || []).slice(0, Math.min(10, section.rows.length || 3)).forEach((step, i) => {
+    (Array.isArray(result.rows) ? result.rows : []).slice(0, Math.min(10, section.rows.length || 3)).forEach((step, i) => {
       if (!step) return;
       propose('title', step.title, i, autoRows);
       propose('teacher', step.teacher, i, autoRows);
@@ -241,6 +246,55 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
   }
 }
 
+// Chỉ kiểm tra các ô đang bật. Tên bước và gợi ý học liệu không thay cho nội dung bài dạy.
+function lessonCells(section) {
+  const off = partsOff(section);
+  const cells = ['aims', 'prep'].filter((field) => !off.includes(field)).map((field) => ({ field, row: null }));
+  if (!off.includes('rows')) {
+    for (let row = 0; row < Math.min(10, section.rows.length || 3); row++) {
+      for (const field of ['teacher', 'child']) cells.push({ field, row });
+    }
+  }
+  return cells;
+}
+
+export async function draftActivity({ day, key, fillOnly, suggest, live, retry, previous }) {
+  const section = day.sections[key];
+  const cells = lessonCells(section);
+  const gaps = cells.filter(({ field, row }) => !text((row == null ? section : section.rows[row])?.[field]));
+  const noChange = { changes: [], notice: 'Không có nội dung mới để bổ sung.' };
+  const missingTitle = !partsOff(section).includes('rows') && section.rows.slice(0, 10).some((r) => !text(r.title));
+  if (!cells.length || (fillOnly && !gaps.length && !missingTitle)) return noChange;
+  let best;
+  const missing = 'AI chưa soạn đủ nội dung. Bạn có thể viết lại hoạt động này hoặc bổ sung bằng tay.';
+  for (let attempt = 0; attempt <= 2 && live(); attempt++) {
+    if (attempt) retry(attempt);
+    let result;
+    try {
+      result = (await suggest()) ?? {};
+    } catch (err) {
+      if (!best || previous) throw err;
+      return { ...best, notice: err?.message || missing };
+    }
+    if (!live()) return;
+    const changes = lessonChanges(day, key, result, fillOnly);
+    const draft = { changes, refs: result.refs, mediaHints: result.mediaHints };
+    const remaining = gaps.filter(({ field, row }) => !changes.some((c) => c.field === field && c.row === row));
+    const answered = changes.length > 0 || cells.some(({ field, row }) =>
+      lessonText((row == null ? result : result.rows?.[row])?.[field]),
+    );
+    if (!remaining.length && answered) {
+      if (changes.length) return draft;
+      return previous ? { notice: 'AI không đề xuất thay đổi. Đã giữ bản nháp trước.' } : noChange;
+    }
+    if (changes.some((c) => c.field !== 'title') && (!best || remaining.length < best.remaining)) {
+      best = { ...draft, remaining: remaining.length };
+    }
+  }
+  if (previous) return { error: 'AI chưa soạn đủ nội dung. Đã giữ bản nháp trước. Bạn có thể thử viết lại.' };
+  return best ? { ...best, notice: missing } : { error: 'AI chưa trả về nội dung. Hãy thử viết lại hoạt động này.' };
+}
+
 // Mỗi hoạt động là một lượt riêng. Dừng thì bỏ phản hồi đang chờ và không gửi lượt kế tiếp.
 export async function generateLessons(keys, { live, progress, suggest, receive }) {
   for (const [done, key] of keys.entries()) {
@@ -248,7 +302,7 @@ export async function generateLessons(keys, { live, progress, suggest, receive }
     progress({ done, total: keys.length, key });
     let result;
     try {
-      result = await suggest(key);
+      result = await suggest(key, (attempt) => progress({ done, total: keys.length, key, attempt }));
     } catch (err) {
       result = { error: err?.message || 'Không tạo được gợi ý. Bạn có thể thử lại hoặc tự soạn.' };
     }
@@ -259,5 +313,8 @@ export async function generateLessons(keys, { live, progress, suggest, receive }
 }
 
 export function mergeLessonResult(results, key, result) {
-  return { ...results, [key]: result.error ? { ...results[key], ...result } : result };
+  if (results[key]?.changes?.length && !result.changes?.length) {
+    return { ...results, [key]: { ...results[key], error: result.error, notice: result.notice } };
+  }
+  return { ...results, [key]: result };
 }
