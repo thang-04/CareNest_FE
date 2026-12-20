@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daySectionProgress, dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
 import {
-  alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
+  alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, draftActivity, generateLessons,
   mergeLessonResult, lessonChanges, lessonInput, prepareDayWeeks, savePreparedWeeks, seedDayFromWeek, seedTeachingDays, weeklyLessons,
 } from '../../src/models/education-plan/dayLessonDraft.mjs';
 
@@ -372,4 +372,82 @@ test('EDU-95: thứ Hai soạn cả tuần, thứ Tư chọn riêng ngày hoặc
   apply(2, { prep: 'Bổ sung' }, 'week');
   assert.equal(days[0].sections.goc.prep, 'Hộp giấy');
   assert.equal(days[2].sections.goc.prep, 'Bổ sung');
+});
+
+
+const lessonAnswer = { aims: 'Biết bật', prep: 'Vòng', rows: [{ title: 'Bật', teacher: 'Cô làm mẫu', child: 'Trẻ bật' }] };
+function activityOptions(overrides = {}) {
+  return {
+    day: { sections: { hoc: { aims: '', prep: '', rows: [emptyRow('Bật')] } } },
+    key: 'hoc', fillOnly: false, live: () => true, retry: () => {}, ...overrides,
+  };
+}
+
+test('EDU-95: chỉ thử lại hoạt động trống hoặc thiếu hành động, theo đúng tiến độ', async () => {
+  const calls = [], progress = [], results = {};
+  const answers = [null, { ...lessonAnswer, rows: [{ teacher: 'Cô làm mẫu', child: '...' }] }, lessonAnswer, lessonAnswer];
+  await generateLessons(['hoc', 'goc'], {
+    live: () => true, progress: (p) => progress.push(p?.attempt),
+    suggest: (key, retry) => {
+      const options = activityOptions({ key, retry, suggest: async () => { calls.push(key); return answers.shift(); } });
+      options.day.sections.goc = options.day.sections.hoc;
+      return draftActivity(options);
+    },
+    receive: (key, result) => { results[key] = result; },
+  });
+  assert.deepEqual(calls, ['hoc', 'hoc', 'hoc', 'goc']);
+  assert.deepEqual(progress, [undefined, 1, 2, undefined, undefined]);
+  for (const key of ['hoc', 'goc']) assert.deepEqual(results[key].changes.map(c => c.field), ['aims', 'prep', 'teacher', 'child']);
+});
+
+test('EDU-95: viết lại rỗng ba lần không làm mất đề xuất, nguồn và học liệu cũ', async () => {
+  let calls = 0;
+  const old = { changes: [{ id: 'hoc:0:teacher', next: 'Bản trước' }], refs: ['mẫu'], mediaHints: { imageQuery: 'Vòng' } };
+  const result = await draftActivity(activityOptions({ previous: true, suggest: async () => { calls++; return { rows: [{ title: 'Tên mới' }] }; } }));
+  assert.equal(calls, 3);
+  assert.match(result.error, /giữ bản nháp/);
+  const merged = mergeLessonResult({ hoc: old }, 'hoc', result).hoc;
+  assert.equal(merged.changes, old.changes);
+  assert.equal(merged.refs, old.refs);
+  assert.equal(merged.mediaHints, old.mediaHints);
+});
+
+test('EDU-95: hết lượt thử thì báo thiếu và giữ một kết quả tốt nhất, không ghép các lần soạn', async () => {
+  const answers = [{ aims: 'A' }, { prep: 'B', rows: [{ child: 'C' }] }, {}];
+  const result = await draftActivity(activityOptions({ suggest: async () => answers.shift() }));
+  assert.match(result.notice, /chưa soạn đủ/);
+  assert.deepEqual(result.changes.map(c => c.next), ['B', 'C']);
+  const empty = await draftActivity(activityOptions({ suggest: async () => ({ rows: [] }) }));
+  assert.match(empty.error, /chưa trả về nội dung/);
+});
+
+test('EDU-95: chỉ bổ sung ô trống, bỏ phần đã tắt, đủ nội dung thì không tốn lượt', async () => {
+  let calls = 0;
+  const options = activityOptions({ fillOnly: true, suggest: async () => { calls++; return lessonAnswer; } });
+  const section = options.day.sections.hoc;
+  section.aims = 'Nhập tay';
+  section.off = ['prep'];
+  section.rows[0].teacher = 'Đã soạn';
+  const result = await draftActivity(options);
+  assert.deepEqual(result.changes.map(c => c.field), ['child']);
+  applyLessonChanges(options.day, result.changes);
+  assert.deepEqual((await draftActivity(options)).changes, []);
+  assert.equal(calls, 1);
+  assert.equal(section.aims, 'Nhập tay');
+  assert.equal(section.prep, '');
+});
+
+test('EDU-95: không gọi lại khi nội dung giống bản lưu, hết lượt hoặc đã hủy', async () => {
+  let calls = 0;
+  const options = activityOptions({ previous: true, suggest: async () => { calls++; return lessonAnswer; } });
+  options.day.sections.hoc = structuredClone(lessonAnswer);
+  const same = await draftActivity(options);
+  assert.match(same.notice, /giữ bản nháp/);
+  assert.equal(calls, 1);
+  await assert.rejects(draftActivity(activityOptions({ suggest: async () => { calls++; throw new Error('Hết lượt'); } })), /Hết lượt/);
+  assert.equal(calls, 2);
+  let live = true;
+  const stopped = await draftActivity(activityOptions({ live: () => live, suggest: async () => { calls++; live = false; return {}; } }));
+  assert.equal(stopped, undefined);
+  assert.equal(calls, 3);
 });
