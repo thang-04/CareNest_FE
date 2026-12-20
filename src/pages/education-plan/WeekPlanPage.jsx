@@ -1,3 +1,4 @@
+import { teachingAccess } from '@/models/education-plan/teachingSlides.mjs';
 import { adaptCalendar } from '@/models/education-plan/branchCalendar.mjs';
 import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -654,16 +655,16 @@ export function WeekPlanInner({
   };
 
   // Mục của nút "Thao tác" ở trang ngày; Xuất file là nút riêng ở góc phải ngoài cùng (Tiền 18/11/2026)
+  const teaching = teachingAccess(savedDay, day >= 0 ? draft.days[day]?.date : null, ctx.legacyDayAuthor);
   const pageTools = dayPage
     ? [
         // Dạy học / trình chiếu chỉ theo từng ngày (Tiền 12/11/2026), dùng học liệu của kế hoạch giáo dục ngày (BE:EDU-81)
-        // Chỉ hiện khi giáo án ngày đã ban hành; chỉ người soạn (GV phụ trách chính) bấm được (Tiền 18/11/2026)
-        ...(day >= 0 && savedDay?.status === EDU_STATUS.APPROVED
+        ...(teaching.visible
           ? [
               {
-                label: canComposeClassDocs ? 'Dạy học ngày này' : 'Dạy học ngày này (chỉ người soạn)',
+                label: teaching.allowed ? 'Dạy học ngày này' : 'Dạy học ngày này (chỉ người soạn)',
                 icon: ChalkboardTeacher,
-                disabled: !canComposeClassDocs,
+                disabled: !teaching.allowed,
                 onClick: () =>
                   guard.leave(
                     planPath(

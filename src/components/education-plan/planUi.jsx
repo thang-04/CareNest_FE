@@ -106,6 +106,8 @@ export function useClassPlanContext(classId) {
       raw?.id === current?.id &&
       creationCapabilities.some((cap) => String(cap.classId) === String(classId) && cap.kind === kind && cap.canCreate),
     canComposeClassDocs,
+    // Chỉ dùng cho phản hồi BE cũ hoặc mock chưa có isDayAuthor.
+    legacyDayAuthor: capOf('day')?.canCreate ?? isHomeroomTeacher,
     canPickClass,
     isGroupLeader,
     isVp,

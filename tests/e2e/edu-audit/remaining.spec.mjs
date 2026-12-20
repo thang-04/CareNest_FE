@@ -874,8 +874,10 @@ test('S48 XF-01 XF-02 CN-05 phạm vi xuất theo vai trò và bản cũ',async(
 })
 test('S49 NG-03 NG-07 HL-10 trước khi duyệt và các công cụ trên hai ngày',async({page})=>{
  await lessonPage(page,t)
- const teach=by(page,/Dạy học ngày này/)
- if(await teach.isVisible())await expect(teach).toBeDisabled()
+ await clickAction(page,'Dạy học ngày này')
+ await expect(page.locator('.ga-teaching')).toBeVisible()
+ await expect(page.getByText(/Xem thử bản đã lưu/)).toBeVisible()
+ await page.getByRole('link',{name:'Quay lại kế hoạch'}).click()
  await clickAction(page,'Chỉnh sửa')
  for(const label of [/Thứ 2/,/Thứ 3/]){
  await page.getByRole('tab',{name:label}).click()

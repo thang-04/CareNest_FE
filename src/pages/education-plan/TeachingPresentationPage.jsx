@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LearningResourceViewer } from '@/components/education-plan/LearningResourceViewer';
 import { dayDraftFromWeek } from '@/models/education-plan/classPlan';
-import { teachingSlides } from '@/models/education-plan/teachingSlides.mjs';
+import { teachingAccess, teachingSlides, teachingWeek } from '@/models/education-plan/teachingSlides.mjs';
 import { TeachingNotes } from '@/components/education-plan/TeachingNotes';
 import { learningResourceService } from '@/services/education-plan/learningResourceService';
 import { teachingNavigation } from '@/components/education-plan/ClassPlanPicker';
@@ -41,6 +41,7 @@ function Presentation() {
   const doc = dayPlans.find(
     (d) => d.classId === classId && d.yearPlanId === yearPlan?.id && d.themeId === themeId && d.weekStart === weekKey,
   );
+  const access = teachingAccess(doc, date, ctx.legacyDayAuthor);
   const dayContent = doc?.days?.find((d) => d.date === date);
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
@@ -57,13 +58,13 @@ function Presentation() {
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
   const { activities, slides } = useMemo(() => {
-    if (!dayContent) return { activities: [], slides: [] };
-    const week = weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan?.id && w.weekStart === weekKey && w.grid);
+    if (!access.allowed || !dayContent) return { activities: [], slides: [] };
+    const week = teachingWeek(doc, weekPlans);
     const day = doc.days.findIndex((d) => d.date === date);
     return teachingSlides(dayContent, week && day >= 0 ? dayDraftFromWeek(week, day) : null, items);
-  }, [items, dayContent, weekPlans, classId, yearPlan?.id, weekKey, doc, date]);
+  }, [access.allowed, items, dayContent, weekPlans, doc, date]);
   useEffect(() => {
-    if (!doc) return undefined;
+    if (!doc || !access.allowed) return undefined;
     let alive = true;
     setLoading(true);
     learningResourceService
@@ -79,7 +80,7 @@ function Presentation() {
     return () => {
       alive = false;
     };
-  }, [doc, user]);
+  }, [doc, user, access.allowed]);
   const safeIndex = Math.min(index, Math.max(0, slides.length - 1));
   const { activity, resource } = slides[safeIndex] || {};
   const go = (i) => {
@@ -138,6 +139,7 @@ function Presentation() {
   if (ctx.loading) return <LoadingState />;
   if (!cls || !theme) return <StatusPage kind="404" title="Không tìm thấy lớp hoặc chủ đề" />;
   const { title, back } = teachingNavigation(classId, weekKey, date, doc?.days, ctx.superseded ? yearPlan.id : query.get('plan'));
+  if (dayContent && !access.allowed) return <StatusPage kind="403" title="Chỉ người soạn kế hoạch ngày của lớp được mở trang Dạy học" />;
   if (!date || !doc || !dayContent)
     return (
       <div className="page ga-page ga-teaching">
@@ -162,7 +164,7 @@ function Presentation() {
   return (
     <div className="page ga-page ga-teaching ga-class-editor ga-year-page" ref={stage}>
       <div className="ga-sticky-head">
-        <PageHead title={title} />
+        <PageHead title={title} desc={access.preview ? 'Xem thử bản đã lưu · Chưa ban hành' : undefined} />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác dạy học">
           <Link className="btn btn--sm btn--outline-primary" to={back}>
             Quay lại kế hoạch
