@@ -426,3 +426,26 @@ test('EDU-86: trình xem tài liệu có nút tải gốc và điều khiển ri
     assert.doesNotMatch(html, /<iframe|(?:src|href)="https?:\/\//);
   }
 });
+
+test('EDU-106: một nút AI ở dòng nhập nội dung cuối mỗi mục tiêu năm được sửa', () => {
+  const render = (overrides = {}) => renderToStaticMarkup(React.createElement(GoalTable, {
+    ...props, readOnly: false, onChange() {}, onAskAiGoal() {}, ...overrides,
+  }));
+  const title = 'title="Gợi ý nội dung bằng AI"';
+  const goal = domains[0].rows[0];
+  const withGoal = (row) => [{ ...domains[0], rows: [row] }];
+  for (const contents of [[], goal.contents]) {
+    const html = render({ domains: withGoal({ ...goal, contents }) });
+    const cells = html.match(/<td\b[^>]*>[\s\S]*?<\/td>/g);
+    assert.equal(html.split(title).length - 1, 1);
+    const cell = cells.find((td) => td.includes(title));
+    assert.match(cell, /aria-label="Nội dung đầu tiên của mục tiêu 1"/);
+    assert.ok(cell.indexOf('placeholder="Nhập nội dung"') < cell.indexOf(title));
+    assert.match(cell, /aria-label="Gợi ý nội dung bằng AI cho /);
+  }
+  assert.ok(!render({ domains: withGoal({ ...goal, text: '  ' }) }).includes(title));
+  assert.ok(!render({ readOnly: true }).includes(title));
+  assert.ok(!render({ fixedCells: true, canEditContents: true }).includes(title));
+  assert.ok(!render({ onAskAiGoal: undefined }).includes(title));
+  assert.match(render({ aiBusyGoalId: 'g' }), /<button[^>]*aria-busy="true"[^>]*title="Gợi ý nội dung bằng AI"/);
+});

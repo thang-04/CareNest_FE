@@ -371,3 +371,15 @@ test('EDU-78: ô tuần giữ MT18 ở từng hoạt động, không lặp cuố
   assert.equal(render(['Gọi người giúp đỡ'], [duplicate, first]).match(/>MT18</g)?.length, 1);
   assert.match(render(['Gọi người giúp đỡ'], [first, other], true, id => id === '36' ? { label: 'MT36', message: 'Đã thay đổi' } : null), /MT36 !/);
 });
+
+test('EDU-95: xem trước soạn lại có hai phạm vi và cảnh báo thay nội dung riêng', () => {
+  const render = (scope) => renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'goc', shared: true, scope, skipped: new Set(),
+    result: { changes: [{ id: 'prep', field: 'prep', label: 'Chuẩn bị', current: 'A', next: 'B' }] },
+  }));
+  assert.match(render('day'), /Chỉ áp dụng cho ngày này/);
+  assert.match(render('day'), /Áp dụng cho cả tuần/);
+  assert.doesNotMatch(render('day'), /thay thế cả nội dung/);
+  assert.match(render('week'), /thay thế cả nội dung/);
+  assert.doesNotMatch(render(undefined), /Chỉ áp dụng cho ngày này/);
+});

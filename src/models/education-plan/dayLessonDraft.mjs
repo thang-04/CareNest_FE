@@ -133,7 +133,7 @@ export function lessonInput({ draft, index, goals, cards, context, key, detail, 
 
 const labels = { aims: 'Mục đích, yêu cầu', prep: 'Chuẩn bị', title: 'Tên bước', teacher: 'Hoạt động của cô', child: 'Hoạt động của trẻ' };
 
-// Chỉ ngày đang xem được duyệt sửa ô có chữ. Các ngày khác bảo vệ phần đã chỉnh riêng.
+// Giữ phần đã chỉnh riêng ở ngày khác, trừ khi giáo viên chọn ghi đè cả tuần.
 export function lessonChanges(day, key, result, fillOnly, { otherDay = false } = {}) {
   const section = day.sections[key];
   const off = partsOff(section);
@@ -186,7 +186,7 @@ export function applyLessonChanges(day, changes) {
   return applied;
 }
 
-export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared, results = {} }) {
+export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared, results = {}, scopes = {} }) {
   const day = doc.days[index];
   if (offDays?.[index]) return;
   const source = dayDraftFromWeek(doc, index, goals, cards);
@@ -210,6 +210,9 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
   for (const key of new Set(applied.map((item) => item.key))) saveHints(day, key);
   for (const [key, signature] of Object.entries(shared)) {
     if (current[key] !== signature) continue;
+    const scope = scopes[key];
+    if (scope === 'day') continue;
+    const overwrite = scope === 'week' && !fillOnly;
     // Chỉ chuyển các ô đã Giữ, không sao chép chữ cô nhập hoặc id dòng của ngày gốc.
     const result = { rows: [] };
     const kept = applied.filter((item) => item.key === key);
@@ -221,10 +224,10 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
     doc.days.forEach((other, i) => {
       if (offDays?.[i]) return;
       if (i !== index) {
-        const seeded = seedDayFromWeek(other, dayDraftFromWeek(doc, i, goals, cards), key);
+        const seeded = !overwrite && seedDayFromWeek(other, dayDraftFromWeek(doc, i, goals, cards), key);
         const target = seeded || other;
-        const changes = lessonChanges(target, key, result, fillOnly, { otherDay: true }).filter(({ row }) => {
-          if (row == null) return true;
+        const changes = lessonChanges(target, key, result, fillOnly, { otherDay: !overwrite }).filter(({ row }) => {
+          if (row == null || overwrite) return true;
           const dest = target.sections[key].rows[row];
           return dest && (dest.title === oldTitles[key][row] || (!dest.title && result.rows[row]?.title));
         });
