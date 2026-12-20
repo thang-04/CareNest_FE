@@ -4689,6 +4689,22 @@
   display: grid;
   gap: var(--space-3);
 }
+/* Cân đối lần 2: số lần 1 và lệch dưới ô số (bảng số trẻ, tổng hợp mua hàng) */
+.td-bal-diff-cell {
+  display: inline-grid;
+  justify-items: end;
+}
+.td-bal-diff {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.td-bal-diff--up {
+  color: var(--color-success-fg);
+}
+.td-bal-diff--down {
+  color: var(--color-danger-fg);
+}
 .td-bal-panel__delta {
   margin: 0;
   padding: var(--space-2) var(--space-3);

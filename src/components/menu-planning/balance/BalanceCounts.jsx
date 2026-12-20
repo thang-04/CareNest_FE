@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Button, DataTable } from '@/components';
 import { NumberCell } from '@/components/menu-planning/balance/NumberCell';
+import { BalanceDiff, hasRound1Diff } from '@/components/menu-planning/balance/BalanceDiff';
 import { childrenOfCampus } from '@/utils/menu-planning/dayBalance';
 
 /**
  * Số trẻ: mặc định một dòng tóm tắt theo nhóm tuổi (số BE trả ở `groups[].children`), bấm nút mới mở bảng điểm trường × nhóm tuổi.
  * Lần 1 nhập được, không vượt tổng trẻ đang học (BE NUT-35) và hiện dạng nhập / tổng; `onChange` không truyền thì chỉ xem.
+ * Lần 2 có lệch so với lần 1 (BE trả `round1Children`, `childrenDiff`) thì mở sẵn bảng để thấy ô nào đổi.
  */
 export function BalanceCounts({ title, view, busy, onChange }) {
-  const [open, setOpen] = useState(false);
+  const changed = hasRound1Diff(view.counts, 'childrenDiff');
+  const [open, setOpen] = useState(changed);
   const childrenOf = (ageGroupId) => view.groups.find((g) => String(g.ageGroupId) === String(ageGroupId))?.children ?? 0;
   const total = view.ageGroups.reduce((sum, g) => sum + Number(childrenOf(g.ageGroupId)), 0);
   const columns = [
@@ -21,7 +24,13 @@ export function BalanceCounts({ title, view, busy, onChange }) {
         const cell = view.counts.find(
           (c) => String(c.campusId) === String(campus.campusId) && String(c.ageGroupId) === String(group.ageGroupId),
         );
-        if (!onChange) return cell?.children ?? 0;
+        if (!onChange)
+          return (
+            <div className="td-bal-diff-cell">
+              {cell?.children ?? 0}
+              <BalanceDiff before={cell?.round1Children} diff={cell?.childrenDiff} digits={0} />
+            </div>
+          );
         const enrolled = cell?.enrolled;
         return (
           <div className="td-bal__count">
@@ -60,6 +69,7 @@ export function BalanceCounts({ title, view, busy, onChange }) {
             </span>
           ))}{' '}
           = <b>{total}</b> trẻ
+          {changed && <span className="muted"> · Có ô lệch so với lần 1, xem bảng bên dưới</span>}
         </span>
         <Button size="sm" variant="outline-primary" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Ẩn bảng số trẻ' : onChange ? 'Sửa số trẻ' : 'Xem theo điểm trường'}
