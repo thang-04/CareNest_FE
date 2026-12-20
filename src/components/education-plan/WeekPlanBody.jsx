@@ -76,25 +76,37 @@ function ActivityCell({
     const list = picksOfLine(picks, line);
     return list.find((p) => goalsOfPick(p).length) || list[0] || null;
   };
-  const used = new Set(lines.map(lineOf).filter(Boolean));
-  const loose = picks.filter((p) => !used.has(p));
+  const linePicks = lines.map(lineOf);
+  const used = new Set(linePicks.filter(Boolean));
+  const shown = new Set();
   // Mã MT bấm xem chi tiết; ô đỏ (BE:EDU-26) khi MT đổi / bị bỏ ở kế hoạch năm mới; thẻ chưa có MT ⇒ null
-  const mtTag = (p, key) => {
-    const goals = goalsOfPick(p);
-    const flag = goals.map((g) => flagOf(g.id)).find(Boolean);
-    if (flag)
+  const mtTag = (p, key, goals = goalsOfPick(p)) => {
+    const flagged = goals.find((g) => flagOf(g.id));
+    if (flagged) {
+      const flag = flagOf(flagged.id);
+      shown.add(String(flagged.id));
       return (
         <span key={key} className="btn btn--outline-danger btn--sm" title={flag.message}>
           {flag.label} !
         </span>
       );
+    }
     if (!goals.length) return null;
+    goals.forEach((goal) => shown.add(String(goal.id)));
     return (
       <span key={key} className={editable ? 'ga-mt-link' : 'ga-goal-code'} title={p.text}>
         <GoalLinks goals={goals} />
       </span>
     );
   };
+  // EDU-78: chỉ lọc phần cuối ô. Hai dòng khác nhau vẫn được cùng hiển thị một MT.
+  const lineTags = linePicks.map((p) => p && mtTag(p, 'mt'));
+  const footer = [];
+  picks.forEach((p, i) => {
+    if (used.has(p)) return;
+    const remaining = goalsOfPick(p).filter((goal) => !shown.has(String(goal.id)));
+    if (remaining.length) footer.push(mtTag(p, `${p.id}-${i}`, remaining));
+  });
   // Chuyển con trỏ ngay khi React dựng dòng mới, trước phím gõ kế tiếp.
   const [nextLine, setNextLine] = useState(null);
   useLayoutEffect(() => {
@@ -120,8 +132,8 @@ function ActivityCell({
       {head}
       {!editable && !lines.length && <Cell editable={false} value="" />}
       {lines.map((line, k) => {
-        const p = line.trim() ? lineOf(line) : null;
-        const tag = p && mtTag(p, 'mt');
+        const p = linePicks[k];
+        const tag = lineTags[k];
         return (
           <Fragment key={k}>
             {/* MT / "Gán mục tiêu" ngay sau chữ của dòng, cách khoảng hai dấu cách (Tiền 08/12/2026): ô nhập rộng theo chữ, tối đa cả ô */}
@@ -153,7 +165,7 @@ function ActivityCell({
         );
       })}
       {/* Lượt xếp không ứng với dòng nào (vd. chữ ở ô Môn) vẫn hiện MT để không mất dấu */}
-      {loose.some((p) => mtTag(p, 'x')) && <div className="ga-act-cell__foot">{loose.map((p, i) => mtTag(p, `${p.id}-${i}`))}</div>}
+      {footer.length > 0 && <div className="ga-act-cell__foot">{footer}</div>}
       {changed && <div className="text-xs text-warning ga-goal-table__pad">Khác bản theo kỳ</div>}
       {/* Gợi ý từ kế hoạch chủ đề là ô chọn mặc định (Tiền 13/11/2026, thay khung nổi 21/10): chọn = thêm vào ô, bỏ bằng cách xóa chữ (08/12/2026).
           Thẻ khác loại giờ của dòng (cả thẻ "chưa rõ") ở nhóm "Khác" (FR-019) */}
