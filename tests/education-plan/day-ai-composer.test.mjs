@@ -38,7 +38,7 @@ const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
 const { ResourcePickerModal } = await server.ssrLoadModule('/src/components/education-plan/ResourcePickerModal.jsx');
 const { DayResources, ActivityResourcesModal } = await server.ssrLoadModule('/src/components/education-plan/DayResources.jsx');
-const { DayTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+const { DayTab, WeekTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
 const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
 
 test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', () => {
@@ -118,6 +118,17 @@ test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặ
   }
 });
 
+test('EDU-95: vẫn nhập Kiến thức tuần bằng tay khi đã xếp MT', () => {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.picks = { 'hoc.0': [{ cardId: 'a' }] };
+  const html = renderToStaticMarkup(createElement(WeekTab, {
+    draft, editable: true, week: { start: draft.weekStart }, contentsOf: () => '',
+    goals: [{ id: '2', text: 'Bật xa' }], cards: [{ id: 'a', goalIds: ['2'], name: 'Bật xa' }],
+  }));
+  assert.match(html, /Kiến thức/);
+  assert.doesNotMatch(html, /Gợi ý Kiến thức/);
+});
+
 test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', () => {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
   draft.grid.hoc.days[0].topic = 'Vẽ nhà';
@@ -125,6 +136,9 @@ test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học
   const html = render({});
   assert.match(html, /ga-act-cell__foot"><button[^>]*class="icon-btn"[^>]*aria-label="Sửa bằng AI/);
   assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của cô dòng 1/);
+  assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của trẻ dòng 1/);
+  assert.match(html, /tên bước 1/);
+  assert.doesNotMatch(html, /Sửa bằng AI[^"]*tên bước/);
   assert.match(html, /ghi chú dòng 1/);
   assert.doesNotMatch(html, /Sửa bằng AI[^"]*ghi chú/);
   assert.doesNotMatch(html, /Sửa bằng AI – 2. Hoạt động ngoài trời/);

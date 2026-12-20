@@ -37,7 +37,6 @@ import {
   partsOff,
   removePart,
   restorePart,
-  weekAimsFromGoals,
   ddmm,
   longDay,
   linkTypedActivities,
@@ -355,18 +354,6 @@ export function WeekTab({
         </p>
       )}
       <Section title="I. Mục đích yêu cầu">
-        {/* Gợi ý ô Kiến thức từ câu MT của các hoạt động đã xếp trong tuần (chỉ khi ô còn trống), cô viết lại thành câu */}
-        {editable && !draft.aims.knowledge?.trim() && weekAimsFromGoals(draft, goals, cards) && (
-          <div className="row row--wrap gap-2">
-            <button
-              type="button"
-              className="btn btn--outline-primary btn--sm"
-              onClick={() => update((d) => ((d.aims.knowledge = weekAimsFromGoals(d, goals, cards)), d))}
-            >
-              Gợi ý Kiến thức từ MT đã xếp trong tuần
-            </button>
-          </div>
-        )}
         <LabelTable
           editable={editable}
           rows={AIMS.map((a) => ({
@@ -636,7 +623,6 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 <LimitedCell
                   editable={editable}
                   max={NAME_MAX}
-                  ai={ai && { ...ai, field: 'title', rowIndex: i }}
                   value={r.trail ? '' : r.title}
                   label={r.trail ? `${label} – tên bước mới` : `${label} – tên bước ${i + 1}`}
                   placeholder={r.trail ? 'Tên bước mới' : 'Tên bước'}

@@ -1165,16 +1165,6 @@ export function copyLessonSteps(doc, index, rows) {
   return doc;
 }
 
-/** Mục đích tuần gợi ý từ câu MT của các hoạt động đã xếp trong tuần (mỗi MT một dòng), để cô viết lại. */
-export const weekAimsFromGoals = (doc, goals, cards = []) => {
-  const map = cardMap(cards);
-  const ids = [...new Set(activeCells(doc).flatMap(({ list }) => list.flatMap((p) => resolveGoals(p, map))))];
-  return goals
-    .filter((g) => ids.includes(String(g.id)))
-    .map((g) => `- ${g.text}`)
-    .join('\n');
-};
-
 /** Lịch tháng giữ đủ từng tuần; chỉ gộp các tuần liền nhau của cùng một nhánh. */
 export function branchGrid(rows, names, branches = []) {
   const weeks = rows.filter((r) => r.type === 'week').sort((a, b) => a.start.localeCompare(b.start));
