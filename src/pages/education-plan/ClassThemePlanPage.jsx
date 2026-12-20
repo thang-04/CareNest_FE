@@ -270,10 +270,22 @@ function ThemePlanInner() {
       .filter((w) => w.doc),
   };
 
+  const editButton = canWrite && !editMode && (
+    <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
+      {saved ? 'Chỉnh sửa' : 'Soạn'}
+    </Button>
+  );
+  const discardButton = semesterProgress.discard;
   return (
     <div className="page ga-page ga-class-editor">
       <div className="ga-sticky-head">
         <PageHead crumbs={crumbs} title={`Kế hoạch giáo dục chủ đề: ${theme.name}`} />
+        {!overdueView && discardButton && (
+          <div className="row row--wrap row--middle gap-2">
+            {editButton}
+            {discardButton}
+          </div>
+        )}
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác kế hoạch chủ đề">
           <div className="ga-year-toolbar__group">
             {/* Trạng thái, hạn của học kỳ ở đầu trang như kế hoạch năm (Tiền 28/11/2026) */}
@@ -287,11 +299,7 @@ function ThemePlanInner() {
           </div>
           {!overdueView && (
             <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-              {canWrite && !editMode && (
-                <Button variant="outline-primary" size="sm" icon={Pencil} onClick={() => setEditMode(true)}>
-                  {saved ? 'Chỉnh sửa' : 'Soạn'}
-                </Button>
-              )}
+              {!discardButton && editButton}
               {editable && (
                 <>
                   <p className="muted text-sm ga-year-save-status" aria-live="polite">

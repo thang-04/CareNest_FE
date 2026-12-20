@@ -1,3 +1,5 @@
+import { DiscardRevisionButton } from '@/components/education-plan/DiscardRevisionButton';
+import { canDiscardRevision } from '@/models/education-plan/classDocSummary.mjs';
 import { teachingAccess } from '@/models/education-plan/teachingSlides.mjs';
 import { adaptCalendar } from '@/models/education-plan/branchCalendar.mjs';
 import { ResponsiveToolbar } from '@/components/ui/ResponsiveToolbar';
@@ -11,7 +13,7 @@ import { DayWeekPicker, SemesterThemePicker, dayPlanTabPath, initialDayPlanTab }
 import { DossierProgress } from '@/components/education-plan/DossierProgress';
 import { BlockedNotice, DeadlineBadge, RequestExtensionAction } from '@/components/education-plan/DeadlineWidgets';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
-import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil, Trash2 } from '@/components/ui/icons';
+import { ChalkboardTeacher, Copy, FileDown, Save, X, Pencil } from '@/components/ui/icons';
 import { EmptyCard, fmtDate, FoldAllButton, Notice, PageHead, EduStatusBadge } from '@/components/education-plan/eduUi';
 import { beforePlanReview } from '@/models/education-plan/semesterPlacement.mjs';
 import { missingYearLabels } from '@/models/education-plan/yearPlacement.mjs';
@@ -140,7 +142,6 @@ export function WeekPlanInner({
     eduConfig,
   } = useEducationPlan();
   const [confirmRevise, setConfirmRevise] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [preview, setPreview] = useState(null);
   // BE:EDU-96: khung Kiểm tra tiêu chí gửi duyệt
   const [cardFor, setCardFor] = useState(null);
@@ -799,10 +800,32 @@ export function WeekPlanInner({
     </>
   );
 
+  const editButton = contentEditable && !editMode && (
+    <Button variant="outline-primary" size="sm" icon={Pencil} data-close-toolbar onClick={() => setEditMode(true)}>
+      {saved ? 'Chỉnh sửa' : 'Soạn'}
+    </Button>
+  );
+  const discardButton = dayPage
+    ? canDiscardRevision(dossier) && (
+        <DiscardRevisionButton
+          key={`${dossier.id}:${dossier.version}`}
+          name={`kế hoạch giáo dục ngày "${week.theme.name}"`}
+          saver={saver}
+          act={dossierAct}
+          onDiscarded={stopEditing}
+        />
+      )
+    : semesterProgress.discard;
   return (
     <div className="page ga-page ga-class-editor">
       <div className="ga-sticky-head">
         <PageHead crumbs={crumbs} title={pageTitle} />
+        {!overdueView && discardButton && (
+          <div className="row row--wrap row--middle gap-2">
+            {editButton}
+            {discardButton}
+          </div>
+        )}
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác kế hoạch tuần">
           <div className="ga-year-toolbar__group">
             {/* Trạng thái, hạn ở đầu trang: trang ngày theo hồ sơ chủ đề, trang tuần theo học kỳ (Tiền 28/11/2026) */}
@@ -823,12 +846,6 @@ export function WeekPlanInner({
             <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
               {dayPage && (
                 <>
-                  {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
-                  {dossier?.canDiscardRevision && (
-                    <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
-                      Xóa phiên bản điều chỉnh
-                    </Button>
-                  )}
                   <ActionsMenu items={pageTools} />
                   {reviewTurn && (
                     <ReviewActions
@@ -841,11 +858,7 @@ export function WeekPlanInner({
                   )}
                 </>
               )}
-              {contentEditable && !editMode && (
-                <Button variant="outline-primary" size="sm" icon={Pencil} data-close-toolbar onClick={() => setEditMode(true)}>
-                  {saved ? 'Chỉnh sửa' : 'Soạn'}
-                </Button>
-              )}
+              {!discardButton && editButton}
               {editable && (
                 <>
                   <p className="muted text-sm ga-year-save-status" aria-live="polite">
@@ -1118,20 +1131,6 @@ export function WeekPlanInner({
           onClose={() => setCardFor(null)}
         />
       )}
-      <ConfirmationModal
-        open={confirmDiscard}
-        danger
-        title={`Xóa phiên bản điều chỉnh kế hoạch giáo dục ngày "${week.theme.name}"?`}
-        message="Mọi thay đổi trong phiên bản điều chỉnh sẽ mất, nội dung trở về bản đã ban hành. Học liệu đính kèm và lịch chủ đề nhánh không đổi lại."
-        confirmLabel="Xóa phiên bản"
-        onConfirm={async () => {
-          setConfirmDiscard(false);
-          // Bỏ luôn phần đang soạn dở của phiên bản bị xóa rồi nạp lại bản đã ban hành
-          saver.discardBackup();
-          if (await dossierAct('discard_revision')) stopEditing();
-        }}
-        onClose={() => setConfirmDiscard(false)}
-      />
       <ConfirmationModal
         open={confirmRevise}
         title={`Tạo phiên bản điều chỉnh kế hoạch giáo dục ngày "${week.theme.name}"?`}

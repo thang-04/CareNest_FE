@@ -1,3 +1,6 @@
+import { RowMenu } from '@/components/ui/RowMenu';
+import { Trash2 } from '@/components/ui/icons';
+import { canDiscardRevision, discardRevisionMessage } from '@/models/education-plan/classDocSummary.mjs';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, EduStatusBadge, EmptyState, PageHead, YearPlanStatusBadge, fmtDate } from '@/components/education-plan/eduUi';
@@ -58,7 +61,7 @@ function VersionLine({ kind, doc }) {
 
 export default function ClassDocListPage({ kind }) {
   const meta = KINDS[kind];
-  const { user, schoolYearId, classes } = useEducationPlan();
+  const { user, schoolYearId, classes, actOnClassDoc } = useEducationPlan();
   // BE:EDU-98 (Tiền 29/11/2026): chỉ nhóm tuổi đã cấu hình cho năm học đang chọn
   const { groups: yearGroups } = useYearAgeGroups(schoolYearId);
   const navigate = useNavigate();
@@ -105,6 +108,36 @@ export default function ClassDocListPage({ kind }) {
   const items = oldView ? pageSlice(oldItems, page, PAGE_SIZE) : allItems;
   const total = oldView ? oldItems.length : docs.data?.totalElements || 0;
   const classOf = (id) => classes.find((c) => c.id === id);
+  const actionColumn = {
+    key: 'actions',
+    header: 'Thao tác',
+    className: 'center cell--actions',
+    render: (doc) => {
+      if (!canDiscardRevision(doc)) return null;
+      const target = [classOf(doc.classId)?.name, meta.what(doc), 'phiên bản ' + doc.versionNo].filter(Boolean).join(' · ');
+      return (
+        <RowMenu
+          label={`Thao tác với ${target}`}
+          items={[
+            {
+              label: 'Xóa phiên bản điều chỉnh',
+              icon: Trash2,
+              danger: true,
+              confirm: {
+                title: `Xóa phiên bản điều chỉnh ${target}?`,
+                message: discardRevisionMessage,
+                confirmLabel: 'Xóa phiên bản',
+              },
+              onClick: async () => {
+                await actOnClassDoc(kind, doc.id, { action: 'discard_revision' }, user, { version: doc.version });
+                await docs.reload({ silent: true });
+              },
+            },
+          ]}
+        />
+      );
+    },
+  };
   const pick = (set) => (value) => {
     set(value);
     setPage(1);
@@ -197,6 +230,7 @@ export default function ClassDocListPage({ kind }) {
                 render: (d) =>
                   d.release ? <YearPlanStatusBadge status={d.status} doc={{}} /> : <EduStatusBadge status={d.status} doc={d} />,
               },
+              ...(items.some(canDiscardRevision) ? [actionColumn] : []),
             ]}
           />
         )}

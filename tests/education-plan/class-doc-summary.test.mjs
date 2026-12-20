@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 
-const { classDocSummary, mixedPage } = await import('@/models/education-plan/classDocSummary.mjs');
+const { classDocSummary, mixedPage, canDiscardRevision } = await import('@/models/education-plan/classDocSummary.mjs');
 
 test('EDU-112: bản gọn kế hoạch ngày giữ phiên bản nguồn theo từng lần ban hành', () => {
   const releases = [{ id: 9, version: 1, semesterVersion: 2 }];
@@ -70,4 +70,16 @@ test('trang danh sách dạng bảng không tải cả gói tài liệu lớp; 3
   assert.match(overdue, /getOverdueBoard\(/);
   for (const src of [goals, overdue]) assert.doesNotMatch(src, /paginate\(/);
   assert.doesNotMatch(queue, /refreshClassDocs/);
+});
+
+test('EDU-116: chỉ cho xóa dòng đang điều chỉnh có quyền từ máy chủ', () => {
+  for (const kind of ['semester', 'dossier']) {
+    const doc = classDocSummary({ kind, status: 'DRAFT', canDiscardRevision: true });
+    assert.equal(canDiscardRevision(doc), true);
+    assert.equal(canDiscardRevision({ ...doc, status: 'REJECTED' }), true);
+    for (const change of [{ canDiscardRevision: false }, { canDiscardRevision: undefined }, { status: 'APPROVED' },
+      { status: 'REVIEW' }, { release: { id: 1 } }, { superseded: true }, { releasedView: true }, { unreleased: true }]) {
+      assert.equal(canDiscardRevision({ ...doc, ...change }), false);
+    }
+  }
 });

@@ -1,7 +1,8 @@
+import { DiscardRevisionButton } from '@/components/education-plan/DiscardRevisionButton';
+import { canDiscardRevision } from '@/models/education-plan/classDocSummary.mjs';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Circle, Copy, Trash2 } from '@/components/ui/icons';
-import { Button } from '@/components';
+import { AlertTriangle, CheckCircle2, Circle, Copy } from '@/components/ui/icons';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { DataTable } from '@/components/ui/DataTable';
 import { Card, Notice } from '@/components/education-plan/eduUi';
@@ -33,7 +34,6 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
   const { user, classThemePlans, weekPlans, dayPlans, actOnClassDoc, requestExtension, eduConfig, refreshClassDocs } = useEducationPlan();
   const { yearPlan, canComposeClassDocs, branchPlan } = ctx;
   const [confirmRevise, setConfirmRevise] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [blocked, setBlocked] = useState(null);
   const [reported, setReported] = useState(null);
   // EDU-80: MT chưa được xếp vào ngày nào, báo theo chủ đề; { id } (Web tự tính) | { groups } (BE trả 7396)
@@ -193,14 +193,17 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
       : [];
 
   return {
+    discard: canDiscardRevision(pkg) && (
+      <DiscardRevisionButton
+        key={`${pkg.id}:${pkg.version}`}
+        name={`học kỳ ${pkg.semesterNo}`}
+        saver={saver}
+        act={act}
+        onDiscarded={onRevised}
+      />
+    ),
     actions: (
       <>
-        {/* BE:EDU-116 — chỉ người tạo phiên bản điều chỉnh, quyền do BE trả; cùng kiểu nút với kế hoạch năm học */}
-        {pkg.canDiscardRevision && (
-          <Button variant="outline-danger" size="sm" icon={Trash2} onClick={() => setConfirmDiscard(true)}>
-            Xóa phiên bản điều chỉnh
-          </Button>
-        )}
         {/* BE:EDU-109 (10) — cờ canRequestExtension do BE trả (người soạn / người duyệt đang tới lượt, hồ sơ quá hạn) */}
         {pkg.canRequestExtension && (
           <RequestExtensionAction
@@ -302,18 +305,6 @@ export function useSemesterProgress({ ctx, pkg, classId, themeId, weekStart = nu
             />
           </Card>
         )}
-        <ConfirmationModal
-          open={confirmDiscard}
-          danger
-          title={`Xóa phiên bản điều chỉnh học kỳ ${pkg.semesterNo}?`}
-          message="Mọi thay đổi trong phiên bản điều chỉnh sẽ mất, nội dung trở về bản đã ban hành. Học liệu đính kèm và lịch chủ đề nhánh không đổi lại."
-          confirmLabel="Xóa phiên bản"
-          onConfirm={async () => {
-            setConfirmDiscard(false);
-            await act('discard_revision');
-          }}
-          onClose={() => setConfirmDiscard(false)}
-        />
         <ConfirmationModal
           open={confirmRevise}
           title={`Tạo phiên bản điều chỉnh học kỳ ${pkg.semesterNo}?`}
