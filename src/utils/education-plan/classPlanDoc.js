@@ -407,7 +407,7 @@ ${off.includes('rows') ? '' : `<p><b>${stepsLabel}</b></p>${stepTable(sec.rows, 
 <p><b>2. Thể dục sáng:</b><br/>${weekRowText(doc, 'the_duc') || DOTS}</p>
 <p><b>3. Hoạt động góc:</b><br/>${weekRowText(doc, 'goc') || DOTS}</p>
 ${days}
-${approvalBox(doc, week, leaderName, issuedOn(issuedDoc))}`,
+${approvalBox(issuedDoc, week, leaderName, issuedOn(issuedDoc))}`,
   );
 };
 

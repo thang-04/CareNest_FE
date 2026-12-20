@@ -89,3 +89,49 @@ test('EDU-112: sai lớp, nguồn, hồ sơ hoặc thiếu bản ban hành thì 
 test('EDU-112: liên kết bảng phủ giữ phiên bản tổ, chủ đề và vị trí ngày', () => {
   assert.equal(classPlanVersionPath('/weeks/w?tab=coverage#cov-day-1', '2', 11), '/weeks/w?tab=coverage&plan=2&release=11#cov-day-1');
 });
+
+test('EDU-112: bảng phủ của hồ sơ ngày V1 phải tính cả thẻ của tuần điều chỉnh đã ký', async () => {
+  const { themeCoverage } = await import('@/models/education-plan/classPlan');
+  const { data, fetch } = fixture();
+  const snapshot = await fetch(13);
+  snapshot.members[1].content.week.cards = [{ id: 'extra', goalIds: ['3'] }];
+  const result = await loadClassRelease(data, { ...selection, kind: 'dossier', releaseId: '13' }, fetch);
+  const view = themeCoverage({
+    ...scope,
+    ...result,
+    canComposeClassDocs: false,
+    blocks: [],
+    themeDoc: { activities: [] },
+    weeks: [{ start, no: 1 }],
+  });
+  assert.equal(view.weeks[0].doc.prep, 'riêng');
+  assert.equal(view.cards[0].id, 'extra');
+  assert.equal(result.weekPlans[0].prep, undefined);
+});
+
+test('EDU-112: xuất hồ sơ ngày V1 dùng người ký của ngày, không dùng người ký của học kỳ', async () => {
+  const { dayPlansFileHtml } = await import('@/utils/education-plan/classPlanDoc');
+  const { data, fetch } = fixture();
+  const signature = (name) => ({ slots: [{ roleKey: 'CREATOR', names: [name] }] });
+  const snapshot = await fetch(13);
+  snapshot.members[1].printSnapshot = signature('GV ngày');
+  const result = await loadClassRelease(data, { ...selection, kind: 'dossier', releaseId: '13' }, fetch);
+  const html = dayPlansFileHtml({
+    doc: { days: [], grid: {}, printSnapshot: signature('GV kỳ') },
+    issuedDoc: result.dayPlans[0],
+    week: { start, end: '2026-12-25', no: 1 },
+    cls: { name: 'Chồi' },
+  });
+  assert.ok(html.includes('GV ngày'));
+  assert.ok(!html.includes('GV kỳ'));
+});
+
+test('EDU-112: nhãn lĩnh vực và chữ ký cấp hồ sơ được giữ khi thành viên thiếu bản in riêng', async () => {
+  const { publishedDomainLabels } = await import('@/models/education-plan/educationPlanConstants');
+  const { data, fetch } = fixture();
+  const snapshot = await fetch(11);
+  snapshot.domainLabels = { art: 'Nghệ thuật V1' };
+  const result = await loadClassRelease(data, selection, fetch);
+  assert.deepEqual(publishedDomainLabels(result.classThemePlans[0]), snapshot.domainLabels);
+  assert.equal(result.weekPlans[0].printSnapshot.name, 'V1');
+});

@@ -18,7 +18,9 @@ async function readRelease(root, release, fetchRelease) {
     releaseVersion: release.version,
     permissions: { canEdit: false, canExport: root.permissions?.canExport === true },
     approvals: member.approvals,
-    printSnapshot: member.printSnapshot,
+    printSnapshot: member.printSnapshot ?? snapshot.signatures,
+    domainLabels: snapshot.domainLabels,
+    releasedView: true,
     completedAt: release.releasedAt,
   };
   return { issued, members: snapshot.members };
@@ -53,8 +55,11 @@ function documents(snapshot, kind, live) {
         containerKey: issued.id,
         permissions: { canEdit: false, canExport: source?.permissions?.canExport === true },
         isDayAuthor: source?.isDayAuthor,
-        approvals: m.approvals,
-        printSnapshot: m.printSnapshot,
+        ...(kind === 'day' ? { effectiveWeek: content.week ? 'dossier' : 'semester' } : {}),
+        releasedView: true,
+        domainLabels: issued.domainLabels,
+        approvals: m.approvals ?? issued.approvals,
+        printSnapshot: m.printSnapshot ?? issued.printSnapshot,
         completedAt: issued.completedAt,
       };
     });
