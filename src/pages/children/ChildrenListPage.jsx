@@ -15,6 +15,7 @@ import {
   Pencil,
   ClipboardCheck,
   CalendarClock,
+  Undo2,
 } from '@/components/ui/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSchoolYear } from '@/contexts/SchoolYearContext';
@@ -37,6 +38,7 @@ import { AwaitingStartBadge, ChildStatusBadge, PlannedAdmissionBadge } from '@/c
 import { WithdrawChildModal } from '@/components/children/WithdrawChildModal';
 import { CancelAdmissionModal } from '@/components/children/CancelAdmissionModal';
 import { CancelScheduledLeaveModal } from '@/components/children/CancelScheduledLeaveModal';
+import { UnplaceAdmissionModal } from '@/components/children/UnplaceAdmissionModal';
 import { ImportChildrenModal } from '@/components/children/ImportChildrenModal';
 import { Button } from '@/components/ui/Button';
 import { CHILD_STATUS, CHILD_STATUS_LABELS, GENDER_LABELS, ageLabel } from '@/models/School';
@@ -46,6 +48,7 @@ import {
   canCancelAdmission,
   canEditChild,
   canEnrollChild,
+  canUnplaceAdmission,
   canWithdrawChild,
   isPrincipal,
   isTeacherRole,
@@ -79,6 +82,7 @@ export default function ChildrenListPage() {
   const [withdrawing, setWithdrawing] = useState(null);
   const [cancelingLeave, setCancelingLeave] = useState(null);
   const [cancelingAdmission, setCancelingAdmission] = useState(null);
+  const [unplacing, setUnplacing] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   // Năm đã kết thúc hoặc năm sắp diễn ra chưa tới ngày mở chuẩn bị (CFG-YR-01, CHD-12): chỉ xem
@@ -443,6 +447,13 @@ export default function ChildrenListPage() {
                             <RowActions
                               menu={[
                                 !yearLocked && canEditChild(c, user) && { label: 'Sửa hồ sơ', icon: Pencil, to: `/children/${c.id}/edit` },
+                                // Lớp dự kiến năm sau: về chưa xếp lớp, vẫn giữ đăng ký nhập học (user chốt 2026-12-20)
+                                !yearLocked &&
+                                  canUnplaceAdmission(c, user) && {
+                                    label: 'Bỏ xếp lớp',
+                                    icon: Undo2,
+                                    onClick: () => setUnplacing(c),
+                                  },
                                 canCancelAdmission(c, user) && {
                                   label: 'Hủy nhập học',
                                   icon: UserMinus,
@@ -501,6 +512,14 @@ export default function ChildrenListPage() {
           key={cancelingAdmission.id}
           child={cancelingAdmission}
           onClose={() => setCancelingAdmission(null)}
+          onDone={() => reload({ silent: true })}
+        />
+      )}
+      {unplacing && (
+        <UnplaceAdmissionModal
+          key={unplacing.id}
+          child={unplacing}
+          onClose={() => setUnplacing(null)}
           onDone={() => reload({ silent: true })}
         />
       )}

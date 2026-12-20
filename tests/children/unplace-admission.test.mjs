@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
 
 const storage = new Map();
@@ -103,4 +104,10 @@ test('mock: đăng ký về PENDING, giữ năm và ngày vào học; giáo viê
   await children.unplaceAdmission(child.id, '2027-2028', PRINCIPAL);
   assert.deepEqual(readDb().plannedAdmissions, [{ ...admission, classId: null, status: 'PENDING' }]);
   await assert.rejects(children.unplaceAdmission(child.id, '2027-2028', PRINCIPAL), (err) => err.status === 409);
+});
+
+test('danh sách: nút "Bỏ xếp lớp" ẩn khi năm chỉ xem, mở hộp xác nhận', () => {
+  const src = readFileSync('src/pages/children/ChildrenListPage.jsx', 'utf8');
+  assert.match(src, /!yearLocked &&\s*canUnplaceAdmission\(c, user\) && \{\s*label: 'Bỏ xếp lớp'/);
+  assert.match(src, /<UnplaceAdmissionModal/);
 });
