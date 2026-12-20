@@ -34,6 +34,18 @@ export function planFormDeadline({ plan, yearStart, today }) {
 const schoolDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const deadlineToday = () => schoolDate.format(devNow());
 
+// EDU-79/109/111: đến đúng ngày hết hạn thì khóa lại, kể cả khi trang đã mở từ hôm trước.
+const editableDossier = (dossier) => ['DRAFT', 'REJECTED'].includes(dossier?.status);
+
+export function hasOpenDossierExtension(dossier, today) {
+  return editableDossier(dossier) && !!dossier.extendedTo && today < dossier.extendedTo;
+}
+
+export function canEditDossierWeek(dossier, themeStart, today) {
+  if (!editableDossier(dossier) || dossier.blockedReason === 'SEMESTER_NOT_RELEASED') return false;
+  return today < (dossier.extendedTo || dossier.deadline || themeStart);
+}
+
 export function deadlineLabel(doc, today) {
   if (!doc?.deadline) return null;
   // EDU-109: hạn hiệu lực = hạn mở thêm hoặc hạn gốc, không còn ngày ân hạn

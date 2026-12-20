@@ -55,7 +55,6 @@ import {
   semesterChoices,
   themeActivities,
   themeGoalBlocks,
-  todayIso,
   weekBaseOf,
   weekDiff,
   yearWeeks,
@@ -67,7 +66,7 @@ import { FinishedThemeNote, SupersededNote, VersionCopyOffer, VersionFlagsPanel 
 import { useDocVersion } from '@/hooks/education-plan/useDocVersion';
 import { checkFlag, classPlanVersionPath, dropReference, versionOf } from '@/models/education-plan/planVersions.mjs';
 import DocPreviewModal from '@/components/education-plan/DocPreviewModal';
-import { BLOCKED_TEXT, dayComposeText, dayKeyOf } from '@/models/education-plan/deadline.mjs';
+import { BLOCKED_TEXT, canEditDossierWeek, dayComposeText, dayKeyOf, deadlineToday } from '@/models/education-plan/deadline.mjs';
 import { Button } from '@/components';
 
 const DAY_FIELDS = ['days', 'dayGoals', 'dossierCards'];
@@ -103,8 +102,8 @@ function WeekReviewRedirect() {
 }
 
 /**
- * dayPage (spec 004): trang Kế hoạch giáo dục ngày — chọn lớp/chủ đề/tuần trên trang, kế hoạch tuần chỉ đọc ở trên làm căn
- * cứ, gửi/duyệt kế hoạch giáo dục ngày (giáo án ngày) ngay trên trang.
+ * dayPage (spec 004): trang Kế hoạch giáo dục ngày — chọn lớp/chủ đề/tuần trên trang, sửa tuần theo EDU-79,
+ * gửi/duyệt kế hoạch giáo dục ngày (giáo án ngày) ngay trên trang.
  */
 export function WeekPlanInner({
   mode,
@@ -348,11 +347,8 @@ export function WeekPlanInner({
     : [{ label: 'Kế hoạch giáo dục' }, { label: 'Kế hoạch giáo dục chủ đề' }, { label: pageTitle }];
   // Spec 004: kế hoạch giáo dục ngày = giáo án ngày; kế hoạch tuần thuộc kế hoạch giáo dục chủ đề
   const dossier = themeDossiers.find((d) => d.yearPlanId === yearPlan.id && d.id === `ds_${classId}_${week.theme.id}`) || null;
-  // EDU-79 (FR-015): tab Kế hoạch tuần ở trang ngày sửa được khi kế hoạch giáo dục chủ đề chứa chủ đề đã ban hành, trước ngày bắt đầu chủ đề;
-  // quyền sửa và khóa vẫn do BE quyết định
-  const firstWeek = weeks.find((w) => w.theme.id === week.theme.id);
-  weekEditableRef.editable =
-    dayPage && editable && !!dossier && dossier.blockedReason !== 'SEMESTER_NOT_RELEASED' && todayIso() < firstWeek.start;
+  // EDU-79: bản tuần trong hồ sơ ngày dùng hạn của chính hồ sơ đó.
+  weekEditableRef.editable = dayPage && editable && canEditDossierWeek(dossier, week.theme.start, deadlineToday());
   const weekApproved = savedWeek?.status === EDU_STATUS.APPROVED;
   const headDoc = dayPage ? dossier : semester;
   const dayDocs = dayPage ? dayPlans.filter((doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id) : [];
@@ -969,7 +965,7 @@ export function WeekPlanInner({
       {/* Mỗi phần lớn là một thẻ thu gọn được, như các trang khác của kế hoạch giáo dục (Tiền 11/11/2026) */}
       <div className="stack mt-16" role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={`${tabId}-${tab}`}>
         {day < 0 && dayPage ? (
-          // Kế hoạch tuần làm căn cứ soạn giáo án ngày, chỉ xem (spec 004 FR-010); chưa duyệt vẫn soạn được ngày (Q1)
+          // Bản tuần trong hồ sơ ngày tách khỏi bản đã ban hành theo kỳ (EDU-79).
           <>
             {/* Trạng thái duyệt của hồ sơ đã ở thanh thao tác; tab tuần chỉ báo bằng chữ khi kế hoạch tuần chưa duyệt / chưa soạn */}
             {!savedWeek && <p className="muted text-sm">Chưa soạn kế hoạch tuần.</p>}

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCKED_TEXT, dayKeyOf, deadlineLabel, dossierKey, isOverdueDoc, semesterKey } from '../../src/models/education-plan/deadline.mjs';
+import {
+  BLOCKED_TEXT,
+  canEditDossierWeek,
+  dayKeyOf,
+  deadlineLabel,
+  dossierKey,
+  hasOpenDossierExtension,
+  isOverdueDoc,
+  semesterKey,
+} from '../../src/models/education-plan/deadline.mjs';
 
 // BE spec 003 FR-006: nhãn hạn hiển thị đúng trạng thái BE tính (không tự tính ở FE)
 test('nhãn theo deadlineState', () => {
@@ -61,4 +70,28 @@ test('mọi trang dùng nhãn ngắn với hạn mở gần nhất, kể cả kh
   assert.deepEqual(deadlineLabel(doc, '2026-12-19'), { tone: 'orange', label: 'Hạn: 21/12 · Còn 2 ngày' });
   assert.equal(deadlineLabel({ ...doc, daysLeft: null }, '2026-12-19').label, 'Hạn: 21/12 · Gần đến hạn');
   assert.equal(deadlineLabel(doc, '2026-12-21').tone, 'red');
+});
+
+test('EDU-79/111: tuần và nhánh đã bắt đầu chỉ mở lại trước hạn mới của hồ sơ ngày', () => {
+  const start = '2026-12-14';
+  const today = '2026-12-20';
+  const draft = { status: 'DRAFT', deadline: start };
+  const opened = { ...draft, extendedTo: '2026-12-21' };
+  assert.equal(canEditDossierWeek(draft, start, '2026-12-13'), true);
+  assert.equal(canEditDossierWeek(draft, start, start), false);
+  assert.equal(hasOpenDossierExtension(draft, today), false);
+  for (const status of ['DRAFT', 'REJECTED']) {
+    const dossier = { ...opened, status };
+    assert.equal(canEditDossierWeek(dossier, start, today), true);
+    assert.equal(hasOpenDossierExtension(dossier, start), true);
+    assert.equal(canEditDossierWeek(dossier, start, opened.extendedTo), false);
+    assert.equal(hasOpenDossierExtension(dossier, opened.extendedTo), false);
+  }
+  for (const status of ['REVIEW', 'APPROVED']) {
+    assert.equal(canEditDossierWeek({ ...draft, status }, start, '2026-12-13'), false);
+    assert.equal(canEditDossierWeek({ ...opened, status }, start, today), false);
+    assert.equal(hasOpenDossierExtension({ ...opened, status }, today), false);
+  }
+  assert.equal(canEditDossierWeek({ ...opened, blockedReason: 'SEMESTER_NOT_RELEASED' }, start, today), false);
+  assert.equal(canEditDossierWeek(null, start, today), false);
 });
