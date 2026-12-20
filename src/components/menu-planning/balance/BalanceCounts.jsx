@@ -69,7 +69,7 @@ export function BalanceCounts({ title, view, busy, onChange }) {
             </span>
           ))}{' '}
           = <b>{total}</b> trẻ
-          {changed && <span className="muted"> · Có ô lệch so với lần 1, xem bảng bên dưới</span>}
+          {changed && <span className="muted"> · Có ô lệch so với lần 1 (mũi tên trong bảng)</span>}
         </span>
         <Button size="sm" variant="outline-primary" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Ẩn bảng số trẻ' : onChange ? 'Sửa số trẻ' : 'Xem theo điểm trường'}
