@@ -228,6 +228,30 @@ test('day coverage links only open weeks within the viewer scope', async () => {
   assert.match(links[1], /disabled/);
 });
 
+test('day coverage filters separate missing goals from unlinked activities and leave empty results blank', async () => {
+  const { CoverageTab } = await server.ssrLoadModule('/src/components/education-plan/CoverageTab.jsx');
+  const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
+  const start = '2026-09-07';
+  const doc = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: start, themeId: 't' });
+  doc.picks = { 'hoc.0': [{ cardId: 'a' }], 'hoc.1': [{ text: 'Vẽ nhà' }] };
+  doc.grid.chieu.days[2] = 'Tập hát';
+  const goals = [{ id: '1', no: 1, text: 'Bật xa', contents: [] }, { id: '2', no: 2, text: 'Nhảy dây', contents: [] }];
+  const render = (initialFilter) => renderToStaticMarkup(React.createElement(CoverageTab, {
+    blocks: [{ domain: 'physical', goals }], initialFilter, weeks: [{ start, no: 1, doc }],
+    cards: [{ id: 'a', name: 'Bật', goalIds: ['1'] }], contentsOf: () => '',
+  })).split('<tbody>')[1];
+  assert.match(render('missing'), /Nhảy dây/);
+  assert.doesNotMatch(render('missing'), /Bật xa|Vẽ nhà|Tập hát|Hoạt động không gắn/);
+  assert.match(render('unlinked'), /Vẽ nhà/);
+  assert.match(render('unlinked'), /Tập hát/);
+  assert.doesNotMatch(render('unlinked'), /Nhảy dây|Bật xa/);
+  goals.pop();
+  assert.match(render('missing'), /^\s*<\/tbody>/);
+  delete doc.picks['hoc.1'];
+  doc.grid.chieu.days[2] = '';
+  assert.match(render('unlinked'), /^\s*<\/tbody>/);
+});
+
 test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
   const week = (themeId, start, end) => ({ theme: { id: themeId }, start, end });
   const current = week('current', '2026-09-07', '2026-09-11');
@@ -319,7 +343,7 @@ test('team plan review highlights the content and theme cells and uses the norma
   })), /Giữ dấu tích hiện tại/);
 });
 
-test('AI ngày chỉ hiện khi sửa ngày học và giữ nút dùng lại bài', async () => {
+test('AI ngày chỉ hiện khi sửa ngày học, không đặt nút dùng lại bài ở đầu trang', async () => {
   const { DayTools } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
   const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
   const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
@@ -328,11 +352,11 @@ test('AI ngày chỉ hiện khi sửa ngày học và giữ nút dùng lại bà
   }));
   const empty = render(true);
   assert.doesNotMatch(empty, /AI soạn giáo án/);
-  assert.match(empty, /Dùng lại bài đã soạn/);
+  assert.doesNotMatch(empty, /Dùng lại/);
   draft.grid.hoc.days[0].topic = 'Phân loại lá';
   const html = render(true);
   assert.match(html, /AI soạn giáo án/);
-  assert.match(html, /Dùng lại bài đã soạn/);
+  assert.doesNotMatch(html, /Dùng lại/);
   assert.doesNotMatch(html, /Lấy từ kế hoạch tuần|AI gợi ý/);
   assert.doesNotMatch(render(false), /AI soạn giáo án/);
   assert.doesNotMatch(render(true, 'Nghỉ lễ'), /AI soạn giáo án/);

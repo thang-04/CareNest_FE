@@ -6,7 +6,7 @@ import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { lessonEditContext, lessonEditPreview, lessonSelection } from '@/models/education-plan/dayLessonEdit.mjs';
 import { suggestLessonEdit } from '@/services/education-plan/educationPlanService';
 import { AiClassContentModal } from './AiClassContentModal';
-import { AiChangeSummary, AiComparison } from './AiComparison';
+import { AiComparison } from './AiComparison';
 
 export function DayCellAi({ ai, label, value, max, onChange }) {
   const [selection, setSelection] = useState(null);
@@ -45,7 +45,6 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [replacement, setReplacement] = useState('');
-  const [previous, setPrevious] = useState('');
   const run = useAiRun();
   const preview = replacement ? lessonEditPreview(selection, value, replacement, max) : null;
 
@@ -57,7 +56,6 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
       return;
     }
     const live = run.begin();
-    if (replacement) setPrevious(replacement);
     setBusy(true);
     setReplacement('');
     setError('');
@@ -96,11 +94,9 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
       selection={selection}
       prompt={prompt}
       replacement={replacement}
-      previous={previous}
       error={error || preview?.error}
       cooling={run.cooling}
       onPrompt={(text) => {
-        if (replacement) setPrevious(replacement);
         setPrompt(text);
         setError('');
         setReplacement('');
@@ -117,22 +113,9 @@ function EditPanel({ selection, ai, label, value, max, onChange, close }) {
   );
 }
 
-export function LessonEditForm({
-  label,
-  selection,
-  prompt,
-  replacement,
-  previous,
-  error,
-  cooling,
-  onPrompt,
-  onClose,
-  onGenerate,
-  onApply,
-}) {
+export function LessonEditForm({ label, selection, prompt, replacement, error, cooling, onPrompt, onClose, onGenerate, onApply }) {
   const partial = selection.start !== 0 || selection.end !== selection.text.length;
   const current = selection.text.slice(selection.start, selection.end);
-  const [onlyChanges, setOnlyChanges] = useState(false);
   return (
     <AiClassContentModal
       size={replacement ? 'lg' : undefined}
@@ -160,17 +143,7 @@ export function LessonEditForm({
     >
       {replacement && (
         <div role="status">
-          <strong>Gợi ý của AI</strong>
-          {(current || previous) && current !== replacement && (
-            <AiChangeSummary changes={[{ current, next: replacement }]} onlyChanges={onlyChanges} onFilter={setOnlyChanges} />
-          )}
-          <AiComparison current={current} next={replacement} onlyChanges={onlyChanges} />
-          {previous && previous !== current && (
-            <details>
-              <summary>So với gợi ý lần trước</summary>
-              <AiComparison current={previous} next={replacement} beforeLabel="Gợi ý lần trước" onlyChanges={onlyChanges} />
-            </details>
-          )}
+          <AiComparison current={current} next={replacement} />
         </div>
       )}
       {error && (

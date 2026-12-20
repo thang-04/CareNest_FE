@@ -1,6 +1,8 @@
 # Kho học liệu cá nhân cho giáo án ngày (spec 900 → 901)
 
-- Tiền chốt 19/12/2026 (EDU-95, EDU-83, AI-04) — Khi AI soạn giáo án ngày, trong cùng lượt soạn từng hoạt động, chỉ gợi ý từ khóa tìm video, từ khóa tìm hình ảnh và prompt tạo ảnh dựa trên bài vừa soạn. Giáo viên có thể sao chép trong phần xem trước. Không tìm trong kho hay trên Internet, không gọi thêm API, không tạo ảnh, không tự lưu hoặc gắn học liệu. Không áp dụng ở kế hoạch chủ đề hoặc khi sửa riêng một ô.
+- Tiền chốt 20/12/2026 (EDU-81, EDU-82, EDU-84, EDU-86, EDU-88) — Quản lý học liệu ngay ở đầu từng hoạt động của giáo án ngày, kể cả khi không có gợi ý AI. Bỏ phần học liệu riêng bên dưới. “Thêm học liệu” mở hộp chọn nguồn. “Xem học liệu” mở hộp danh sách của đúng ngày và hoạt động để xem, đổi tên, sắp xếp hoặc gỡ theo quyền hiện có.
+
+- Tiền chốt 19/12/2026 (EDU-95, EDU-83, AI-04) — Khi AI soạn giáo án ngày, trong cùng lượt soạn từng hoạt động, chỉ gợi ý từ khóa tìm video, từ khóa tìm hình ảnh và prompt tạo ảnh dựa trên bài vừa soạn. Tiền chốt lại 20/12/2026 (EDU-95, EDU-83, EDU-87, AI-04) — Chỉ hiện gợi ý AI đã lưu của đúng ngày và hoạt động trong hộp “Thêm học liệu”. Bỏ thanh gợi ý trên bảng. Hộp có ba cách thêm là Kho học liệu, Tải lên và Dán link. Trong kho, giáo viên chọn xem gợi ý từ kho hoặc tất cả học liệu của mình theo bộ lọc hiện có. Lưu ba loại gợi ý cùng giáo án theo ngày và hoạt động để mở lại vẫn dùng được. Giáo viên có thể mở và sao chép từng gợi ý. AI không tự tìm kiếm, tạo ảnh, lưu hay gắn tệp hoặc liên kết. Không áp dụng ở kế hoạch chủ đề hoặc khi sửa riêng một ô.
 
 Nguồn: `UI-giaoan/specs/901-personal-resource-library/` (thay phần phạm vi của `specs/900-learning-resource-library/`) ·
 rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-900.
@@ -12,8 +14,8 @@ rule `BE:EDU-81`, `EDU-82…88` (CONFIRMED, Tiền 13–14/11/2026) · Jira G94-
 - **Học liệu tự vào kho** (EDU-88): chỉ thêm ở giáo án ngày (tải lên / dán link); trang Kho không có Tải lên / Dán link.
 - **Kho + dòng gắn** (EDU-82): tệp/link lưu một lần; giáo án ngày giữ dòng gắn theo mục `ngày#hoc|ngoai_troi|goc|chieu`
   (EDU-81). Một mục tối đa 20 học liệu, không gắn trùng; chỉ gắn học liệu trong kho của mình.
-- **Mục III giáo án ngày** (`components/education-plan/DayResources.jsx`): mỗi mục một nút **"+ Thêm học liệu"** (tắt khi đủ 20)
-  mở hộp gộp `ResourcePickerModal.jsx`: một ô chọn "Cách thêm" gom mọi lựa chọn (Gợi ý từ kho của tôi / Tất cả học liệu trong kho của tôi / Tải tệp lên / Dán link, Tiền 30/11/2026), chế độ kho có tìm theo tên và lọc chủ đề đã dạy; luôn lọc theo nhóm tuổi của lớp, không có ô chọn nhóm tuổi (BE:EDU-87, Tiền 30/11/2026), nhãn "Cùng MT" / "Cùng chủ đề · <năm>", "Đã gắn" (không chọn được), 50 dòng + "Xem thêm"; nút "Gắn vào mục này" chỉ hiện ở chế độ kho; kho trống ⇒ trạng thái trống chỉ sang Tải tệp lên / Dán link ở ô Cách thêm. Học liệu đã gắn là thẻ `file-row` trong `SortableList`
+- **Đầu từng hoạt động trong giáo án ngày** (`components/education-plan/DayResources.jsx`): mỗi mục một nút **"+ Thêm học liệu"** (tắt khi đủ 20)
+  mở hộp gộp `ResourcePickerModal.jsx`: ba lựa chọn Kho học liệu / Tải lên / Dán link. Trong Kho học liệu có Gợi ý từ kho của tôi và Tất cả học liệu trong kho của tôi. Chế độ kho có tìm theo tên và lọc chủ đề đã dạy; luôn lọc theo nhóm tuổi của lớp, không có ô chọn nhóm tuổi (BE:EDU-87, Tiền 30/11/2026), nhãn "Cùng MT" / "Cùng chủ đề · <năm>", "Đã gắn" (không chọn được), 50 dòng + "Xem thêm"; nút "Gắn vào mục này" chỉ hiện ở Chế độ kho; kho trống ⇒ trạng thái trống chỉ sang Tải tệp lên / Dán link. Học liệu đã gắn là thẻ `file-row` trong `SortableList`
   (kéo + nút lên/xuống, lỗi 7136 khi danh sách đã đổi), menu Xem / Gỡ khỏi mục; chỉ xem khi giáo án không sửa được.
 - **Nhãn** (EDU-87): học liệu thêm/gắn từ mục tự mang nhãn chủ đề của ngày (kèm năm học) + MT của mục, gắn với dòng gắn
   (gỡ là mất); nhãn thêm tay ở trang Kho chỉ bỏ bằng tay. BE xếp Cùng MT (id hoặc mã Bộ) → Cùng chủ đề (id hoặc tên, mọi năm).

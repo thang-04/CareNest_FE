@@ -38,7 +38,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
 import { useEducationPlan } from '@/hooks/education-plan/useEducationPlan';
 import { useManualSave } from '@/hooks/education-plan/useManualSave';
-import { deadlineToday } from '@/models/education-plan/deadline.mjs';
+import { deadlineToday, hasOpenDossierExtension } from '@/models/education-plan/deadline.mjs';
 import { usePolling } from '@/hooks/usePolling';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { LeaveConfirmModal } from '@/components/ui/LeaveConfirmModal';
@@ -368,8 +368,9 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
   // BE:EDU-111 — khóa theo chủ đề (chỉ ẩn/hiện, BE kiểm lại): gói học kỳ chờ duyệt hoặc hồ sơ chủ đề đã gửi/duyệt ⇒
   // không thêm/sửa/xóa nhánh; còn lại (kể cả học kỳ đã ban hành) sửa và xóa được
   const packageOf = (themeId) => packages.find((p) => (p.themeIds || []).map(String).includes(String(themeId)));
+  const dossierOf = (themeId) => themeDossiers.find((d) => d.yearPlanId === yearPlan.id && d.id === `ds_${classId}_${themeId}`);
   const themeLocked = (themeId) => {
-    const dossier = themeDossiers.find((d) => d.id === `ds_${classId}_${themeId}`);
+    const dossier = dossierOf(themeId);
     return (
       packageOf(themeId)?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.REVIEW || dossier?.status === EDU_STATUS.APPROVED
     );
@@ -395,6 +396,8 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
       (branch) => String(branch.themeId) === String(row.theme.id) && row.start >= branch.startDate && row.start <= branch.endDate,
     );
   const started = startedBranchKeys(saved, today);
+  // EDU-111: hạn mở cho sửa tên và ngày, không cho xóa nhánh đã bắt đầu.
+  const canChangeBranch = (branch) => !started.has(branch?.key) || hasOpenDossierExtension(dossierOf(branch.themeId), today);
   const allRows = branchDisplayRows(yearPlan, draft);
   const displayRows = allRows.filter(inSemester);
   const set = (field, key, value) => {
@@ -427,7 +430,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
     if (!e.target.value.trim()) return;
     const next = displayRows
       .slice(i + 1)
-      .find((row) => row.type === 'week' && !themeLocked(row.theme.id) && !started.has(branchForWeek(row)?.key));
+      .find((row) => row.type === 'week' && !themeLocked(row.theme.id) && canChangeBranch(branchForWeek(row)));
     if (next) setFocusId(`branch-name-${next.start}`);
   };
   const rejectAi = (week) => {
@@ -715,7 +718,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                       </td>
                     );
                     const branch = r.type === 'week' && branchForWeek(r);
-                    const branchEditable = rowEditable && !started.has(branch?.key);
+                    const branchEditable = rowEditable && canChangeBranch(branch);
                     const firstBranchWeek = branch && branchWeeks(branch, yearPlan, draft)[0]?.start === r.start;
                     const schedule = draft.themeSchedules.find((item) => String(item.themeId) === String(r.theme.id));
                     const dateRange = branch || pendingDates[r.start] || {};
@@ -749,7 +752,7 @@ function BranchPlanInner({ classId, ctx, classFilters, onEditingChange }) {
                               data-focus={`branch-name-${r.start}`}
                               onKeyDown={nameKeys(i)}
                             />
-                            {branchEditable && branch && firstBranchWeek && (
+                            {branchEditable && branch && firstBranchWeek && !started.has(branch.key) && (
                               <Button
                                 variant="icon"
                                 className="icon-btn--danger"

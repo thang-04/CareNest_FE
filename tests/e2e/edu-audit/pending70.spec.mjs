@@ -303,10 +303,12 @@ test('N12 NH-07 NH-09 lấy hai lần và dời lịch',async({page})=>{
 })
 test('N13 HL-04 HL-05 HL-02 đổi thứ tự và nhãn',async({page})=>{
  await lessonPage(page,t);await clickAction(page,'Chỉnh sửa')
+ await by(page,/Xem học liệu cho mục Hoạt động học/).click()
  const items=page.locator('.ga-resource-list li');const before=(await get(media)).filter(a=>a.activityKey===bind.activityKey)
  expect(before.length).toBeGreaterThanOrEqual(2)
  await drag(page,items.first().locator('[aria-label^="Sắp xếp"]'),items.nth(1))
  await expect.poll(async()=> (await get(media)).filter(a=>a.activityKey===bind.activityKey)[0].id,{timeout:3500}).toBe(before[1].id)
+ await page.keyboard.press('Escape')
  await by(page,/Thêm học liệu cho mục Hoạt động học/).click()
  const dlg=page.getByRole('dialog');await settle(page);proof((await dlg.innerText()).slice(0,400))
  await expect.soft(dlg).toContainText('Đã gắn',{timeout:2000})

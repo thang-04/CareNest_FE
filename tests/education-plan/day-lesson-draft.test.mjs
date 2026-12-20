@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayDraftFromWeek, emptyWeekPlan, emptyRow, removePart } from '@/models/education-plan/classPlan';
+import { daySectionProgress, dayDraftFromWeek, emptyWeekPlan, emptyRow, normalizeDay, removePart } from '@/models/education-plan/classPlan';
 import {
   alreadyApplied, applyLessonChanges, applyLessonSelection, availableLessonKeys, generateLessons,
-  mergeLessonResult, lessonChanges, lessonInput, seedDayFromWeek, weeklyLessons,
+  mergeLessonResult, lessonChanges, lessonInput, prepareDayWeeks, savePreparedWeeks, seedDayFromWeek, seedTeachingDays, weeklyLessons,
 } from '../../src/models/education-plan/dayLessonDraft.mjs';
 
 function fixture() {
@@ -228,4 +228,116 @@ test('AI ngày tiếp tục sau lỗi và viết lại riêng một hoạt độ
   assert.deepEqual(results, { hoc: { changes: ['Mới'] }, goc: { changes: ['Góc'] } });
   await generateLessons(['hoc'], options);
   assert.deepEqual(results.hoc.changes, ['Mới']);
+});
+
+test('EDU-83: chỉ lưu gợi ý cho mục được áp dụng, giữ đúng ngày sau khi mở lại', () => {
+  const { draft, result, options } = sharedFixture();
+  const hints = { imageQuery: 'Giỏ lá', videoQuery: 'Nhặt lá', imagePrompt: 'Vẽ lá xanh' };
+  options.results = {
+    goc: { mediaHints: { ...hints, extra: 'không lưu' } },
+    hoc: { mediaHints: { videoQuery: 'Đã bỏ' } },
+  };
+  const changes = lessonChanges(draft.days[3], 'goc', result, false);
+  applyLessonSelection(draft, 3, changes, options);
+  const reopened = JSON.parse(JSON.stringify(draft)).days.map(normalizeDay);
+  for (const i of [0, 1, 3, 4]) assert.deepEqual(reopened[i].mediaHints, { goc: hints });
+  assert.equal(reopened[2].mediaHints, undefined);
+  assert.notEqual(draft.days[0].mediaHints.goc, draft.days[3].mediaHints.goc);
+});
+
+test('EDU-83: bỏ qua ô đã thay đổi, không thay gợi ý cũ khi không áp dụng', () => {
+  const { draft, options } = sharedFixture();
+  const day = draft.days[3];
+  day.mediaHints = { hoc: { imageQuery: 'Cũ' } };
+  const changes = lessonChanges(day, 'hoc', { prep: 'Đề xuất mới' }, false);
+  day.sections.hoc.prep = 'Tự sửa';
+  applyLessonSelection(draft, 3, changes, { ...options, results: { hoc: { mediaHints: { imageQuery: 'Mới' } } } });
+  assert.deepEqual(day.mediaHints, { hoc: { imageQuery: 'Cũ' } });
+  applyLessonSelection(draft, 3, lessonChanges(day, 'hoc', { prep: 'Khác' }, false), options);
+  assert.equal(day.mediaHints, undefined);
+});
+
+test('EDU-112: tự điền theo nội dung tuần mới nhất, giữ phần giáo viên đã sửa', () => {
+  const { draft, goals, cards, context } = fixture();
+  const week = { offDays: context.offDays };
+  draft.grid.hoc.days[0].topic = 'B';
+  const first = seedTeachingDays(draft, week, goals, cards);
+  assert.notEqual(first, draft);
+  draft.grid.hoc.days[0].topic = 'Bật xa';
+  const next = seedTeachingDays(draft, week, goals, cards);
+  assert.match(next.days[0].sections.hoc.rows[1].teacher, /Bật xa/);
+  next.days[0].sections.hoc.rows[1].teacher = 'Bài cô soạn';
+  next.grid.hoc.days[4].topic = 'Nhảy';
+  const edited = seedTeachingDays(next, week, goals, cards);
+  assert.equal(edited.days[0].sections.hoc.rows[1].teacher, 'Bài cô soạn');
+  assert.match(edited.days[4].sections.hoc.rows[1].teacher, /Nhảy/);
+});
+
+test('EDU-112: kiểm tra toàn chủ đề trước khi mở từng ngày và giữ bản tuần của hồ sơ ngày', () => {
+  const { draft, goals, cards, context } = fixture();
+  draft.grid.hoc.days.forEach((cell) => { cell.topic = 'Chạy'; });
+  draft.grid.ngoai_troi.extra = 'Chơi tự do';
+  draft.grid.goc.allWeek = true;
+  draft.grid.goc.common = 'Góc xây dựng: Xây nhà';
+  draft.grid.chieu.extra = 'Đọc truyện';
+  const starts = ['2026-12-28', '2027-01-04'];
+  const weeks = starts.map((start) => ({ start, theme: { id: 't' }, offDays: context.offDays }));
+  const weekPlans = starts.map((weekStart) => ({ ...draft, weekStart }));
+  const week = { grid: structuredClone(draft.grid) };
+  week.grid.hoc.days[4].topic = 'Bật cao';
+  const day = { ...draft, id: 'dd_12_2026-12-28', version: 7, week };
+  day.days[0].sections.hoc.prep = 'Giữ nguyên';
+  const args = { weeks, weekPlans, dayPlans: [day], classId: '12', yearPlan: { id: 'y' }, themeDoc: { activities: cards }, goals };
+  const pending = prepareDayWeeks(args);
+  assert.equal(pending.length, 2);
+  assert.equal(pending[0].version, 7);
+  assert.equal(pending[0].week, week);
+  assert.equal(pending[0].days[0].sections.hoc.prep, 'Giữ nguyên');
+  assert.match(pending[0].days[0].sections.hoc.aims, /Trẻ bật xa/);
+  assert.match(pending[0].days[4].sections.hoc.rows[1].teacher, /Bật cao/);
+  assert.equal(pending[1].days[0].date, starts[1]);
+  assert.equal(pending[1].days[2].sections.hoc.rows[1].teacher, '');
+  assert.equal(daySectionProgress(weeks, pending).total, 0);
+  assert.equal(prepareDayWeeks({ ...args, dayPlans: pending }).length, 0);
+  const rest = prepareDayWeeks({ ...args, currentStart: starts[0] });
+  assert.equal(rest.length, 1);
+  const current = seedTeachingDays(draft, weeks[0], goals, cards);
+  assert.equal(daySectionProgress(weeks, rest, current).total, 0);
+  current.days[1].sections.hoc.rows = [];
+  assert.equal(seedTeachingDays(current, weeks[0], goals, cards), current);
+  assert.deepEqual(daySectionProgress(weeks, rest, current).first, { date: '2026-12-29', section: 'hoc' });
+  assert.equal(draft.days[4].sections.hoc.rows[1].teacher, '');
+});
+
+test('EDU-112: lưu tuần theo phiên bản hồ sơ mới nhất và dừng ngay khi lỗi', async () => {
+  const versions = [];
+  const save = async (kind, doc) => {
+    assert.equal(kind, 'day');
+    versions.push(doc.dossierVersion);
+    return doc.fail ? null : { dossierVersion: doc.dossierVersion + 1 };
+  };
+  assert.deepEqual(await savePreparedWeeks([{}, {}], save, 3), { dossierVersion: 5 });
+  assert.equal(await savePreparedWeeks([{}, { fail: true }, {}], save, 5), false);
+  assert.deepEqual(versions, [3, 4, 5, 6]);
+});
+
+test('EDU-119: chỉ gắn MT2 cho Góc theo ngày hoặc cả tuần là đủ nội dung, giữ phần cô sửa và xóa', () => {
+  const { draft, context } = fixture();
+  const week = { start: draft.weekStart, offDays: context.offDays };
+  const goals = [{ id: '2', no: 2, text: 'Bước đi trên vạch thẳng duy trì thăng bằng' }];
+  const cards = [{ id: 'g', goalIds: ['2'] }];
+  const missing = (doc, index) => daySectionProgress([week], [], doc).byDate[doc.days[index].date]?.includes('goc') ?? false;
+  for (const allWeek of [false, true]) {
+    draft.grid.goc.allWeek = allWeek;
+    draft.picks = { [allWeek ? 'goc.all' : 'goc.0']: [{ cardId: 'g' }] };
+    const seeded = seedTeachingDays(draft, week, goals, cards);
+    assert.equal(seeded.days[0].sections.goc.aims, '- MT2: ' + goals[0].text);
+    assert.equal(missing(seeded, 0), false);
+    assert.equal(missing(seeded, 1), !allWeek);
+    assert.equal(seeded.days[2].sections.goc.aims, '');
+    seeded.days[0].sections.goc.aims = 'Cô đã sửa';
+    assert.equal(seedTeachingDays(seeded, week, goals, cards).days[0].sections.goc.aims, 'Cô đã sửa');
+    seeded.days[0].sections.goc.aims = '';
+    assert.equal(missing(seedTeachingDays(seeded, week, goals, cards), 0), true);
+  }
 });

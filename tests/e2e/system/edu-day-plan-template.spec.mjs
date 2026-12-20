@@ -59,7 +59,7 @@ test('ST-005-01 giáo án ngày có 4 mục a/b/c, mục học 3 dòng gợi ý;
   test.skip(!week, 'Không có tuần HK2 chưa dạy');
   await openDay(page);
   // Phần I là một bảng: mỗi mục một dòng tiêu đề
-  await expect(page.getByRole('button', { name: 'I. Kế hoạch giáo dục ngày' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kế hoạch giáo dục ngày', exact: true })).toBeVisible();
   for (const s of SECTIONS) await expect(page.getByRole('columnheader', { name: new RegExp(`^${s}`) })).toBeVisible();
   await expect(page.getByText('a) Mục đích, yêu cầu').first()).toBeVisible();
   await expect(page.getByText('b) Chuẩn bị').first()).toBeVisible();

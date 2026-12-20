@@ -1,6 +1,7 @@
+import { dayKeyOf } from './deadline.mjs';
 import {
   DAY_SECTIONS, HOC_SUGGESTED_ROWS, NGOAI_TROI_SUGGESTED_ROWS, NAME_MAX, TEXT_MAX,
-  dayDraftFromWeek, emptyRow, markDayBasis, partsOff, prefillDayAims, rowsFromDraft, rowsSig, weekRows,
+  cardsOf, dayDraftFromWeek, dayGoalsOf, emptyRow, emptyWeekPlan, normalizeDay, markDayBasis, partsOff, prefillDayAims, rowsFromDraft, rowsSig, weekRows,
 } from './classPlan.js';
 
 const defaults = { hoc: HOC_SUGGESTED_ROWS, ngoai_troi: NGOAI_TROI_SUGGESTED_ROWS };
@@ -28,6 +29,55 @@ export function seedDayFromWeek(day, source, onlyKey) {
   if (!changed) return null;
   if (!next.basis) markDayBasis(next, source);
   return next;
+}
+
+// EDU-112: khởi tạo theo lịch dạy, không phụ thuộc tab ngày đã mở.
+export function seedTeachingDays(doc, week, goals, cards) {
+  let changed = false;
+  const days = doc.days.map((day, index) => {
+    if (!day || week.offDays?.[index]) return day;
+    const next = seedDayFromWeek(day, dayDraftFromWeek(doc, index, goals, cards));
+    if (next) changed = true;
+    return next || day;
+  });
+  return changed ? { ...doc, days } : doc;
+}
+
+// Chỉ chuẩn bị tuần chưa mở. Tuần đang soạn dùng bản trên màn hình và luồng Lưu hiện có.
+export function prepareDayWeeks({ weeks, weekPlans, dayPlans, classId, yearPlan, themeDoc, goals, currentStart }) {
+  const inPlan = (doc) => doc.classId === classId && doc.yearPlanId === yearPlan.id;
+  const schedules = new Map(weekPlans.filter(inPlan).map((doc) => [doc.weekStart, doc]));
+  const saved = new Map(dayPlans.filter(inPlan).map((doc) => [doc.weekStart, doc]));
+  const pending = [];
+  for (const week of weeks) {
+    const start = week.start;
+    if (start === currentStart || week.type === 'break') continue;
+    const day = saved.get(start);
+    const schedule = schedules.get(start);
+    if ((!schedule && !day?.week) || day?.permissions?.canEdit === false) continue;
+    const themeId = week.theme.id;
+    const blank = emptyWeekPlan({ classId, yearPlanId: yearPlan.id, themeId, weekStart: start, versionNo: yearPlan.versionNo });
+    const doc = { ...blank, ...schedule, ...day?.week, days: day?.days?.length ? day.days.map(normalizeDay) : blank.days };
+    const cards = cardsOf(themeDoc, day?.week, goals.map((g) => g.id));
+    const seeded = seedTeachingDays(doc, week, goals, cards);
+    if (seeded === doc) continue;
+    pending.push({
+      id: day?.id || dayKeyOf(blank.id), classId, yearPlanId: yearPlan.id, themeId, weekStart: start,
+      days: seeded.days, dayGoals: dayGoalsOf(seeded, cards), version: day?.version,
+      ...(day?.week ? { week: day.week } : {}),
+    });
+  }
+  return pending;
+}
+
+// Phiên bản khóa của hồ sơ thay đổi sau mỗi lần lưu. Không gửi nếu bất kỳ tuần nào lưu lỗi.
+export async function savePreparedWeeks(pending, saveClassDoc, dossierVersion) {
+  for (const doc of pending) {
+    const saved = await saveClassDoc('day', { ...doc, dossierVersion });
+    if (saved?.dossierVersion == null) return false;
+    dossierVersion = saved.dossierVersion;
+  }
+  return { dossierVersion };
 }
 
 // Dòng lấy từ tuần đã loại dòng trắng và gồm cả phần chung. Tên môn riêng lẻ không tạo dòng.
@@ -136,13 +186,28 @@ export function applyLessonChanges(day, changes) {
   return applied;
 }
 
-export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared }) {
+export function applyLessonSelection(doc, index, items, { goals, cards, offDays, fillOnly, shared, results = {} }) {
   const day = doc.days[index];
   if (offDays?.[index]) return;
   const source = dayDraftFromWeek(doc, index, goals, cards);
   const current = weeklyLessons(doc, source);
   const oldTitles = Object.fromEntries(Object.keys(shared).map((key) => [key, day.sections[key].rows.map((r) => r.title)]));
+  // EDU-95/83: gợi ý thuộc ngày và hoạt động thực sự nhận nội dung, không lưu cả phản hồi AI.
+  const saveHints = (target, key) => {
+    const hints = results[key]?.mediaHints;
+    const values = {};
+    for (const field of ['videoQuery', 'imageQuery', 'imagePrompt']) {
+      const text = hints?.[field];
+      if (typeof text === 'string' && text.trim()) values[field] = text.trim();
+    }
+    if (Object.keys(values).length) target.mediaHints = { ...target.mediaHints, [key]: values };
+    else if (target.mediaHints?.[key]) {
+      delete target.mediaHints[key];
+      if (!Object.keys(target.mediaHints).length) delete target.mediaHints;
+    }
+  };
   const applied = applyLessonChanges(day, items);
+  for (const key of new Set(applied.map((item) => item.key))) saveHints(day, key);
   for (const [key, signature] of Object.entries(shared)) {
     if (current[key] !== signature) continue;
     // Chỉ chuyển các ô đã Giữ, không sao chép chữ cô nhập hoặc id dòng của ngày gốc.
@@ -164,6 +229,7 @@ export function applyLessonSelection(doc, index, items, { goals, cards, offDays,
           return dest && (dest.title === oldTitles[key][row] || (!dest.title && result.rows[row]?.title));
         });
         if (!applyLessonChanges(target, changes).length) return;
+        saveHints(target, key);
         doc.days[i] = target;
       }
       const saved = doc.days[i];

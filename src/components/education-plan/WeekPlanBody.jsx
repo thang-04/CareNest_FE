@@ -1,9 +1,8 @@
 import { DayAiComposer } from './DayAiComposer';
 import { DayCellAi } from './DayCellAi';
-import { seedDayFromWeek } from '@/models/education-plan/dayLessonDraft.mjs';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Plus, Trash2 } from '@/components/ui/icons';
-import { Button } from '@/components/ui/Button';
+import { Plus, Trash2 } from '@/components/ui/icons';
+import { LessonReuse } from './LessonReuse';
 import { SortHandle, SortableList, SortableRow } from '@/components/ui/Sortable';
 import { moveItem } from '@/hooks/useSortableList';
 import { ConfirmationModal } from '@/components/ui/ConfirmationModal';
@@ -38,7 +37,6 @@ import {
   partsOff,
   removePart,
   restorePart,
-  weekAimsFromGoals,
   ddmm,
   longDay,
   linkTypedActivities,
@@ -356,18 +354,6 @@ export function WeekTab({
         </p>
       )}
       <Section title="I. Mục đích yêu cầu">
-        {/* Gợi ý ô Kiến thức từ câu MT của các hoạt động đã xếp trong tuần (chỉ khi ô còn trống), cô viết lại thành câu */}
-        {editable && !draft.aims.knowledge?.trim() && weekAimsFromGoals(draft, goals, cards) && (
-          <div className="row row--wrap gap-2">
-            <button
-              type="button"
-              className="btn btn--outline-primary btn--sm"
-              onClick={() => update((d) => ((d.aims.knowledge = weekAimsFromGoals(d, goals, cards)), d))}
-            >
-              Gợi ý Kiến thức từ MT đã xếp trong tuần
-            </button>
-          </div>
-        )}
         <LabelTable
           editable={editable}
           rows={AIMS.map((a) => ({
@@ -567,7 +553,7 @@ const STEP_FIELDS = [
  * Các dòng Tiến hành của một mục trong bảng chung của phần I: dòng có tên tùy chọn, xóa/đổi thứ tự (FR-003, FR-004).
  * Thêm dòng như bảng kế hoạch năm học: gõ vào dòng trống luôn có ở cuối, hoặc Enter ở ô tên bước (Tiền 11/11/2026).
  */
-function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, ai }) {
+function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemovePart, ai, reuseAction }) {
   // Dòng trống cuối giữ sẵn id: gõ vào thì thành dòng thật cùng id nên ô đang gõ không mất con trỏ
   const trailId = useRef(null);
   if (!trailId.current || rows.some((r) => r.id === trailId.current)) trailId.current = emptyRow().id;
@@ -613,6 +599,13 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
           </th>
         )}
       </tr>
+      {reuseAction && (
+        <tr>
+          <td colSpan={cols}>
+            <div className="ga-goal-table__pad">{reuseAction}</div>
+          </td>
+        </tr>
+      )}
       {!editable && shown.length === 0 && (
         <tr>
           <td colSpan={cols}>
@@ -637,7 +630,6 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                 <LimitedCell
                   editable={editable}
                   max={NAME_MAX}
-                  ai={ai && { ...ai, field: 'title', rowIndex: i }}
                   value={r.trail ? '' : r.title}
                   label={r.trail ? `${label} – tên bước mới` : `${label} – tên bước ${i + 1}`}
                   placeholder={r.trail ? 'Tên bước mới' : 'Tên bước'}
@@ -651,7 +643,7 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
                   <td key={f} className={editable ? 'ga-cell-editable' : ''}>
                     <LimitedCell
                       editable={editable}
-                      ai={ai && { ...ai, field: f, rowIndex: i }}
+                      ai={f !== 'note' && ai && { ...ai, field: f, rowIndex: i }}
                       value={r.trail ? '' : r[f]}
                       label={`${label} – ${name} ${r.trail ? 'dòng mới' : `dòng ${i + 1}`}`}
                       onChange={(v) => (r.trail ? addTrailing(f, v) : set(i, f, v))}
@@ -684,16 +676,11 @@ function StepRows({ rows, editable, label, cols, onChange, onAskDelete, onRemove
   );
 }
 
-export function DayTools({ editable, offLabel, draft, index, update, goals, cards, context, fromWeek, reuse }) {
+export function DayTools({ editable, offLabel, draft, index, update, goals, cards, context, fromWeek }) {
   if (!editable || offLabel) return null;
   return (
     <div className="row row--wrap row--middle gap-2">
       <DayAiComposer draft={draft} index={index} update={update} goals={goals} cards={cards} context={context} fromWeek={fromWeek} />
-      {reuse.length > 0 && !partsOff(draft.days[index].sections.hoc).includes('rows') && (
-        <Button size="sm" icon={Copy} onClick={() => update((x) => copyLessonSteps(x, index, reuse[0].rows))}>
-          Dùng lại bài đã soạn ({ddmm(reuse[0].date)})
-        </Button>
-      )}
     </div>
   );
 }
@@ -706,8 +693,10 @@ export function DayTab({
   goals = [],
   cards = [],
   reuse = [],
+  reuseContext,
   flagOf = () => null,
   offLabel = null,
+  resourceActions,
   emptySections = [],
   focusSection,
   onFocused,
@@ -731,21 +720,6 @@ export function DayTab({
   };
   const fromWeek = dayDraftFromWeek(draft, index, goals, cards);
   const dropped = droppedFromWeek(d, fromWeek);
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (!editable || offLabel) {
-      seeded.current = false;
-      return;
-    }
-    if (seeded.current) return;
-    seeded.current = true;
-    const next = seedDayFromWeek(d, fromWeek);
-    if (next)
-      update((doc) => {
-        doc.days[index] = next;
-        return doc;
-      });
-  }, [editable, offLabel, d, fromWeek, index, update]);
   const target = useRef(null);
   useLayoutEffect(() => {
     if (!focusSection || !target.current) return;
@@ -774,7 +748,7 @@ export function DayTab({
           {f.label}: {f.message}
         </p>
       ))}
-      <Section title="I. Kế hoạch giáo dục ngày" reveal={focusSection}>
+      <Section title="Kế hoạch giáo dục ngày" reveal={focusSection}>
         <DayTools
           editable={editable}
           offLabel={offLabel}
@@ -785,7 +759,6 @@ export function DayTab({
           cards={cards}
           context={context}
           fromWeek={fromWeek}
-          reuse={reuse}
         />
         <div className="table-wrap ga-day-activity-tables">
           {DAY_SECTIONS.map((s) => {
@@ -816,11 +789,12 @@ export function DayTab({
                       className={focusSection === s.key ? 'cell--fixed ga-plan-error-summary' : 'cell--fixed'}
                     >
                       <div className="ga-goal-table__pad">
-                        <div className="row row--between">
-                          <span>
+                        <div className="ga-day-activity-header">
+                          <span className="ga-day-activity-title">
                             {s.label}
                             {s.key !== 'hoc' && fw.name ? `: ${fw.name}` : ''}
                           </span>
+                          {resourceActions?.(s)}
                         </div>
                         {s.key === 'hoc' && fw.main && <div className="ga-cell-text">Hoạt động chính: {fw.main}</div>}
                         {s.key === 'hoc' && fw.combined && <div className="ga-cell-text">Hoạt động kết hợp: {fw.combined}</div>}
@@ -881,6 +855,21 @@ export function DayTab({
                     ))}
                   {!off.includes('rows') && (
                     <StepRows
+                      reuseAction={
+                        s.key === 'hoc' &&
+                        editable &&
+                        !offLabel &&
+                        reuse.length > 0 && (
+                          <LessonReuse
+                            matches={reuse}
+                            draft={draft}
+                            index={index}
+                            cards={cards}
+                            context={reuseContext}
+                            onApply={(rows) => update((doc) => copyLessonSteps(doc, index, rows))}
+                          />
+                        )
+                      }
                       ai={ai}
                       rows={sec.rows}
                       editable={editable}

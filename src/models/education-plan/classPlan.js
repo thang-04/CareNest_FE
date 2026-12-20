@@ -761,7 +761,7 @@ export const dayGoalsOf = (doc, cards = []) => {
 
 /*
  * Khung giáo án ngày theo 4 mục lấy từ kế hoạch tuần (FR-005, FR-006): tên hoạt động, MT, gợi ý mục đích (câu MT để cô
- * viết lại) và dòng tiến hành; mục góc lấy từ bảng góc chi tiết. Trả { hoc|ngoai_troi|goc|chieu: { name, goals, aims, prep, rows } }.
+ * viết lại) và dòng tiến hành; mục góc lấy từ dòng Góc của tuần. Trả { hoc|ngoai_troi|goc|chieu: { name, goals, aims, prep, rows } }.
  */
 /**
  * Tên giờ học như file Thái Dương: môn + nội dung chính (dòng đầu của đề tài); các dòng sau là nội dung kết hợp (NDKH).
@@ -873,7 +873,7 @@ export function dayDraftFromWeek(doc, i, goals = [], cards = []) {
       name: gocItems.map((c) => c.title).join(', '),
       goals: goalsOf('goc'),
       cards: cardIdsOf('goc'),
-      aims: '',
+      aims: mtAims('goc'),
       prep: '',
       rows: gocItems,
     },
@@ -1022,11 +1022,16 @@ export function coverageOf(goals, cards, weeks) {
   weeks.forEach(({ start, offDays = [], doc }) => {
     if (!doc) return;
     const teaching = [0, 1, 2, 3, 4].filter((i) => !offDays[i]);
-    activeCells(doc).forEach(({ list, day }) => {
+    activeCells(doc).forEach(({ list, day, key }) => {
       const days = day === 'all' || day === 'extra' ? teaching : teaching.filter((i) => String(i) === day);
       list.forEach((p) => {
         placed += 1;
-        resolveGoals(p, map).forEach((id) => {
+        const ids = resolveGoals(p, map);
+        if (!ids.length && days.length) {
+          const text = map.get(p.cardId ?? p.id)?.name || p.text || p.name;
+          if (text?.trim()) unlinked.push({ weekStart: start, day, rowKey: key.split('.')[0], text });
+        }
+        ids.forEach((id) => {
           const row = byGoal.get(id);
           if (!row) return;
           days.forEach((i) => {
@@ -1124,26 +1129,45 @@ export function copyMergedRows(doc, prev) {
 
 const hocRowsOf = (day) => normalizeDay(day)?.sections?.hoc?.rows || [];
 
-/**
- * Bài dạy đã soạn có cùng môn + nội dung chính với giờ học của ngày (ở giáo án khác: lớp khác, năm trước) để dùng lại
- * dòng tiến hành của mục học: [{ doc, index, date, rows }], mới nhất trước.
- */
+// FR-006: đối chiếu từng trường, không ghép môn và đề tài thành một chuỗi.
+export function lessonIdentity(hoc) {
+  return { subject: hoc?.subject?.trim() || '', topic: hoc?.topic?.split('\n')[0].trim() || '' };
+}
+
 export function lessonReuseFor(docs, doc, index, weekPlans = []) {
-  const sameWeek = (a, b) => a.weekStart && a.weekStart === b.weekStart && a.yearPlanId === b.yearPlanId && a.classId === b.classId;
-  const key = normText(
-    hocTitle({ ...doc.grid.hoc?.days?.[index], topic: String(doc.grid.hoc?.days?.[index]?.topic || '').split('\n')[0] }),
-  );
-  if (!key) return [];
-  return docs
-    .filter((x) => x && x.id !== doc.id && !sameWeek(x, doc))
-    .flatMap((x) => {
-      // EDU-79: lịch sửa riêng của hồ sơ ngày ưu tiên hơn lịch tuần theo kỳ.
-      const grid = x.week?.grid ?? x.grid ?? weekPlans.find((w) => sameWeek(w, x))?.grid;
-      return (x.days || []).map((d, i) => ({ doc: x, index: i, date: d.date, rows: hocRowsOf(d), hoc: grid?.hoc?.days?.[i] }));
-    })
-    .filter((x) => x.hoc && normText(hocTitle({ ...x.hoc, topic: String(x.hoc.topic || '').split('\n')[0] })) === key)
-    .filter((x) => x.rows.some((r) => r.teacher?.trim()))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const current = lessonIdentity(doc.grid.hoc?.days?.[index]);
+  const date = doc.days[index]?.date;
+  const topic = normText(current.topic);
+  if (!topic || !date) return [];
+  const matches = [];
+  for (const source of docs) {
+    if (!source) continue;
+    const schedule = source.week?.grid
+      ? source
+      : weekPlans.find((w) => w.weekStart === source.weekStart && w.yearPlanId === source.yearPlanId && w.classId === source.classId);
+    const grid = source.week?.grid ?? source.grid ?? schedule?.grid;
+    for (const [i, day] of (source.days || []).entries()) {
+      if (!day?.date || day.date >= date) continue;
+      const lesson = lessonIdentity(grid?.hoc?.days?.[i]);
+      if (normText(lesson.topic) !== topic || normText(lesson.subject) !== normText(current.subject)) continue;
+      const rows = hocRowsOf(day);
+      if (!rows.some((row) => row.teacher?.trim())) continue;
+      matches.push({
+        doc: source,
+        index: i,
+        date: day.date,
+        rows,
+        ...lesson,
+        picks: (source.week?.picks ?? source.picks ?? schedule?.picks)?.[cellKey('hoc', i)] || [],
+      });
+    }
+  }
+  return matches.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export function lessonGoalIds(picks, cards) {
+  const map = cardMap(cards);
+  return [...new Set(picks.flatMap((p) => resolveGoals(p, map)))].sort();
 }
 
 /** Chép dòng tiến hành của mục học vào các dòng còn trống theo thứ tự; thiếu dòng thì thêm (FR-006). */
@@ -1159,16 +1183,6 @@ export function copyLessonSteps(doc, index, rows) {
   });
   return doc;
 }
-
-/** Mục đích tuần gợi ý từ câu MT của các hoạt động đã xếp trong tuần (mỗi MT một dòng), để cô viết lại. */
-export const weekAimsFromGoals = (doc, goals, cards = []) => {
-  const map = cardMap(cards);
-  const ids = [...new Set(activeCells(doc).flatMap(({ list }) => list.flatMap((p) => resolveGoals(p, map))))];
-  return goals
-    .filter((g) => ids.includes(String(g.id)))
-    .map((g) => `- ${g.text}`)
-    .join('\n');
-};
 
 /** Lịch tháng giữ đủ từng tuần; chỉ gộp các tuần liền nhau của cùng một nhánh. */
 export function branchGrid(rows, names, branches = []) {

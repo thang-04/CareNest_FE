@@ -13,6 +13,8 @@ const server = await createServer({
     name: 'lesson-static-rows',
     enforce: 'pre',
     load(id) {
+      if (id.endsWith('/hooks/education-plan/useEducationPlan.jsx'))
+        return 'export const useEducationPlan = () => ({}); export const useGoalDetails = () => [];';
       if (id.endsWith('/components/ui/Modal.jsx')) return `
         export const Modal = ({ open, title, children, footer }) => open ?
           <div role="dialog"><h2>{title}</h2>{children}<footer>{footer}</footer></div> : null;
@@ -34,7 +36,10 @@ const { LessonEditForm } = await server.ssrLoadModule('/src/components/education
 const { ThemeAiReview } = await server.ssrLoadModule('/src/components/education-plan/ThemeAiReview.jsx');
 const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-plan/ThemePlanBody.jsx');
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
-const { DayTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
+const { ResourcePickerModal } = await server.ssrLoadModule('/src/components/education-plan/ResourcePickerModal.jsx');
+const { DayResources, ActivityResourcesModal } = await server.ssrLoadModule('/src/components/education-plan/DayResources.jsx');
+const { LessonComparison } = await server.ssrLoadModule('/src/components/education-plan/LessonReuse.jsx');
+const { DayTab, WeekTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
 const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
 
 test('AI ngày chỉ có một ô yêu cầu tùy chọn, để trống vẫn soạn được', () => {
@@ -80,12 +85,12 @@ test('Kế hoạch chủ đề vẫn cho tạo nội dung mà không cần nhậ
 test('Xem trước gợi ý có một nút chính và chặn áp dụng khi ô đã đổi', () => {
   const props = { prompt: 'Thêm câu hỏi', replacement: 'đặt câu hỏi cho' };
   const html = editForm(props);
-  assert.match(html, /Gợi ý của AI/);
-  assert.match(html, /Hiện tại.*hỏi.*Đề xuất AI/s);
-  assert.doesNotMatch(html, /Cô hỏi trẻ/);
-  assert.match(editForm({ replacement: 'hỏi' }), /Không đổi.*btn--primary[^>]*disabled/s);
+  assert.match(html, /Nội dung cũ.*hỏi.*>AI<.*đặt câu hỏi cho/s);
+  assert.doesNotMatch(html, /Cô hỏi trẻ|<del|<ins|Chỉ hiện phần thay đổi/);
+  assert.match(editForm({ replacement: 'hỏi' }), /btn--primary[^>]*disabled/s);
   const retry = editForm({ previous: 'mời', replacement: 'gọi' });
-  assert.match(retry, /Hiện tại.*hỏi.*Đề xuất AI.*gọi.*Gợi ý lần trước.*mời/s);
+  assert.match(retry, /Nội dung cũ.*hỏi.*>AI<.*gọi/s);
+  assert.doesNotMatch(retry, /Gợi ý lần trước|mời/);
   assert.match(html, /Bỏ.*Thử lại.*Áp dụng/s);
   assert.equal(html.match(/btn--primary/g).length, 1);
   assert.match(editForm({ ...props, error: 'Ô đã thay đổi' }), /btn--primary[^>]*disabled/);
@@ -114,6 +119,17 @@ test('Giáo án ngày chỉ mở rộng vùng bấm khi ô trống, không chặ
   }
 });
 
+test('EDU-95: vẫn nhập Kiến thức tuần bằng tay khi đã xếp MT', () => {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.picks = { 'hoc.0': [{ cardId: 'a' }] };
+  const html = renderToStaticMarkup(createElement(WeekTab, {
+    draft, editable: true, week: { start: draft.weekStart }, contentsOf: () => '',
+    goals: [{ id: '2', text: 'Bật xa' }], cards: [{ id: 'a', goalIds: ['2'], name: 'Bật xa' }],
+  }));
+  assert.match(html, /Kiến thức/);
+  assert.doesNotMatch(html, /Gợi ý Kiến thức/);
+});
+
 test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học và có quyền sửa', () => {
   const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
   draft.grid.hoc.days[0].topic = 'Vẽ nhà';
@@ -121,6 +137,11 @@ test('Sửa bằng AI chỉ có trong hoạt động có nội dung, ngày học
   const html = render({});
   assert.match(html, /ga-act-cell__foot"><button[^>]*class="icon-btn"[^>]*aria-label="Sửa bằng AI/);
   assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của cô dòng 1/);
+  assert.match(html, /Sửa bằng AI – 1. Hoạt động học – hoạt động của trẻ dòng 1/);
+  assert.match(html, /tên bước 1/);
+  assert.doesNotMatch(html, /Sửa bằng AI[^"]*tên bước/);
+  assert.match(html, /ghi chú dòng 1/);
+  assert.doesNotMatch(html, /Sửa bằng AI[^"]*ghi chú/);
   assert.doesNotMatch(html, /Sửa bằng AI – 2. Hoạt động ngoài trời/);
   assert.doesNotMatch(render({ offLabel: 'Nghỉ' }), /Sửa bằng AI/);
   assert.doesNotMatch(render({ editable: false }), /Sửa bằng AI/);
@@ -139,21 +160,32 @@ test('AI ngày hiển thị đủ bốn thẻ, số đã chọn, mục khóa và
   assert.match(html, /Vẽ ngôi nhà/);
 });
 
-test('Gợi ý học liệu chỉ để sao chép, không tính vào phần giữ của hoạt động', () => {
-  const render = (mediaHints) => renderToStaticMarkup(createElement(ActivityPreview, {
-    activity: 'ngoai_troi', skipped: new Set(), result: { changes: [], mediaHints },
+test('EDU-95: gợi ý chỉ hiện trong Thêm học liệu, không hiện trong bảng, xem học liệu hay xem trước AI', () => {
+  const hints = { videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh', imagePrompt: 'Vẽ hai giỏ lá' };
+  const preview = renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', skipped: new Set(), result: { changes: [], mediaHints: hints },
   }));
-  const html = render({
-    videoQuery: 'Bé phân loại lá', imageQuery: 'Lá xanh và lá vàng',
-    imagePrompt: 'Vẽ hai giỏ lá đặt cạnh nhau trong sân trường.',
-  });
-  assert.match(html, /Giữ 0\/0/);
-  assert.match(html, /Bé phân loại lá/);
-  assert.match(html, /Lá xanh và lá vàng/);
-  assert.match(html, /Vẽ hai giỏ lá/);
-  assert.equal(html.match(/aria-label="Sao chép/g).length, 3);
-  assert.doesNotMatch(html, /type="checkbox"|<img |<a /);
-  assert.doesNotMatch(render(), /Gợi ý học liệu/);
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  draft.days[0].mediaHints = { hoc: hints };
+  const table = renderToStaticMarkup(createElement(DayTab, { draft, index: 0, editable: true }));
+  const list = renderToStaticMarkup(createElement(ActivityResourcesModal, {
+    section: { key: 'hoc', label: '1. Hoạt động học' }, date: draft.days[0].date, items: [], editable: true, loaded: true, error: {},
+  }));
+  for (const html of [table, preview, list]) assert.doesNotMatch(html, /ga-day-ai__media|Bé phân loại lá/);
+  const render = (value) => renderToStaticMarkup(createElement(ResourcePickerModal, {
+    sectionLabel: 'Hoạt động học', hints: value, room: 20, context: { docKey: 'day' },
+  }));
+  const unsaved = renderToStaticMarkup(createElement(ResourcePickerModal, {
+    sectionLabel: 'Hoạt động học', hints, context: {},
+  }));
+  assert.match(unsaved, /Prompt tạo ảnh.*Lưu kế hoạch giáo dục ngày trước khi gắn/s);
+  assert.doesNotMatch(unsaved, /Gắn vào mục này|Tải lên/);
+  const html = render(hints);
+  assert.match(html, /Gợi ý học liệu – Hoạt động học.*Từ khóa tìm video.*Từ khóa tìm ảnh.*Prompt tạo ảnh/s);
+  assert.match(html, /Kho học liệu.*Tải lên.*Dán link.*Gợi ý từ kho của tôi/s);
+  assert.equal(html.match(/\bga-resource-source\b/g).length, 3);
+  assert.equal(html.match(/\bga-resource-action\b/g).length, 3);
+  assert.doesNotMatch(render(), /ga-day-ai__media/);
   assert.doesNotMatch(render({ imagePrompt: 'Vẽ lá', videoQuery: ' ' }), /Từ khóa tìm/);
 });
 
@@ -161,8 +193,8 @@ test('AI ngày nhóm phần xem trước theo hoạt động và đếm riêng p
   const html = renderToStaticMarkup(createElement(ActivityPreview, {
     activity: 'goc', shared: true, skipped: new Set(['prep']),
     result: { changes: [
-      { id: 'prep', label: 'Chuẩn bị', next: 'Khối gỗ' },
-      { id: 'child', label: 'Hoạt động của trẻ', next: 'Trẻ xếp khối' },
+      { id: 'prep', field: 'prep', label: 'Chuẩn bị', next: 'Khối gỗ' },
+      { id: 'child', field: 'child', row: 0, label: 'Hoạt động của trẻ', next: 'Trẻ xếp khối' },
     ] },
   }));
   assert.match(html, /<summary/);
@@ -180,41 +212,124 @@ test('Kế hoạch chủ đề chỉ mở đối chiếu khi có gợi ý chờ 
   assert.doesNotMatch(html, /Đối chiếu gợi ý AI|Giữ tất cả gợi ý AI/);
 });
 
-test('Đối chiếu kế hoạch chủ đề liệt kê đúng thêm, sửa, gỡ và cách giữ nháp', () => {
+test('Đối chiếu kế hoạch chủ đề hiện hai cột, hoạt động bị gỡ và cách giữ nháp', () => {
   const html = renderToStaticMarkup(createElement(ThemeAiReview, {
     goals: [{ id: 1, label: 'MT1' }], rowOf: () => ({ contents: '- Vẽ hoa' }),
     contentPending: { 1: { before: '- Vẽ lá', removed: [{ id: 'x', name: 'In lá' }] } },
     cards: [{ id: 'y', name: 'Chấm màu', goalIds: [1], contentRefs: ['1:0'] }],
-    aiPending: { y: null }, replaced: [],
+    aiPending: { y: null },
   }));
-  assert.match(html, /Thêm 1.*Sửa 1.*Xóa 1/s);
-  assert.match(html, /<del[^>]*>lá<\/del>.*<ins[^>]*>hoa<\/ins>/s);
-  assert.match(html, /sẽ bị gỡ.*<del[^>]*>In lá<\/del>.*<ins[^>]*>Chấm màu<\/ins>/s);
+  assert.match(html, /Nội dung cũ.*Vẽ lá.*>AI<.*Vẽ hoa/s);
+  assert.match(html, /sẽ bị gỡ.*In lá.*>AI<.*—.*Chấm màu/s);
+  assert.doesNotMatch(html, /<del|<ins|ga-compare-tag|Chỉ hiện phần thay đổi/);
   assert.match(html, /bấm Lưu.*gợi ý còn chờ/s);
   assert.match(html, /Bỏ tất cả.*Giữ tất cả/s);
 });
 
-test('Đối chiếu kế hoạch tổ chỉ hiện dấu chọn cũ đúng chủ đề khi xem đầy đủ', () => {
+test('Đối chiếu kế hoạch tổ hiện dấu chọn cũ đúng chủ đề bên cạnh gợi ý', () => {
   const contents = [{ text: 'Đã chọn', themes: [1] }, { text: 'Khác', themes: ['2'] }, { text: 'Chưa chọn' }];
   const plan = { domains: [{ rows: [{ contents }] }] };
-  const render = (onlyChanges) => renderToStaticMarkup(createElement(ThemeTickComparison, {
-    plan, group: { themeId: '1' }, onlyChanges,
+  const html = renderToStaticMarkup(createElement(ThemeTickComparison, {
+    plan, group: { themeId: '1' }, children: 'Đề xuất mới',
   }));
-  assert.match(render(false), /Giữ nguyên 1 dấu chọn hiện tại.*Đã chọn/s);
-  assert.doesNotMatch(render(false), /Khác|Chưa chọn/);
-  assert.equal(render(true), '');
+  assert.match(html, /Nội dung cũ.*Đã chọn.*>AI<.*Đề xuất mới/s);
+  assert.doesNotMatch(html, /Khác|Chưa chọn|ga-compare-tag/);
 });
 
-test('AI ngày đánh dấu đúng từ thay, xem riêng khác biệt và phân biệt bản thử lại', () => {
+test('AI ngày hiển thị đầy đủ bản cũ và đề xuất mới nhất', () => {
   const props = {
     activity: 'hoc', skipped: new Set(),
     result: { changes: [
-      { id: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
+      { id: 'prep', field: 'prep', label: 'Chuẩn bị', current: 'Giỏ lá xanh', next: 'Giỏ lá vàng', previous: 'Giỏ lá đỏ' },
     ] },
   };
-  const render = (onlyChanges) => renderToStaticMarkup(createElement(ActivityPreview, { ...props, onlyChanges }));
-  assert.match(render(false), /Giỏ lá <del class="ga-compare-remove">xanh<\/del>/);
-  assert.match(render(false), /Giỏ lá <ins class="ga-compare-edit">vàng<\/ins>/);
-  assert.match(render(true), /Gợi ý lần trước.*đỏ/s);
-  assert.doesNotMatch(render(true), /Giỏ lá/);
+  const html = renderToStaticMarkup(createElement(ActivityPreview, props));
+  assert.match(html, /Nội dung cũ.*Giỏ lá xanh.*>AI<.*Giỏ lá vàng/s);
+  assert.doesNotMatch(html, /<del|<ins|ga-compare-tag|Giỏ lá đỏ|Gợi ý lần trước/);
+});
+
+test('EDU-81/86: quản lý tại đầu từng hoạt động không cần AI, người xem chỉ có Xem học liệu', () => {
+  const draft = emptyWeekPlan({ classId: '12', yearPlanId: 'y', weekStart: '2026-12-28', themeId: 't' });
+  const render = (editable) => renderToStaticMarkup(createElement(DayResources, {
+    enabled: true, date: draft.days[0].date, editable, docKey: 'day',
+    children: (resourceActions) => createElement(DayTab, { draft, index: 0, editable, resourceActions }),
+  }));
+  const html = render(true);
+  assert.match(html, /Xem học liệu cho mục Hoạt động học.*Thêm học liệu cho mục Hoạt động học.*Mục đích/s);
+  assert.equal(html.match(/\bga-resource-action\b/g).length, 2 * Object.keys(draft.days[0].sections).length);
+  assert.equal(html.match(/aria-label="Thêm học liệu cho mục/g).length, Object.keys(draft.days[0].sections).length);
+  assert.doesNotMatch(html, /Học liệu theo mục hoạt động|Gợi ý học liệu|ga-media-unbound/);
+  assert.match(render(false), /Xem học liệu cho mục Hoạt động học/);
+  assert.doesNotMatch(render(false), /Thêm học liệu/);
+});
+
+test('EDU-82: hộp học liệu chỉ hiển thị đúng ngày, mục và quyền', () => {
+  const date = '2026-12-28';
+  const items = [date + '#hoc', date + '#goc', '2026-12-29#hoc'].map((activityKey, id) => ({
+    id: id + 1, title: 'Tranh số ' + id, active: true, activityKey, kind: 'LINK',
+  }));
+  const render = (editable, key = 'hoc') => renderToStaticMarkup(createElement(ActivityResourcesModal, {
+    section: { key, label: '1. Hoạt động học' }, date, items, editable, loaded: true, error: {},
+  }));
+  assert.match(render(false), /role="dialog".*Học liệu · Hoạt động học.*Xem Tranh số 0/s);
+  assert.doesNotMatch(render(false), /Tranh số [12]|Thao tác với|Thêm học liệu/);
+  assert.match(render(true), /Xem Tranh số 0.*Thao tác với Tranh số 0/s);
+  assert.match(render(false, 'empty'), /Chưa có học liệu/);
+});
+
+test('EDU-95: nhóm tên bước, cô rồi trẻ, giữ số gốc và lựa chọn khi thiếu bước', () => {
+  const changes = [0, 1, 2].flatMap((row) =>
+    ['title', 'teacher', 'child'].filter((field) => field !== 'child' || row !== 1).map((field) => ({
+      id: 'hoc:' + row + ':' + field, field, row, label: field + row, next: field + (row + 1),
+    })),
+  );
+  const original = structuredClone(changes);
+  const html = renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', result: { changes }, skipped: new Set(['hoc:2:child']),
+  }));
+  assert.match(html, /Tên các bước.*>title1<.*>title2<.*>title3<.*Hoạt động của cô.*>teacher1<.*>teacher2<.*>teacher3<.*Hoạt động của trẻ.*>Bước 1<.*>child1<.*>Bước 3<.*>child3</s);
+  assert.doesNotMatch(html.split('Hoạt động của trẻ').at(-1), /Bước 2/);
+  assert.match(html, /aria-label="teacher2"[^>]*checked/);
+  assert.doesNotMatch(html, /aria-label="child2"[^>]*checked/);
+  assert.deepEqual(changes, original);
+});
+
+test('EDU-95: ô yêu cầu riêng chỉ mở ở hoạt động được chọn và cho phép viết lại khi trống', () => {
+  const render = (editingRetry) => renderToStaticMarkup(createElement(ActivityPreview, {
+    activity: 'hoc', result: { changes: [] }, skipped: new Set(), editingRetry,
+  }));
+  assert.doesNotMatch(render(false), /textarea|Viết lại bằng AI/);
+  const html = render(true);
+  assert.match(html, /Yêu cầu cho AI \(không bắt buộc\).*<textarea[^>]*maxLength="500"/is);
+  assert.match(html, /Hủy.*Viết lại bằng AI/s);
+  assert.doesNotMatch(html, /<textarea[^>]*required|<button[^>]*disabled|Tùy chỉnh khi viết lại/);
+});
+
+test('FR-006: chỉ hiện nút dùng lại tiến trình ở hoạt động học và cảnh báo khi khác mục tiêu', async () => {
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  draft.grid.hoc.days[0] = { subject: 'Thể dục', topic: 'Bật xa' };
+  draft.picks = { 'hoc.0': [{ goalIds: ['2', '1'] }] };
+  const match = {
+    doc: { id: 'source', classId: 'c', yearPlanId: 'p', themeId: 's' }, date: '2026-12-21',
+    subject: 'Thể dục', topic: 'Bật xa', picks: [{ goalId: '2' }],
+    rows: [{ title: 'Khởi động', teacher: 'Cô làm mẫu', child: 'Trẻ bật', note: 'Nhẹ nhàng' }],
+  };
+  const day = (props) => renderToStaticMarkup(createElement(DayTab, {
+    draft, index: 0, editable: true, reuse: [match], ...props,
+  }));
+  const html = day({});
+  assert.ok(html.indexOf('c) Tiến hành') < html.indexOf('Dùng lại tiến trình'));
+  assert.equal((html.match(/Dùng lại tiến trình/g) || []).length, 1);
+  assert.match(html, /Dùng lại tiến trình.*21\/12/);
+  assert.doesNotMatch(day({ editable: false }), /Dùng lại tiến trình/);
+  assert.doesNotMatch(day({ offLabel: 'Nghỉ' }), /Dùng lại tiến trình/);
+  assert.doesNotMatch(day({ reuse: [] }), /Dùng lại tiến trình/);
+  const context = { plans: [{ id: 'p', themes: [{ id: 's', name: 'Gia đình' }, { id: 't', name: 'Lớp em' }],
+    domains: [{ rows: ['1', '2'].map((id) => ({ kind: 'goal', id, text: 'Bật' })) }] }] };
+  const compare = () => renderToStaticMarkup(createElement(LessonComparison, {
+    draft, index: 0, context, match, nearest: true, cards: [],
+  }));
+  assert.match(compare(), /gần nhất.*Thể dục.*Bật xa.*MT1, MT2.*Lớp em.*Gia đình.*khác nhau.*Khởi động.*Cô làm mẫu.*Trẻ bật.*Nhẹ nhàng/s);
+  match.picks = [{ goalIds: ['1', '2'] }];
+  assert.doesNotMatch(compare(), /khác nhau/);
 });

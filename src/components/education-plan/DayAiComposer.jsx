@@ -5,20 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import {
-  BookOpen,
-  CalendarDays,
-  CalendarRange,
-  Check,
-  ChevronDown,
-  Copy,
-  Images,
-  RefreshCw,
-  Shapes,
-  Sparkles,
-  Sun,
-  Sunset,
-} from '@/components/ui/icons';
+import { BookOpen, CalendarDays, CalendarRange, ChevronDown, RefreshCw, Shapes, Sparkles, Sun, Sunset } from '@/components/ui/icons';
 import { TextAreaField } from '@/components/form/Field';
 import { useAiRun } from '@/hooks/education-plan/useAiRun';
 import { DAY_SECTIONS, longDay } from '@/models/education-plan/classPlan';
@@ -34,7 +21,7 @@ import {
 } from '@/models/education-plan/dayLessonDraft.mjs';
 import { suggestLessonSteps } from '@/services/education-plan/educationPlanService';
 import { RagRefLine } from './reviewUi';
-import { AiChangeSummary, AiComparison } from './AiComparison';
+import { AiComparison } from './AiComparison';
 
 const activityIcons = { hoc: BookOpen, ngoai_troi: Sun, goc: Shapes, chieu: Sunset };
 const label = (key) => DAY_SECTIONS.find((s) => s.key === key).label.replace(/^\d+\. /, '');
@@ -85,11 +72,11 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const [detail, setDetail] = useState('normal');
   const [fillOnly, setFillOnly] = useState(false);
   const [request, setRequest] = useState('');
+  const [retryKey, setRetryKey] = useState(null);
   const [results, setResults] = useState({});
   const [skipped, setSkipped] = useState(new Set());
   const [progress, setProgress] = useState(null);
   const [preview, setPreview] = useState(false);
-  const [onlyChanges, setOnlyChanges] = useState(false);
   const run = useAiRun();
   const mounted = useRef(true);
   useEffect(() => {
@@ -104,10 +91,11 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     setProgress(null);
     if (!Object.keys(results).length) setPreview(false);
   };
-  const generate = async (keys, retry = false) => {
+  const generate = async (keys, retryRequest = null) => {
     if (run.cooling || progress || !keys.length) return;
     const live = run.begin();
-    if (!retry) {
+    setRetryKey(null);
+    if (retryRequest === null) {
       setResults({});
       setSkipped(new Set());
     }
@@ -116,10 +104,9 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
       live: () => mounted.current && live(),
       progress: setProgress,
       suggest: async (key) => {
-        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request, fillOnly });
+        const input = lessonInput({ draft, index, goals, cards, context, key, detail, request: retryRequest ?? request, fillOnly });
         const result = await suggestLessonSteps(input);
-        const previous = new Map(results[key]?.changes?.map((item) => [item.id, item.next]));
-        const changes = lessonChanges(day, key, result, fillOnly).map((item) => ({ ...item, previous: previous.get(item.id) }));
+        const changes = lessonChanges(day, key, result, fillOnly);
         return { changes, refs: result.refs, mediaHints: result.mediaHints };
       },
       receive: (key, result) => {
@@ -135,7 +122,7 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
     update((doc) => {
       const target = doc.days[index];
       if (target?.date === day.date) {
-        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared });
+        applyLessonSelection(doc, index, items, { goals, cards, offDays: context.offDays, fillOnly, shared, results });
       }
       return doc;
     });
@@ -159,7 +146,14 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
   const footer = preview ? (
     <>
       <Button onClick={onClose}>Bỏ tất cả</Button>
-      <Button onClick={() => setPreview(false)}>Đổi tùy chọn</Button>
+      <Button
+        onClick={() => {
+          setRetryKey(null);
+          setPreview(false);
+        }}
+      >
+        Đổi tùy chọn
+      </Button>
       {skipped.size > 0 && <Button onClick={() => apply(changes)}>Giữ tất cả</Button>}
       <Button variant="primary" disabled={!chosen.length} onClick={() => apply(chosen)}>
         {skipped.size ? 'Giữ phần đã chọn' : 'Giữ tất cả'} ({chosen.length})
@@ -213,29 +207,27 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                 <span className="muted text-sm">Nếu bỏ chọn, AI có thể đề xuất sửa cả ô đã có chữ. Bạn xem và chọn trước khi giữ.</span>
               </span>
             </label>
+            <details className="ga-day-ai__settings">
+              <summary tabIndex={0}>
+                Tùy chỉnh yêu cầu cho AI
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <TextAreaField
+                label="Yêu cầu cho AI (không bắt buộc)"
+                rows={4}
+                maxLength={500}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở."
+              />
+            </details>
           </>
         )}
-        <details className="ga-day-ai__settings">
-          <summary tabIndex={0}>
-            {preview ? 'Tùy chỉnh khi viết lại' : 'Tùy chỉnh yêu cầu cho AI'}
-            <ChevronDown size={18} aria-hidden="true" />
-          </summary>
-          {preview && <DetailLevel value={detail} onChange={setDetail} />}
-          <TextAreaField
-            label="Yêu cầu cho AI (không bắt buộc)"
-            rows={4}
-            maxLength={500}
-            value={request}
-            onChange={(e) => setRequest(e.target.value)}
-            placeholder="Ví dụ: Nhiều trẻ còn ngại phát biểu. Hãy chia nhóm nhỏ và thêm câu hỏi gợi mở."
-          />
-        </details>
         {preview && (
           <p className="muted text-sm" role="status">
             Bản nháp chưa lưu. Bỏ chọn phần bạn không muốn giữ hoặc viết lại từng hoạt động.
           </p>
         )}
-        {preview && changes.length > 0 && <AiChangeSummary changes={changes} onlyChanges={onlyChanges} onFilter={setOnlyChanges} />}
         {preview &&
           selected.map(
             (key) =>
@@ -245,11 +237,12 @@ export function DayAiDialog({ draft, index, update, context, goals, cards, fromW
                   activity={key}
                   result={results[key]}
                   shared={shared[key]}
-                  onlyChanges={onlyChanges}
                   skipped={skipped}
                   setSkipped={setSkipped}
                   cooling={run.cooling}
-                  onRetry={() => generate([key], true)}
+                  editingRetry={retryKey === key}
+                  onEditRetry={setRetryKey}
+                  onRetry={(prompt) => generate([key], prompt)}
                 />
               ),
           )}
@@ -295,64 +288,41 @@ export function ActivityScope({ day, shared, fromWeek, selected, available, setC
   );
 }
 
-const hintLabels = [
-  ['videoQuery', 'Từ khóa tìm video'],
-  ['imageQuery', 'Từ khóa tìm ảnh'],
-  ['imagePrompt', 'Prompt tạo ảnh'],
-];
+// EDU-95: chỉ nhóm ở bản xem trước. Giữ nguyên id, số dòng và thứ tự dữ liệu khi áp dụng.
+const previewGroups = [['aims'], ['prep'], ['title', 'Tên các bước'], ['teacher', 'Hoạt động của cô'], ['child', 'Hoạt động của trẻ']];
 
-function MediaHints({ hints }) {
-  const [feedback, setFeedback] = useState(null);
-  const items = hintLabels.filter(([key]) => hints?.[key]?.trim());
-  if (!items.length) return null;
-  const copy = async (key) => {
-    try {
-      await navigator.clipboard.writeText(hints[key]);
-      setFeedback({ key, copied: true });
-    } catch {
-      setFeedback({ key, copied: false });
-    }
-  };
+function RetryRequest({ activity, cooling, onCancel, onRetry }) {
+  const [prompt, setPrompt] = useState('');
   return (
-    <section className="ga-day-ai__media" aria-label="Gợi ý học liệu">
-      <strong className="row row--middle gap-2">
-        <Images size={18} aria-hidden="true" />
-        Gợi ý học liệu
-      </strong>
-      {items.map(([key, title]) => {
-        const active = feedback?.key === key;
-        const copied = active && feedback.copied;
-        return (
-          <div className="ga-day-ai__hint" key={key}>
-            <div>
-              <div className="text-sm muted">{title}</div>
-              <div className="ga-day-ai__text">{hints[key]}</div>
-              {active && (
-                <span className="text-sm" role="status">
-                  {copied ? 'Đã sao chép' : 'Hãy bôi đen và sao chép thủ công.'}
-                </span>
-              )}
-            </div>
-            <Button
-              variant="icon"
-              icon={copied ? Check : Copy}
-              title="Sao chép"
-              aria-label={'Sao chép ' + title.toLowerCase()}
-              onClick={() => copy(key)}
-            />
-          </div>
-        );
-      })}
-    </section>
+    <div className="ga-day-ai__request stack" role="group" aria-label={'Viết lại ' + label(activity)}>
+      <TextAreaField
+        autoFocus
+        label="Yêu cầu cho AI (không bắt buộc)"
+        rows={3}
+        maxLength={500}
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        placeholder="Ví dụ: Thêm trò chơi vận động cho trẻ."
+      />
+      <div className="row row--wrap gap-2">
+        <Button variant="ghost" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button variant="primary" icon={RefreshCw} disabled={cooling} onClick={() => onRetry(prompt.trim())}>
+          Viết lại bằng AI
+        </Button>
+      </div>
+    </div>
   );
 }
 
-export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, onRetry, onlyChanges }) {
+export function ActivityPreview({ activity, result, shared, skipped, setSkipped, cooling, editingRetry, onEditRetry, onRetry }) {
+  const details = useRef(null);
   const { changes = [] } = result;
   const kept = changes.filter((item) => !skipped.has(item.id)).length;
   return (
     <section className="ga-day-ai__group">
-      <details className="ga-day-ai__result" open>
+      <details ref={details} className="ga-day-ai__result" open>
         <summary tabIndex={0}>
           <ActivityIcon activity={activity} />
           <span>
@@ -361,6 +331,17 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
           </span>
           <ChevronDown size={18} aria-hidden="true" />
         </summary>
+        {editingRetry && (
+          <RetryRequest
+            activity={activity}
+            cooling={cooling}
+            onRetry={onRetry}
+            onCancel={() => {
+              onEditRetry(null);
+              details.current?.querySelector('summary')?.focus();
+            }}
+          />
+        )}
         {shared && <StatusBadge tone="teal" icon={CalendarRange} label="Áp dụng cả tuần" />}
         {result.error && (
           <p className="field__error" role="alert">
@@ -368,29 +349,35 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
           </p>
         )}
         {!result.error && !result.changes?.length && <p className="muted text-sm">Không có nội dung mới để bổ sung.</p>}
-        {result.changes?.map((item) => (
-          <label key={item.id} className="ga-day-ai__change">
-            <Checkbox
-              checked={!skipped.has(item.id)}
-              onChange={() =>
-                setSkipped((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(item.id)) next.delete(item.id);
-                  else next.add(item.id);
-                  return next;
-                })
-              }
-            />
-            <span>
-              <strong>{item.label}</strong>
-              <AiComparison current={item.current} next={item.next} onlyChanges={onlyChanges} />
-              {item.previous && item.previous !== item.next && (
-                <AiComparison current={item.previous} next={item.next} beforeLabel="Gợi ý lần trước" onlyChanges={onlyChanges} />
-              )}
-            </span>
-          </label>
-        ))}
-        <MediaHints hints={result.mediaHints} />
+        {previewGroups.map(([field, heading]) => {
+          const items = changes.filter((item) => item.field === field);
+          if (!items.length) return null;
+          return (
+            <div key={field} role="group" aria-label={heading || items[0].label}>
+              {heading && <h4 className="ga-day-ai__heading">{heading}</h4>}
+              {items.map((item) => (
+                <label key={item.id} className="ga-day-ai__change">
+                  <Checkbox
+                    aria-label={item.label}
+                    checked={!skipped.has(item.id)}
+                    onChange={() =>
+                      setSkipped((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(item.id)) next.delete(item.id);
+                        else next.add(item.id);
+                        return next;
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>{item.row == null ? item.label : `Bước ${item.row + 1}`}</strong>
+                    <AiComparison current={item.current} next={item.next} />
+                  </span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
         {!!result.refs?.length && <RagRefLine refs={result.refs} />}
       </details>
       <Button
@@ -400,7 +387,11 @@ export function ActivityPreview({ activity, result, shared, skipped, setSkipped,
         variant="outline-primary"
         disabled={cooling}
         aria-label={'Viết lại ' + label(activity)}
-        onClick={onRetry}
+        aria-expanded={!!editingRetry}
+        onClick={() => {
+          details.current.open = true;
+          onEditRetry(editingRetry ? null : activity);
+        }}
       >
         Viết lại
       </Button>

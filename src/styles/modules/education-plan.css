@@ -880,9 +880,63 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
 .ga-act-line:not(.ga-act-line--editable) > .ga-goal-table__pad {
   padding-left: 0;
 }
-/* Hộp thêm học liệu: hàng "Cách thêm" thẳng lề với danh sách / form bên dưới (trong modal không cần lề của thanh lọc) */
+/* Học liệu ngày: tách nguồn tệp khỏi các từ khóa AI chỉ dùng để sao chép. */
+.ga-resource-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.ga-resource-sources .ga-resource-source {
+  min-height: 44px;
+  white-space: normal;
+  padding-inline: var(--space-2);
+}
+.ga-resource-sources [aria-pressed='true'],
+.ga-day-ai__media [aria-expanded='true'] {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}
 .ga-resource-picker__bar {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: var(--space-3);
   padding-inline: 0;
+}
+.ga-resource-picker__bar > .field {
+  min-width: 0;
+}
+.ga-resource-upload {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-3);
+  border: 1px dashed var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+.ga-resource-upload:focus-within {
+  outline: 2px solid var(--color-primary);
+}
+@media (max-width: 640px) {
+  .ga-resource-picker__bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ga-resource-sources .ga-resource-source {
+    flex-direction: column;
+    font-size: var(--fs-sm);
+    padding: var(--space-2) var(--space-1);
+  }
+  .ga-resource-actions .ga-resource-action,
+  .ga-day-ai__media .ga-resource-action,
+  .ga-media-unbound .ga-resource-action {
+    min-height: 44px;
+  }
 }
 /* Ô chọn hoạt động: chữ gốc trong suốt, nhãn đè cắt "…" khi cột hẹp; danh sách khi mở vẫn đủ chữ */
 .ga-act-pick {
@@ -1013,7 +1067,6 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   display: none;
 }
 
-.ga-media-upload,
 .ga-teaching-files,
 .ga-teaching-controls {
   display: flex;
@@ -1022,21 +1075,8 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   gap: var(--space-3);
   margin-block: var(--space-4);
 }
-/* Mục học liệu của giáo án ngày gọn một hàng: tên mục bên trái, Tải lên · Dán link · Chọn từ kho bên phải (Tiền 13/11/2026) */
-.ga-media-unbound > .ga-media-upload {
-  justify-content: space-between;
-  margin-block: 0;
-}
-.ga-media-unbound h3 {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
 .ga-media-unbound > p {
   margin: var(--space-2) 0 0;
-}
-.ga-media-upload label[aria-disabled] {
-  opacity: 0.5;
-  pointer-events: none;
 }
 .ga-resource-list {
   list-style: none;
@@ -1058,18 +1098,25 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
-/* Học liệu giáo án ngày (Tiền 14/11/2026): đầu mục tách khỏi danh sách; mỗi học liệu là thẻ nền trắng có ô biểu tượng loại */
-.ga-media-unbound > .ga-media-upload {
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-}
 .ga-media-unbound .ga-resource-list {
   margin: var(--space-3) 0 0;
 }
 .ga-media-unbound .ga-resource-list > li {
-  flex-wrap: nowrap;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  gap: var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
+}
+.ga-media-unbound .file-row__name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ga-media-unbound .file-row > .flex-1 {
+  flex-basis: 8rem;
+}
+.ga-media-unbound .file-row > .row {
+  margin-inline-start: auto;
 }
 .ga-resource-icon {
   display: inline-flex;
@@ -3209,6 +3256,28 @@ html:has(.ga-page) {
 .ga-day-activity-tables > .ga-plan-table + .ga-plan-table {
   border-top: 0;
 }
+.ga-day-activity-header {
+  display: grid;
+  align-items: start;
+  gap: var(--space-2);
+}
+.ga-day-activity-title {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .ga-day-activity-header {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: var(--space-4);
+  }
+  .ga-day-activity-header .ga-resource-actions {
+    flex-wrap: nowrap;
+  }
+  .ga-day-activity-header .ga-resource-actions .ga-resource-action {
+    white-space: nowrap;
+  }
+}
 /* Hai cột hoạt động chia đều phần còn lại, kể cả khi có tay nắm và nút xóa. */
 .ga-day-activity-tables .ga-day-step {
   width: 20%;
@@ -3528,6 +3597,15 @@ html:has(.ga-page) {
 .ga-day-ai__group {
   position: relative;
 }
+.ga-day-ai__request {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.ga-day-ai__request > .row {
+  justify-content: flex-end;
+}
 .ga-day-ai__group .ga-day-ai__retry {
   position: absolute;
   top: var(--space-3);
@@ -3546,14 +3624,6 @@ html:has(.ga-page) {
 .ga-compare-item > .row {
   justify-content: space-between;
 }
-.ga-compare-summary {
-  padding-block: var(--space-2);
-}
-.ga-compare-summary label {
-  margin-inline-start: auto;
-  cursor: pointer;
-}
-.ga-compare,
 .ga-compare-side,
 .ga-compare-columns {
   display: grid;
@@ -3561,7 +3631,7 @@ html:has(.ga-page) {
   gap: var(--space-2);
 }
 .ga-compare-columns {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .ga-compare-side {
   align-content: start;
@@ -3576,33 +3646,18 @@ html:has(.ga-page) {
   overflow-wrap: anywhere;
   color: var(--color-text);
 }
-.ga-compare-tag {
-  justify-self: start;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
+.ga-day-ai__heading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.ga-compare-add {
-  color: var(--color-success-fg);
-  background: var(--color-success-bg);
-}
-.ga-compare-edit {
-  color: var(--color-warning-fg);
-  background: var(--color-warning-bg);
-}
-.ga-compare-remove {
-  color: var(--color-danger-fg);
-  background: var(--color-danger-bg);
-}
-.ga-compare ins {
-  text-underline-offset: 3px;
 }
 .ga-day-ai__change {
   padding: var(--space-3) var(--space-2);
   border-top: 1px solid var(--color-border);
 }
-.ga-day-ai__change:has(:checked) strong {
+.ga-day-ai__change:has(:checked) > span > strong {
   color: var(--color-primary-hover);
 }
 .ga-day-ai__change:not(:has(:checked)) {
@@ -3610,14 +3665,16 @@ html:has(.ga-page) {
   background: var(--color-surface-muted);
 }
 .ga-day-ai__text {
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   line-height: 1.65;
 }
 .ga-day-ai__media {
-  margin-block: var(--space-3);
+  white-space: normal;
+  border: 1px solid var(--color-primary-border);
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  background: var(--color-primary-soft);
 }
 .ga-day-ai__media strong,
 .ga-day-ai__hint [role='status'] {
@@ -3629,10 +3686,6 @@ html:has(.ga-page) {
   align-items: start;
   gap: var(--space-2);
   padding-top: var(--space-2);
-}
-.ga-day-ai__hint + .ga-day-ai__hint {
-  margin-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
 }
 .ga-day-ai__hint .icon-btn {
   width: 44px;
@@ -3668,4 +3721,34 @@ html:has(.ga-page) {
     gap: var(--space-1);
     padding-right: 6.5rem;
   }
+}
+
+/* Đối chiếu bài học trước khi dùng lại tiến trình */
+.ga-lesson-reuse {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ga-lesson-reuse .table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+.ga-lesson-reuse__table {
+  table-layout: fixed;
+  min-width: 460px;
+}
+.ga-lesson-reuse__table :is(th, td) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  text-align: left;
+}
+.ga-lesson-reuse th:first-child {
+  width: 24%;
+}
+.ga-lesson-reuse__warning {
+  background: var(--warning-50);
+  color: var(--warning-800);
+  border-left: 3px solid var(--warning-700);
+  padding: 12px;
 }
