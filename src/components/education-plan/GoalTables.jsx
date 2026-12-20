@@ -503,19 +503,6 @@ export function GoalTable({
                 </div>
               )}
               {dupHint(r.id, 'Mục tiêu đã có')}
-              {onAskAiGoal && r.text.trim() && (
-                <div className="ga-goal-table__pad text-right">
-                  <Button
-                    variant="icon"
-                    icon={Sparkles}
-                    title={`Gợi ý nội dung (AI) cho ${goalDisplayLabel(r, no)}`}
-                    aria-label={`Gợi ý nội dung bằng AI cho ${goalDisplayLabel(r, no)}`}
-                    loading={aiBusyGoalId != null && String(aiBusyGoalId) === String(r.id)}
-                    disabled={aiBusyGoalId != null}
-                    onClick={() => onAskAiGoal(r.id)}
-                  />
-                </div>
-              )}
             </>
           ) : (
             <div className="ga-goal-table__pad">
@@ -550,28 +537,45 @@ export function GoalTable({
       </td>
     );
     return contents.map((c, k) => {
-      if (!c)
+      if (!c) {
+        const input =
+          editContent && r.text.trim()
+            ? cellInput({
+                'aria-label': `Nội dung đầu tiên của mục tiêu ${no}`,
+                'aria-invalid': !r.contents.length || undefined,
+                placeholder: 'Nhập nội dung',
+                value: '',
+                onChange: (e) => addContentsAfter(di, r, null, [e.target.value], false, nextContentId),
+                onKeyDown: (e) => enterKey(e) && e.preventDefault(),
+                onPaste: (e) => {
+                  const lines = pastedLines(e);
+                  if (!lines.length) return;
+                  e.preventDefault();
+                  addContentsAfter(di, r, null, lines, false, nextContentId);
+                },
+              })
+            : dash;
         return (
           <tr key={`new-content-${r.id}`}>
             {k === 0 && lead}
             {k === 0 && head}
             <td className={editContent ? 'ga-goal-content-cell ga-cell-editable' : isEditing && fixedCells ? 'cell--fixed' : ''}>
-              {editContent && r.text.trim()
-                ? cellInput({
-                    'aria-label': `Nội dung đầu tiên của mục tiêu ${no}`,
-                    'aria-invalid': !r.contents.length || undefined,
-                    placeholder: 'Nhập nội dung',
-                    value: '',
-                    onChange: (e) => addContentsAfter(di, r, null, [e.target.value], false, nextContentId),
-                    onKeyDown: (e) => enterKey(e) && e.preventDefault(),
-                    onPaste: (e) => {
-                      const lines = pastedLines(e);
-                      if (!lines.length) return;
-                      e.preventDefault();
-                      addContentsAfter(di, r, null, lines, false, nextContentId);
-                    },
-                  })
-                : dash}
+              {edit && onAskAiGoal && r.text.trim() ? (
+                <div className="ga-goal-line__text">
+                  {input}
+                  <Button
+                    variant="icon"
+                    icon={Sparkles}
+                    title="Gợi ý nội dung bằng AI"
+                    aria-label={`Gợi ý nội dung bằng AI cho ${goalDisplayLabel(r, no)}`}
+                    loading={aiBusyGoalId != null && String(aiBusyGoalId) === String(r.id)}
+                    disabled={aiBusyGoalId != null}
+                    onClick={() => onAskAiGoal(r.id)}
+                  />
+                </div>
+              ) : (
+                input
+              )}
               {/* Tiền 16/12/2026: báo ngay khi soạn; dòng nội dung để trống đã có "Chưa nhập nội dung" */}
               {editContent && r.text.trim() && !r.contents.length && (
                 <div className="ga-goal-table__pad text-sm text-danger">Mục tiêu cần ít nhất một nội dung</div>
@@ -581,6 +585,7 @@ export function GoalTable({
             {k === 0 && del}
           </tr>
         );
+      }
       const needsReview = pendingReviews.has(`CONTENT:${c.id}`) || pendingReviews.has(`GOAL:${r.id}`);
       return (
         <tr key={`content-${c.id}`}>

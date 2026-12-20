@@ -1,4 +1,5 @@
 # Kế hoạch năm học — chỉnh sửa trên một trang
+- Tiền chốt 20/12/2026 (EDU-106, CONFIRMED) — Khi được phép dùng AI trong kế hoạch năm, mỗi mục tiêu đã nhập có đúng một nút ✨ ở bên phải dòng “Nhập nội dung” cuối nhóm, kể cả khi chưa có nội dung. Chú thích “Gợi ý nội dung bằng AI”. Không đặt nút ở ô Mục tiêu hoặc trên từng dòng đã nhập. Giữ nguyên cách bổ sung câu chưa có.
 
 ## Tên lĩnh vực và lịch lấy từ kế hoạch có sẵn (14/12/2026)
 
