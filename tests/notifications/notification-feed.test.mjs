@@ -70,3 +70,27 @@ test('mock hoặc BE cũ thiếu nhãn vẫn phân loại được, mã lạ kh�
   assert.equal(notificationTypeLabel('UNRECOGNIZED', '  '), 'Thông báo hệ thống');
   assert.equal(notificationTypeLabel(null), 'Thông báo hệ thống');
 });
+
+test('EDU-73: chuông và chi tiết giữ đúng hồ sơ, kế hoạch tổ nguồn và chế độ duyệt', async () => {
+  const items = [
+    { id: 1, type: 'EDU_SUBMITTED', link: '/education/school-year-plans/41' },
+    { id: 2, type: 'EDU_STEP_APPROVED', link: '/education/goals/42' },
+    { id: 3, type: 'EDU_SUBMITTED', link: '/education/theme-plans/6?hk=1&plan=42&review=1' },
+    { id: 4, type: 'EDU_RELEASED', link: '/education/day-plans/6?theme=10&plan=42' },
+    { id: 5, type: 'EDU_RETURNED', link: '/education/day-plans/6?theme=10&plan=42', body: 'Bổ sung nội dung' },
+  ];
+  const api = createNotificationApi({
+    get: async (path) => path === '/me/notifications' ? { items, unreadCount: items.length } :
+      items.find((item) => path === '/me/notifications/' + item.id),
+  });
+  const feed = await api.feed();
+  assert.equal(feed.unreadCount, items.length);
+  for (const item of items) {
+    const received = feed.items.find((n) => n.id === item.id);
+    assert.equal(received.link, item.link);
+    assert.equal(notificationTarget(received), '/notifications/' + item.id);
+    const detail = await api.detail(item.id);
+    assert.equal(detail.link, item.link);
+    assert.equal(detail.message, item.body);
+  }
+});
