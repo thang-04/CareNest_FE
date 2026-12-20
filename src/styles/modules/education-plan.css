@@ -1194,207 +1194,166 @@ table.ga-import-theme-table tbody tr:nth-child(even):hover td {
   --tone-fg: var(--color-danger-fg);
   --tone-line: var(--color-danger);
 }
-/* Toàn màn hình: ẩn thanh đầu trang (không che nội dung); thoát bằng Esc hoặc nút ở cụm nút góc dưới */
-/* .ga-page.ga-teaching: thắng rule .ga-page:has(.ga-year-toolbar) bỏ lề trên; khung trình chiếu cao kín màn, nút ở đáy khung */
-.ga-page.ga-teaching:fullscreen {
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-  padding: var(--space-8);
-}
-.ga-teaching:fullscreen .ga-teaching-layout {
-  flex: 1;
-  min-height: 0;
-  align-items: stretch;
-}
-.ga-teaching:fullscreen .ga-teaching-nav {
-  max-height: none;
-  align-content: start;
-}
-.ga-teaching:fullscreen .ga-teaching-stage {
-  display: flex;
-  flex-direction: column;
-}
-.ga-teaching:fullscreen .ga-teaching-controls {
-  margin-top: auto;
-}
-.ga-teaching:fullscreen .ga-sticky-head,
-.ga-teaching:fullscreen .ga-teaching-meta {
-  display: none;
-}
+/* Chỉ áp dụng khung 16:9 cho trang dạy học, giữ nguyên trình xem ở kho. */
 .ga-teaching-layout {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 4fr);
+  gap: var(--space-4);
   align-items: start;
 }
 .ga-teaching-nav {
   display: grid;
   gap: var(--space-3);
-  max-height: 80vh;
+  max-height: 76vh;
   overflow: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
 }
-.ga-teaching-nav .ga-teaching-activity {
+.ga-teaching-nav button {
+  width: 100%;
   justify-content: flex-start;
-  gap: var(--space-3);
-  height: auto;
-  min-height: var(--space-16);
-  padding: var(--space-3) var(--space-4);
   text-align: left;
   white-space: normal;
-  border: 2px solid transparent;
-  border-radius: var(--radius-2xl);
-  background: var(--color-surface);
-  color: var(--color-text);
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 42px;
 }
-.ga-teaching-nav .ga-teaching-activity:hover:not(:disabled) {
-  border-color: var(--tone-line);
-}
-.ga-teaching-nav .ga-teaching-activity.is-selected {
-  border-color: var(--tone-line);
-  background: var(--tone-bg);
-}
-.ga-teaching-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-12);
-  height: var(--space-12);
-  border-radius: var(--radius-full);
+.ga-teaching-nav .is-selected {
   background: var(--tone-bg);
   color: var(--tone-fg);
 }
-.ga-teaching-activity.is-selected .ga-teaching-icon {
-  background: var(--color-surface);
-}
-.ga-teaching-icon--lg {
-  width: var(--space-16);
-  height: var(--space-16);
-}
-.ga-teaching-mt {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 700;
-  color: var(--tone-fg);
+.ga-teaching-nav .ga-teaching-files {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  gap: var(--space-1);
 }
 .ga-teaching-stage {
-  min-width: 0;
-  padding: var(--space-6);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-top: var(--space-2) solid var(--tone-line);
-  border-radius: var(--radius-3xl);
-}
-.ga-teaching-steps {
-  display: flex;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  list-style: none;
-}
-.ga-teaching-steps li {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-10);
-  height: var(--space-10);
-  border: 2px solid var(--tone-line);
-  border-radius: var(--radius-full);
-  font-weight: 700;
-  color: var(--tone-fg);
-  background: var(--color-surface);
-}
-.ga-teaching-steps li.is-done {
-  background: var(--tone-bg);
-}
-.ga-teaching-steps li.is-current {
-  border-color: var(--tone-fg);
-  background: var(--tone-fg);
-  color: var(--color-surface);
-  transform: scale(1.15);
-}
-.ga-teaching-hero {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  margin-bottom: var(--space-6);
-}
-.ga-teaching-title {
-  margin: var(--space-1) 0 0;
-  font-size: clamp(1.125rem, 1.75vw, 1.5rem);
-  line-height: 1.25;
-  white-space: pre-wrap;
-}
-.ga-teaching-combined {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-lg);
-  color: var(--color-text-muted);
-}
-/* Các bước tiến hành: hàng thẻ đánh số theo màu của mục */
-.ga-teaching-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  list-style: none;
-}
-.ga-teaching-flow li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--tone-bg);
-  color: var(--tone-fg);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-.ga-teaching-flow__no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  font-weight: 700;
-}
-.ga-teaching-controls {
-  position: sticky;
-  bottom: var(--space-4);
-  z-index: var(--z-sticky);
-  width: fit-content;
-  margin: var(--space-6) 0 0 auto;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-width: 0;
+}
+.ga-slide {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 16/9;
+  width: 100%;
+  container-type: inline-size;
+  overflow: auto;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+.ga-slide-cover {
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.6cqw;
+  padding: 4cqw 8cqw;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: clamp(16px, 2.4cqw, 46px);
+  background: radial-gradient(circle at 0 0, var(--color-surface) 0 13%, transparent 13.2%),
+    radial-gradient(circle at 96% 105%, var(--color-surface) 0 17%, transparent 17.2%);
+}
+.ga-slide-cover h1 {
+  font-size: clamp(24px, 5cqw, 96px);
+  line-height: 1.2;
+  color: inherit;
+  text-wrap: balance;
+  margin: 0;
+}
+.ga-slide-cover p {
+  margin: 0;
+}
+.ga-slide .ga-media-viewer {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  gap: 0;
+}
+.ga-slide .ga-media-viewer :is(img, video, object, iframe) {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  object-fit: contain;
+  border-radius: 0;
+}
+.ga-slide .ga-media-viewer video {
+  background: black;
+}
+.ga-teaching-stage .ga-teaching-controls {
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-2);
   background: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.2s;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .ga-teaching-steps li.is-current {
-    transform: none;
-  }
+.ga-page.ga-teaching:fullscreen {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: var(--color-surface);
 }
-@media (max-width: 800px) {
+.ga-teaching:fullscreen .ga-sticky-head {
+  display: none;
+}
+.ga-teaching:fullscreen .ga-teaching-layout {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.ga-teaching:fullscreen .ga-teaching-nav {
+  position: absolute;
+  inset: 2% auto auto 1%;
+  width: min(340px, 95%);
+  z-index: var(--z-dropdown);
+  box-shadow: var(--shadow-lg);
+}
+.ga-teaching:fullscreen .ga-teaching-stage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+}
+.ga-teaching:fullscreen .ga-slide {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.ga-teaching-controls.is-idle:not(:hover):not(:has(:focus-visible)) {
+  opacity: 0;
+}
+@media (max-width: 850px) {
   .ga-teaching-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .ga-teaching-nav {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(200px, 1fr);
-    max-height: none;
-    overflow-x: auto;
+    max-height: 26vh;
   }
-  .ga-teaching-stage {
-    padding: var(--space-4);
+  .ga-slide {
+    min-height: 260px;
   }
-  .ga-teaching-icon--lg {
-    width: var(--space-12);
-    height: var(--space-12);
+  .ga-teaching-stage .ga-teaching-controls {
+    gap: var(--space-1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ga-slide-cover {
+    animation: ga-cover-enter 0.25s ease-out;
+  }
+  @keyframes ga-cover-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
 }
 

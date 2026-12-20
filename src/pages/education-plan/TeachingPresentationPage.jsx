@@ -7,8 +7,9 @@ import { PageHead, Notice } from '@/components/education-plan/eduUi';
 import { LoadingState } from '@/components/ui/States';
 import { StatusPage } from '@/components/ui/StatusPage';
 import { LearningResourceViewer } from '@/components/education-plan/LearningResourceViewer';
-import { DAY_SECTIONS, dayDraftFromWeek } from '@/models/education-plan/classPlan';
-import { resourcesOf } from '@/models/education-plan/learningResources.mjs';
+import { dayDraftFromWeek } from '@/models/education-plan/classPlan';
+import { teachingSlides } from '@/models/education-plan/teachingSlides.mjs';
+import { TeachingNotes } from '@/components/education-plan/TeachingNotes';
 import { learningResourceService } from '@/services/education-plan/learningResourceService';
 import { teachingNavigation } from '@/components/education-plan/ClassPlanPicker';
 import { Button } from '@/components/ui/Button';
@@ -22,32 +23,12 @@ const SECTION_LOOK = {
   chieu: { icon: Sunset, tone: 'rose' },
 };
 const lookOf = (key) => SECTION_LOOK[key] || SECTION_LOOK.hoc;
-// Bỏ số thứ tự "1. " ở nhãn mục: số đã có ở hàng chấm tiến trình
-const plainLabel = (label) => label.replace(/^\d+\.\s*/, '');
-
 export default function TeachingPresentationPage() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
   return <Presentation key={`${classId}/${themeId}/${query.get('date')}/${query.get('plan') || ''}`} />;
 }
 
-/**
- * Trình chiếu chỉ cần tên hoạt động (từ kế hoạch tuần, như ô "Hoạt động chính/kết hợp" của trang soạn) và tên các bước
- * tiến hành; không hiện mục đích yêu cầu, việc của trẻ, ghi chú, mã MT (Tiền 07/12/2026).
- */
-const activitiesOf = (dayContent, fromWeek) =>
-  DAY_SECTIONS.map((s) => {
-    const fw = fromWeek?.[s.key];
-    return {
-      key: s.key,
-      label: s.label,
-      text: (s.key === 'hoc' ? fw?.main || fw?.name : fw?.name)?.trim() || '',
-      combined: s.key === 'hoc' ? fw?.combined?.trim() || '' : '',
-      steps: (dayContent.sections?.[s.key]?.rows || []).map((r) => (r.title || r.name || '').trim()).filter(Boolean),
-    };
-  });
-
-// Dạy học/trình chiếu chỉ theo một ngày (nghiệp vụ 12/11/2026); học liệu theo mục của kế hoạch giáo dục ngày (BE:EDU-81)
 function Presentation() {
   const { classId, themeId } = useParams();
   const [query] = useSearchParams();
@@ -65,7 +46,8 @@ function Presentation() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
-  const [mediaIndex, setMediaIndex] = useState(0);
+  const [listOpen, setListOpen] = useState(false);
+  const controls = useRef(null);
   const stage = useRef(null);
   const [fullError, setFullError] = useState('');
   const [isFull, setIsFull] = useState(false);
@@ -74,12 +56,12 @@ function Presentation() {
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
-  const activities = useMemo(() => {
-    if (!dayContent) return [];
+  const { activities, slides } = useMemo(() => {
+    if (!dayContent) return { activities: [], slides: [] };
     const week = weekPlans.find((w) => w.classId === classId && w.yearPlanId === yearPlan?.id && w.weekStart === weekKey && w.grid);
     const day = doc.days.findIndex((d) => d.date === date);
-    return activitiesOf(dayContent, week && day >= 0 ? dayDraftFromWeek(week, day) : null);
-  }, [dayContent, weekPlans, classId, yearPlan?.id, weekKey, doc, date]);
+    return teachingSlides(dayContent, week && day >= 0 ? dayDraftFromWeek(week, day) : null, items);
+  }, [items, dayContent, weekPlans, classId, yearPlan?.id, weekKey, doc, date]);
   useEffect(() => {
     if (!doc) return undefined;
     let alive = true;
@@ -98,26 +80,60 @@ function Presentation() {
       alive = false;
     };
   }, [doc, user]);
-  const safeIndex = Math.min(index, Math.max(0, activities.length - 1));
-  const activity = activities[safeIndex];
-  const media = activity ? resourcesOf(items, date, activity.key) : [];
-  const chosen = media[Math.min(mediaIndex, Math.max(0, media.length - 1))] || null;
-  const move = (delta) => {
-    setIndex((i) => Math.max(0, Math.min(activities.length - 1, i + delta)));
-    setMediaIndex(0);
+  const safeIndex = Math.min(index, Math.max(0, slides.length - 1));
+  const { activity, resource } = slides[safeIndex] || {};
+  const go = (i) => {
+    setIndex(i);
+    setFullError('');
+    setListOpen(false);
+  };
+  const move = (delta) => go(Math.min(slides.length - 1, Math.max(0, safeIndex + delta)));
+  const toggleFull = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stage.current.requestFullscreen();
+      setFullError('');
+    } catch {
+      setFullError('Trình duyệt chưa cho mở toàn màn hình. Bạn vẫn có thể dạy học trong trang này.');
+    }
   };
   useEffect(() => {
+    if (!activity) return;
+    const bar = controls.current;
+    let timer;
+    const wake = () => {
+      bar?.classList.remove('is-idle');
+      clearTimeout(timer);
+      if (isFull && !listOpen) timer = setTimeout(() => bar?.classList.add('is-idle'), 3200);
+    };
     const key = (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,select,textarea,video,iframe,[contenteditable="true"]')) return;
+      if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest?.('input,textarea,select,[contenteditable],audio,video')) return;
+      wake();
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         move(e.key === 'ArrowRight' ? 1 : -1);
+      } else if (e.key.toLowerCase() === 'f' && !e.repeat) toggleFull();
+      else if (e.key === 'Escape') setListOpen(false);
+      else if (e.code === 'Space' && !e.target.closest?.('button,a') && !e.repeat) {
+        const player = stage.current?.querySelector('video,audio');
+        if (player) {
+          e.preventDefault();
+          if (player.paused) player.play().catch(() => setFullError('Bấm nút phát trên học liệu để tiếp tục.'));
+          else player.pause();
+        }
       }
     };
+    wake();
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activities.length]);
+    window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+    };
+  });
   if (ctx.loading) return <LoadingState />;
   if (!cls || !theme) return <StatusPage kind="404" title="Không tìm thấy lớp hoặc chủ đề" />;
   const { title, back } = teachingNavigation(classId, weekKey, date, doc?.days, ctx.superseded ? yearPlan.id : query.get('plan'));
@@ -131,19 +147,15 @@ function Presentation() {
         </Notice>
       </div>
     );
-  const go = (i) => {
-    setIndex(i);
-    setMediaIndex(0);
-  };
-  const toggleFull = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await stage.current.requestFullscreen();
-      setFullError('');
-    } catch {
-      setFullError('Trình duyệt chưa cho mở toàn màn hình. Bạn vẫn có thể dạy học trong trang này.');
-    }
-  };
+  if (loading) return <LoadingState />;
+  if (!activity)
+    return (
+      <div className="page ga-page ga-teaching">
+        <PageHead title={title} />
+        <Notice>{error || 'Ngày này chưa có hoạt động để trình chiếu.'}</Notice>
+        <Link to={back}>Quay lại kế hoạch</Link>
+      </div>
+    );
   const look = lookOf(activity.key);
   const StageIcon = look.icon;
   return (
@@ -151,109 +163,97 @@ function Presentation() {
       <div className="ga-sticky-head">
         <PageHead title={title} />
         <ResponsiveToolbar className="ga-year-toolbar" role="group" aria-label="Thao tác dạy học">
-          <div className="ga-year-toolbar__group">
-            <Link className="btn btn--sm btn--outline-primary" to={back}>
-              Quay lại kế hoạch
-            </Link>
-          </div>
-          <div className="ga-year-toolbar__group ga-year-toolbar__group--end">
-            <Button size="sm" variant="outline-primary" icon={isFull ? Minimize : Maximize} onClick={toggleFull}>
-              {isFull ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-            </Button>
-          </div>
+          <Link className="btn btn--sm btn--outline-primary" to={back}>
+            Quay lại kế hoạch
+          </Link>
+          <Button variant="primary" size="sm" icon={Maximize} onClick={toggleFull}>
+            Bắt đầu trình chiếu
+          </Button>
         </ResponsiveToolbar>
       </div>
-      <div className="ga-teaching-meta">
-        {doc.status !== 'approved' && doc.status !== 'APPROVED' && (
-          <Notice tone="info">Đây là bản chưa hoàn tất phê duyệt. Chế độ dạy học không thay đổi trạng thái hồ sơ.</Notice>
-        )}
-      </div>
+      {error && <Notice>Chưa tải được học liệu. {error}</Notice>}
       {fullError && <Notice>{fullError}</Notice>}
       <div className="ga-teaching-layout">
-        <nav className="ga-teaching-nav" aria-label="Hoạt động dạy học">
-          {activities.map((a, i) => {
-            const { icon: Icon, tone } = lookOf(a.key);
-            return (
-              <Button
-                key={a.key}
-                className={`ga-teaching-activity ${i === safeIndex ? 'is-selected' : ''}`}
-                data-tone={tone}
-                aria-current={i === safeIndex ? 'step' : undefined}
-                onClick={() => go(i)}
-              >
-                <span className="ga-teaching-icon" aria-hidden>
-                  <Icon size={24} />
-                </span>
-                <span className="ga-teaching-mt">{plainLabel(a.label)}</span>
-              </Button>
-            );
-          })}
-        </nav>
-        <section className="ga-teaching-stage" data-tone={look.tone} aria-label="Nội dung trình chiếu">
-          <ol className="ga-teaching-steps" aria-label="Tiến trình hoạt động">
-            {activities.map((a, i) => (
-              <li key={a.key} className={i === safeIndex ? 'is-current' : i < safeIndex ? 'is-done' : ''} data-tone={lookOf(a.key).tone}>
-                <span className="sr-only">
-                  {a.label}
-                  {i === safeIndex ? ' (đang dạy)' : ''}
-                </span>
-                <span aria-hidden>{i + 1}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="ga-teaching-hero">
-            <span className="ga-teaching-icon ga-teaching-icon--lg" aria-hidden>
-              <StageIcon size={40} />
-            </span>
-            <div>
-              <p className="ga-teaching-mt">{plainLabel(activity.label)}</p>
-              <h1 className="ga-teaching-title">{activity.text || plainLabel(activity.label)}</h1>
-              {activity.combined && <p className="ga-teaching-combined">Kết hợp: {activity.combined}</p>}
-            </div>
-          </div>
-          {activity.steps.length > 0 && (
-            <ol className="ga-teaching-flow" aria-label="Các bước tiến hành">
-              {activity.steps.map((step, i) => (
-                <li key={`${i}-${step}`}>
-                  <span className="ga-teaching-flow__no" aria-hidden>
-                    {i + 1}
-                  </span>
-                  {step}
-                </li>
-              ))}
-            </ol>
-          )}
-          {error ? (
-            <Notice>Chưa tải được học liệu: {error}</Notice>
-          ) : loading ? (
-            <p role="status">Đang tải danh sách học liệu…</p>
-          ) : (
-            <>
-              {media.length > 1 && (
-                <div className="ga-teaching-files" role="group" aria-label="Chọn học liệu">
-                  {media.map((r, i) => (
-                    <Button key={r.id} variant={chosen?.id === r.id ? 'primary' : 'ghost'} onClick={() => setMediaIndex(i)}>
-                      {i + 1}. {r.fileName}
-                    </Button>
-                  ))}
+        {(!isFull || listOpen) && (
+          <nav className="ga-teaching-nav" aria-label="Danh sách hoạt động">
+            {activities.map((a) => {
+              const { icon: Icon, tone } = lookOf(a.key);
+              const selected = a.key === activity.key;
+              return (
+                <div key={a.key} data-tone={tone}>
+                  <Button
+                    className={selected ? 'is-selected' : ''}
+                    aria-current={selected ? 'step' : undefined}
+                    onClick={() => go(a.start)}
+                    icon={Icon}
+                  >
+                    {a.label}
+                  </Button>
+                  {selected && a.media.length > 0 && (
+                    <div className="ga-teaching-files">
+                      {a.media.map((r, i) => (
+                        <Button
+                          key={r.id}
+                          size="sm"
+                          variant={safeIndex === a.start + i + 1 ? 'primary' : 'ghost'}
+                          onClick={() => go(a.start + i + 1)}
+                        >
+                          {i + 1}. {r.title || r.fileName || 'Học liệu'}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-              <LearningResourceViewer key={chosen?.id || activity.key} user={user} docKey={doc.id} resource={chosen} />
-            </>
-          )}
-          {/* Bám góc dưới phải trong khung trình chiếu (không đè chân trang), cỡ nút thường; toàn màn hình thì nút thoát nằm ở đây vì thanh đầu trang ẩn (Tiền 07/12/2026) */}
-          <nav className="ga-teaching-controls" aria-label="Điều hướng hoạt động">
+              );
+            })}
+          </nav>
+        )}
+        <section className="ga-teaching-stage" data-tone={look.tone} aria-label="Nội dung trình chiếu">
+          <div className="ga-slide" key={resource?.id ?? activity.key}>
+            {resource ? (
+              <LearningResourceViewer presentation user={user} docKey={doc.id} resource={resource} />
+            ) : (
+              <div className="ga-slide-cover">
+                <StageIcon size={52} aria-hidden />
+                {(activity.text || activity.combined) && <strong>{activity.label}</strong>}
+                <h1>{activity.text || activity.combined || activity.label}</h1>
+                {activity.text && activity.combined && <p>{activity.combined}</p>}
+                <p>{[theme.name, cls.name].filter(Boolean).join(' · ')}</p>
+              </div>
+            )}
+          </div>
+          <nav ref={controls} className="ga-teaching-controls" aria-label="Điều khiển trình chiếu">
             {isFull && (
-              <Button size="sm" icon={Minimize} onClick={toggleFull}>
-                Thoát toàn màn hình
+              <Button size="sm" variant="ghost" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
+                Danh sách
               </Button>
             )}
-            <Button size="sm" icon={ArrowLeft} disabled={safeIndex === 0} onClick={() => move(-1)} title="Phím ←">
-              Hoạt động trước
-            </Button>
-            <Button size="sm" variant="primary" disabled={safeIndex >= activities.length - 1} onClick={() => move(1)} title="Phím →">
-              Hoạt động tiếp <ArrowRight size={15} aria-hidden />
-            </Button>
+            <TeachingNotes
+              activity={activity}
+              rows={dayContent.sections?.[activity.key]?.rows || []}
+              onMove={move}
+              index={safeIndex}
+              total={slides.length}
+            />
+            <Button size="sm" variant="ghost" icon={ArrowLeft} aria-label="Trang trước" disabled={!safeIndex} onClick={() => move(-1)} />
+            <span aria-live="polite">
+              {safeIndex + 1} / {slides.length}
+            </span>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={ArrowRight}
+              aria-label="Trang tiếp"
+              disabled={safeIndex === slides.length - 1}
+              onClick={() => move(1)}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={isFull ? Minimize : Maximize}
+              aria-label={isFull ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              onClick={toggleFull}
+            />
           </nav>
         </section>
       </div>

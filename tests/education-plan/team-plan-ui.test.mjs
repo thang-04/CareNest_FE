@@ -375,3 +375,17 @@ test('EDU-81: Dạy học hiển thị ngày và quay lại đúng thứ, lớp,
   assert.equal(initialDayPlanTab('week'), 'week');
   assert.equal(initialDayPlanTab('5'), '0');
 });
+
+test('EDU-81: trình chiếu YouTube không tự phát, giữ liên kết mở ở kho và cửa sổ kế hoạch riêng', async () => {
+  await server.ssrLoadModule('/src/pages/education-plan/TeachingPresentationPage.jsx');
+  const { LearningResourceViewer } = await server.ssrLoadModule('/src/components/education-plan/LearningResourceViewer.jsx');
+  const { TeachingNotes } = await server.ssrLoadModule('/src/components/education-plan/TeachingNotes.jsx');
+  const resource = { id: 1, kind: 'LINK', url: 'https://www.youtube.com/watch?v=CnQA1320003', title: 'Bài hát' };
+  const html = presentation => renderToStaticMarkup(React.createElement(LearningResourceViewer, { resource, presentation }));
+  assert.match(html(true), /youtube-nocookie.com\/embed\/CnQA1320003/);
+  assert.doesNotMatch(html(true), /autoplay=1|Mở trên YouTube/);
+  assert.match(html(false), /Mở trên YouTube/);
+  const notes = renderToStaticMarkup(React.createElement(TeachingNotes, { rows: [{teacher:'Lời riêng'}] }));
+  assert.match(notes, /Xem kế hoạch dạy học/);
+  assert.doesNotMatch(notes, /Lời riêng/);
+});
