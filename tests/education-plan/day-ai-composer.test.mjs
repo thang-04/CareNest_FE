@@ -38,6 +38,7 @@ const { ThemePlanBody } = await server.ssrLoadModule('/src/components/education-
 const { ThemeTickComparison } = await server.ssrLoadModule('/src/components/education-plan/AiThemeContentModal.jsx');
 const { ResourcePickerModal } = await server.ssrLoadModule('/src/components/education-plan/ResourcePickerModal.jsx');
 const { DayResources, ActivityResourcesModal } = await server.ssrLoadModule('/src/components/education-plan/DayResources.jsx');
+const { LessonComparison } = await server.ssrLoadModule('/src/components/education-plan/LessonReuse.jsx');
 const { DayTab, WeekTab, focusEmptyDayCell } = await server.ssrLoadModule('/src/components/education-plan/WeekPlanBody.jsx');
 const { emptyWeekPlan, dayDraftFromWeek } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
 
@@ -302,4 +303,33 @@ test('EDU-95: ô yêu cầu riêng chỉ mở ở hoạt động được chọn
   assert.match(html, /Yêu cầu cho AI \(không bắt buộc\).*<textarea[^>]*maxLength="500"/is);
   assert.match(html, /Hủy.*Viết lại bằng AI/s);
   assert.doesNotMatch(html, /<textarea[^>]*required|<button[^>]*disabled|Tùy chỉnh khi viết lại/);
+});
+
+test('FR-006: chỉ hiện nút dùng lại tiến trình ở hoạt động học và cảnh báo khi khác mục tiêu', async () => {
+  const draft = emptyWeekPlan({ classId: 'c', yearPlanId: 'p', weekStart: '2026-12-28', themeId: 't' });
+  draft.grid.hoc.days[0] = { subject: 'Thể dục', topic: 'Bật xa' };
+  draft.picks = { 'hoc.0': [{ goalIds: ['2', '1'] }] };
+  const match = {
+    doc: { id: 'source', classId: 'c', yearPlanId: 'p', themeId: 's' }, date: '2026-12-21',
+    subject: 'Thể dục', topic: 'Bật xa', picks: [{ goalId: '2' }],
+    rows: [{ title: 'Khởi động', teacher: 'Cô làm mẫu', child: 'Trẻ bật', note: 'Nhẹ nhàng' }],
+  };
+  const day = (props) => renderToStaticMarkup(createElement(DayTab, {
+    draft, index: 0, editable: true, reuse: [match], ...props,
+  }));
+  const html = day({});
+  assert.ok(html.indexOf('c) Tiến hành') < html.indexOf('Dùng lại tiến trình'));
+  assert.equal((html.match(/Dùng lại tiến trình/g) || []).length, 1);
+  assert.match(html, /Dùng lại tiến trình.*21\/12/);
+  assert.doesNotMatch(day({ editable: false }), /Dùng lại tiến trình/);
+  assert.doesNotMatch(day({ offLabel: 'Nghỉ' }), /Dùng lại tiến trình/);
+  assert.doesNotMatch(day({ reuse: [] }), /Dùng lại tiến trình/);
+  const context = { plans: [{ id: 'p', themes: [{ id: 's', name: 'Gia đình' }, { id: 't', name: 'Lớp em' }],
+    domains: [{ rows: ['1', '2'].map((id) => ({ kind: 'goal', id, text: 'Bật' })) }] }] };
+  const compare = () => renderToStaticMarkup(createElement(LessonComparison, {
+    draft, index: 0, context, match, nearest: true, cards: [],
+  }));
+  assert.match(compare(), /gần nhất.*Thể dục.*Bật xa.*MT1, MT2.*Lớp em.*Gia đình.*khác nhau.*Khởi động.*Cô làm mẫu.*Trẻ bật.*Nhẹ nhàng/s);
+  match.picks = [{ goalIds: ['1', '2'] }];
+  assert.doesNotMatch(compare(), /khác nhau/);
 });

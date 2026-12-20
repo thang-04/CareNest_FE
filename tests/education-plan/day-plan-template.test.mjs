@@ -327,7 +327,8 @@ test('EDU-98: tiến độ bỏ phần tuần, khung ngày trống và ngày ngh
 test('EDU-79: tìm bài theo lịch ngày, lịch cũ hoặc lịch tuần đúng lớp và năm', () => {
   const grid = { hoc: { days: [{ subject: 'Hát', topic: 'Hoa' }] } };
   const target = week({ id: 'w', grid });
-  const source = week({ id: 'd', grid: undefined, weekStart: '2026-11-09' });
+  const source = cp.emptyWeekPlan({ classId: 'c1', yearPlanId: 'y1', weekStart: '2026-11-09', themeId: 't1' });
+  delete source.grid;
   source.days[0].sections.hoc.rows[0].teacher = 'Hát mẫu';
   const find = (data, plans = []) => cp.lessonReuseFor([{ ...source, ...data }], target, 0, plans).length;
   assert.equal(find({ week: { grid } }), 1);
@@ -335,5 +336,24 @@ test('EDU-79: tìm bài theo lịch ngày, lịch cũ hoặc lịch tuần đún
   assert.equal(find({}, [{ ...source, grid }]), 1);
   assert.equal(find({ week: { grid: {} } }, [{ ...source, grid }]), 0);
   assert.equal(find({}, [{ ...source, grid, classId: 'c2' }, { ...source, grid, yearPlanId: 'y2' }]), 0);
-  assert.equal(find({ grid, weekStart: target.weekStart }), 0);
+  assert.equal(find({ grid, days: [{ ...source.days[0], date: target.weekStart }] }), 0);
+});
+
+test('FR-006: dùng lại tiến trình chỉ chọn ngày trước, trùng riêng môn và đề tài chính, gần nhất trước', () => {
+  const target = week();
+  target.grid.hoc.days[3] = { subject: 'Âm nhạc', topic: 'Hoa\nVận động' };
+  const source = week();
+  for (let i = 0; i < 5; i++) {
+    source.grid.hoc.days[i] = { subject: 'ÂM NHẠC', topic: ' Hoa ' };
+    source.days[i].sections.hoc.rows[0].teacher = 'Hát mẫu';
+  }
+  source.grid.hoc.days[1] = { subject: 'Âm', topic: 'nhạc Hoa' };
+  source.picks = { 'hoc.2': [{ goalId: 2 }, { goalIds: ['2', '3'] }], 'chieu.2': [{ goalId: '9' }] };
+  const matches = cp.lessonReuseFor([source], target, 3);
+  assert.deepEqual(matches.map((m) => m.date), ['2026-11-18', '2026-11-16']);
+  assert.deepEqual(cp.lessonGoalIds(matches[0].picks, []), ['2', '3']);
+  source.days[2].sections.hoc.rows[0].teacher = '';
+  assert.equal(cp.lessonReuseFor([source], target, 3).length, 1);
+  target.grid.hoc.days[3].topic = '';
+  assert.deepEqual(cp.lessonReuseFor([source], target, 3), []);
 });

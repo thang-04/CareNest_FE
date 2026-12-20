@@ -3722,3 +3722,33 @@ html:has(.ga-page) {
     padding-right: 6.5rem;
   }
 }
+
+/* Đối chiếu bài học trước khi dùng lại tiến trình */
+.ga-lesson-reuse {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ga-lesson-reuse .table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+.ga-lesson-reuse table {
+  table-layout: fixed;
+  min-width: 460px;
+}
+.ga-lesson-reuse .table :is(th, td) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  text-align: left;
+}
+.ga-lesson-reuse th:first-child {
+  width: 24%;
+}
+.ga-lesson-reuse__warning {
+  background: var(--warning-50);
+  color: var(--warning-800);
+  border-left: 3px solid var(--warning-700);
+  padding: 12px;
+}

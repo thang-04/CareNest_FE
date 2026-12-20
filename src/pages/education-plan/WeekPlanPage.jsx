@@ -1075,6 +1075,7 @@ export function WeekPlanInner({
                 update={update}
                 goals={goals}
                 cards={cards}
+                reuseContext={{ plans: [yearPlan, ctx.previousPlan].filter(Boolean), classThemePlans, classes: ctx.classes }}
                 reuse={lessonReuseFor(split ? dayPlans : weekPlans, draft, day, split ? weekPlans : [])}
                 emptySections={progress?.byDate[draft.days[day].date]}
                 focusSection={jump?.index === day ? jump.section : null}
