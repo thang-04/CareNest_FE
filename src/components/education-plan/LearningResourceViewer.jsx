@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { learningResourceService } from '@/services/education-plan/learningResourceService';
 import { mediaKind, resourceKind, youtubeEmbed } from '@/models/education-plan/learningResources.mjs';
+import { ResourceDocument } from './ResourceDocument';
+import { previewFormat } from '@/models/education-plan/documentPreview.mjs';
 import { Notice } from './eduUi';
 
 /**
@@ -56,7 +58,8 @@ export function LearningResourceViewer({ user, docKey, resource, load, presentat
   if (state.error) return <Notice>{state.error}</Notice>;
   const kind = presentation && resource.contentType?.startsWith('audio/') ? 'audio' : mediaKind(resource.contentType);
   const name = resource.fileName || title;
-  const pdfViewerAvailable = typeof navigator !== 'undefined' && navigator.pdfViewerEnabled === true;
+  const format = previewFormat(resource);
+  if (format) return <ResourceDocument key={state.url} format={format} url={state.url} name={name} />;
   return (
     <div className="ga-media-viewer">
       {kind === 'audio' && <audio controls src={state.url} preload="metadata" />}
@@ -67,16 +70,8 @@ export function LearningResourceViewer({ user, docKey, resource, load, presentat
           Trình duyệt không hỗ trợ video.
         </video>
       )}
-      {kind === 'pdf' && (!presentation || !pdfViewerAvailable) && (
-        <p>Nếu PDF không hiển thị trong trình duyệt, dùng nút tải bên dưới để mở tài liệu bằng ứng dụng PDF.</p>
-      )}
-      {kind === 'pdf' && pdfViewerAvailable && (
-        <object data={state.url} type="application/pdf" aria-label={title}>
-          <p>Trình duyệt này chưa hỗ trợ xem PDF trong trang. Dùng nút tải bên dưới để mở tài liệu bằng ứng dụng PDF.</p>
-        </object>
-      )}
-      {kind === 'file' && <p>Tải tệp để mở bằng ứng dụng phù hợp. Với slide, có thể xuất PDF để xem trực tiếp tại đây.</p>}
-      {(!presentation || kind === 'file' || (kind === 'pdf' && !pdfViewerAvailable)) && (
+      {kind === 'file' && <p>Tải tệp để mở bằng ứng dụng phù hợp.</p>}
+      {(!presentation || kind === 'file') && (
         <a className="btn btn--ghost" href={state.url} download={name} target="_blank" rel="noreferrer">
           {presentation ? 'Mở tài liệu' : 'Tải ' + name}
         </a>

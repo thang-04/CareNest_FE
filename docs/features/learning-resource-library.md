@@ -1,6 +1,7 @@
 # Kho học liệu cá nhân cho giáo án ngày (spec 900 → 901)
 
 - Tiền chốt 20/12/2026 (EDU-81, EDU-82, EDU-84, EDU-86, EDU-88) — Quản lý học liệu ngay ở đầu từng hoạt động của giáo án ngày, kể cả khi không có gợi ý AI. Bỏ phần học liệu riêng bên dưới. “Thêm học liệu” mở hộp chọn nguồn. “Xem học liệu” mở hộp danh sách của đúng ngày và hoạt động để xem, đổi tên, sắp xếp hoặc gỡ theo quyền hiện có.
+- Tiền chốt 20/12/2026 (EDU-81, EDU-82, EDU-86) — Xem trực tiếp học liệu Word (.docx), PDF và PowerPoint (.pptx) tại Dạy học, kế hoạch ngày, kho và hộp chọn học liệu. Word hiện chữ, ảnh và bảng. PDF hỗ trợ chuyển trang, thu phóng. PowerPoint xem từng slide. Giữ nút tải bản gốc và quyền hiện có.
 
 - Tiền chốt 19/12/2026 (EDU-95, EDU-83, AI-04) — Khi AI soạn giáo án ngày, trong cùng lượt soạn từng hoạt động, chỉ gợi ý từ khóa tìm video, từ khóa tìm hình ảnh và prompt tạo ảnh dựa trên bài vừa soạn. Tiền chốt lại 20/12/2026 (EDU-95, EDU-83, EDU-87, AI-04) — Chỉ hiện gợi ý AI đã lưu của đúng ngày và hoạt động trong hộp “Thêm học liệu”. Bỏ thanh gợi ý trên bảng. Hộp có ba cách thêm là Kho học liệu, Tải lên và Dán link. Trong kho, giáo viên chọn xem gợi ý từ kho hoặc tất cả học liệu của mình theo bộ lọc hiện có. Lưu ba loại gợi ý cùng giáo án theo ngày và hoạt động để mở lại vẫn dùng được. Giáo viên có thể mở và sao chép từng gợi ý. AI không tự tìm kiếm, tạo ảnh, lưu hay gắn tệp hoặc liên kết. Không áp dụng ở kế hoạch chủ đề hoặc khi sửa riêng một ô.
 

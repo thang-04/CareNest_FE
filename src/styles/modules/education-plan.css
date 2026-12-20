@@ -3843,3 +3843,77 @@ html:has(.ga-page) {
 .ga-notes footer {
   border-top: 1px solid var(--color-border);
 }
+
+/* Trình xem tài liệu dùng chung cho kho, kế hoạch ngày và màn hình dạy học. */
+.ga-document {
+  width: 100%;
+  min-width: 0;
+  height: min(68vh, 900px);
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.ga-slide .ga-document {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.ga-document-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--color-border);
+}
+.ga-document-viewport {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  min-height: 0;
+}
+.ga-document-viewport > p {
+  text-align: center;
+  padding: var(--space-4);
+}
+.ga-document-pdf canvas,
+.ga-document-pptx {
+  display: block;
+  margin-inline: auto;
+}
+.ga-document-pdf canvas {
+  max-width: none;
+}
+.ga-document-docx {
+  margin-inline: auto;
+  background: var(--color-surface);
+  max-width: 56rem;
+  padding: clamp(1rem, 4%, 3rem);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  text-align: left;
+  font-size: var(--fs-lg);
+}
+.ga-document-docx img {
+  max-width: 100%;
+  height: auto;
+}
+.ga-document-docx table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ga-document-docx :is(td, th) {
+  border: 1px solid var(--color-border);
+  padding: var(--space-2);
+  white-space: normal;
+}

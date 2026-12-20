@@ -410,3 +410,19 @@ test('EDU-81: trang riêng không có nội dung kế hoạch khi mở trực ti
   assert.match(shell, /id="teaching-notes"/);
   assert.match(shell, /từ trang Dạy học/);
 });
+
+test('EDU-86: trình xem tài liệu có nút tải gốc và điều khiển riêng từng loại', async () => {
+  const { ResourceDocument, DocumentControls } = await server.ssrLoadModule('/src/components/education-plan/ResourceDocument.jsx');
+  const controls = (format) => renderToStaticMarkup(React.createElement(DocumentControls, { format, page: 1, count: 3, zoom: 100 }));
+  assert.match(controls('pdf'), /Trang 1 \/ 3/);
+  assert.match(controls('pdf'), /Phóng to/);
+  assert.match(controls('pptx'), /Slide 1 \/ 3/);
+  assert.doesNotMatch(controls('pptx'), /Phóng to/);
+  assert.equal(controls('docx'), '');
+  for (const format of ['docx', 'pdf', 'pptx']) {
+    const html = renderToStaticMarkup(React.createElement(ResourceDocument, { format, url: '/sample', name: 'Mẫu.' + format }));
+    assert.match(html, /Tải bản gốc/);
+    assert.match(html, /href="\/sample"/);
+    assert.doesNotMatch(html, /<iframe|(?:src|href)="https?:\/\//);
+  }
+});
