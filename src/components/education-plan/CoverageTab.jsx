@@ -148,36 +148,27 @@ export function CoverageTab({ blocks, cards, weeks, contentsOf, onOpen, canOpen 
                   </Fragment>
                 );
               })}
-              {filter === 'missing' && !cov.missing.length && (
-                <tr>
-                  <td colSpan={cols} className="center">Không có</td>
-                </tr>
-              )}
-              {filter !== 'missing' && (
+              {filter !== 'missing' && cov.unlinked.length > 0 && (
                 <tr>
                   <td />
                   <td colSpan={cols - 1}>
                     <div className="ga-goal-table__pad stack">
                       <span className="fw-600">Hoạt động không gắn Mục tiêu</span>
-                      {cov.unlinked.length === 0 ? (
-                        <span className="muted text-sm">Không có</span>
-                      ) : (
-                        <ul className="stack text-sm">
-                          {cov.unlinked.map((u, index) => {
-                            const w = weeks.find((x) => x.start === u.weekStart);
-                            const when = /^\d$/.test(u.day) ? WEEKDAY_LABELS[Number(u.day)] : 'cả tuần';
-                            return (
-                              <li key={`${u.weekStart}-${u.rowKey}-${u.day}-${index}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
-                                {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
-                                <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
-                                  Tuần {w?.no} · {when}
-                                </Button>
-                                <span>{u.text}</span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
+                      <ul className="stack text-sm">
+                        {cov.unlinked.map((u, index) => {
+                          const w = weeks.find((x) => x.start === u.weekStart);
+                          const when = /^\d$/.test(u.day) ? WEEKDAY_LABELS[Number(u.day)] : 'cả tuần';
+                          return (
+                            <li key={`${u.weekStart}-${u.rowKey}-${u.day}-${index}`} className="row row--wrap row--middle gap-2 ga-coverage-days">
+                              {/* Chữ link xanh gạch chân như các thứ đã dạy trong bảng (Tiền 13/11/2026) */}
+                              <Button variant="link" disabled={!canOpen(u.weekStart)} onClick={() => onOpen(u.weekStart, u.day)}>
+                                Tuần {w?.no} · {when}
+                              </Button>
+                              <span>{u.text}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   </td>
                 </tr>

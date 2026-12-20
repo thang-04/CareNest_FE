@@ -38,7 +38,7 @@ Tiền chốt 19/12/2026 (EDU-78, EDU-79, EDU-112) — Trang Kế hoạch giáo 
 
 - Tab cuối hàng tab chung (sau tuần cuối). Hàng MT theo lĩnh vực, cột tuần, ô = các thứ đã dạy (bấm mở tuần, cuộn tới cột ngày),
   cột "Lần". MT chưa được xếp chữ đỏ + chip "chưa được xếp"; bấm MT xem nội dung, nội dung chưa có hoạt động chip cam. Lọc: Tất cả / MT chưa được xếp
-  / Hoạt động không gắn Mục tiêu. Tiền chốt 20/12/2026 (EDU-78, EDU-80) — Bảng phủ mục tiêu ở trang chủ đề và ngày: “MT chưa được xếp” chỉ liệt kê mục tiêu chưa gắn với hoạt động nào trong các tuần của chủ đề. “Hoạt động không gắn Mục tiêu” thay bộ lọc “Nội dung chưa có hoạt động”, chỉ liệt kê hoạt động không gắn mục tiêu. Không có kết quả thì hiện “Không có”. Giữ cách đếm và kiểm tra khi gửi duyệt.
+  / Hoạt động không gắn Mục tiêu. Tiền chốt 20/12/2026 (EDU-78, EDU-80) — Bảng phủ mục tiêu ở trang chủ đề và ngày: “MT chưa được xếp” chỉ liệt kê mục tiêu chưa gắn với hoạt động nào trong các tuần của chủ đề. “Hoạt động không gắn Mục tiêu” thay bộ lọc “Nội dung chưa có hoạt động”, chỉ liệt kê hoạt động không gắn mục tiêu. Khi lọc không có kết quả, giữ tiêu đề và các cột, để trống thân bảng. Giữ cách đếm và kiểm tra khi gửi duyệt.
 - Người soạn thấy bản lưu mới nhất (cả bản tuần sửa theo hồ sơ đang nháp); người khác thấy bản hiệu lực (`effectiveWeek`). Tuần
   dùng bản sửa theo hồ sơ có nhãn "đã sửa theo chủ đề".
 

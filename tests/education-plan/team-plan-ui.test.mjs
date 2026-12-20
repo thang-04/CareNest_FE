@@ -228,7 +228,7 @@ test('day coverage links only open weeks within the viewer scope', async () => {
   assert.match(links[1], /disabled/);
 });
 
-test('day coverage filters separate missing goals from unlinked activities and show empty results', async () => {
+test('day coverage filters separate missing goals from unlinked activities and leave empty results blank', async () => {
   const { CoverageTab } = await server.ssrLoadModule('/src/components/education-plan/CoverageTab.jsx');
   const { emptyWeekPlan } = await server.ssrLoadModule('/src/models/education-plan/classPlan.js');
   const start = '2026-09-07';
@@ -246,10 +246,10 @@ test('day coverage filters separate missing goals from unlinked activities and s
   assert.match(render('unlinked'), /Tập hát/);
   assert.doesNotMatch(render('unlinked'), /Nhảy dây|Bật xa/);
   goals.pop();
-  assert.match(render('missing'), /Không có/);
+  assert.match(render('missing'), /^\s*<\/tbody>/);
   delete doc.picks['hoc.1'];
   doc.grid.chieu.days[2] = '';
-  assert.match(render('unlinked'), /Không có/);
+  assert.match(render('unlinked'), /^\s*<\/tbody>/);
 });
 
 test('day plan picker switches among weeks of the current theme and retains the viewed version', () => {
