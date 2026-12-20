@@ -146,10 +146,15 @@ export function DayBalanceEditor({ date, round = 1, block, day, dishes, guardRef
           Lưu
         </Button>
       )}
-      {/* Lần 2 đã lưu và không còn gì đổi mới sang kiểm nhận hàng tươi của ngày */}
-      {onNext && view.saved && !pending && (
-        <Button variant="primary" size="sm" onClick={onNext}>
-          Sang kiểm nhận hàng tươi
+      {/* Lần 2 luôn hiện lối sang kiểm nhận lần 2; chỉ bấm được khi đã lưu và không còn gì đổi */}
+      {onNext && (
+        <Button
+          variant={view.saved && !pending ? 'primary' : undefined}
+          size="sm"
+          disabledReason={!view.saved || pending ? 'Lưu cân đối lần 2 trước khi sang kiểm nhận lần 2.' : undefined}
+          onClick={onNext}
+        >
+          Sang kiểm nhận lần 2
         </Button>
       )}
     </div>
