@@ -239,7 +239,14 @@ export function FreshForecastDetail({ campus }) {
           size="print"
           className="print-modal"
           title="Danh sách đặt hàng"
-          footer={<PrintToolbar sheetRef={sheetRef} fileBase={`Dat_hang_${forecast.periodFrom}`} onClose={() => setPrinting(false)} />}
+          footer={
+            <PrintToolbar
+              sheetRef={sheetRef}
+              orientation="landscape"
+              fileBase={`Dat_hang_${forecast.periodFrom}`}
+              onClose={() => setPrinting(false)}
+            />
+          }
         >
           <PrintPaperFit>
             <FreshForecastPrint ref={sheetRef} forecast={forecast} campusName={campusName?.shortName || campusName?.name} />

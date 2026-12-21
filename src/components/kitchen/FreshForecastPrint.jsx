@@ -37,8 +37,7 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
           <th>{qtyLabel}</th>
           <th>Đơn vị</th>
           {needLabel && <th>{needLabel}</th>}
-          {/* Có cột từng ngày thì bảng chật, rút gọn tiêu đề để không vỡ dòng */}
-          {note && <th>{days.length ? 'Ghi chú NCC' : 'Ghi chú nhà cung cấp'}</th>}
+          {note && <th>Ghi chú nhà cung cấp</th>}
         </>
       }
     >
@@ -51,7 +50,7 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
         ...section.rows.map((row) => (
           <tr key={row.food.id}>
             <td className="c">{(no += 1)}</td>
-            <td className={days.length ? 'nowrap' : undefined}>{row.food.name}</td>
+            <td>{row.food.name}</td>
             {days.map((day) => {
               const qty = row.days?.get(day.date);
               return (
@@ -72,7 +71,7 @@ export const OrderTable = ({ sections, needLabel, days = [], qtyLabel = 'Số l�
 };
 
 /**
- * Danh sách đặt hàng A4 (mẫu `.print-sheet`) của một bản dự trù: hàng tươi từng ngày và tổng kỳ, hàng khô đặt cho kỳ, theo đơn
+ * Danh sách đặt hàng A4 ngang (đủ chỗ cột từng ngày và ghi chú; mẫu `.print-sheet`) của một bản dự trù: hàng tươi từng ngày và tổng kỳ, hàng khô đặt cho kỳ, theo đơn
  * vị mua, hàng tươi chia theo nhà cung cấp; cột ghi chú nhà cung cấp để trống. Phần nào không có dòng thì bỏ. Bản nháp in kèm dải NHÁP.
  */
 export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forecast, campusName }, ref) {
@@ -94,7 +93,7 @@ export const FreshForecastPrint = forwardRef(function FreshForecastPrint({ forec
     need: shortFrom[String(line.food.id)] ? formatWeekdayDate(shortFrom[String(line.food.id)]) : '',
   }));
   return (
-    <div className="print-sheet" ref={ref}>
+    <div className="print-sheet print-sheet--landscape" ref={ref}>
       {forecast.status === 'DRAFT' && <div className="ps-stamp ps-stamp--orange kb-print-draft">NHÁP</div>}
       <PrintHeader />
       <div className="ps-title">
