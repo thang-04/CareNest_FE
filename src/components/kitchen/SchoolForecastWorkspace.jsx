@@ -264,6 +264,7 @@ export function SchoolForecastWorkspace({ date, week, campusId = ALL_CAMPUSES })
         footer={
           <PrintToolbar
             sheetRef={sheetRef}
+            orientation="landscape"
             fileBase={printCampus ? `Dat_hang_${printCampus.forecast.periodFrom}` : `Hang_tuoi_ca_truong_${week}`}
             onClose={() => setPrinting(null)}
           />

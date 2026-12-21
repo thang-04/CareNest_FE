@@ -4,13 +4,13 @@ import { OrderTable } from '@/components/kitchen/FreshForecastPrint';
 import { formatDate } from '@/utils/format';
 
 /**
- * Danh sách đặt hàng tươi cả trường A4 (mẫu `.print-sheet`): mỗi nhà cung cấp một phần, trong đó chia theo cơ sở nhận hàng,
+ * Danh sách đặt hàng tươi cả trường A4 ngang (mẫu `.print-sheet`): mỗi nhà cung cấp một phần, trong đó chia theo cơ sở nhận hàng,
  * mỗi bảng có lượng từng ngày và tổng kỳ theo đơn vị mua. `suppliers` từ `groupSchoolOrderBySupplier`.
  */
 export const SchoolForecastPrint = forwardRef(function SchoolForecastPrint({ days, suppliers, periodFrom, periodTo }, ref) {
   const mealDays = days.filter((day) => !day.off);
   return (
-    <div className="print-sheet" ref={ref}>
+    <div className="print-sheet print-sheet--landscape" ref={ref}>
       <PrintHeader />
       <div className="ps-title">
         <h1>DANH SÁCH ĐẶT HÀNG TƯƠI CẢ TRƯỜNG</h1>
